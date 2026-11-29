@@ -1,6 +1,6 @@
 # References
 
-All external links from Simpl-Open documentation, grouped by topic. Internal relative links are not listed here; see individual `doc/architecture.md` files for those.
+All external links from Simpl-Open documentation, grouped by topic. 
 
 ## Data Space Protocol and standards
 
@@ -58,19 +58,10 @@ All external links from Simpl-Open documentation, grouped by topic. Internal rel
 - Apache Jena Fuseki documentation — https://jena.apache.org/documentation/fuseki2/
 - Apache Jena Fuseki server setup — https://jena.apache.org/documentation/fuseki2/fuseki-server.html
 
-## Orchestration and infrastructure
-
-- Dagster (Orchestration Platform) — referenced via source code; no upstream docs URL in architecture spec.
-
 ## Architecture modelling
 
 - Archi modelling tool — https://www.archimatetool.com/
 - Archi model repository plugin — https://github.com/archimatetool/archi-modelrepository-plugin/wiki
-
-## Simpl-Open source code
-
-- Simpl-Open development namespace — https://code.europa.eu/simpl/simpl-open/development/
-- Echo backend (IAA test/echo service) — https://code.europa.eu/simpl/simpl-open/development/iaa/echo-backend
 
 ## API specifications
 

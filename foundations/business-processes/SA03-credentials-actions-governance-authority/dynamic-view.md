@@ -1,7 +1,7 @@
 ---
 id: sa:SA03:dynamic-view
 type: dynamic-view
-name: SA03 - Credentials actions by the Governance Authority – Dynamic view
+name: SA03 - Credentials actions by the Governance Authority - Dynamic view
 of: sa:SA03
 since: r3.0
 ---
@@ -10,11 +10,11 @@ since: r3.0
 
 ## Source
 
-> **See also: [Business process overview](./README.md)** — narrative
+> **See also: [Business process overview](./README.md)** - narrative
 > description of this business process, including actors, prerequisites,
 > outcomes, and the full hierarchy of sub-processes.
 
-Extracted from functional-and-technical-architecture-specifications.md, section 4.2.2.
+The business processes are described in the following document: [document name and link to be confirmed].
 
 ---
 
@@ -49,5 +49,5 @@ The Governance Authority updates the identity attributes assigned to a participa
 
 ## Participants
 
-- [identity-provider/](../../../security/access-control-and-trust/identity-provider-federation/identity-provider/README.md) — Identity Provider (executes all credential lifecycle actions: revocation, suspension, reactivation, renewal)
-- [security-attributes-provider/](../../../security/access-control-and-trust/security-attribute-provider-federation/security-attributes-provider/README.md) — Security Attributes Provider (stores updated identity attributes when edited)
+- [identity-provider/](../../../security/access-control-and-trust/identity-provider-federation/identity-provider/README.md) - Identity Provider (executes all credential lifecycle actions: revocation, suspension, reactivation, renewal)
+- [security-attributes-provider/](../../../security/access-control-and-trust/security-attribute-provider-federation/security-attributes-provider/README.md) - Security Attributes Provider (stores updated identity attributes when edited)
