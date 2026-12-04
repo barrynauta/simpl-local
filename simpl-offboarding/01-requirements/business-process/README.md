@@ -48,7 +48,7 @@ The _Governance Authority_ decides to off-board a _Participant_ of its data spac
 
 ### BP-OB.01 Select participant & confirm off-boarding
 
-The _Governance Authority_ representative selects the _Participant_ in the participant list and confirms the off-boarding, giving the reason for it; the reason is mandatory (m28, proposed in V1, awaiting the approver).
+The _Governance Authority_ representative selects the _Participant_ in the participant list and confirms the off-boarding, giving the reason for it; the reason is mandatory (m28, V1, accepted 4 Dec 2026).
 
 ### BP-OB.02 Verify no active contracts
 

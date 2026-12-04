@@ -38,7 +38,7 @@ A governance authority can remove a participant from its data space for good, wi
 
 Known limit (Q5): a contract or publication could still appear between the checks and the Offboarding mark. The window is short and bounded: the mark of OB-R07 stops new credentials, and all valid credentials of the participant are suspended right after it, in one step. An interrupted off-boarding therefore does not leave the participant able to act while it waits for the repeat. The window is accepted in the minimum scope (refined by validation decision 4).
 
-Note (validation round 2, m28, V1 proposed in `02-architecture/QUESTIONS.md`, awaiting the approver): the confirmation of OB-R01 includes a mandatory reason or case reference given by the GA operator, and the record of OB-R13 keeps it. OB-R01 and OB-R13 themselves are not rewritten until the approver decides.
+Note (validation round 2, m28, V1 in `02-architecture/QUESTIONS.md`, accepted 4 Dec 2026): the confirmation of OB-R01 includes a mandatory reason or case reference given by the GA operator, and the record of OB-R13 keeps it. OB-R01 and OB-R13 themselves are not rewritten until the approver decides.
 
 Known limit (validation round 2, m36, O7): whether an offboarded organisation can be onboarded again as a new participant (OB-R06) depends on why the Identity Provider refuses a new participant today; open with the IAA owners.
 
