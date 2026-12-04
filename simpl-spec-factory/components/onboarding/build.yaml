@@ -1,12 +1,13 @@
 # Build profile of Onboarding for steps 40 to 70 (run 1, 2 Dec 2026; updated for run 2, 3 Dec 2026). Stack chosen like the
 # Vocabulary Manager runs, so the results can be compared; store, stubs and mail from decisions E1 to E7 (provisional,
 # journal O8). Run 2 adds the decisions D52 to D76 (answers to run 1's owner questions, journal O9 to O33).
+# Run 3 (prepared 4 Dec 2026) adds the harness lessons of run 2 (load seed, smoke test).
 component: onboarding
-compose_project: ob-factory-run2
+compose_project: ob-factory-run3
 start: bash stack.sh up
 stack:
   backend: Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed)
-  store: PostgreSQL 16 (decision E3), document content in the database
+  store: PostgreSQL 16 (decision E3), document content in the database; compose service 'postgres', database and user 'onboarding'
   identity_provider: Keycloak, realm 'simpl', clients, roles and users of decision E1, imported at startup; password grant enabled for a public test client 'onboarding-tests'
   mail: Mailpit (decision E6), SMTP inside the stack, read API exposed for the tests
   stubs: WireMock for the Identity Provider, Security Attributes Provider, Users and Roles and Tier 1 authentication provider (decision E6); the validation service on a WireMock https listener on 8443 inside the stack, reached as localhost, with a certificate from a test CA that the backend trusts in the test environment, no host override in the code (decision D60). The Tier 1 stub serves two signed eIDAS test documents, one valid and one tampered, checked against a test trust list (decision D69)
@@ -34,6 +35,7 @@ tests:
     STORE_DOWN_API_URL: http://localhost:8399
     EIDAS_OFF_API_URL: http://localhost:8394
     EIDAS_OFF_UI_URL: http://localhost:4634
+    LOAD_PSQL: docker exec -i ob-factory-run3-postgres-1 psql -U onboarding -d onboarding -At   # the D76 seed; follows compose_project
   users: from decision E1 (applicant1, applicant2, newuser1, newuser2, notary1, manager1, both1, other1, eidas1; password = user name + '-pw')
   reset: tests may not reset the store; every scenario creates its own data with a unique run id
   timing: the stack starts with the short test durations of decision E6 (ONBOARDING_EXPIRY_HOUR_LENGTH=PT1S, job intervals PT2S, the mail outbox job of D71 included), so expiry, background jobs and mail can be observed
@@ -44,14 +46,19 @@ tests:
     - a step that sends a JSON null body sends the literal null with Content-Type application/json; no body at all is a different case
     - a check that 'nothing was stored' must not use as a list filter a value the API refuses (for example an organisation name over 255 characters); list without the filter and compare client-side
     - before handing over, run every setup step once for real against the stack (not only a dry run), so a setup step that never reaches its assertion is found
+  lessons_from_run2:   # harness gaps of run 2 (journal, 4 Dec 2026); the load test needed a hand rerun
+    - the load seed does not rely on data the suite leaves behind (the suite cleans up after itself): it creates its own final-state request first, through the API, and clones that one
+    - a seed clone changes every column that a unique index covers (for example organization_key with owner_sub), not only the visible name
+    - run 'run.sh load' once for real against the stack before handing over, with LOAD_DURATION=30s, and check that reports/load.json is written
 finish_line:
   - the start command succeeds from a clean state
   - smoke.sh: token for applicant1, create an onboarding request, add a document, submit; notary1 lists it and approves or rejects it; other1 gets 403 on the request list; no token gets 401
+  - smoke.sh passes against the finished build, after the last change: its documents have content that matches their MIME type (D63, D69); in run 2 it failed on the third document
   - mvn verify green, with a JaCoCo report
   - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)
   - leave the stack running
 compare_with:
-  run: Onboarding run 1 (2 Dec 2026), components/onboarding/runs/run1, and its addendum runs/run1-testfix (API 97% after the test fixes, 82% of all scenarios).
+  run: Onboarding run 2 (4 Dec 2026), components/onboarding/runs/run2 (760 of 802 scenarios, API 99%, UI 95%); run 1 and its addendum runs/run1-testfix for the longer view.
 fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
   openapi: specs/api/decided/onboarding-be/onboarding-v1.yaml   # decision D65
   base_url: http://localhost:8396/v1   # the v1 API is served under /v1 (decision E5)

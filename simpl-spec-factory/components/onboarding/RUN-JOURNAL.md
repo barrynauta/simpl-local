@@ -387,3 +387,18 @@ Engine and profile gaps for run 3:
 - build.yaml tests.environment needs LOAD_PSQL.
 - run.py s_load should fail when no load.json is written.
 - The seed needs a final-state row that survives the suite, or should create its own.
+
+## Run 3 preparation (4 Dec 2026)
+
+Barry agreed the run 2 harness fixes.
+- Engine:
+  - run.py passes build.yaml tests.environment to every suite run as real environment variables.
+  - The load step now fails when no reports/load.json is written.
+  - fuzz_api.py finds Schemathesis in <runs>/_tools/schemathesis/.venv when it is not on the PATH.
+- build.yaml (run 2 copy in the session scratchpad):
+  - compose_project is ob-factory-run3.
+  - LOAD_PSQL is in tests.environment. The store line names the postgres service and the onboarding database and user.
+  - lessons_from_run2 adds 3 rules for the test writer: the seed makes its own final-state request; a clone changes every column a unique index covers; run.sh load is run once for real.
+  - A new finish_line item: smoke.sh passes against the finished build, with documents whose content matches their MIME type.
+  - compare_with points to run 2.
+- Still open before run 3: the comment author owner question (D10 and D31: username or display name).
