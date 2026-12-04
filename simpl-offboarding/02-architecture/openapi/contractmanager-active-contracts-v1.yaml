@@ -1,0 +1,234 @@
+openapi: 3.0.3
+info:
+  title: Contract Manager, active contract check
+  description: |
+    Tells the governance authority whether this participant agent still has contracts that are not in a
+    final state: agreements not terminated, and contract negotiations still in progress (OB-R02, OB-R09).
+    Served by the Contract Manager on every participant agent (provider and consumer mode), behind the
+    agent's Tier 2 gateway. Only the governance authority of the data space may call it (AD-07).
+    The answer holds counts only, no contract content, parties or ids (AD-18).
+    Draft of step 2 (architecture), not decided.
+  contact:
+    name: Simpl Programme
+    url: https://simpl-programme.ec.europa.eu/
+    email: cnect-simpl@ec.europa.eu
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  version: 1.0.0-draft
+servers:
+- url: https://participant-agent.example.com/contract/v1
+  description: Contract Manager behind the participant's Tier 2 gateway
+security:
+- mtlsWithEphemeralProof: []
+tags:
+- name: Active contracts
+  description: Contracts of this agent that are not in a final state
+paths:
+  /activeContractSummary:
+    get:
+      tags:
+      - Active contracts
+      summary: Count the contracts of this agent that are not in a final state
+      description: |
+        Counts, at the moment of the call:
+        agreements: contract agreements stored by this Contract Manager with a status other than TERMINATED
+        (INITIATED, CREATED, FINALIZING, FINALIZED; FINALIZED is a signed, running contract);
+        negotiations: contract negotiations of this agent's EDC connector in a state other than FINALIZED or
+        TERMINATED, read through the connector's management interface.
+        When the connector cannot be read, the answer is 503, never a partial count (fail closed, OB-R08).
+        The mapping of states to "final" is open in A5.
+      operationId: getActiveContractSummary
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveContractSummary"
+              examples:
+                none:
+                  summary: Nothing active
+                  value:
+                    agreements: 0
+                    negotiations: 0
+                    countedAt: 2026-12-04T10:15:31Z
+                some:
+                  summary: Two running agreements and one negotiation in progress
+                  value:
+                    agreements: 2
+                    negotiations: 1
+                    countedAt: 2026-12-04T09:02:14Z
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+      security:
+      - mtlsWithEphemeralProof: []
+      x-simpl-abac: the caller's Tier 2 identity attributes identify it as the governance authority of the data space
+      x-decision: AD-07, AD-09, AD-18
+      x-requirements: OB-R02, OB-R08, OB-R09, OB-R14
+components:
+  schemas:
+    ActiveContractSummary:
+      type: object
+      required:
+      - agreements
+      - negotiations
+      - countedAt
+      additionalProperties: false
+      properties:
+        agreements:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Contract agreements of this agent that are not TERMINATED
+        negotiations:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Contract negotiations of this agent that are neither FINALIZED nor TERMINATED
+        countedAt:
+          type: string
+          format: date-time
+          description: When the counts were taken
+    Problem:
+      type: object
+      description: |
+        RFC 9457 problem details with exactly the members of D4. type is 'urn:problem-type:simpl:contractManager:'
+        plus one of the listed types.
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri
+          enum:
+          - urn:problem-type:simpl:contractManager:authenticationRequired
+          - urn:problem-type:simpl:contractManager:accessDenied
+          - urn:problem-type:simpl:contractManager:notAcceptable
+          - urn:problem-type:simpl:contractManager:internalError
+          - urn:problem-type:simpl:contractManager:dependencyUnavailable
+          - urn:problem-type:simpl:contractManager:dependencyTimeout
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+          pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+  responses:
+    Unauthorized:
+      description: No valid client certificate or ephemeral proof, or the certificate is revoked
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            authenticationRequired:
+              summary: Authentication required
+              value:
+                type: urn:problem-type:simpl:contractManager:authenticationRequired
+                title: Authentication required
+                status: 401
+                detail: A valid Tier 2 credential is required
+                instance: urn:uuid:11a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c
+    Forbidden:
+      description: The caller is not the governance authority (ABAC)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            accessDenied:
+              summary: Access denied
+              value:
+                type: urn:problem-type:simpl:contractManager:accessDenied
+                title: Access denied
+                status: 403
+                detail: Operation not permitted
+                instance: urn:uuid:22b3c4d5-e6f7-4a8b-9c0d-1e2f3a4b5c6d
+    NotAcceptable:
+      description: The Accept header allows neither application/json nor application/problem+json
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            notAcceptable:
+              summary: Not acceptable
+              value:
+                type: urn:problem-type:simpl:contractManager:notAcceptable
+                title: Not acceptable
+                status: 406
+                detail: The Accept header allows no supported media type
+                instance: urn:uuid:33c4d5e6-f7a8-4b9c-8d0e-1f2a3b4c5d6e
+    InternalServerError:
+      description: An unexpected error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            internalError:
+              summary: Internal error
+              value:
+                type: urn:problem-type:simpl:contractManager:internalError
+                title: Internal error
+                status: 500
+                detail: An unexpected error occurred
+                instance: urn:uuid:44d5e6f7-a8b9-4c0d-9e1f-2a3b4c5d6e7f
+    ServiceUnavailable:
+      description: The store or the EDC connector cannot be read, so the counts would be incomplete
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            dependencyUnavailable:
+              summary: Dependency unavailable
+              value:
+                type: urn:problem-type:simpl:contractManager:dependencyUnavailable
+                title: Dependency unavailable
+                status: 503
+                detail: The connector is unavailable
+                instance: urn:uuid:55e6f7a8-b9c0-4d1e-8f2a-3b4c5d6e7f8a
+    GatewayTimeout:
+      description: The EDC connector did not answer in time
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            dependencyTimeout:
+              summary: Dependency timeout
+              value:
+                type: urn:problem-type:simpl:contractManager:dependencyTimeout
+                title: Dependency timeout
+                status: 504
+                detail: The connector did not answer in time
+                instance: urn:uuid:66f7a8b9-c0d1-4e2f-9a3b-4c5d6e7f8a9b
+  securitySchemes:
+    mtlsWithEphemeralProof:
+      type: http
+      description: Simpl Tier 2 mTLS authentication process with Ephemeral Proof exchange
+      scheme: mutual

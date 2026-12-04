@@ -7,8 +7,8 @@ The aim is to test, on a small real process, how far the work can be split as on
 | Folder | Step | Who writes | Approver | Status |
 |---|---|---|---|---|
 | [01-requirements](01-requirements/REQUIREMENTS.md) | Requirements | People (the agreed minimum), with an AI check | Barry Nauta | approved 4 Dec 2026 |
-| [02-architecture](02-architecture/) | Architecture | AI, against the Simpl-Open patterns and API guidelines | Barry Nauta | in progress |
-| [03-user-stories](03-user-stories/) | User stories | AI | Barry Nauta | not started |
+| [02-architecture](02-architecture/ARCHITECTURE.md) | Architecture | AI, against the Simpl-Open patterns and API guidelines | Barry Nauta | approved 4 Dec 2026 |
+| [03-user-stories](03-user-stories/) | User stories | AI | Barry Nauta | in progress |
 | [04-acceptance-criteria](04-acceptance-criteria/) | Acceptance criteria | People write the main criteria, AI adds the corner cases | Barry Nauta | not started |
 | [05-ux-ui](05-ux-ui/) | UX and UI | AI | Barry Nauta | not started |
 | [06-code](06-code/) | Code | AI (spec factory, step 50) | gates | not started |
@@ -16,3 +16,5 @@ The aim is to test, on a small real process, how far the work can be split as on
 | [08-documentation](08-documentation/) | Documentation | AI | Barry Nauta | not started |
 
 Inputs are limited to the approved requirements, the public Simpl-Open architecture and API guidelines, and public component documentation. No contract positions, earlier proposals or correspondence. The journal is in [JOURNAL.md](JOURNAL.md).
+
+Changing course is part of the test. When a later decision changes an earlier step, the change is made in that step, carried to every step that traces to it, and the code is rebuilt. Each step therefore names the ids it traces to (requirements OB-R, process steps BP-OB, decisions AD, questions), so the reach of a change can be found.
