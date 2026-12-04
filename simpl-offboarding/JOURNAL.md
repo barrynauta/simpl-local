@@ -9,7 +9,7 @@ Scope: the agreed minimum. It is a new business process for Simpl-Open, written 
 | Step | Who writes | Approver | Status |
 |---|---|---|---|
 | 1 Requirements | People (the agreed minimum), with an AI check | Barry | approved 4 Dec: Q1 to Q10 yes, Q4 drafts can no longer be activated (OB-R10), Q7 changed to an e-mail to the participant (OB-R12) |
-| 2 Architecture | AI, following Simpl patterns and API guidelines | Barry | not started |
+| 2 Architecture | AI, following Simpl patterns and API guidelines | Barry | draft 4 Dec: 18 decisions (AD-01 to AD-18), 24 questions (A1 to A24), 4 OpenAPI files; waiting for the approver |
 | 3 User stories | AI | Barry | not started |
 | 4 Acceptance criteria | People write the main criteria, AI adds the corner cases | Barry | not started |
 | 5 UX and UI | AI | Barry | not started |
@@ -18,3 +18,12 @@ Scope: the agreed minimum. It is a new business process for Simpl-Open, written 
 ## Step 1 business process views (4 Dec 2026)
 
 Barry: step 1 mirrors the existing Onboarding (BP03A): a high-level and a detailed business process, drawn in ArchiMate. Added `01-requirements/business-process/`: README in the BP03A structure, the ArchiMate model in the Open Group exchange format (`bp-ob-offboarding.xml`), and figure 1 (overview, happy path) and figure 2 (detailed, failure exits) drawn from the same model by `views.py`. The process id BP-OB is provisional. The architecture agent was told not to write business process views in step 2.
+
+## Step 2 review, first answers (4 Dec 2026)
+
+- A1: OpenAPI 3.0.3, as guideline API-04 and the Onboarding OpenAPI (version line changed in the four files).
+- A18: yes, recorded as an assumption in AD-09 and the known limits.
+- A2: to be validated. A separate agent checked the public architecture and code: holds partly. The GA can call another agent over Tier 2, but does not know the addresses of a participant's agents (no URL or FQDN in the Identity Provider's participant record; only providers' connector endpoints in their catalogue offerings; one agent per role). Still open, with a proposal to record each agent's Tier 2 FQDN when its credential is issued.
+- Barry: write dynamic views in ArchiMate linking the business process steps to the application components, as for Onboarding. Added `02-architecture/dynamic-views/`: README with the trace, four views (BP-OB.01; .02 to .04; .05; .06 and .07) and one combined ArchiMate model with the step 1 views, drawn by `dynamic_views.py`.
+- A2 approved: the Identity Provider records each agent's Tier 2 FQDN from the CSR when it issues a credential, with a one-time backfill from issued certificates (new decision AD-19). Carried into the Identity Provider OpenAPI changes (ParticipantAgent, agents on the participant), the sequence, the component table, the known limits and dynamic views 1 and 2.
+- Remaining questions: A5 (all but TERMINATED, plus open negotiations), A7 (IATTR_M only), A8 (Tier 2 credentials and Tier 1 accounts; Users and Roles added to dynamic view 3), A11 (201 with result STOPPED) and A16 (the Catalogue refuses an inactive issuer) decided one by one as recommended; the other 15 accepted as proposed. All 24 questions answered.
