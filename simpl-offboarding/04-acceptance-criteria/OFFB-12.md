@@ -24,6 +24,8 @@ Note (step 4, C12, C13): a participant without applicantEmail is still offboarde
 
 Note (step 5, U6, U11, U16): the Offboarding service renders the subject and the plain-text body of the EmailNotification itself, in English, from the step 5 texts (offb.email.* in 05-ux-ui/texts.json). It gets two new configuration values, the data space name and the governance authority's contact address, and reads the governance authority's name from the participant with isAuthority true. The date of the off-boarding is written out in English (for example "4 December 2026"), in the time zone of the governance authority agent.
 
+Note (validation, decision 6): the message is the plain published EmailNotification: channel email, to the applicantEmail, subject and message rendered, no cc; the attempt id is in the body. The AsyncAPI file is 02-architecture/asyncapi/offboarding-v1.yaml; the deviation from API-65 (no CloudEvents envelope) is recorded in AD-13. A FORCED attempt sends the same e-mail as a COMPLETED one.
+
 Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding
 
 Acceptance Criteria:
@@ -78,7 +80,17 @@ Traces to: OB-R15, AD-13
 **Then** no new EmailNotification for P is written
 
 **AC8** (corner)
-Traces to: AD-13, A23, API-62
-# GIVEN the AsyncAPI file of the Offboarding service\
+Traces to: AD-13, A23, API-62, decision 6
+# GIVEN the AsyncAPI file of the Offboarding service, 02-architecture/asyncapi/offboarding-v1.yaml\
 **When** it is validated\
-**Then** it is a valid AsyncAPI document that lists the channel notifications with the message EmailNotification and no other channel
+**Then** it is a valid AsyncAPI 3.0 document that lists the channel notifications with the message EmailNotification and no other channel\
+**And** EmailNotification has exactly the published members channel, message, to, cc and subject\
+**And** its description records the deviation from API-65, as AD-13 does
+
+**AC9** (main)
+Traces to: OB-R12, AD-13, I12, C13, U6, decision 6
+# GIVEN participant P with applicantEmail legal@acme.example has been offboarded with result COMPLETED in attempt A\
+**When** the outbox relay publishes the EmailNotification for P\
+**Then** the message is the plain published EmailNotification, without a CloudEvents envelope\
+**And** channel is email, to is legal@acme.example, cc is not set, and subject is offb.email.subject rendered for P\
+**And** message is the rendered body, whose last paragraph is the reference line with the id of A

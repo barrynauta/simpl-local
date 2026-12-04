@@ -20,6 +20,8 @@ the off-boarding fails closed and never revokes a participant whose contracts or
 
 Note (step 4, C5, C6, C7): any answer other than 200 with a valid body makes the check NOT_POSSIBLE, a 4xx answer and a malformed body included. Only a timeout, a connection failure and the answers 502, 503 and 504 are retried. All agents and the Catalogue are called in parallel; a check still without an answer when the 60 seconds are reached is NOT_POSSIBLE and the attempt ends STOPPED.
 
+Note (validation, decision 9): the Catalogue's 409 for a participant id it cannot translate to an issuer id is one more answer that makes the resource description check NOT_POSSIBLE.
+
 Traces to: OB-R08, BP-OB.02, BP-OB.03, BP-OB.04, AD-09, I8, I10, offboardParticipant
 
 Acceptance Criteria:
@@ -92,3 +94,11 @@ Traces to: A22, AD-09, C6
 **Then** the Offboarding service calls both agents and the Catalogue in parallel\
 **And** I receive the answer within 60 seconds of my call\
 **And** ACTIVE_CONTRACTS and ACTIVE_RESOURCE_DESCRIPTIONS show outcome NOT_POSSIBLE, result is STOPPED and P stays ACTIVE
+
+**AC11** (main)
+Traces to: OB-R03, OB-R08, AD-08, AD-09, I8, C5, decision 9
+# GIVEN participant P is an ACTIVE provider that has held a credential\
+**And** the Catalogue answers 409 with problem type urn:problem-type:simpl:catalogue:invalidState because the id of P cannot be translated to an issuer id\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the attempt shows ACTIVE_RESOURCE_DESCRIPTIONS with outcome NOT_POSSIBLE, never PASSED\
+**And** result is STOPPED and P stays ACTIVE

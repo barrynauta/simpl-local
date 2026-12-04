@@ -22,7 +22,9 @@ Note: The NOT_APPLICABLE case is the approved assumption A18 of step 2; "never h
 
 Note (step 4, C3, C4): only the agents whose latest credential is VALID or SUSPENDED are asked; an agent with only REVOKED or EXPIRED credentials cannot act over Tier 2 and is not asked. When one agent reports active contracts and another cannot be asked, the check is NOT_POSSIBLE without a count, because the count would be incomplete.
 
-Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary
+Note (validation, decisions 3 and 5): a recorded agent that is not asked (its latest credential is REVOKED or EXPIRED), or a participant with a credential in any status and no agent left to ask, makes the check NOT_POSSIBLE; it never passes on the other agents alone. The way out is the forced off-boarding of OFFB-25 and OFFB-26. An agent whose latest credential is SUSPENDED is asked like a VALID one; that a suspended certificate passes mTLS is to be confirmed with the IAA owners (O1).
+
+Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, AD-20, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary
 
 Acceptance Criteria:
 
@@ -50,12 +52,14 @@ Traces to: OB-R09, Q3, AD-07, getActiveContractSummary
 **Then** the attempt shows ACTIVE_CONTRACTS with outcome FAILED and activeCount 1, because a negotiation still in progress counts as active
 
 **AC4** (main)
-Traces to: OB-R02, OB-R14, AD-07, AD-19, I10, C4
-# GIVEN participant P is ACTIVE with two agents whose latest credential is VALID or SUSPENDED, agent-a.example reporting 1 agreement and 1 negotiation and agent-b.example reporting 2 agreements and 0 negotiations\
-**And** a third recorded agent agent-c.example whose only credential is REVOKED or EXPIRED\
+Traces to: OB-R02, OB-R08, OB-R14, AD-07, AD-09, AD-19, I10, C4, decision 3
+# GIVEN participant P is ACTIVE with two agents whose latest credential is VALID or SUSPENDED, agent-a.example reporting 0 agreements and 0 negotiations and agent-b.example reporting 2 agreements and 0 negotiations\
+**And** a third recorded agent agent-c.example whose latest credential is REVOKED or EXPIRED\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** the Offboarding service calls the Contract Manager of agent-a.example and agent-b.example, and not of agent-c.example\
-**And** the attempt shows ACTIVE_CONTRACTS with outcome FAILED and activeCount 4, the total over all agents
+**And** the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE and no activeCount, because agent-c.example was not asked\
+**And** result is STOPPED\
+**And** with agent-c.example removed from the Given, the outcome is FAILED with activeCount 2, the total over all agents
 
 **AC5** (main)
 Traces to: OB-R14, Q9, AD-07
@@ -90,3 +94,20 @@ Traces to: AD-18, A21, OB-R13
 **When** the attempt is recorded\
 **Then** the attempt holds only the outcome and activeCount for ACTIVE_CONTRACTS\
 **And** it holds no agreement or negotiation ids, contents or counterparties
+
+**AC10** (main)
+Traces to: OB-R02, AD-07, AD-19, C4, decision 5, O1
+# GIVEN participant P is ACTIVE with one agent agent-a.example whose latest credential is SUSPENDED\
+**And** the Contract Manager at agent-a.example reports 0 agreements and 0 negotiations\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the Offboarding service calls GET /v1/activeContractSummary at agent-a.example over Tier 2 mTLS\
+**And** the attempt shows ACTIVE_CONTRACTS with outcome PASSED\
+**And** this criterion holds only if the IAA owners confirm that a suspended certificate passes mTLS (O1); if not, it is rewritten with the order of AD-23
+
+**AC11** (main)
+Traces to: OB-R02, OB-R08, AD-09, AD-19, C4, decision 3
+# GIVEN participant P is ACTIVE and every recorded agent of P has a latest credential that is REVOKED or EXPIRED\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** no Contract Manager is called\
+**And** the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE, not PASSED, because no agent is left to ask\
+**And** result is STOPPED and P stays ACTIVE

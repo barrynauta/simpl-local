@@ -20,19 +20,21 @@ other participants cannot learn how many contracts I have.
 
 Note (step 4, C23): the governance authority is recognised by the participant type GOVERNANCE_AUTHORITY that its own Tier 2 credential carries (step 2 AD-07).
 
+Note (validation, decision 11, refines C23): the governance authority is recognised by GOVERNANCE_AUTHORITY, a built-in identity attribute of the Security Attributes Provider that only the governance authority holds and that cannot be assigned to anyone else. Whether the ephemeral proof carries it is to be confirmed with the IAA owners before step 6 (O2).
+
 Traces to: OB-R02, BP-OB.02, AD-07, AD-18, I10, getActiveContractSummary
 
 Acceptance Criteria:
 
 **AC1** (main)
-Traces to: OB-R02, AD-07, I10, getActiveContractSummary, C23
-# GIVEN the caller presents the governance authority's valid Tier 2 certificate over mTLS with a valid ephemeral proof that carries the participant type GOVERNANCE_AUTHORITY\
+Traces to: OB-R02, AD-07, I10, getActiveContractSummary, C23, decision 11, O2
+# GIVEN the caller presents the governance authority's valid Tier 2 certificate over mTLS with a valid ephemeral proof that carries the built-in identity attribute GOVERNANCE_AUTHORITY\
 **When** it invokes GET /v1/activeContractSummary on my agent\
 **Then** it receives a 200 OK response with the counts
 
 **AC2** (main)
-Traces to: AD-07, AD-18, getActiveContractSummary, C23
-# GIVEN the caller is another participant of the data space with a valid Tier 2 certificate and ephemeral proof whose participant type is not GOVERNANCE_AUTHORITY\
+Traces to: AD-07, AD-18, getActiveContractSummary, C23, decision 11
+# GIVEN the caller is another participant of the data space with a valid Tier 2 certificate and ephemeral proof that carries other identity attributes (for example DATA_PROVIDER and DATA_CONSUMER) but not GOVERNANCE_AUTHORITY\
 **When** it invokes GET /v1/activeContractSummary on my agent\
 **Then** it receives a 403 Forbidden response with problem type urn:problem-type:simpl:contractManager:accessDenied\
 **And** the answer holds no count

@@ -22,6 +22,8 @@ Note: Refused calls (401, 403, 404, 409) go to the log only, as answered in A19;
 
 Note (step 4, C10, C18, C25): the record also holds how many Tier 1 accounts were disabled (disabledAccounts); refused calls answered 400 or 406 go to the log only as well; reading an attempt under the id of another participant answers 404.
 
+Note (validation, decisions 1, 3 and 8): the attempt also holds failedRevocations, disabledUserIds, failedAccounts and, for a forced attempt, forcedRequest (requester, confirmer, reason); the result can also be FORCED.
+
 Traces to: OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

@@ -20,7 +20,9 @@ every component can tell whether a participant may still act, and an offboarded 
 
 Note (step 4, C15): the list is the published listParticipants, now in the step 2 changes file with the filter statuses (several values allowed, an unknown value gives 400). Participants that existed before the change get the time of the migration as statusChangeTimestamp.
 
-Traces to: OB-R06, OB-R15, AD-02, I3, I9, getParticipant, listParticipants
+Note (validation, decisions 7 and 10): participantRoles is derived from the participant's identity attributes in the Security Attributes Provider through the mapping table of step 2 (AD-22). The answers getParticipant already has (400, 401, 403, 404, 500) keep the published error form; only the answers this change adds use the D4 form (schema D4Problem).
+
+Traces to: OB-R06, OB-R15, AD-02, AD-22, I3, I9, getParticipant, listParticipants
 
 Acceptance Criteria:
 
@@ -64,38 +66,39 @@ Traces to: AD-02, I3, I9, getParticipant
 **Then** it receives a 200 OK response with the status of the participant
 
 **AC7** (main)
-Traces to: OB-R14, A4, S2, getParticipant
-# GIVEN participant P was onboarded with a participant type that makes it a provider, a consumer or both, or with a participant type that is not known\
+Traces to: OB-R14, A4, S2, AD-22, getParticipant, decision 10
+# GIVEN participant P holds, in the Security Attributes Provider, the identity attributes of one row below\
 **When** I read P through GET /tier1/v2/participants/{participantId}\
-**Then** participantRoles holds PROVIDER, CONSUMER, or both respectively\
-**And** for a participant type that is not known it holds both PROVIDER and CONSUMER
+**Then** participantRoles is as in that row:\
+DATA_PROVIDER only: [PROVIDER]; SERVICE_PROVIDER only: [PROVIDER]; APPLICATION_PROVIDER only: [PROVIDER]; INFRASTRUCTURE_PROVIDER only: [PROVIDER]; DATA_CONSUMER only: [CONSUMER]; DATA_PROVIDER and DATA_CONSUMER: [PROVIDER, CONSUMER]\
+**And** when P holds an attribute that is not in the mapping table (for example DATA_ACCESS_LEVL1, alone or next to DATA_CONSUMER), or no identity attribute at all, participantRoles is [PROVIDER, CONSUMER]
 
 **AC8** (corner)
-Traces to: getParticipant
+Traces to: getParticipant, decision 7
 # GIVEN a caller with a service token without scope participant:read\
 **When** it invokes GET /tier1/v2/participants/{participantId}\
-**Then** it receives a 403 Forbidden response with problem type urn:problem-type:simpl:identityProvider:accessDenied
+**Then** it receives a 403 Forbidden response (status only: an existing answer keeps the published error form, decision 7)
 
 **AC9** (corner)
-Traces to: getParticipant
+Traces to: getParticipant, decision 7
 # GIVEN no token\
 **When** GET /tier1/v2/participants/{participantId} is invoked\
-**Then** the answer is 401 Unauthorized with problem type urn:problem-type:simpl:identityProvider:authenticationRequired
+**Then** the answer is 401 Unauthorized (status only, decision 7)
 
 **AC10** (corner)
-Traces to: getParticipant
+Traces to: getParticipant, decision 7
 # GIVEN I am an authenticated user with role IATTR_M\
 **When** I invoke GET /tier1/v2/participants/{participantId} with a participantId that is not a UUID\
-**Then** I receive a 400 Bad Request response with problem type urn:problem-type:simpl:identityProvider:invalidInput
+**Then** I receive a 400 Bad Request response (status only, decision 7)
 
 **AC11** (corner)
-Traces to: getParticipant
+Traces to: getParticipant, decision 7
 # GIVEN I am an authenticated user with role IATTR_M\
 **When** I invoke GET /tier1/v2/participants/{participantId} for a participantId that does not exist\
-**Then** I receive a 404 Not Found response with problem type urn:problem-type:simpl:identityProvider:resourceNotFound
+**Then** I receive a 404 Not Found response (status only, decision 7)
 
 **AC12** (corner)
-Traces to: getParticipant
+Traces to: getParticipant, decision 7
 # GIVEN an unexpected error occurs in the Identity Provider\
 **When** I invoke GET /tier1/v2/participants/{participantId}\
-**Then** I receive a 500 Internal Server Error response with problem type urn:problem-type:simpl:identityProvider:internalError
+**Then** I receive a 500 Internal Server Error response (status only, decision 7)

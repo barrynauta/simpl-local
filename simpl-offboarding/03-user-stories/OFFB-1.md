@@ -20,6 +20,8 @@ the participant is removed from the data space for good in one automated flow, w
 
 Note: The revocation calls (I5, I6) carry the operator's token (A12); the status change (I4) uses the service token with scope participant:offboard.
 
-Traces to: OB-R01, OB-R05, OB-R06, BP-OB.01, BP-OB.05, AD-01, AD-03, AD-05, AD-10, AD-12, I1, I3, I4, I5, I6, offboardParticipant, getParticipant, updateParticipantStatus
+Note (validation, decisions 2 and 4): right after the participant is marked Offboarding, its Valid credentials are suspended in one step, before the first revocation (AD-23). The Tier 1 accounts are disabled with the Offboarding service's own token (scope user:disable), not with the operator's token (AD-21); the revocation keeps the operator's token.
+
+Traces to: OB-R01, OB-R05, OB-R06, BP-OB.01, BP-OB.05, AD-01, AD-03, AD-05, AD-10, AD-12, AD-21, AD-23, I1, I3, I4, I5, I6, offboardParticipant, getParticipant, updateParticipantStatus
 
 Acceptance criteria: to be written in step 4.

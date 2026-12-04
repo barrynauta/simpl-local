@@ -23,6 +23,13 @@ EX = {
     "offboardingId": "0193a6f2-6c1e-7a51-9b0e-3f2d4c8a1b77",
     "instance": "urn:uuid:6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c",
     "count": "5",
+    # forced off-boarding (validation decision 3)
+    "requestId": "0193a700-1111-7a22-8b33-4c4d5e6f7a8b",
+    "requestedBy": "A. Operator",
+    "confirmedBy": "B. Reviewer",
+    "requestedAt": "4 Dec 2026 11:45 CET",
+    "expiresAt": "5 Dec 2026 11:45 CET",
+    "reason": "The participant closed its business in 2025 and its agent is gone. Its contracts ended; confirmed by letter of 2 December 2026.",
 }
 
 
@@ -229,7 +236,7 @@ s.save("S1-list-empty")
 # ---------------------------------------------------------------- participant detail
 
 
-def detail(name, st, since, note_lines, actions):
+def detail(name, st, since, note_lines, actions, status_note=None):
     s = Svg(W, H)
     header(s)
     s.text(40, 84, "< " + T("participants.detail.back"), 13, False, INK)
@@ -257,6 +264,8 @@ def detail(name, st, since, note_lines, actions):
                 s.text(260 + bw + 12, fy, T("participants.status.OFFBOARDING.detail"), 12, False, MID)
             if st == "OFFBOARDED":
                 s.text(260 + bw + 12, fy, T("participants.status.OFFBOARDED.detail"), 12, False, MID)
+            if status_note:
+                s.text(260 + bw + 12, fy, T(status_note), 12, True, INK)
         else:
             s.text(260, fy, val, 13)
         fy += 38
@@ -287,6 +296,13 @@ s = detail("ACME Corp", "OFFBOARDED", "2026-12-04 11:15 CET",
            ["S2 Participant detail, OFFBOARDED: no off-boarding action (OFFB-18 AC6). Revoke, Suspend (and Re-activate, Renew) disabled with reason participants.action.disabled.offboarded (U8, OFFB-20 AC9)."],
            [(T("participants.action.revoke"), "secondary", True), (T("participants.action.suspend"), "secondary", True)])
 s.save("S2-detail-offboarded")
+
+s = detail("ACME Corp", "ACTIVE", "2025-01-20 17:32 CET",
+           ["S2 Participant detail, ACTIVE with a pending forced off-boarding request (OFFB-27 AC3, P9): the status field says it waits for a second operator;",
+            "Review forced off-boarding replaces Off-board and opens D2.3 (another operator) or D2.4 (the requester). Detail page only, not in the list (U18)."],
+           [(T("participants.action.revoke"), "secondary", False), (T("participants.action.suspend"), "secondary", False),
+            (T("participants.action.reviewForced"), "outline-danger", False)], status_note="participants.status.forcedPending")
+s.save("S2-detail-forced-pending")
 
 # ---------------------------------------------------------------- dialog D1
 
@@ -413,12 +429,14 @@ s = dialog(T("offb.result.title"), lambda s_, x, y, w: completed_body(s_, x, y, 
 s.save("D1-result-completed-repeat")
 
 
-def stopped_body(s, x, y, w, rows):
+def stopped_body(s, x, y, w, rows, forced_hint=False):
     y = s.para(x, y, w, T("offb.result.stopped.heading"), 16, True)
     y = s.para(x, y + 2, w, T("offb.result.stopped.body"))
     y = s.para(x, y + 2, w, T("offb.result.statusNow", status=T("participants.status.ACTIVE")), 13, True)
     y = checks_table(s, x, y + 6, w, rows)
     y = s.para(x, y + 4, w, T("offb.result.stopped.next"))
+    if forced_hint:
+        y = s.para(x, y + 4, w, T("offb.result.stopped.forcedHint"), 13, True)
     y = s.para(x, y + 4, w, T("offb.result.reference"), 12, False, MID)
     return y + 8
 
@@ -430,10 +448,10 @@ s = dialog(T("offb.result.title"),
 s.save("D1-result-stopped-failed")
 
 s = dialog(T("offb.result.title"),
-           lambda s_, x, y, w: stopped_body(s_, x, y, w, [("ACTIVE_CONTRACTS", "NOT_POSSIBLE", 0), ("ACTIVE_RESOURCE_DESCRIPTIONS", "NOT_APPLICABLE", 0)]),
-           [(T("offb.result.close"), "primary")],
-           ["D1 Result STOPPED, a consumer whose agents could not be asked: NOT_POSSIBLE is shown apart from FAILED (OFFB-19 AC3);",
-            "NOT_APPLICABLE is neither failed nor not possible (AC7). Outcome marks are text, never colour only."])
+           lambda s_, x, y, w: stopped_body(s_, x, y, w, [("ACTIVE_CONTRACTS", "NOT_POSSIBLE", 0), ("ACTIVE_RESOURCE_DESCRIPTIONS", "NOT_APPLICABLE", 0)], True),
+           [(T("offb.result.close"), "secondary"), (T("offb.result.requestForced"), "outline-danger")],
+           ["D1 Result STOPPED, a consumer whose agents could not be asked: NOT_POSSIBLE is shown apart from FAILED (OFFB-19 AC3); NOT_APPLICABLE is",
+            "neither (AC7). Only NOT_POSSIBLE, no FAILED: the forced hint and Request forced off-boarding are offered (OFFB-27 AC1, P9); with a FAILED check they are not."], dw=720)
 s.save("D1-result-stopped-not-possible")
 
 
@@ -442,7 +460,8 @@ def interrupted_body(s, x, y, w):
     y = s.para(x, y + 2, w, T("offb.result.interrupted.body"))
     y = s.para(x, y + 2, w, T("offb.result.statusNow", status=T("participants.status.OFFBOARDING")), 13, True)
     y = checks_table(s, x, y + 6, w, [("ACTIVE_CONTRACTS", "PASSED", 0), ("ACTIVE_RESOURCE_DESCRIPTIONS", "PASSED", 0)])
-    y = s.para(x, y + 4, w, T("offb.result.revokedCredentials", revokedCredentials=1))
+    y = s.para(x, y + 4, w, T("offb.result.revokedCredentials", revokedCredentials=2))
+    y = s.para(x, y, w, T("offb.result.failedRevocations", failedRevocations=1), 13, True)
     y = s.para(x, y, w, T("offb.result.disabledAccounts", disabledAccounts=0))
     y = s.para(x, y + 4, w, T("offb.result.reference"), 12, False, MID)
     return y + 8
@@ -450,7 +469,8 @@ def interrupted_body(s, x, y, w):
 
 s = dialog(T("offb.result.title"), interrupted_body,
            [(T("offb.result.close"), "secondary"), (T("offb.result.repeat"), "danger")],
-           ["D1 Result INTERRUPTED (OFFB-19 AC5): status Offboarding, Repeat off-boarding opens the repeat confirmation (AC6)."])
+           ["D1 Result INTERRUPTED (OFFB-19 AC5): status Offboarding, Repeat off-boarding opens the repeat confirmation (AC6).",
+            "Exact counts (decision 8): every credential was tried; one could not be revoked, so the accounts were not handled. Failed counts show only when above 0."])
 s.save("D1-result-interrupted")
 
 
@@ -475,6 +495,102 @@ s = dialog(T("offb.result.title"), error_body("offb.error.invalidState.offboarde
            [(T("offb.result.close"), "primary")],
            ["D1 Error 409 invalidState (OFFB-19 AC8): the text is chosen from the re-read participant (Offboarded, authority, otherwise generic, U5)."])
 s.save("D1-error-invalid-state")
+
+
+
+FORG = {"organization": "Globex Data BV", "participantId": "5c0e7d8a-2b3f-4a91-b6c4-71d2e3f4a5b6"}
+
+
+def forced_body(s, x, y, w):
+    y = s.para(x, y, w, T("offb.result.forced.heading", **FORG), 16, True)
+    y = s.para(x, y + 2, w, T("offb.result.forced.body"))
+    y = s.para(x, y + 2, w, T("offb.forced.requestedBy") + "   " + T("offb.forced.confirmedBy"), 13, True)
+    y = s.para(x, y, w, T("offb.forced.reason"), 13)
+    y = s.para(x, y + 2, w, T("offb.result.statusNow", status=T("participants.status.OFFBOARDED")), 13, True)
+    y = checks_table(s, x, y + 6, w, [("ACTIVE_CONTRACTS", "NOT_POSSIBLE", 0), ("ACTIVE_RESOURCE_DESCRIPTIONS", "NOT_APPLICABLE", 0)])
+    y = s.para(x, y + 4, w, T("offb.result.revokedCredentials", revokedCredentials=1) + "   " + T("offb.result.disabledAccounts", disabledAccounts=1))
+    y = s.para(x, y, w, T("offb.result.notification.label") + ": " + T("offb.result.notification.QUEUED"))
+    y = s.para(x, y + 4, w, T("offb.result.reference", offboardingId="0193a702-2222-7b33-8c44-5d6e7f8a9b0c"), 12, False, MID)
+    return y + 8
+
+
+s = dialog(T("offb.result.title", organization="Globex Data BV"),
+           lambda s_, x, y, w: forced_body(s_, x, y, w), [(T("offb.result.close"), "primary")],
+           ["D1.8 Result FORCED (OFFB-27 AC6, P9): says it was forced, by whom and why; the checks show what could not be performed."], dw=720)
+s.save("D1-result-forced")
+
+# ---------------------------------------------------------------- forced off-boarding dialog D2 (validation decision 3)
+
+
+
+def textarea(s, x, y, w, text, h=74):
+    s.rect(x, y, w, h, WHITE, INK, 1, 2)
+    s.para(x + 8, y + 2, w - 16, text, 13)
+    return y + h + 6
+
+
+def request_body(s, x, y, w):
+    y = s.para(x, y, w, T("offb.forced.request.intro"), 14, True)
+    s.text(x, y + 16, T("offb.result.check.ACTIVE_CONTRACTS"), 13, True)
+    s.text(x + 270, y + 16, "[?] " + T("offb.result.outcome.NOT_POSSIBLE"), 13, True)
+    y += 28
+    y = s.para(x, y + 4, w, T("offb.forced.request.fourEyes"))
+    y = s.para(x, y + 2, w, T("offb.forced.request.notFailed"), 13, True)
+    y = s.para(x, y + 6, w, T("offb.forced.request.reason.label"), 13, True)
+    y = textarea(s, x, y + 2, w, EX["reason"])
+    y = s.para(x, y, w, T("offb.forced.request.reason.help"), 12, False, MID)
+    y = s.para(x, y + 4, w, T("offb.confirm.participantId", **FORG), 12, False, MID)
+    return y + 10
+
+
+s = dialog(T("offb.forced.request.title", **FORG), request_body,
+           [(T("offb.confirm.cancel"), "secondary"), (T("offb.forced.request.submit"), "danger")],
+           ["D2.1 Request (OFFB-27 AC2, P1, P9): the reason is required (20 to 2000 characters); Send request stays disabled until it is valid.",
+            "Focus starts on Cancel. Nothing changes until a second operator confirms. Error under the field: offb.forced.request.reason.error."], dw=720)
+s.save("D2-request")
+
+
+def sent_body(s, x, y, w):
+    y = s.para(x, y, w, T("offb.forced.pending.heading"), 16, True)
+    y = s.para(x, y + 2, w, T("offb.forced.pending.body"))
+    y = s.para(x, y + 4, w, T("offb.forced.reason"), 13)
+    y = s.para(x, y + 4, w, T("offb.forced.reference"), 12, False, MID)
+    return y + 8
+
+
+s = dialog(T("offb.forced.review.title", **FORG), sent_body, [(T("offb.result.close"), "primary")],
+           ["D2.2 Request sent (OFFB-27 AC2, P9): the request waits for another operator until it expires. Cancelled (D2.5) uses this layout with offb.forced.cancelled."])
+s.save("D2-request-sent")
+
+
+def review_body(own):
+    def body(s, x, y, w):
+        y = s.para(x, y, w, T("offb.forced.review.intro"), 14, True)
+        y = s.para(x, y + 4, w, T("offb.forced.reason"), 13)
+        s.text(x, y + 16, T("offb.result.check.ACTIVE_CONTRACTS"), 13, True)
+        s.text(x + 270, y + 16, "[?] " + T("offb.result.outcome.NOT_POSSIBLE"), 13, True)
+        y += 28
+        y = s.para(x, y + 4, w, T("offb.forced.review.expires"))
+        if own:
+            y = s.para(x, y + 4, w, T("offb.forced.review.ownRequest"), 13, True)
+        else:
+            y = s.para(x, y + 4, w, T("offb.forced.review.effects"))
+            y = s.para(x, y + 4, w, T("offb.confirm.final"), 13, True)
+        y = s.para(x, y + 4, w, T("offb.forced.reference"), 12, False, MID)
+        return y + 10
+    return body
+
+
+s = dialog(T("offb.forced.review.title", **FORG), review_body(False),
+           [(T("offb.result.close"), "secondary"), (T("offb.forced.review.cancelRequest"), "secondary"), (T("offb.forced.review.confirm"), "danger")],
+           ["D2.3 Review by another operator (OFFB-27 AC4, P1, P9): requester, time, reason as typed, expiry. Focus starts on Close.",
+            "Confirm sends one call and moves to D1.3 running, then D1.8 FORCED (or D1.5 when a check now finds something active)."], dw=720)
+s.save("D2-review")
+
+s = dialog(T("offb.forced.review.title", **FORG), review_body(True),
+           [(T("offb.result.close"), "secondary"), (T("offb.forced.review.cancelRequest"), "secondary")],
+           ["D2.4 Review by the requester (OFFB-27 AC5, F1): no confirm button; another operator must confirm. The server refuses the requester too (409 sameOperator)."], dw=720)
+s.save("D2-review-own")
 
 # ---------------------------------------------------------------- e-mail
 

@@ -22,17 +22,19 @@ Note: Refused calls (401, 403, 404, 409) go to the log only, as answered in A19;
 
 Note (step 4, C10, C18, C25): the record also holds how many Tier 1 accounts were disabled (disabledAccounts); refused calls answered 400 or 406 go to the log only as well; reading an attempt under the id of another participant answers 404.
 
+Note (validation, decisions 1, 3 and 8): the attempt also holds failedRevocations, disabledUserIds, failedAccounts and, for a forced attempt, forcedRequest (requester, confirmer, reason); the result can also be FORCED.
+
 Traces to: OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance Criteria:
 
 **AC1** (main)
-Traces to: OB-R13, AD-12, I2, getOffboarding, C10
+Traces to: OB-R13, AD-12, I2, getOffboarding, C10, decisions 1 and 8
 # GIVEN I am an authenticated user with role IATTR_M\
 **And** attempt A for participant P has ended with result COMPLETED\
 **When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId} for A\
 **Then** I receive a 200 OK response\
-**And** the body holds id, participant (id and status), requestedBy, requestedAt, finishedAt, result, checks, revokedCredentials, disabledAccounts and notification\
+**And** the body holds id, participant (id and status), requestedBy, requestedAt, finishedAt, result, checks, revokedCredentials, failedRevocations, disabledAccounts, disabledUserIds, failedAccounts and notification, and no forcedRequest\
 **And** requestedBy equals the subject of the token of the operator who started A
 
 **AC2** (main)
@@ -42,10 +44,10 @@ Traces to: OB-R13, OB-R04, AD-12, getOffboarding
 **Then** I see every check with its outcome, and activeCount for each FAILED check
 
 **AC3** (main)
-Traces to: OB-R13, AD-12, getOffboarding
+Traces to: OB-R13, AD-12, getOffboarding, decision 8
 # GIVEN attempt A for participant P has ended with result INTERRUPTED\
 **When** I read A through GET /v1/participants/{participantId}/offboardings/{offboardingId}\
-**Then** I receive a 200 OK response with result INTERRUPTED, participant.status OFFBOARDING and revokedCredentials as answered when A ended
+**Then** I receive a 200 OK response with result INTERRUPTED, participant.status OFFBOARDING, and revokedCredentials, failedRevocations, disabledAccounts, disabledUserIds and failedAccounts as answered when A ended
 
 **AC4** (main)
 Traces to: OB-R13, A19, S5, AD-12, C25

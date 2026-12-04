@@ -22,6 +22,8 @@ Note: The NOT_APPLICABLE case is the approved assumption A18 of step 2; "never h
 
 Note (step 4, C3, C4): only the agents whose latest credential is VALID or SUSPENDED are asked; an agent with only REVOKED or EXPIRED credentials cannot act over Tier 2 and is not asked. When one agent reports active contracts and another cannot be asked, the check is NOT_POSSIBLE without a count, because the count would be incomplete.
 
-Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary
+Note (validation, decisions 3 and 5): a recorded agent that is not asked (its latest credential is REVOKED or EXPIRED), or a participant with a credential in any status and no agent left to ask, makes the check NOT_POSSIBLE; it never passes on the other agents alone. The way out is the forced off-boarding of OFFB-25 and OFFB-26. An agent whose latest credential is SUSPENDED is asked like a VALID one; that a suspended certificate passes mTLS is to be confirmed with the IAA owners (O1).
+
+Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, AD-20, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary
 
 Acceptance criteria: to be written in step 4.

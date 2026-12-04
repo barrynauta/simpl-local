@@ -18,6 +18,8 @@ have the Offboarding service accept an off-boarding only from a caller with role
 
 only the role that may revoke credentials can remove a participant from the data space.
 
+Note (validation, decision 2): operators keep role IATTR_M only; they do not need the Users and Roles role T1UAR_M, because the Offboarding service disables the Tier 1 accounts with its own narrow scope (AD-21).
+
 Traces to: OB-R11, OB-R13, BP-OB.01, AD-11, I1, offboardParticipant
 
 Acceptance criteria: to be written in step 4.

@@ -24,6 +24,8 @@ Note (step 4, C20): repeat off-boarding asks for confirmation again, as the firs
 
 Note (step 5, U4, U7, U14, U17): the result also shows the e-mail state (NO_ADDRESS: inform the participant another way) and how many credentials were revoked and accounts disabled. Every answer the UI can get has a defined screen: a participant that no longer exists (404) is removed from the list; an ended session (401) leads to the existing login; no answer within 75 seconds shows that no answer came and reads the status again.
 
+Note (validation, decision 3): a stopped result whose checks are only NOT_POSSIBLE (none FAILED) also offers "Request forced off-boarding"; the forced path itself is OFFB-27.
+
 Traces to: OB-R04, OB-R07, OB-R08, BP-OB.04, BP-OB.05, AD-10, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

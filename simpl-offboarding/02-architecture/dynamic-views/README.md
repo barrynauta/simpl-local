@@ -1,10 +1,10 @@
 # BP-OB Dynamic view
 
-Status: **approved** (4 Dec 2026), step 2 of the simpl-offboarding experiment.
+Status: **approved** (4 Dec 2026), step 2 of the simpl-offboarding experiment; dynamic view 3 changed and dynamic view 5 added after the validation decisions 1 to 4 and 8 (4 Dec 2026).
 
 > **See also: [Business process](../../01-requirements/business-process/README.md)**: narrative description of BP-OB with its overview and detailed views (step 1).
 
-How BP-OB runs at runtime: each business process step is linked to the application components, processes, functions and data objects that carry it out, in the style of the BP03A dynamic views. The model is in ArchiMate: [bp-ob-architecture.xml](./bp-ob-architecture.xml) holds the step 1 business process views and these four dynamic views in one model (Open Group exchange format; in Archi: File > Import > Open Exchange XML Model). The figures are drawn from the same model by [dynamic_views.py](./dynamic_views.py), which takes the business elements from step 1 so both steps use the same ids. The architecture itself, with its decisions and open questions, is in [ARCHITECTURE.md](../ARCHITECTURE.md) and [QUESTIONS.md](../QUESTIONS.md).
+How BP-OB runs at runtime: each business process step is linked to the application components, processes, functions and data objects that carry it out, in the style of the BP03A dynamic views. The model is in ArchiMate: [bp-ob-architecture.xml](./bp-ob-architecture.xml) holds the step 1 business process views and these five dynamic views in one model (Open Group exchange format; in Archi: File > Import > Open Exchange XML Model). The figures are drawn from the same model by [dynamic_views.py](./dynamic_views.py), which takes the business elements from step 1 so both steps use the same ids. The architecture itself, with its decisions and open questions, is in [ARCHITECTURE.md](../ARCHITECTURE.md) and [QUESTIONS.md](../QUESTIONS.md).
 
 ---
 
@@ -28,7 +28,7 @@ The Offboarding Service runs the checks. It asks the Contract Manager on each ag
 
 **Step 3: revoke credentials & close the participant (BP-OB.05)**
 
-When all checks pass, the Offboarding Service sets the participant's status to OFFBOARDING in the Identity Provider, from which moment the Identity Provider refuses any new credential. It then revokes every credential of the participant through the Identity Provider's existing revoke operation (EJBCA revokes the certificate) and disables the participant's Tier 1 accounts on the Governance Authority agent through Users and Roles (A8), sets the status to OFFBOARDED, records the attempt and queues the notification. The Catalogue refuses to publish or approve a resource description whose issuer is not active, which closes the path for drafts.
+When all checks pass, the Offboarding Service sets the participant's status to OFFBOARDING in the Identity Provider, from which moment the Identity Provider refuses any new credential. Right after the mark it suspends every valid credential in one step (AD-23, validation decision 4). It then revokes every credential of the participant through the Identity Provider's existing operation (EJBCA revokes the certificate), trying each one also after a failure (decision 8). Only when every revocation succeeded does it read the Tier 1 user ids that Onboarding recorded for the participant and disable exactly those accounts through Users and Roles, with its own token and the scope `user:disable` (AD-21, decisions 1 and 2); then it sets the status to OFFBOARDED, records the attempt and queues the notification. Any failure ends the attempt Interrupted with exact counts. The Catalogue refuses to publish or approve a resource description whose issuer is not active, which closes the path for drafts.
 
 ![BP-OB dynamic view 3](./media/bp-ob-dv-3.png)
 *Figure: the participant is marked, its credentials are revoked and it is closed.*
@@ -39,3 +39,10 @@ The Offboarding Service relays the queued message to the existing Notification S
 
 ![BP-OB dynamic view 4](./media/bp-ob-dv-4.png)
 *Figure: the participant is told that it has been off-boarded.*
+
+**Step 5: forced off-boarding with four eyes (BP-OB.08, BP-OB.09)**
+
+Added after the validation (decision 3, AD-20). When an attempt stopped only because a check could not be performed, a Governance Authority Representative requests a forced off-boarding in the Identity Provider Frontend, with a mandatory reason. The Offboarding Service records the request as pending. Another representative with the same role reviews it and confirms it; the Offboarding Service refuses a confirmation by the requester, runs the checks again and, when none of them found something active, closes the participant as in step 3. The attempt is recorded with the result FORCED, the reason and both representatives.
+
+![BP-OB dynamic view 5](./media/bp-ob-dv-5.png)
+*Figure: a forced off-boarding is requested by one representative and confirmed by a second one.*

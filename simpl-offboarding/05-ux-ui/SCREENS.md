@@ -1,6 +1,6 @@
 # Off-boarding a participant: screens and dialogs (step 5)
 
-Status: **draft for the designer** (4 Dec 2026). Written from the approved steps 1 to 4 (`01-requirements/` to `04-acceptance-criteria/`, the UI stories OFFB-18, OFFB-19 and OFFB-20 with their criteria, and OFFB-12 for the e-mail) and the public notes on the Identity Provider frontend and SA03 (credential actions by the governance authority). Nothing here is decided until the designer approves it; open points are in [QUESTIONS.md](QUESTIONS.md) (U1 to U17). U2 to U17 were accepted as proposed on 4 Dec 2026 and carried into steps 2 to 4 (see the journal); U1 stays open, so the texts and layout marked "existing (assumed)" are still to be checked against the frontend.
+Status: **draft for the designer** (4 Dec 2026). Written from the approved steps 1 to 4 (`01-requirements/` to `04-acceptance-criteria/`, the UI stories OFFB-18, OFFB-19 and OFFB-20 with their criteria, and OFFB-12 for the e-mail) and the public notes on the Identity Provider frontend and SA03 (credential actions by the governance authority). Nothing here is decided until the designer approves it; open points are in [QUESTIONS.md](QUESTIONS.md) (U1 to U17). U2 to U17 were accepted as proposed on 4 Dec 2026 and carried into steps 2 to 4 (see the journal); U1 stays open, so the texts and layout marked "existing (assumed)" are still to be checked against the frontend. The validation decisions of 4 Dec 2026 (`validation/DECISIONS.md`) added the forced off-boarding with four eyes (decision 3: D1.5 action, D1.8 result, dialog D2, S2 pending state), the exact counts of an interrupted attempt (decision 8, D1.6) and texts for decisions 4 and 9; U18 (how the second operator finds a request) is proposed in QUESTIONS.md.
 
 The process changes one existing screen pair, the participant list and the participant detail of the Identity Provider frontend (route `/identity-provider/participants`, step 2 §2), and adds one dialog and one e-mail. Nothing is redesigned: the new parts sit in the existing layout, next to the existing revoke and suspend actions (A24).
 
@@ -11,8 +11,9 @@ Marks: **new** (does not exist today), **changed** (exists, gains something), **
 | Id | Screen or dialog | Kind | Stories |
 |---|---|---|---|
 | S1 | Participant list | changed | OFFB-18, OFFB-19, OFFB-20 |
-| S2 | Participant detail | changed | OFFB-18, OFFB-19, OFFB-20 |
-| D1 | Off-boarding dialog: confirmation, running, result, error | new | OFFB-18, OFFB-19 |
+| S2 | Participant detail | changed | OFFB-18, OFFB-19, OFFB-20, OFFB-27 |
+| D1 | Off-boarding dialog: confirmation, running, result, error | new | OFFB-18, OFFB-19, OFFB-27 |
+| D2 | Forced off-boarding dialog: request, request sent, review, cancelled | new | OFFB-27 |
 | E1 | E-mail to the participant | new | OFFB-12 |
 
 There is no separate result page: the result of the attempt just made is shown in D1, and only that attempt (S7 of step 3). There is no screen for the migration report of C17 (step 4 README, "Not checked").
@@ -76,7 +77,7 @@ There is no separate result page: the result of the attempt just made is shown i
 
 **Reached from.** The organisation name in S1; closing D1 when D1 was opened from S2.
 
-**Data.** `getParticipant` (`GET /tier1/v2/participants/{participantId}`): `status`, `statusChangeTimestamp`, `applicantEmail`, `isAuthority`.
+**Data.** `getParticipant` (`GET /tier1/v2/participants/{participantId}`): `status`, `statusChangeTimestamp`, `applicantEmail`, `isAuthority`. For role IATTR_M and an ACTIVE participant also `listForcedOffboardingRequests` with `states` PENDING (one call per page, OFFB-27).
 
 ### Elements
 
@@ -91,6 +92,8 @@ There is no separate result page: the result of the attempt just made is shown i
 | Re-activate, Renew | existing (assumed, in the credentials section; their texts are not in the catalogue) | existing texts; reasons `participants.action.disabled.offboarding`, `participants.action.disabled.offboarded` | Disabled with the matching reason for an Offboarding or Offboarded participant; the Identity Provider would refuse them with 409 (AD-06, U8, OFFB-20 AC8, AC9). |
 | Off-board | new | as S1 | Same rule as S1 (OFFB-18 AC2, AC6). |
 | Repeat off-boarding | new | as S1 | Same rule as S1 (OFFB-18 AC7). |
+| Forced request waiting | new | `participants.status.forcedPending` under the status | Only when a forced request for the participant is PENDING (OFFB-27 AC3). |
+| Review forced off-boarding | new | `participants.action.reviewForced`; accessible name `participants.action.reviewForced.aria` | Only for role IATTR_M and a PENDING forced request; replaces Off-board. Opens D2.3 for another operator, D2.4 for the requester. |
 | Credentials section | existing | `participants.detail.credentials` | Unchanged. |
 
 ### States
@@ -101,6 +104,7 @@ There is no separate result page: the result of the attempt just made is shown i
 | ACTIVE | Off-board shown (role IATTR_M, not the authority); wireframe S2-detail-active |
 | OFFBOARDING | Repeat off-boarding shown, status explained as not finished; wireframe S2-detail-offboarding |
 | OFFBOARDED | no off-boarding action, status explained as final; wireframe S2-detail-offboarded |
+| ACTIVE with a pending forced request | `participants.status.forcedPending`, Review forced off-boarding instead of Off-board; wireframe S2-detail-forced-pending |
 | Governance authority (`isAuthority` true) | no off-boarding action (C20) |
 | After D1 closes | the participant is read again (P6) |
 
@@ -156,7 +160,7 @@ Wireframe: D1-confirm-repeat.
 | Keep open | `offb.running.keepOpen` | |
 | Leaving the page | `offb.running.leaveWarning` | Browser leave confirmation while the call runs (U3). |
 
-No close button; Escape does nothing (U3). Moves to D1.4 to D1.6 on a 201 answer, to D1.7 otherwise. Wireframe: D1-running.
+No close button; Escape does nothing (U3). Moves to D1.4 to D1.6 on a 201 answer (D1.8 for FORCED, after D2.3), to D1.7 otherwise. Wireframe: D1-running.
 
 ### D1.4 Result: completed (P3)
 
@@ -186,8 +190,10 @@ Answer 201 with `result` STOPPED (OFFB-19 AC2, AC3, AC4, AC7).
 | Status now | `offb.result.statusNow` with `participants.status.ACTIVE` | |
 | Checks | `offb.result.checks.heading`; every check of the answer, each with its outcome (the contract help names both kinds of cause, an agent that does not answer and a credential without a recorded agent, U10): `offb.result.outcome.PASSED`, `offb.result.outcome.FAILED` (with `activeCount`), `offb.result.outcome.NOT_POSSIBLE` with `offb.result.outcome.NOT_POSSIBLE.help.ACTIVE_CONTRACTS` or `offb.result.outcome.NOT_POSSIBLE.help.ACTIVE_RESOURCE_DESCRIPTIONS`, `offb.result.outcome.NOT_APPLICABLE` with `offb.result.outcome.NOT_APPLICABLE.help.ACTIVE_CONTRACTS` or `offb.result.outcome.NOT_APPLICABLE.help.ACTIVE_RESOURCE_DESCRIPTIONS` | All failed checks at once (AD-03). FAILED and NOT_POSSIBLE look different in text and mark, not only colour (P3, P8). |
 | What next | `offb.result.stopped.next` | |
+| Forced off-boarding hint | `offb.result.stopped.forcedHint` | Only when at least one check is NOT_POSSIBLE and none is FAILED (F2, OFFB-27 AC1). |
 | Reference | `offb.result.reference` | |
 | Close | `offb.result.close` | No "try again" button: the participant must act first (BP-OB.04); Off-board stays on S1 and S2. |
+| Request forced off-boarding | `offb.result.requestForced` | Same condition as the hint; opens D2.1 (OFFB-27 AC1). Not shown when a check FAILED. |
 
 Wireframes: D1-result-stopped-failed, D1-result-stopped-not-possible.
 
@@ -201,12 +207,30 @@ Answer 201 with `result` INTERRUPTED (OFFB-19 AC5).
 | Body | `offb.result.interrupted.body` | Says credentials or accounts (S1 of step 3; U12). |
 | Status now | `offb.result.statusNow` with `participants.status.OFFBOARDING` | |
 | Checks | as D1.4 | Empty after a repeat: `offb.result.checks.notRun`. |
-| Counts | `offb.result.revokedCredentials`, `offb.result.disabledAccounts` | |
+| Counts | `offb.result.revokedCredentials`, `offb.result.disabledAccounts`, `offb.result.failedRevocations`, `offb.result.failedAccounts` | Exact counts of the attempt (decision 8); the two failed counts are shown only when above 0. |
 | Reference | `offb.result.reference` | |
 | Close | `offb.result.close` | |
 | Repeat off-boarding | `offb.result.repeat` | Moves to D1.2 (OFFB-19 AC6). |
 
 Wireframe: D1-result-interrupted.
+
+### D1.8 Result: forced (P3, P9)
+
+Answer 201 with `result` FORCED, after a second operator confirmed a forced request in D2.3 (OFFB-27 AC6).
+
+| Element | Text key | Notes |
+|---|---|---|
+| Heading | `offb.result.forced.heading` | |
+| Body | `offb.result.forced.body` | |
+| Who and why | `offb.forced.requestedBy`, `offb.forced.confirmedBy`, `offb.forced.reason` | From `forcedRequest`; user names as the frontend shows them, else the user id. The reason is shown as typed. |
+| Status now | `offb.result.statusNow` with `participants.status.OFFBOARDED` | |
+| Checks | as D1.5, with the outcome texts and help (P3) | Shows which checks could not be performed. |
+| Counts | `offb.result.revokedCredentials`, `offb.result.disabledAccounts` | |
+| E-mail | as D1.4 | The same e-mail as a completed off-boarding (F4). |
+| Reference | `offb.result.reference` | |
+| Close | `offb.result.close` | |
+
+Wireframe: D1-result-forced. A forced attempt that ends INTERRUPTED or STOPPED uses D1.6 or D1.5.
 
 ### D1.7 Error (P5)
 
@@ -240,15 +264,104 @@ Wireframes: D1-error-in-use, D1-error-invalid-state.
 | Cancel (D1.1, D1.2), Escape | none | back to S1 or S2, nothing changed |
 | Close (D1.4 to D1.7) | `listParticipants` (S1) or `getParticipant` (S2) | back to S1 or S2 with the current status |
 | Repeat off-boarding (D1.6) | none | D1.2 |
+| Request forced off-boarding (D1.5) | none | D2.1 |
 | Status line in D1.7 | `getParticipant` | stays in D1.7 |
 
 The UI does not call `getOffboarding`: the 201 answer already holds the attempt. Reading the attempt again (for example to see notification SENT) is not offered in the minimum scope (S7; U7).
 
 While D1.3 runs the dialog cannot be closed and leaving the page asks first (U3); the call goes on if the page is left anyway, and the status column then shows the outcome.
 
+## D2 Forced off-boarding dialog (new)
+
+**Purpose.** Let one operator request a forced off-boarding with a reason, and a second operator confirm it (four eyes, OB-R16, AD-20, decision 3). One modal dialog with its states; it opens over D1.5 (request) or S2 (review) and returns there.
+
+**Who sees it.** Role IATTR_M only. D2.3 for any operator who did not make the request, D2.4 for the requester (F1).
+
+**Reached from.** Request forced off-boarding in D1.5; Review forced off-boarding on S2.
+
+The dialog title is `offb.forced.request.title` in D2.1 and `offb.forced.review.title` in D2.2 to D2.5.
+
+### D2.1 Request (P1, P9)
+
+| Element | Text key | Notes |
+|---|---|---|
+| Title | `offb.forced.request.title` | |
+| Why | `offb.forced.request.intro` | |
+| Checks that could not be performed | `offb.result.check.*` with `offb.result.outcome.NOT_POSSIBLE` | From the stopped attempt just shown. |
+| Four eyes | `offb.forced.request.fourEyes` | Says that nothing happens before a second operator confirms, and that the request expires after 3 working days (F3). |
+| Never for active items | `offb.forced.request.notFailed` | |
+| Reason | label `offb.forced.request.reason.label`, help `offb.forced.request.reason.help`, error `offb.forced.request.reason.error` | Multi-line field, required, 20 to 2000 characters, not only spaces. The error shows when the field is left too short. |
+| Which participant | `offb.confirm.participantId` | |
+| Cancel | `offb.confirm.cancel` | Initial focus. Closes D2, no call. |
+| Send request | `offb.forced.request.submit` | Disabled until the reason is valid; sends `createForcedOffboardingRequest` once; moves to D2.2. |
+
+Wireframe: D2-request.
+
+### D2.2 Request sent (P9)
+
+| Element | Text key | Notes |
+|---|---|---|
+| Heading | `offb.forced.pending.heading` | |
+| Body | `offb.forced.pending.body` | `{expiresAt}` from the answer, in the frontend's date and time format and the user's time zone (U16). |
+| Reason | `offb.forced.reason` | As sent. |
+| Reference | `offb.forced.reference` | The request id. |
+| Close | `offb.result.close` | Back to S1 or S2, read again (P6). |
+
+Wireframe: D2-request-sent.
+
+### D2.3 Review, another operator (P1, P9)
+
+| Element | Text key | Notes |
+|---|---|---|
+| Title | `offb.forced.review.title` | |
+| Who and when | `offb.forced.review.intro` | `{requestedBy}`, `{requestedAt}`. |
+| Reason | `offb.forced.reason` | Shown as typed by the requester. |
+| Expiry | `offb.forced.review.expires` | |
+| What happens | `offb.forced.review.effects`, `offb.confirm.final` | |
+| Reference | `offb.forced.reference` | |
+| Close | `offb.result.close` | Initial focus. No call. |
+| Cancel request | `offb.forced.review.cancelRequest` | Sends `cancelForcedOffboardingRequest`; moves to D2.5. |
+| Confirm forced off-boarding | `offb.forced.review.confirm` | Destructive style. Sends `confirmForcedOffboardingRequest` once, disabled from the first activation; moves to D1.3 running, then D1.8 (FORCED), D1.5 (a check now FAILED), D1.6 or D1.7. |
+
+Wireframe: D2-review.
+
+### D2.4 Review, the requester (P9)
+
+As D2.3, but with `offb.forced.review.ownRequest` in the place of the effects and **no** confirm button: only Close and Cancel request (OFFB-27 AC5). The server refuses the requester anyway (409 sameOperator, OFFB-26 AC2).
+
+Wireframe: D2-review-own.
+
+### D2.5 Cancelled
+
+`offb.forced.cancelled` and Close. No wireframe: the layout of D2.2 with this text.
+
+### D2 errors (P5)
+
+As D1.7, with these answers of the forced request operations; the status line is read again.
+
+| Answer | Problem type | Text key |
+|---|---|---|
+| 409 | `sameOperator` | `offb.error.sameOperator` |
+| 409 | `invalidState`, on the request (D2.1) | `offb.error.invalidState.notForceable` |
+| 409 | `invalidState`, on the confirmation or cancellation (D2.3) | `offb.error.invalidState.forcedNotPending` |
+| 409 | `resourceInUse` | `offb.error.resourceInUse.forced` |
+| 400 | `invalidInput` | `offb.forced.request.reason.error` next to the field (D2.1), else `offb.error.invalidInput` |
+| 415 | `unsupportedMediaType` | `offb.error.unsupportedMediaType` |
+| any other | | as D1.7 |
+
+### D2 actions
+
+| Action | API operation | Next |
+|---|---|---|
+| Send request (D2.1) | `createForcedOffboardingRequest` (`POST /v1/participants/{participantId}/forcedOffboardingRequests`), operator token | D2.2 or D2 error |
+| Review forced off-boarding (S2) | `listForcedOffboardingRequests` with `states` PENDING (already read for S2) | D2.3 or D2.4 |
+| Confirm forced off-boarding (D2.3) | `confirmForcedOffboardingRequest` | D1.3, then D1.5, D1.6, D1.8 or D1.7 |
+| Cancel request (D2.3, D2.4) | `cancelForcedOffboardingRequest` | D2.5 or D2 error |
+| Cancel (D2.1), Close | none | back to D1.5, S1 or S2, read again |
+
 ## E1 E-mail to the participant (new)
 
-**Purpose.** Tell the participant that it has been offboarded (OB-R12, BP-OB.06).
+**Purpose.** Tell the participant that it has been offboarded (OB-R12, BP-OB.06), after a completed or a forced off-boarding alike (F4).
 
 **Who receives it.** The participant's registered contact address, `applicantEmail` (A13). Not written when there is none (C12).
 
@@ -306,5 +419,12 @@ Every acceptance criterion of the UI stories (OFFB-18, OFFB-19, OFFB-20), and th
 | OFFB-20 AC9 | S1 and S2, OFFBOARDED: Revoke, Suspend, Re-activate, Renew disabled with `participants.action.disabled.offboarded` (U8) | yes (U1, as AC8) |
 | OFFB-12 AC1 (text) | E1 subject and body, reference carries the attempt id | yes; every placeholder has a source (U6) |
 | OFFB-12 AC3 (NO_ADDRESS shown) | D1.4 e-mail line `offb.result.notification.NO_ADDRESS` | yes; checked in the UI by OFFB-19 AC12 (U7) |
+| OFFB-27 AC1 | D1.5, `offb.result.stopped.forcedHint` and Request forced off-boarding, only without a FAILED check | yes |
+| OFFB-27 AC2 | D2.1 reason field with its rule, Send request disabled until valid, Cancel; D2.2 pending with expiry | yes |
+| OFFB-27 AC3 | S2, `participants.status.forcedPending` and Review forced off-boarding (detail page only, U18) | yes |
+| OFFB-27 AC4 | D2.3, requester, time, reason, expiry; Confirm, Cancel request, Close | yes |
+| OFFB-27 AC5 | D2.4, `offb.forced.review.ownRequest`, no confirm button | yes |
+| OFFB-27 AC6 | D1.8 forced result with reason, both operators, checks, counts, e-mail | yes |
+| OFFB-27 AC7 | D2 errors: sameOperator, invalidState, resourceInUse; status re-read | yes |
 
-32 UI criteria of OFFB-18 to OFFB-20 mapped: the 26 of step 4, and the six that step 5 added (OFFB-19 AC12 to AC15, OFFB-20 AC8, AC9). All are satisfiable as designed, OFFB-19 AC10 since its rewording for 404 (U14); OFFB-18 AC1, AC2 and OFFB-20 AC8, AC9 rest on the assumed layout of the existing frontend (U1, open). Two OFFB-12 criteria give the e-mail and NO_ADDRESS their text.
+39 UI criteria mapped: the 26 of step 4 for OFFB-18 to OFFB-20, the six that step 5 added (OFFB-19 AC12 to AC15, OFFB-20 AC8, AC9), and the seven of OFFB-27 added after the validation (forced off-boarding). All are satisfiable as designed, OFFB-19 AC10 since its rewording for 404 (U14); OFFB-18 AC1, AC2 and OFFB-20 AC8, AC9 rest on the assumed layout of the existing frontend (U1, open). Two OFFB-12 criteria give the e-mail and NO_ADDRESS their text.

@@ -1,10 +1,10 @@
 # Off-boarding a participant: shared patterns (step 5)
 
-Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026, U1 open. Each pattern is written once; screens in [SCREENS.md](SCREENS.md) and stories name it by its id instead of repeating it. Where a pattern bends for this process, the reason and the decision are named.
+Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026, U1 open; P9 added after the validation (decision 3, U18 proposed). Each pattern is written once; screens in [SCREENS.md](SCREENS.md) and stories name it by its id instead of repeating it. Where a pattern bends for this process, the reason and the decision are named.
 
 ## P1 Confirmation of a destructive action
 
-Used by: D1.1, D1.2 (OB-R01, OFFB-18 AC3 to AC5, OFFB-19 AC6).
+Used by: D1.1, D1.2, D2.1, D2.3 (OB-R01, OFFB-18 AC3 to AC5, OFFB-19 AC6, OFFB-27 AC2, AC4). In D2.3 the initial focus is on Close, and the dialog has a third button, Cancel request.
 
 - A destructive action never runs on the first click. It opens a modal confirmation dialog; the call is made only when the user confirms.
 - The title is a question that names the action and the object (`offb.confirm.title`).
@@ -26,7 +26,7 @@ Used by: S1, S2.
 
 ## P3 Showing the result of checks
 
-Used by: D1.4, D1.5, D1.6 (OB-R04, OB-R08, OB-R14, OFFB-19 AC2 to AC4, AC7).
+Used by: D1.4, D1.5, D1.6, D1.8 (OB-R04, OB-R08, OB-R14, OFFB-19 AC2 to AC4, AC7, OFFB-27 AC6).
 
 - Every check in the answer gets one row: the check's name and its outcome. All rows are shown at once, failed or not (AD-03: all checks run and all results are collected).
 - Each outcome has its own text and its own text mark, so it can be told apart without colour:
@@ -74,6 +74,18 @@ Used by: S1, S2, D1 (OB-R07, OB-R15, OFFB-20).
 
 - Status is a badge with its text (`participants.status.*`); the badge's look may differ per status, but the text always carries the meaning.
 - Offboarded is shown as final; Offboarding is never shown as final: in the list a second line `participants.status.OFFBOARDING.note`, on the detail page the explanation `participants.status.OFFBOARDING.detail`, and always the Repeat off-boarding action for role IATTR_M (OFFB-20 AC5).
+
+## P9 Four eyes on an override
+
+Used by: D1.5, D1.8, D2, S2 (OB-R16, AD-20, decision 3, OFFB-27).
+
+- An override of a safety check is never one person's act: one operator asks, a second one confirms. Both hold the same role; no new role.
+- The request needs a reason; the field is required, with its rule shown next to it (20 to 2000 characters), and the send button stays disabled until it holds.
+- The reason is shown to the second operator exactly as typed, with who asked, when, and when the request expires (3 working days, F3).
+- The requester sees their own request without a confirm button and with the text that someone else must confirm; the server refuses them too (409 sameOperator), so the UI is not the only guard.
+- The override is offered only where it is allowed: after a stop with at least one check not possible and none failed (F2). It is never offered for a check that found something active.
+- The result of an override says plainly that it was forced, and by whom (D1.8).
+- Where the second operator finds the request: on the participant's detail page only (U18, proposed); the request dialog tells the requester to ask a colleague.
 
 ## P8 Accessibility (WCAG 2.1 AA)
 

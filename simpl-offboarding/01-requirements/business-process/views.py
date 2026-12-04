@@ -29,7 +29,9 @@ E = {
     "s02": ("BusinessProcess", "BP-OB.02 Verify no active contracts", "OB-R02, OB-R08, OB-R09"),
     "s03": ("BusinessProcess", "BP-OB.03 Verify no active resource descriptions (providers)", "Providers only; a consumer passes this step (OB-R03, OB-R14)."),
     "s04": ("BusinessProcess", "BP-OB.04 Report failed checks", "Nothing changes; the operator sees which check failed (OB-R04)."),
-    "s05": ("BusinessProcess", "BP-OB.05 Revoke credentials & close the participant", "OB-R05, OB-R06, OB-R07, OB-R10."),
+    "s05": ("BusinessProcess", "BP-OB.05 Revoke credentials & close the participant", "Marks the participant, suspends its valid credentials at once, then revokes every credential and closes it (OB-R05, OB-R06, OB-R07, OB-R10)."),
+    "s08": ("BusinessProcess", "BP-OB.08 Request forced off-boarding (with a reason)", "Only when a check could not be performed, never when it found something active; the reason is mandatory (OB-R16)."),
+    "s09": ("BusinessProcess", "BP-OB.09 Confirm forced off-boarding (second representative)", "Four eyes: another representative of the Governance Authority confirms; the checks are run again (OB-R16)."),
     "s06": ("BusinessProcess", "BP-OB.06 Notify participant of off-boarding", "OB-R12"),
     "s07": ("BusinessProcess", "BP-OB.07 Receive off-boarding notice", "OB-R12"),
     "j1": ("Junction", "", ""), "j2": ("Junction", "", ""),
@@ -65,6 +67,7 @@ V2_NODES = [
             ("j1", 162, 320, 16, 16, []),
             ("s03", 45, 380, 250, 80, []), ("j2", 162, 500, 16, 16, []),
             ("s04", 420, 290, 250, 80, []),
+            ("s08", 420, 455, 250, 80, []), ("s09", 420, 620, 250, 80, []),
             ("s05", 45, 620, 250, 80, []), ("s06", 45, 760, 250, 80, [])])]),
     ("r-pa", 870, 210, 390, 1200, [
         ("p-pa", 30, 140, 330, 1030, [("s07", 40, 760, 250, 80, [])])]),
@@ -73,11 +76,13 @@ V2_NODES = [
 ]
 V2_CONN = [("Flow", "ev", "s01", ""), ("Flow", "s01", "s02", ""), ("Flow", "s02", "j1", ""),
            ("Flow", "j1", "s03", "Passed"), ("Flow", "j1", "s04", "Failed or not possible"),
-           ("Flow", "s03", "j2", ""), ("Flow", "j2", "s04", "Failed or not possible"), ("Flow", "j2", "s05", "Passed"),
+           ("Flow", "s03", "j2", ""), ("Flow", "j2", "s04", "Failed or not possible", [(400, 858), (400, 680)]), ("Flow", "j2", "s05", "Passed"),
+           ("Flow", "s04", "s08", "Not possible only"), ("Flow", "s08", "s09", ""), ("Flow", "s09", "s05", "Confirmed"),
            ("Flow", "s05", "s06", ""), ("Flow", "s06", "s07", ""),
-           ("Realization", "p-pa", "o-done", ""), ("Realization", "s04", "o-stop", "")]
-V2_NOTES = [("n1", 410, 965, 210, 95, "Can be repeated safely until the participant is Offboarded; from the start no new credentials are issued."),
-            ("n2", 410, 1250, 210, 80, "Every attempt is recorded: who, when, result, failed checks."),
+           ("Realization", "p-pa", "o-done", ""), ("Realization", "s04", "o-stop", "", [(800, 680), (800, 1420), (655, 1420)])]
+V2_NOTES = [("n1", 410, 1180, 210, 95, "Can be repeated safely until the participant is Offboarded; from the start no new credentials are issued."),
+            ("n4", 630, 1180, 160, 150, "Four eyes: a second representative confirms, with the reason. Never when a check found something active."),
+            ("n2", 410, 1290, 210, 80, "Every attempt is recorded: who, when, result, failed checks."),
             ("n3", 1070, 60, 180, 85, "Done by the participant, outside this process.")]
 
 
@@ -167,10 +172,20 @@ def svg_view(nodes, conns, notes, W, H):
     for n in sorted(flat, key=depth):
         x, y, w, h, _ = flat[n]
         out.append(shape(E[n][0], x, y, w, h, E[n][1], n in containers and E[n][0] == "BusinessProcess"))
-    for rel, a, b, label in conns:
+    for c in conns:
+        rel, a, b, label = c[:4]
         if rel == "Association":
             continue
         A, B = flat[a][:4], flat[b][:4]
+        if len(c) > 4:  # waypoints
+            pts = c[4]
+            x1, y1 = anchor(A, (pts[0][0], pts[0][1], 0, 0)); x2, y2 = anchor(B, (pts[-1][0], pts[-1][1], 0, 0))
+            dash, mk = ("6 5", "fa") if rel == "Flow" else ("2 4", "ha")
+            d = f"M{x1} {y1} " + " ".join(f"L{px} {py}" for px, py in pts) + f" L{x2} {y2}"
+            out.append(f'<path d="{d}" fill="none" stroke="#000" stroke-width="1.3" stroke-dasharray="{dash}" marker-end="url(#{mk})"/>')
+            if label:
+                out.append(f'<text x="{pts[0][0] + 8}" y="{(pts[0][1] + pts[-1][1]) / 2}" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="15" fill="#000" paint-order="stroke" stroke="#fff" stroke-width="4">{html.escape(label)}</text>')
+            continue
         x1, y1 = anchor(A, B); x2, y2 = anchor(B, A)
         if E[a][0] == "Junction" or E[b][0] == "Junction":
             pass
@@ -196,13 +211,13 @@ def xml_model():
     rels, rid = [], 0
     allconns = [("v1", c) for c in V1_CONN] + [("v2", c) for c in V2_CONN]
     relid = {}
-    for v, (t, a, b, label) in allconns:
+    for v, (t, a, b, label, *_) in allconns:
         key = (t, a, b)
         if key not in relid:
             rid += 1; relid[key] = f"rel-{rid}"; rels.append((relid[key], t, a, b, label))
     # role assignment and composition
     for t, a, b in [("Assignment", "r-ga", "p-ga"), ("Assignment", "r-pa", "p-pa")] + \
-            [("Composition", "p-ga", s) for s in ("s01", "s02", "s03", "s04", "s05", "s06", "j1", "j2")] + [("Composition", "p-pa", "s07"), ("Composition", "g-pre", "o-onb"), ("Composition", "g-pre", "o-prep")]:
+            [("Composition", "p-ga", s) for s in ("s01", "s02", "s03", "s04", "s05", "s06", "s08", "s09", "j1", "j2")] + [("Composition", "p-pa", "s07"), ("Composition", "g-pre", "o-onb"), ("Composition", "g-pre", "o-prep")]:
         rid += 1; relid[(t, a, b)] = f"rel-{rid}"; rels.append((relid[(t, a, b)], t, a, b, ""))
     x = ['<?xml version="1.0" encoding="UTF-8"?>',
          '<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
@@ -229,7 +244,7 @@ def xml_model():
         emit(nodes)
         for nid, nx, ny, w, h, text in notes:
             x.append(f'<node identifier="{vid}-{nid}" xsi:type="Label" x="{nx}" y="{ny}" w="{w}" h="{h}"><label xml:lang="en">{q(text)}</label></node>')
-        for t, a, b, label in conns:
+        for t, a, b, label, *_ in conns:
             x.append(f'<connection identifier="{vid}-c-{relid[(t, a, b)]}" relationshipRef="{relid[(t, a, b)]}" xsi:type="Relationship" source="{vid}-{a}" target="{vid}-{b}"/>')
         x.append("</view>")
     x.append("</diagrams></views></model>")

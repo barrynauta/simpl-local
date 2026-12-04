@@ -20,6 +20,8 @@ every component can tell whether a participant may still act, and an offboarded 
 
 Note (step 4, C15): the list is the published listParticipants, now in the step 2 changes file with the filter statuses (several values allowed, an unknown value gives 400). Participants that existed before the change get the time of the migration as statusChangeTimestamp.
 
-Traces to: OB-R06, OB-R15, AD-02, I3, I9, getParticipant, listParticipants
+Note (validation, decisions 7 and 10): participantRoles is derived from the participant's identity attributes in the Security Attributes Provider through the mapping table of step 2 (AD-22). The answers getParticipant already has (400, 401, 403, 404, 500) keep the published error form; only the answers this change adds use the D4 form (schema D4Problem).
+
+Traces to: OB-R06, OB-R15, AD-02, AD-22, I3, I9, getParticipant, listParticipants
 
 Acceptance criteria: to be written in step 4.

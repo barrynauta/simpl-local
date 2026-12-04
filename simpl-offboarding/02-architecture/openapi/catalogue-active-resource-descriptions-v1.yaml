@@ -11,7 +11,10 @@ info:
     whose issuer is not ACTIVE in the Identity Provider is refused with 409 invalidState (AD-14, OB-R10).
     Fail closed (C22): when the issuer's status cannot be read from the Identity Provider, publication and approval
     are refused with 503 dependencyUnavailable; when the issuer id maps to no participant, with 409 invalidState.
-    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C21 and C22.
+    Fail closed for the count as well (decision 9): a participant id that cannot be translated to an issuer id answers
+    409 invalidState, never 0, so the Offboarding service records the check as NOT_POSSIBLE.
+    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C21 and C22, and after the
+    validation decision 9 (4 Dec 2026), which reverses the first half of C21.
   contact:
     name: Simpl Programme
     url: https://simpl-programme.ec.europa.eu/
@@ -40,9 +43,15 @@ paths:
         Status active and deprecated count; revoked (withdrawn) and eol do not (A6).
         The participant id is translated to the catalogue's issuer id through the participant's credential
         subject; the same mapping is used the other way round to find the Identity Provider id of an issuer (A3, S8).
-        A participant without any description gets 0, not 404: the catalogue does not keep participants.
-        A participant whose id cannot be translated to an issuer id (no credential subject, never held a credential)
-        also gets 0. Descriptions submitted and waiting for approval are not counted: they are not published (Q4),
+        A participant with an issuer id but without any description gets 0, not 404: the catalogue does not keep
+        participants. A participant whose id cannot be translated to an issuer id (for example no credential subject)
+        answers 409 invalidState and never 0: the count would be unknown, and 0 would let a provider whose mapping
+        failed pass while its descriptions are live (decision 9, fail closed, OB-R08). A participant that the Identity
+        Provider confirms never held a credential (A18) is not asked at all: the Offboarding service records the check
+        as NOT_APPLICABLE (F6).
+        Whether to count by issuer or by the participant id claim that the SD tooling writes into the description is
+        open with the catalogue owners (O3); the claim is used if they confirm it. The answer is the same either way.
+        Descriptions submitted and waiting for approval are not counted: they are not published (Q4),
         and the refusal of AD-14 stops them from being approved afterwards (C21).
       operationId: getActiveResourceDescriptionSummary
       parameters:
@@ -85,6 +94,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "406":
           $ref: "#/components/responses/NotAcceptable"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalServerError"
         "503":
@@ -94,6 +105,7 @@ paths:
         - resourceDescription:read
       x-decision: AD-08, AD-09
       x-requirements: OB-R03, OB-R08, OB-R09, OB-R14
+      x-open: O3 (count by issuer or by the participant id claim, catalogue owners)
 components:
   schemas:
     ActiveResourceDescriptionSummary:
@@ -215,6 +227,21 @@ components:
                 status: 406
                 detail: The Accept header allows no supported media type
                 instance: urn:uuid:aad1e2f3-a4b5-4c6d-9e7f-8a9b0c1d2e3f
+    Conflict:
+      description: The participant id cannot be translated to an issuer id, so the count cannot be given (D5 step 8, decision 9). Never answered as 0.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            noIssuer:
+              summary: No issuer id for the participant
+              value:
+                type: urn:problem-type:simpl:catalogue:invalidState
+                title: Invalid state
+                status: 409
+                detail: The participant has no issuer id in the catalogue
+                instance: urn:uuid:2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d
     InternalServerError:
       description: An unexpected error
       content:

@@ -22,7 +22,17 @@ info:
     5. The list operation listParticipants returns the status of each participant and gains the filter statuses (C15).
        Participants that existed before the change get status ACTIVE, with the time of the migration as
        statusChangeTimestamp.
-    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C4, C14, C15, C16 and C17.
+    6. participantRoles is derived from the participant's identity attributes in the Security Attributes Provider,
+       through a mapping table (AD-22, decision 10): DATA_PROVIDER, SERVICE_PROVIDER, APPLICATION_PROVIDER and
+       INFRASTRUCTURE_PROVIDER give PROVIDER; DATA_CONSUMER gives CONSUMER; an attribute not in the table, or no
+       attribute, gives both. The table is configuration of the Identity Provider.
+    7. Error forms (decision 7): only the answers this change adds use the D4 form, under the schema name D4Problem so
+       it does not clash with the published Problem: every answer of the new updateParticipantStatus, the new 409
+       answers, and the new 400 answers of C15 (statuses) and C16 (CSR). Every answer that exists today keeps the
+       published Problem form; the responses BadRequest, Unauthorized, Forbidden, NotFound and InternalServerError
+       below stand for those published answers.
+    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C4, C14, C15, C16 and C17, and
+    after the validation decisions 7 and 10 (4 Dec 2026).
   contact:
     name: Simpl Programme
     url: https://simpl-programme.ec.europa.eu/
@@ -147,7 +157,7 @@ paths:
                       creationTimestamp: 2025-01-20T17:32:28Z
                       updateTimestamp: 2026-12-04T10:15:34Z
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequestD4"
       security:
       - oauth2AuthCode: []
       x-simpl-roles:
@@ -207,19 +217,19 @@ paths:
                     creationTimestamp: 2025-01-20T17:32:28Z
                     updateTimestamp: 2026-12-04T10:15:31Z
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequestD4"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/UnauthorizedD4"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/ForbiddenD4"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NotFoundD4"
         "409":
           $ref: "#/components/responses/Conflict"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
         "500":
-          $ref: "#/components/responses/InternalServerError"
+          $ref: "#/components/responses/InternalServerErrorD4"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       security:
@@ -259,7 +269,7 @@ paths:
       - $ref: "#/components/parameters/ParticipantId"
       responses:
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/BadRequestD4"
         "409":
           $ref: "#/components/responses/Conflict"
       x-change: only the 400 for a CSR without exactly one valid dNSName and the 409 are new; request and other answers as published
@@ -380,7 +390,11 @@ components:
           description: when the status last changed (new); for participants that existed before the change, the time of the migration (C15)
         participantRoles:
           type: array
-          description: The roles the participant plays, from the participant type set at onboarding (new, S2). A participant type that is not known gives both.
+          description: |
+            The roles the participant plays (new, S2), derived from its identity attributes in the Security Attributes
+            Provider through the mapping table (AD-22, decision 10): DATA_PROVIDER, SERVICE_PROVIDER, APPLICATION_PROVIDER,
+            INFRASTRUCTURE_PROVIDER give PROVIDER; DATA_CONSUMER gives CONSUMER. An attribute not in the table, or no
+            attribute at all, gives both PROVIDER and CONSUMER, so both checks run.
           minItems: 1
           maxItems: 2
           uniqueItems: true
@@ -444,8 +458,28 @@ components:
     Problem:
       type: object
       description: |
-        RFC 9457 problem details with exactly the members of D4. type is 'urn:problem-type:simpl:identityProvider:'
-        plus one of the listed types. Aligning the rest of the Identity Provider API to this form is outside off-boarding (A1).
+        The published Problem of identityprovider-tier1-v2.yaml, unchanged; repeated here only so the references
+        resolve. Additional properties specific to the problem type may be present. Used by every answer that exists
+        today (decision 7).
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+    D4Problem:
+      type: object
+      description: |
+        RFC 9457 problem details with exactly the members of D4, used only by the answers off-boarding adds (decision 7).
+        type is 'urn:problem-type:simpl:identityProvider:' plus one of the listed types. Named D4Problem so it does not
+        clash with the published Problem. Aligning the rest of the Identity Provider API to this form is outside
+        off-boarding (A1); the Simpl-wide gap in problem types stays a guideline issue.
       required:
       - type
       - title
@@ -481,11 +515,41 @@ components:
           pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
   responses:
     BadRequest:
-      description: A path id that is not a UUID, a body that fails the schema (for example status ACTIVE, C14), a query value that is not allowed (C15), or a CSR without exactly one valid dNSName (C16) (D5 step 6)
+      description: As published (existing answer, published Problem form, decision 7); for getParticipant a path id that is not a UUID
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    Unauthorized:
+      description: As published (existing answer, published Problem form, decision 7)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: As published (existing answer, published Problem form, decision 7); also a service token without scope participant:read
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: As published (existing answer, published Problem form, decision 7)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalServerError:
+      description: As published (existing answer, published Problem form, decision 7)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    BadRequestD4:
+      description: New answers only (D4, decision 7), for updateParticipantStatus a path id that is not a UUID or a body that fails the schema (for example status ACTIVE, C14); a statuses value that is not allowed (C15); a CSR without exactly one valid dNSName (C16) (D5 step 6)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
           examples:
             invalidInput:
               summary: Invalid input
@@ -495,12 +559,12 @@ components:
                 status: 400
                 detail: Field 'status' must be OFFBOARDING or OFFBOARDED
                 instance: urn:uuid:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
-    Unauthorized:
+    UnauthorizedD4:
       description: No token, or an invalid token (D5 step 1)
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problem"
+            $ref: "#/components/schemas/D4Problem"
           examples:
             authenticationRequired:
               summary: Authentication required
@@ -510,12 +574,12 @@ components:
                 status: 401
                 detail: A valid bearer token is required
                 instance: urn:uuid:b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e
-    Forbidden:
+    ForbiddenD4:
       description: The caller has none of the operation's roles or scopes (D5 step 2)
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problem"
+            $ref: "#/components/schemas/D4Problem"
           examples:
             accessDenied:
               summary: Access denied
@@ -525,12 +589,12 @@ components:
                 status: 403
                 detail: Operation not permitted
                 instance: urn:uuid:c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f
-    NotFound:
+    NotFoundD4:
       description: The participant does not exist (D5 step 7)
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problem"
+            $ref: "#/components/schemas/D4Problem"
           examples:
             resourceNotFound:
               summary: Resource not found
@@ -545,7 +609,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problem"
+            $ref: "#/components/schemas/D4Problem"
           examples:
             notActive:
               summary: No new credentials for a participant that is not active
@@ -576,7 +640,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problem"
+            $ref: "#/components/schemas/D4Problem"
           examples:
             unsupportedMediaType:
               summary: Unsupported media type
@@ -586,12 +650,12 @@ components:
                 status: 415
                 detail: The request body must be application/json
                 instance: urn:uuid:b8c9d0e1-f2a3-4b4c-8d5e-6f7a8b9c0d1e
-    InternalServerError:
+    InternalServerErrorD4:
       description: An unexpected error
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problem"
+            $ref: "#/components/schemas/D4Problem"
           examples:
             internalError:
               summary: Internal error
@@ -606,7 +670,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: "#/components/schemas/Problem"
+            $ref: "#/components/schemas/D4Problem"
           examples:
             dependencyUnavailable:
               summary: Dependency unavailable

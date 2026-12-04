@@ -24,6 +24,8 @@ Note (step 4, C12, C13): a participant without applicantEmail is still offboarde
 
 Note (step 5, U6, U11, U16): the Offboarding service renders the subject and the plain-text body of the EmailNotification itself, in English, from the step 5 texts (offb.email.* in 05-ux-ui/texts.json). It gets two new configuration values, the data space name and the governance authority's contact address, and reads the governance authority's name from the participant with isAuthority true. The date of the off-boarding is written out in English (for example "4 December 2026"), in the time zone of the governance authority agent.
 
+Note (validation, decision 6): the message is the plain published EmailNotification: channel email, to the applicantEmail, subject and message rendered, no cc; the attempt id is in the body. The AsyncAPI file is 02-architecture/asyncapi/offboarding-v1.yaml; the deviation from API-65 (no CloudEvents envelope) is recorded in AD-13. A FORCED attempt sends the same e-mail as a COMPLETED one.
+
 Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

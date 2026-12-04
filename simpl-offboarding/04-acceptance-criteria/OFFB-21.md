@@ -20,6 +20,8 @@ I can verify that a provider has no published resource description left before i
 
 Note (step 4, C21): a participant whose id cannot be translated to an issuer id (no credential subject, never held a credential) gets 0. Descriptions submitted and waiting for approval are not counted, because they are not published; OFFB-22 stops them from being approved afterwards.
 
+Note (validation, decision 9, reverses the first half of C21): a participant whose id cannot be translated to an issuer id answers 409 invalidState, never 0. Whether to count by issuer or by the participant id claim in the description is open with the catalogue owners (O3).
+
 Traces to: OB-R03, OB-R09, BP-OB.03, AD-08, I8, getActiveResourceDescriptionSummary
 
 Acceptance Criteria:
@@ -32,8 +34,8 @@ Traces to: OB-R03, OB-R09, Q4, AD-08, A6, getActiveResourceDescriptionSummary, C
 **Then** it receives a 200 OK response with participantId P, active 3 and countedAt
 
 **AC2** (main)
-Traces to: OB-R03, AD-08, getActiveResourceDescriptionSummary, C21
-# GIVEN participant P has no resource description in the catalogue, or its id cannot be translated to an issuer id (no credential subject, never held a credential)\
+Traces to: OB-R03, AD-08, getActiveResourceDescriptionSummary, C21, decision 9
+# GIVEN the id of participant P translates to an issuer id, and P has no resource description in the catalogue\
 **When** the caller invokes GET /v1/participants/{participantId}/activeResourceDescriptionSummary for P\
 **Then** it receives a 200 OK response with active 0, not a 404
 
@@ -41,7 +43,7 @@ Traces to: OB-R03, AD-08, getActiveResourceDescriptionSummary, C21
 Traces to: OB-R03, AD-08, A3, getActiveResourceDescriptionSummary
 # GIVEN participant P has 1 active resource description and participant Q has 4\
 **When** the caller asks the summary for P\
-**Then** active is 1, because only descriptions whose issuer id is the one derived from the credential subject of P are counted
+**Then** active is 1, because only descriptions whose issuer id is the one derived from the credential subject of P are counted (if the catalogue owners confirm the participant id claim instead, O3, the claim takes the place of the issuer id here)
 
 **AC4** (corner)
 Traces to: getActiveResourceDescriptionSummary
@@ -85,3 +87,10 @@ Traces to: AD-08, getActiveResourceDescriptionSummary
 **When** it answers 200\
 **Then** the body has exactly the members participantId, active and countedAt\
 **And** no resource description changes status because of the call
+
+**AC11** (main)
+Traces to: OB-R03, OB-R08, AD-08, getActiveResourceDescriptionSummary, decision 9
+# GIVEN the id of participant P cannot be translated to an issuer id (for example no credential subject)\
+**When** a caller with scope resourceDescription:read invokes GET /v1/participants/{participantId}/activeResourceDescriptionSummary for P\
+**Then** it receives a 409 Conflict response with problem type urn:problem-type:simpl:catalogue:invalidState and no count\
+**And** never a 200 response with active 0

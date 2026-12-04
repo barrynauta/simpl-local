@@ -20,23 +20,25 @@ the participant is removed from the data space for good in one automated flow, w
 
 Note: The revocation calls (I5, I6) carry the operator's token (A12); the status change (I4) uses the service token with scope participant:offboard.
 
-Traces to: OB-R01, OB-R05, OB-R06, BP-OB.01, BP-OB.05, AD-01, AD-03, AD-05, AD-10, AD-12, I1, I3, I4, I5, I6, offboardParticipant, getParticipant, updateParticipantStatus
+Note (validation, decisions 2 and 4): right after the participant is marked Offboarding, its Valid credentials are suspended in one step, before the first revocation (AD-23). The Tier 1 accounts are disabled with the Offboarding service's own token (scope user:disable), not with the operator's token (AD-21); the revocation keeps the operator's token.
+
+Traces to: OB-R01, OB-R05, OB-R06, BP-OB.01, BP-OB.05, AD-01, AD-03, AD-05, AD-10, AD-12, AD-21, AD-23, I1, I3, I4, I5, I6, offboardParticipant, getParticipant, updateParticipantStatus
 
 Acceptance Criteria:
 
 **AC1** (main)
-Traces to: OB-R01, OB-R05, BP-OB.01, BP-OB.05, AD-03, AD-10, offboardParticipant, C10, C12
+Traces to: OB-R01, OB-R05, BP-OB.01, BP-OB.05, AD-03, AD-10, AD-21, offboardParticipant, C10, C12, decisions 1 and 8
 # GIVEN I am an authenticated user with role IATTR_M\
 **And** participant P exists with status ACTIVE, isAuthority false, participantRoles PROVIDER and CONSUMER, and applicantEmail legal@acme.example\
 **And** the Contract Manager on every agent of P reports 0 agreements and 0 negotiations\
 **And** the Catalogue reports 0 active resource descriptions for P\
 **And** P holds two credentials with status VALID and one with status SUSPENDED\
-**And** Users and Roles holds one enabled Tier 1 account of P\
+**And** Onboarding has recorded one Tier 1 user id U1 for P, and U1 is enabled in Users and Roles\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** I receive a 201 Created response with an Offboarding body\
 **And** result is COMPLETED, participant.id is P and participant.status is OFFBOARDED\
 **And** checks holds ACTIVE_CONTRACTS with outcome PASSED and ACTIVE_RESOURCE_DESCRIPTIONS with outcome PASSED, both without activeCount\
-**And** revokedCredentials is 3, disabledAccounts is 1 and notification is QUEUED
+**And** revokedCredentials is 3, failedRevocations is 0, disabledAccounts is 1, disabledUserIds is [U1], failedAccounts is 0 and notification is QUEUED
 
 **AC2** (main)
 Traces to: OB-R05, OB-R15, AD-02, getParticipant
@@ -46,11 +48,12 @@ Traces to: OB-R05, OB-R15, AD-02, getParticipant
 **And** every credential of P that was VALID or SUSPENDED before the attempt has status REVOKED
 
 **AC3** (main)
-Traces to: OB-R05, OB-R07, AD-03, I4, I6, updateParticipantStatus
-# GIVEN participant P is ACTIVE and every applicable check passes\
+Traces to: OB-R05, OB-R07, AD-03, AD-23, I4, I6, updateParticipantStatus, decision 4
+# GIVEN participant P is ACTIVE, every applicable check passes, and P holds two VALID credentials and one SUSPENDED credential\
 **When** the Offboarding service runs the off-boarding of P\
-**Then** it calls PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDING and receives 200 before it sends the first revocation (PATCH /tier1/v2/credentials/{credentialId} with REVOKED)\
-**And** it calls PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDED only after the last revocation has succeeded
+**Then** it calls PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDING and receives 200 before it changes any credential\
+**And** right after that it sends PATCH /tier1/v2/credentials/{credentialId} with SUSPENDED for each of the two VALID credentials, before it sends the first PATCH with REVOKED\
+**And** it calls PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDED only after all three revocations and the account step have succeeded
 
 **AC4** (main)
 Traces to: OB-R06, AD-05, A15
@@ -75,11 +78,14 @@ Traces to: OB-R05, AD-05, offboardParticipant
 **And** P has status OFFBOARDED
 
 **AC7** (corner)
-Traces to: A12, AD-11, I4, I5, I6, I13, C11
-# GIVEN I am an authenticated user with role IATTR_M and participant P is ACTIVE with every applicable check passing\
+Traces to: A12, AD-11, AD-21, I4, I5, I6, I13, I14, decision 2
+# GIVEN I am an authenticated user with role IATTR_M, without role T1UAR_M, and participant P is ACTIVE with every applicable check passing\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
-**Then** the calls that list and revoke the credentials of P (I5, I6) and that search and disable its Tier 1 accounts (I13) carry my bearer token\
-**And** the status changes (I4) carry a service token with scope participant:offboard and not my token
+**Then** the calls that list, suspend and revoke the credentials of P (I5, I6) carry my bearer token\
+**And** the calls that disable its Tier 1 accounts (updateUserById, I13) carry the Offboarding service's own token with scope user:disable and pass my user id for the record, not my token\
+**And** the read of its recorded Tier 1 user ids (I14) carries a service token with scope tier1Users:read\
+**And** the status changes (I4) carry a service token with scope participant:offboard and not my token\
+**And** the attempt completes although I do not hold T1UAR_M
 
 **AC8** (corner)
 Traces to: AD-10, OB-R13, offboardParticipant, getOffboarding
