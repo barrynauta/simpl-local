@@ -130,6 +130,12 @@ Run 1 raised 25 owner questions (R-001 to R-025, report section 6). The operator
 | D75 | Indicator for requested documents | When a request has a mandatory document slot without content that the NOTARY requested, the applicant's list and detail show a badge with the text 'Additional documents requested' next to the unchanged status. | provisional | R-024 |
 | D76 | Seeding the store for the load test | The load test seeds 10,000 onboarding requests straight into PostgreSQL before it starts (a SQL seed script that is part of the test suite, never of the image). | provisional | R-025 |
 
+## Feedback from run 2 (added 4 Dec 2026)
+
+| Id | Topic | Decision | Status | Closes |
+|---|---|---|---|---|
+| D77 | Author of a comment | The author of a comment is the commenter's username (preferred_username of the token), not the display name; API and UI show the same value. | provisional | R2-001 |
+
 ## Environment
 
 | Id | Topic | Decision | Status |

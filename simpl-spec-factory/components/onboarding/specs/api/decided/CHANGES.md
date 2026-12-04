@@ -223,3 +223,7 @@ These stay behaviour. Tests check them; `fuzz-known.yaml` lists the ones Schemat
 
 - Published examples that already broke the published schemas (rule examples, `sort` examples given as a string, response examples with empty enum values) are kept as published; the decided copy adds no new example errors.
 - The unused published components `responses."400"`, `"401"`, `"403"`, `"404"` are kept as published.
+
+## 4 Dec 2026 (D77)
+
+- OnboardingComment.author: described as the commenter's username (preferred_username), example changed from 'Aliza Clay' to 'aclay', x-decision D77.

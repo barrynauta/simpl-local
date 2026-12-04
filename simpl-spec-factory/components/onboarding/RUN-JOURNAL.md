@@ -61,6 +61,7 @@ Every question to Barry, why it was asked, and the answer.
 | O31 | 3 Dec | 30a (run 2) | R-023 Retire the 70 criteria of report section 4 plus SIMPL-21608/AC3, AC5 and SIMPL-24286/AC3 in the step 12 and 30 ids? | Verification counts them as live | Yes, each with the decision id that retires it. Criteria that R-015 or R-016 bring back stay live; 30a rechecks SIMPL-21608/AC3, AC5 against the new landing rule (O24) before retiring them |
 | O32 | 3 Dec | 30a (run 2) | R-024 Which text shows that additional documents were requested (D10, SIMPL-4649/AC4)? | Status does not change | A badge "Additional documents requested" in list and detail, next to the unchanged status |
 | O33 | 3 Dec | 30a (run 2) | R-025 Load test: how to reach Q1's 10,000 requests with D15's limit of 10 per applicant? | Run 1 store held far fewer | Seed straight into PostgreSQL before the load test; app limits untouched, no test-only switch |
+| O34 | 4 Dec | run 2 findings | R2-001 Does a comment show the author's username or display name (run 2: build display name, tests username)? | Published example 'Aliza Clay' | Username (preferred_username), in API and UI: D77 |
 
 ## Sources found before step 10 (2 Dec 2026)
 
