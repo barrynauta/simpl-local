@@ -1,0 +1,23 @@
+# OFFB-24: [API] Only the governance authority may ask a Contract Manager for its active contracts
+- Status: Draft
+- Type: Story
+- Created: 2026-12-04
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
+
+## Description and acceptance criteria
+
+**As a**
+
+Participant of the data space
+
+**I want** to
+
+have my Contract Manager answer the active contract check only to the governance authority of my data space, identified over Tier 2 mTLS with the ephemeral proof (ABAC on the participant side), and refuse every other caller
+
+**So that**
+
+other participants cannot learn how many contracts I have.
+
+Traces to: OB-R02, BP-OB.02, AD-07, AD-18, I10, getActiveContractSummary
+
+Acceptance criteria: to be written in step 4.

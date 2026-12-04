@@ -1,0 +1,25 @@
+# OFFB-5: [API] Offboarding service checks every agent of the participant for active contracts
+- Status: Draft
+- Type: Story
+- Created: 2026-12-04
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
+
+## Description and acceptance criteria
+
+**As**
+
+the Offboarding service
+
+**I want** to
+
+read the agents of the participant with their Tier 2 FQDN from the Identity Provider and ask the Contract Manager on every agent, over Tier 2 mTLS with the governance authority's credential, for its active contract summary; the check is PASSED when every agent reports 0 agreements and 0 negotiations, FAILED with the total count otherwise, and NOT_APPLICABLE for a participant that never held a credential
+
+**So that**
+
+the governance authority verifies itself, and not on the participant's word, that the participant is no longer party to any running contract or open negotiation.
+
+Note: The NOT_APPLICABLE case is the approved assumption A18 of step 2; "never held a credential" means no recorded agent and no credential in any status (step 2 AD-09, added after S10).
+
+Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary
+
+Acceptance criteria: to be written in step 4.

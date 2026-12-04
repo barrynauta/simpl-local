@@ -1,0 +1,25 @@
+# OFFB-23: [API] Contract Manager counts the active contracts of its agent
+- Status: Draft
+- Type: Story
+- Created: 2026-12-04
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
+
+## Description and acceptance criteria
+
+**As**
+
+the Offboarding service
+
+**I want** to
+
+via a Tier 2 API on each participant agent (GET /v1/activeContractSummary), get the number of agreements with a status other than TERMINATED and the number of contract negotiations of the agent's EDC connector not FINALIZED or TERMINATED, read through the connector's management interface; counts only, no contract content, parties or ids; 503 when the connector cannot be read, never a partial count
+
+**So that**
+
+I can verify, without relying on the participant's statement, that the participant has no running contract or open negotiation, and no contract data leaves the agent.
+
+Note: The connector's state names still have to be confirmed with the contract owners (A5): still open (S9); it must be done before step 4 writes the criteria of this story.
+
+Traces to: OB-R02, OB-R08, OB-R09, BP-OB.02, AD-07, AD-09, AD-18, I10, I11, getActiveContractSummary
+
+Acceptance criteria: to be written in step 4.

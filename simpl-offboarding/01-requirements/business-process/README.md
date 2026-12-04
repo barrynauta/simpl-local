@@ -1,6 +1,6 @@
 # BP-OB: Off-boarding of a data space Participant
 
-Status: **draft for approval** (4 Dec 2026), step 1 of the simpl-offboarding experiment. A new business process: it has no canonical source yet. The id BP-OB is provisional, until the business process owner assigns one.
+Status: **approved** (4 Dec 2026), step 1 of the simpl-offboarding experiment. A new business process: it has no canonical source yet. The id BP-OB is provisional, until the business process owner assigns one.
 
 The model is in ArchiMate: [bp-ob-offboarding.xml](./bp-ob-offboarding.xml) (Open Group exchange format; in Archi: File > Import > Open Exchange XML Model). The figures below are drawn from the same model by [views.py](./views.py). Requirements: [REQUIREMENTS.md](../REQUIREMENTS.md).
 

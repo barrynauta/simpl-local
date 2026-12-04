@@ -8,8 +8,8 @@ The aim is to test, on a small real process, how far the work can be split as on
 |---|---|---|---|---|
 | [01-requirements](01-requirements/REQUIREMENTS.md) | Requirements | People (the agreed minimum), with an AI check | Barry Nauta | approved 4 Dec 2026 |
 | [02-architecture](02-architecture/ARCHITECTURE.md) | Architecture | AI, against the Simpl-Open patterns and API guidelines | Barry Nauta | approved 4 Dec 2026 |
-| [03-user-stories](03-user-stories/) | User stories | AI | Barry Nauta | in progress |
-| [04-acceptance-criteria](04-acceptance-criteria/) | Acceptance criteria | People write the main criteria, AI adds the corner cases | Barry Nauta | not started |
+| [03-user-stories](03-user-stories/README.md) | User stories | AI | Barry Nauta | approved 4 Dec 2026 |
+| [04-acceptance-criteria](04-acceptance-criteria/) | Acceptance criteria | People write the main criteria, AI adds the corner cases | Barry Nauta | in progress |
 | [05-ux-ui](05-ux-ui/) | UX and UI | AI | Barry Nauta | not started |
 | [06-code](06-code/) | Code | AI (spec factory, step 50) | gates | not started |
 | [07-testing](07-testing/) | Testing | AI (spec factory, steps 40, 45, 60, 70) | gates | not started |

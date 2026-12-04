@@ -1,0 +1,125 @@
+# Off-boarding a participant: user stories (step 3)
+
+Status: **approved** by the product owner (4 Dec 2026), after S1 to S12 were answered and carried back into step 2. Written from the approved requirements and business process (`01-requirements/`) and the approved architecture (`02-architecture/`), in the story format of the Onboarding component. Acceptance criteria are step 4. Open points are in [QUESTIONS.md](QUESTIONS.md) (S1 to S12) with a proposed answer.
+
+Roles: the Governance Authority Representative with role IATTR_M (the GA operator of step 1, A7 of step 2), the Participant, and, for service to service behaviour, the calling system.
+
+## Story index
+
+| Key | Kind | Title | Component | Traces to |
+|---|---|---|---|---|
+| [OFFB-1](OFFB-1.md) | API | Governance Authority off-boards a participant whose checks all pass | Offboarding service (offboarding-be, new) | OB-R01, OB-R05, OB-R06, BP-OB.01, BP-OB.05, AD-01, AD-03, AD-05, AD-10, AD-12, I1, I3, I4, I5, I6, offboardParticipant, getParticipant, updateParticipantStatus |
+| [OFFB-2](OFFB-2.md) | API | Only the Governance Authority role IATTR_M may off-board a participant | Offboarding service (offboarding-be, new) | OB-R11, OB-R13, BP-OB.01, AD-11, I1, offboardParticipant |
+| [OFFB-3](OFFB-3.md) | API | Off-boarding is refused for an unknown participant, an offboarded participant or the governance authority | Offboarding service (offboarding-be, new) | OB-R01, OB-R06, OB-R15, BP-OB.01, AD-02, AD-17, I1, I3, offboardParticipant, getParticipant |
+| [OFFB-4](OFFB-4.md) | API | Only one off-boarding attempt per participant runs at a time | Offboarding service (offboarding-be, new) | OB-R07, BP-OB.01, AD-16, I1, offboardParticipant |
+| [OFFB-5](OFFB-5.md) | API | Offboarding service checks every agent of the participant for active contracts | Offboarding service (offboarding-be, new) | OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary |
+| [OFFB-6](OFFB-6.md) | API | Offboarding service checks a provider for active resource descriptions | Offboarding service (offboarding-be, new) | OB-R03, OB-R09, OB-R14, BP-OB.03, AD-08, I3, I8, offboardParticipant, getActiveResourceDescriptionSummary |
+| [OFFB-7](OFFB-7.md) | API | A check that cannot be performed stops the off-boarding | Offboarding service (offboarding-be, new) | OB-R08, BP-OB.02, BP-OB.03, BP-OB.04, AD-09, I8, I10, offboardParticipant |
+| [OFFB-8](OFFB-8.md) | API | Off-boarding stops and reports every failed check without changing anything | Offboarding service (offboarding-be, new) | OB-R04, OB-R08, OB-R13, BP-OB.04, AD-03, AD-10, I1, offboardParticipant |
+| [OFFB-9](OFFB-9.md) | API | An interrupted off-boarding can be repeated until the participant is Offboarded | Offboarding service (offboarding-be, new) | OB-R05, OB-R07, BP-OB.05, AD-04, AD-05, I1, I4, I5, I6, offboardParticipant, updateParticipantStatus |
+| [OFFB-10](OFFB-10.md) | API | Offboarding service disables the participant's Tier 1 accounts on the governance authority agent | Offboarding service (offboarding-be, new) | OB-R05, OB-R06, BP-OB.05, AD-05 |
+| [OFFB-11](OFFB-11.md) | API | Every off-boarding attempt is recorded and can be read back | Offboarding service (offboarding-be, new) | OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding |
+| [OFFB-12](OFFB-12.md) | API | Offboarded participant is told by e-mail | Offboarding service (offboarding-be, new) | OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding |
+| [OFFB-13](OFFB-13.md) | API | Participant record carries a life-cycle status | Identity Provider (changed) | OB-R06, OB-R15, AD-02, I3, I9, getParticipant |
+| [OFFB-14](OFFB-14.md) | API | Offboarding service changes the participant status | Identity Provider (changed) | OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus |
+| [OFFB-15](OFFB-15.md) | API | Identity Provider refuses new credentials for a participant that is not Active | Identity Provider (changed) | OB-R06, OB-R07, BP-OB.05, AD-06, I7, createCredential |
+| [OFFB-16](OFFB-16.md) | API | Identity Provider records each agent of a participant with its Tier 2 FQDN | Identity Provider (changed) | OB-R02, OB-R08, BP-OB.02, AD-19, I3, I7, getParticipant |
+| [OFFB-17](OFFB-17.md) | API | Identity Provider fills in the agents of participants that already hold credentials | Identity Provider (changed) | OB-R02, OB-R08, BP-OB.02, AD-19, I3, getParticipant |
+| [OFFB-18](OFFB-18.md) | UI | Governance Authority starts the off-boarding of a participant from the participant list | Identity Provider frontend, participant list (changed) | OB-R01, OB-R11, OB-R15, BP-OB.01, AD-10, I1, offboardParticipant |
+| [OFFB-19](OFFB-19.md) | UI | Governance Authority sees the result of an off-boarding attempt | Identity Provider frontend, participant list (changed) | OB-R04, OB-R07, OB-R08, BP-OB.04, BP-OB.05, AD-10, I1, I2, offboardParticipant, getOffboarding |
+| [OFFB-20](OFFB-20.md) | UI | Participant list shows the status of each participant | Identity Provider frontend, participant list (changed) | OB-R07, OB-R15, AD-02, I3, getParticipant |
+| [OFFB-21](OFFB-21.md) | API | Catalogue counts the active resource descriptions of a participant | Catalogue (changed) | OB-R03, OB-R09, BP-OB.03, AD-08, I8, getActiveResourceDescriptionSummary |
+| [OFFB-22](OFFB-22.md) | API | Catalogue refuses to publish or approve a resource description of a participant that is not Active | Catalogue (changed) | OB-R06, OB-R10, BP-OB.05, AD-14, I3, I9, getParticipant |
+| [OFFB-23](OFFB-23.md) | API | Contract Manager counts the active contracts of its agent | Contract Manager (changed) | OB-R02, OB-R08, OB-R09, BP-OB.02, AD-07, AD-09, AD-18, I10, I11, getActiveContractSummary |
+| [OFFB-24](OFFB-24.md) | API | Only the governance authority may ask a Contract Manager for its active contracts | Contract Manager (changed) | OB-R02, BP-OB.02, AD-07, AD-18, I10, getActiveContractSummary |
+
+## Stories per component
+
+| Component | Stories | Count |
+|---|---|---|
+| Offboarding service (offboarding-be, new) | OFFB-1, OFFB-2, OFFB-3, OFFB-4, OFFB-5, OFFB-6, OFFB-7, OFFB-8, OFFB-9, OFFB-10, OFFB-11, OFFB-12 | 12 |
+| Identity Provider (changed) | OFFB-13, OFFB-14, OFFB-15, OFFB-16, OFFB-17 | 5 |
+| Identity Provider frontend, participant list (changed) | OFFB-18, OFFB-19, OFFB-20 | 3 |
+| Catalogue (changed) | OFFB-21, OFFB-22 | 2 |
+| Contract Manager (changed) | OFFB-23, OFFB-24 | 2 |
+| Total | | 24 |
+
+## Coverage: requirements
+
+| Requirement | Stories |
+|---|---|
+| OB-R01 | OFFB-1, OFFB-3, OFFB-18 |
+| OB-R02 | OFFB-5, OFFB-16, OFFB-17, OFFB-23, OFFB-24 |
+| OB-R03 | OFFB-6, OFFB-21 |
+| OB-R04 | OFFB-8, OFFB-19 |
+| OB-R05 | OFFB-1, OFFB-9, OFFB-10, OFFB-14 |
+| OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-22 |
+| OB-R07 | OFFB-4, OFFB-9, OFFB-14, OFFB-15, OFFB-19, OFFB-20 |
+| OB-R08 | OFFB-7, OFFB-8, OFFB-16, OFFB-17, OFFB-19, OFFB-23 |
+| OB-R09 | OFFB-5, OFFB-6, OFFB-21, OFFB-23 |
+| OB-R10 | OFFB-22 |
+| OB-R11 | OFFB-2, OFFB-18 |
+| OB-R12 | OFFB-12 |
+| OB-R13 | OFFB-2, OFFB-8, OFFB-11 |
+| OB-R14 | OFFB-5, OFFB-6 |
+| OB-R15 | OFFB-3, OFFB-13, OFFB-14, OFFB-18, OFFB-20 |
+
+## Coverage: business process steps
+
+| Step | Stories |
+|---|---|
+| BP-OB.01 | OFFB-1, OFFB-2, OFFB-3, OFFB-4, OFFB-11, OFFB-18 |
+| BP-OB.02 | OFFB-5, OFFB-7, OFFB-11, OFFB-16, OFFB-17, OFFB-23, OFFB-24 |
+| BP-OB.03 | OFFB-6, OFFB-7, OFFB-11, OFFB-21 |
+| BP-OB.04 | OFFB-7, OFFB-8, OFFB-11, OFFB-19 |
+| BP-OB.05 | OFFB-1, OFFB-9, OFFB-10, OFFB-11, OFFB-14, OFFB-15, OFFB-19, OFFB-22 |
+| BP-OB.06 | OFFB-12 |
+| BP-OB.07 | OFFB-12 |
+
+BP-OB.07 (the Participant receives the notice) has no system behaviour of its own beyond delivery; OFFB-12 covers it through the Notification Service.
+
+## Coverage: OpenAPI operations of step 2
+
+| operationId | File | Operation | Stories |
+|---|---|---|---|
+| offboardParticipant | offboarding-v1.yaml | `POST /v1/participants/{participantId}/offboardings` | OFFB-1, OFFB-2, OFFB-3, OFFB-4, OFFB-5, OFFB-6, OFFB-7, OFFB-8, OFFB-9, OFFB-11, OFFB-12, OFFB-18, OFFB-19 |
+| getOffboarding | offboarding-v1.yaml | `GET /v1/participants/{participantId}/offboardings/{offboardingId}` | OFFB-11, OFFB-12, OFFB-19 |
+| getParticipant | identityprovider-tier1-v2-offboarding-changes.yaml | `GET /tier1/v2/participants/{participantId}` | OFFB-1, OFFB-3, OFFB-5, OFFB-13, OFFB-16, OFFB-17, OFFB-20, OFFB-22 |
+| updateParticipantStatus | identityprovider-tier1-v2-offboarding-changes.yaml | `PUT /tier1/v2/participants/{participantId}/status` | OFFB-1, OFFB-9, OFFB-14 |
+| createCredential | identityprovider-tier1-v2-offboarding-changes.yaml | `POST /tier1/v2/participants/{participantId}/credentials` | OFFB-15 |
+| getActiveResourceDescriptionSummary | catalogue-active-resource-descriptions-v1.yaml | `GET /v1/participants/{participantId}/activeResourceDescriptionSummary` | OFFB-6, OFFB-21 |
+| getActiveContractSummary | contractmanager-active-contracts-v1.yaml | `GET /v1/activeContractSummary` | OFFB-5, OFFB-23, OFFB-24 |
+
+For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
+
+| Interface | Stories |
+|---|---|
+| I1 | OFFB-1, OFFB-2, OFFB-3, OFFB-4, OFFB-8, OFFB-9, OFFB-11, OFFB-18, OFFB-19 |
+| I2 | OFFB-11, OFFB-19 |
+| I3 | OFFB-1, OFFB-3, OFFB-5, OFFB-6, OFFB-12, OFFB-13, OFFB-16, OFFB-17, OFFB-20, OFFB-22 |
+| I4 | OFFB-1, OFFB-9, OFFB-14 |
+| I5 | OFFB-1, OFFB-9 |
+| I6 | OFFB-1, OFFB-9 |
+| I7 | OFFB-15, OFFB-16 |
+| I8 | OFFB-6, OFFB-7, OFFB-21 |
+| I9 | OFFB-13, OFFB-22 |
+| I10 | OFFB-5, OFFB-7, OFFB-23, OFFB-24 |
+| I11 | OFFB-23 |
+| I12 | OFFB-12 |
+
+## Deliberately not covered
+
+| Item | Why no story |
+|---|---|
+| EJBCA revocation | Reused unchanged (AD-05): the Identity Provider's existing revoke operation already calls it. Covered through OFFB-1 and OFFB-9, which use that operation. |
+| EDC connector | Reused unchanged (I11); the Contract Manager reads it in OFFB-23. |
+| Notification Service | Reused unchanged (I12). Deploying it on the governance authority agent (A14) is deployment work, not a story: see S3. |
+| Tier 1 and Tier 2 gateways, Keycloak | Reused unchanged; their use is part of OFFB-2 and OFFB-24. |
+| Full CDM (A20) | An architecture deliverable with the decided OpenAPI, not team behaviour. |
+| Screens, texts and navigation | Step 5 (UX and UI). The UI stories OFFB-18 to OFFB-20 name the behaviour only. |
+| Everything step 1 puts out of scope | Ending contracts, withdrawing resource descriptions, de-provisioning, logs retention, configurable checks, clean-up after off-boarding, a "participant offboarded" event (A23). |
+
+## Coverage result
+
+Every requirement (15), every business process step (7), every OpenAPI operation of step 2 (7) and every interface (12) is covered by at least one story.
+Every story now rests on an interface or operation of step 2: the gaps found for OFFB-10 (S1) and OFFB-15 and OFFB-16 (S6) were closed in step 2.

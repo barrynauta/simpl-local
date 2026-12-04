@@ -1,6 +1,6 @@
 # BP-OB Dynamic view
 
-Status: **draft for the architect** (4 Dec 2026), step 2 of the simpl-offboarding experiment.
+Status: **approved** (4 Dec 2026), step 2 of the simpl-offboarding experiment.
 
 > **See also: [Business process](../../01-requirements/business-process/README.md)**: narrative description of BP-OB with its overview and detailed views (step 1).
 

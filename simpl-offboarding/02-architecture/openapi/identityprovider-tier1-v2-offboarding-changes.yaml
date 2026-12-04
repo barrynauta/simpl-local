@@ -17,7 +17,7 @@ info:
        (dNSName) of the certificate signing request when a credential is issued; a CSR without one is refused with
        400. Participants with credentials issued before this change get their agents filled from the issued
        certificates (one-time migration).
-    Draft of step 2 (architecture), not decided.
+    Step 2 (architecture), approved 4 Dec 2026.
   contact:
     name: Simpl Programme
     url: https://simpl-programme.ec.europa.eu/
@@ -174,6 +174,70 @@ paths:
       - IATTR_M
       - APPLICANT
       x-decision: AD-06
+  /participants/{participantId}/csr:
+    put:
+      tags:
+      - Credentials
+      summary: Upload the CSR of a participant agent (changed, adds 400 and 409)
+      description: |
+        As published, plus: 409 invalidState when the participant is not ACTIVE (OB-R06, OB-R07); 400 invalidInput
+        when the CSR has no subjectAltName of type dNSName, which is recorded as the agent's Tier 2 FQDN (AD-19).
+      operationId: updateParticipantCSR
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-change: only the 400 for a CSR without dNSName and the 409 are new; request and other answers as published
+      x-decision: AD-06, AD-19
+  /credentials/{credentialId}:
+    patch:
+      tags:
+      - Credentials
+      summary: Change the status of a credential (changed, adds 409)
+      description: As published, plus 409 invalidState for a change from SUSPENDED to VALID (reactivation) or a renewal when the participant is not ACTIVE. Revoking stays allowed in every status.
+      operationId: updateCredential
+      parameters:
+      - name: credentialId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-change: only the 409 answer is new
+      x-decision: AD-06
+  /participants/{participantId}/automaticRenewal:
+    post:
+      tags:
+      - Credentials
+      summary: Create the automatic renewal of a participant (changed, adds 409)
+      description: As published, plus 409 invalidState when the participant is not ACTIVE. An automatic renewal already configured does not run for a participant that is not ACTIVE.
+      operationId: createParticipantAutomaticRenewal
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-change: only the 409 answer is new
+      x-decision: AD-06
+    put:
+      tags:
+      - Credentials
+      summary: Update the automatic renewal of a participant (changed, adds 409)
+      description: As published, plus 409 invalidState when the participant is not ACTIVE.
+      operationId: updateParticipantAutomaticRenewal
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-change: only the 409 answer is new
+      x-decision: AD-06
 components:
   parameters:
     ParticipantId:
@@ -242,6 +306,17 @@ components:
           type: string
           format: date-time
           description: when the status last changed (new)
+        participantRoles:
+          type: array
+          description: The roles the participant plays, from the participant type set at onboarding (new, S2). A participant type that is not known gives both.
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - PROVIDER
+            - CONSUMER
         agents:
           type: array
           description: The agents of the participant, one per role it plays, as recorded at credential issuance (new, AD-19)
