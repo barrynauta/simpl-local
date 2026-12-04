@@ -22,6 +22,8 @@ Note: Whether an earlier attempt can be found again after leaving the page is ou
 
 Note (step 4, C20): repeat off-boarding asks for confirmation again, as the first off-boarding does.
 
+Note (step 5, U4, U7, U14, U17): the result also shows the e-mail state (NO_ADDRESS: inform the participant another way) and how many credentials were revoked and accounts disabled. Every answer the UI can get has a defined screen: a participant that no longer exists (404) is removed from the list; an ended session (401) leads to the existing login; no answer within 75 seconds shows that no answer came and reads the status again.
+
 Traces to: OB-R04, OB-R07, OB-R08, BP-OB.04, BP-OB.05, AD-10, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance Criteria:
@@ -89,14 +91,46 @@ Traces to: AD-16, offboardParticipant
 **And** the UI does not send the call again by itself
 
 **AC10** (corner)
-Traces to: OB-R11, offboardParticipant
+Traces to: OB-R11, offboardParticipant, getParticipant, U14
 # GIVEN I have confirmed the off-boarding of participant P\
 **When** the answer is 403 accessDenied, 404 resourceNotFound, 500 internalError or 503 dependencyUnavailable\
 **Then** I see an error text matching the answer\
-**And** P is shown with its status as read again from the Identity Provider
+**And** for 403, 500 and 503, P is shown with its status as read again from the Identity Provider\
+**And** for 404, P is no longer shown in the participant list, and when I started from P's detail page, closing the error takes me to the participant list
 
 **AC11** (corner)
 Traces to: OB-R15, AD-02
 # GIVEN an off-boarding attempt for participant P has ended with any result\
 **When** I return to the participant list\
 **Then** P is shown with its current status as read from the Identity Provider, not with the status from before the attempt
+
+**AC12** (corner)
+Traces to: OB-R12, OB-R05, AD-13, C10, C12, U7, offboardParticipant
+# GIVEN I have confirmed the off-boarding of participant P\
+**When** the answer is 201 with result COMPLETED and notification NO_ADDRESS\
+**Then** I see that no e-mail was sent to P and that I must inform P another way\
+**And** I see how many credentials were revoked and how many accounts were disabled in this attempt
+
+**AC13** (corner)
+Traces to: OB-R11, AD-11, U17, offboardParticipant
+# GIVEN I have confirmed the off-boarding of participant P\
+**When** the answer is 401 authenticationRequired\
+**Then** I see the text that my session has ended, without a status line for P\
+**And** closing it leads to the existing login of the frontend\
+**And** the UI does not send the call again by itself
+
+**AC14** (corner)
+Traces to: AD-10, U17, offboardParticipant, getParticipant
+# GIVEN I have confirmed the off-boarding of participant P\
+**When** the answer is 400 invalidInput, 406 notAcceptable, or an answer the UI does not know (another status code, another problem type, or no problem body)\
+**Then** I see the error text for invalid input, for a format that cannot be answered, or the text for an unexpected answer, as matches the answer\
+**And** P is shown with its status as read again from the Identity Provider\
+**And** the UI does not send the call again by itself
+
+**AC15** (corner)
+Traces to: AD-10, A22, U4, U17, offboardParticipant, getParticipant
+# GIVEN I have confirmed the off-boarding of participant P\
+**When** no answer arrives within 75 seconds, or the connection fails\
+**Then** I see the text that no answer was received and that the off-boarding may still have run\
+**And** P is shown with its status as read again from the Identity Provider\
+**And** the UI does not send the call again by itself

@@ -1,8 +1,8 @@
 # Off-boarding a participant: user stories (step 3)
 
-Status: **approved** by the product owner (4 Dec 2026), after S1 to S12 were answered and carried back into step 2. Written from the approved requirements and business process (`01-requirements/`) and the approved architecture (`02-architecture/`), in the story format of the Onboarding component. Acceptance criteria are step 4. Open points are in [QUESTIONS.md](QUESTIONS.md) (S1 to S12) with a proposed answer. Writing the acceptance criteria raised C1 to C26 (`04-acceptance-criteria/QUESTIONS.md`); the accepted answers C3 to C26 are carried into the stories as notes marked "step 4", and OFFB-14 is reworded (C14). C1 and C2 stay open with the contract owners.
+Status: **approved** by the product owner (4 Dec 2026), after S1 to S12 were answered and carried back into step 2. Written from the approved requirements and business process (`01-requirements/`) and the approved architecture (`02-architecture/`), in the story format of the Onboarding component. Acceptance criteria are step 4. Open points are in [QUESTIONS.md](QUESTIONS.md) (S1 to S12) with a proposed answer. Writing the acceptance criteria raised C1 to C26 (`04-acceptance-criteria/QUESTIONS.md`); the accepted answers C3 to C26 are carried into the stories as notes marked "step 4", and OFFB-14 is reworded (C14). C1 and C2 stay open with the contract owners. Designing the screens (step 5) raised U1 to U17 (`05-ux-ui/QUESTIONS.md`); the accepted answers U2 to U17 are carried into the stories as notes marked "step 5": OFFB-12 (the e-mail, U6, U11, U16), OFFB-19 (U4, U7, U14, U17), and OFFB-20, whose "As a" now includes read-only users (U13) and which now also covers the existing credential actions of a participant that is not Active (U8). U1 stays open.
 
-Roles: the Governance Authority Representative with role IATTR_M (the GA operator of step 1, A7 of step 2), the Participant, and, for service to service behaviour, the calling system.
+Roles: the Governance Authority Representative with role IATTR_M (the GA operator of step 1, A7 of step 2), a read-only user of the participant list such as NOTARY (OFFB-20, U13), the Participant, and, for service to service behaviour, the calling system.
 
 ## Story index
 
@@ -27,7 +27,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | [OFFB-17](OFFB-17.md) | API | Identity Provider fills in the agents of participants that already hold credentials | Identity Provider (changed) | OB-R02, OB-R08, BP-OB.02, AD-19, I3, getParticipant |
 | [OFFB-18](OFFB-18.md) | UI | Governance Authority starts the off-boarding of a participant from the participant list | Identity Provider frontend, participant list (changed) | OB-R01, OB-R11, OB-R15, BP-OB.01, AD-10, I1, offboardParticipant |
 | [OFFB-19](OFFB-19.md) | UI | Governance Authority sees the result of an off-boarding attempt | Identity Provider frontend, participant list (changed) | OB-R04, OB-R07, OB-R08, BP-OB.04, BP-OB.05, AD-10, I1, I2, offboardParticipant, getOffboarding |
-| [OFFB-20](OFFB-20.md) | UI | Participant list shows the status of each participant | Identity Provider frontend, participant list (changed) | OB-R07, OB-R15, AD-02, I3, getParticipant, listParticipants |
+| [OFFB-20](OFFB-20.md) | UI | Participant list shows the status of each participant | Identity Provider frontend, participant list (changed) | OB-R06, OB-R07, OB-R15, AD-02, AD-06, I3, getParticipant, listParticipants |
 | [OFFB-21](OFFB-21.md) | API | Catalogue counts the active resource descriptions of a participant | Catalogue (changed) | OB-R03, OB-R09, BP-OB.03, AD-08, I8, getActiveResourceDescriptionSummary |
 | [OFFB-22](OFFB-22.md) | API | Catalogue refuses to publish or approve a resource description of a participant that is not Active | Catalogue (changed) | OB-R06, OB-R10, BP-OB.05, AD-14, I3, I9, getParticipant |
 | [OFFB-23](OFFB-23.md) | API | Contract Manager counts the active contracts of its agent | Contract Manager (changed) | OB-R02, OB-R08, OB-R09, BP-OB.02, AD-07, AD-09, AD-18, I10, I11, getActiveContractSummary |
@@ -53,7 +53,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | OB-R03 | OFFB-6, OFFB-21 |
 | OB-R04 | OFFB-8, OFFB-19 |
 | OB-R05 | OFFB-1, OFFB-9, OFFB-10, OFFB-14 |
-| OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-22 |
+| OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-20, OFFB-22 |
 | OB-R07 | OFFB-4, OFFB-9, OFFB-10, OFFB-14, OFFB-15, OFFB-19, OFFB-20 |
 | OB-R08 | OFFB-7, OFFB-8, OFFB-16, OFFB-17, OFFB-19, OFFB-23 |
 | OB-R09 | OFFB-5, OFFB-6, OFFB-21, OFFB-23 |

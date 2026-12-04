@@ -6,7 +6,8 @@ info:
     The operation checks that the participant has no active contracts and, for a provider,
     no active resource descriptions; when every check passes it revokes all credentials of the
     participant and sets its status to Offboarded. Every attempt is recorded and can be read back.
-    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C8 to C25.
+    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C8 to C25 and the
+    step 5 questions U4 and U12.
     Decisions AD-xx are in ARCHITECTURE.md.
   contact:
     name: Simpl Programme
@@ -34,11 +35,14 @@ paths:
         Starts an off-boarding attempt for the participant and answers when it has ended.
         The answer is the recorded attempt. Its result is COMPLETED (status Offboarded),
         STOPPED (a check failed or could not be performed; nothing changed) or INTERRUPTED
-        (checks passed, status Offboarding, not every credential could be revoked; repeat the call).
+        (checks passed, status Offboarding, not every credential could be revoked or not every Tier 1
+        account of the participant could be disabled; repeat the call).
         A repeated call on a participant in status Offboarding does not run the checks again (AD-04).
         After the participant is set to Offboarding, every error ends the attempt as INTERRUPTED and is
         recorded; OFFBOARDED is set only after the attempt record and outbox entry can be written (C9).
         No request body. The confirmation asked by OB-R01 is given in the user interface.
+        The service answers within its overall limit of 60 seconds (A22); the Tier 1 gateway's time limit for
+        this operation is set above 60 seconds, and the user interface waits at most 75 seconds (U4).
       operationId: offboardParticipant
       parameters:
       - $ref: "#/components/parameters/ParticipantId"
@@ -333,8 +337,8 @@ components:
       type: string
       description: |
         The life-cycle status of a participant (AD-02).
-        ACTIVE: onboarded, may act. OFFBOARDING: checks passed, no new credentials, revocation running
-        or interrupted; never final. OFFBOARDED: every credential revoked; final.
+        ACTIVE: onboarded, may act. OFFBOARDING: checks passed, no new credentials, revocation or disabling
+        of the Tier 1 accounts running or interrupted; never final. OFFBOARDED: every credential revoked; final.
       enum:
       - ACTIVE
       - OFFBOARDING
@@ -345,7 +349,8 @@ components:
         COMPLETED: the participant is Offboarded.
         STOPPED: a check failed or could not be performed; nothing changed (OB-R04, OB-R08).
         INTERRUPTED: the checks passed and the participant is Offboarding, but not every credential could
-        be revoked; repeat the off-boarding (OB-R07).
+        be revoked or not every Tier 1 account of the participant could be disabled through Users and Roles
+        (AD-05, S1, U12); repeat the off-boarding (OB-R07).
       enum:
       - COMPLETED
       - STOPPED
