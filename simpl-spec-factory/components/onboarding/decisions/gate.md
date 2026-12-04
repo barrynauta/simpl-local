@@ -14,3 +14,24 @@
 
 R2-001
 
+## Decisions by specification level
+
+Each decision lands at the lowest level that can hold it. A business process changes only when its picture would.
+
+| Level | Decisions | Ids |
+|---|---|---|
+| Business process, overview: actors, steps and handovers on the happy path | 0 |  |
+| Business process, detailed: failure exits, where the flow ends and who is told | 0 |  |
+| Epic: capability and scope, what is in and out | 3 | D3, D18, D19 |
+| L0: functional description per feature, screens per role | 4 | D27, D35, D66, D67 |
+| L1: rules, states, validations, messages | 19 | D6, D7, D8, D9, D10, D12, D13, D14, D15, D17, D21, D22, D24, D25, D52, D61, D63, D69, D73 |
+| Story criteria: concrete examples, labels and texts | 4 | D28, D34, D75, D77 |
+| OpenAPI: fields, status codes, limits, error format | 13 | D4, D5, D11, D16, D31, D36, D53, D54, D55, D57, D59, D62, D64 |
+| Non-functional requirements: quality targets | 8 | Q1, Q2, Q3, Q4, Q5, Q6, Q7, Q8 |
+| Technical design: security, resilience, logging, integration mechanics | 11 | D20, D23, D26, D29, D30, D56, D58, D68, D70, D71, D72 |
+| Glossary: terms and names | 2 | D32, D33 |
+| Build and test environment only, not a specification | 9 | E1, E2, E3, E4, E5, E6, E7, D60, D76 |
+| How the spec factory reads the sources, not a specification | 4 | D1, D2, D65, D74 |
+
+Effect on the business process: changes it 0, confirms a step 6 (D3, D14, D17, D18, D19, D20), failure-path candidates for its owner 2 (D69, D70).
+
