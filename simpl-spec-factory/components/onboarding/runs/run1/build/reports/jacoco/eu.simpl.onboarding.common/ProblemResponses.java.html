@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProblemResponses.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.common</a> &gt; <span class="el_source">ProblemResponses.java</span></div><h1>ProblemResponses.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.common;
+
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Builds problem responses, both as MVC return values and directly on the servlet response (filters, security). */
+@Component
+public class ProblemResponses {
+
+<span class="fc" id="L16">    public static final MediaType PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON;</span>
+
+    private final JsonMapper jsonMapper;
+
+<span class="fc" id="L20">    public ProblemResponses(JsonMapper jsonMapper) {</span>
+<span class="fc" id="L21">        this.jsonMapper = jsonMapper;</span>
+<span class="fc" id="L22">    }</span>
+
+    public static ResponseEntity&lt;ProblemBody&gt; entity(ProblemType type, String detail) {
+<span class="fc" id="L25">        return entity(type, detail, new HttpHeaders());</span>
+    }
+
+    public static ResponseEntity&lt;ProblemBody&gt; entity(ProblemType type, String detail, HttpHeaders headers) {
+<span class="fc" id="L29">        return ResponseEntity.status(type.status())</span>
+<span class="fc" id="L30">                .headers(headers)</span>
+<span class="fc" id="L31">                .contentType(PROBLEM_JSON)</span>
+<span class="fc" id="L32">                .body(ProblemBody.of(type, detail));</span>
+    }
+
+    /**
+     * Writes a problem directly on the servlet response.
+     *
+     * @param response the response
+     * @param type the problem type
+     * @param detail the occurrence message
+     * @throws IOException when the response cannot be written
+     */
+    public void write(HttpServletResponse response, ProblemType type, String detail) throws IOException {
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">        if (response.isCommitted()) {</span>
+<span class="nc" id="L45">            return;</span>
+        }
+<span class="fc" id="L47">        response.resetBuffer();</span>
+<span class="fc" id="L48">        response.setStatus(type.status().value());</span>
+<span class="fc" id="L49">        response.setContentType(PROBLEM_JSON.toString());</span>
+<span class="fc" id="L50">        response.setCharacterEncoding(StandardCharsets.UTF_8.name());</span>
+<span class="fc" id="L51">        response.getOutputStream().write(jsonMapper.writeValueAsBytes(ProblemBody.of(type, detail)));</span>
+<span class="fc" id="L52">        response.flushBuffer();</span>
+<span class="fc" id="L53">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

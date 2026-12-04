@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LifecycleJobs.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.jobs</a> &gt; <span class="el_source">LifecycleJobs.java</span></div><h1>LifecycleJobs.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.jobs;
+
+import eu.simpl.onboarding.api.Dtos.RemarkDto;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.ExpiryPolicy;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.domain.RequestStateMachine.Transition;
+import eu.simpl.onboarding.domain.RuleExecutionStatus;
+import eu.simpl.onboarding.integration.KeycloakAdminClient;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.persistence.AccountDeletionEntity;
+import eu.simpl.onboarding.persistence.AccountDeletionRepository;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.persistence.RequestRepository;
+import eu.simpl.onboarding.persistence.RuleExecutionEntity;
+import eu.simpl.onboarding.request.RequestMapper;
+import eu.simpl.onboarding.request.RequestService;
+import eu.simpl.onboarding.request.StatusChanger;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * The four background jobs (decisions D7, D12, D13, Q7): expiry, stuck evaluation, retention and account deletion. Each
+ * item is handled in its own transaction, so a failing item never leaves a half-done change (SIMPL-12206/AC3).
+ */
+@Component
+public class LifecycleJobs {
+
+<span class="fc" id="L39">    private static final Logger LOG = LoggerFactory.getLogger(LifecycleJobs.class);</span>
+    private static final int BATCH = 200;
+    private static final long EXPIRY_LOCK = 7_100_001L;
+    private static final long STUCK_LOCK = 7_100_002L;
+    private static final long RETENTION_LOCK = 7_100_003L;
+    private static final long ACCOUNT_LOCK = 7_100_004L;
+
+    private final JobRunner runner;
+    private final RequestRepository requests;
+    private final AccountDeletionRepository deletions;
+    private final RequestService requestService;
+    private final StatusChanger statusChanger;
+    private final RequestMapper mapper;
+    private final KeycloakAdminClient keycloak;
+    private final BusinessLog businessLog;
+    private final OnboardingProperties properties;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+
+    @SuppressWarnings(&quot;java:S107&quot;)
+    public LifecycleJobs(
+            JobRunner runner,
+            RequestRepository requests,
+            AccountDeletionRepository deletions,
+            RequestService requestService,
+            StatusChanger statusChanger,
+            RequestMapper mapper,
+            KeycloakAdminClient keycloak,
+            BusinessLog businessLog,
+            OnboardingProperties properties,
+            TransactionTemplate tx,
+<span class="fc" id="L70">            Clock clock) {</span>
+<span class="fc" id="L71">        this.runner = runner;</span>
+<span class="fc" id="L72">        this.requests = requests;</span>
+<span class="fc" id="L73">        this.deletions = deletions;</span>
+<span class="fc" id="L74">        this.requestService = requestService;</span>
+<span class="fc" id="L75">        this.statusChanger = statusChanger;</span>
+<span class="fc" id="L76">        this.mapper = mapper;</span>
+<span class="fc" id="L77">        this.keycloak = keycloak;</span>
+<span class="fc" id="L78">        this.businessLog = businessLog;</span>
+<span class="fc" id="L79">        this.properties = properties;</span>
+<span class="fc" id="L80">        this.tx = tx;</span>
+<span class="fc" id="L81">        this.clock = clock;</span>
+<span class="fc" id="L82">    }</span>
+
+    // ------------------------------------------------------------ expiry (D12)
+
+    @Scheduled(initialDelayString = &quot;PT5S&quot;, fixedDelayString = &quot;${onboarding.expiry-job-interval:PT5M}&quot;)
+    public void expiry() {
+<span class="fc" id="L88">        runner.run(&quot;expiry&quot;, EXPIRY_LOCK, this::expireAll);</span>
+<span class="fc" id="L89">    }</span>
+
+    int expireAll() {
+<span class="fc" id="L92">        long hourMillis = properties.expiryHourLength().toMillis();</span>
+<span class="fc" id="L93">        List&lt;UUID&gt; ids = requests.findExpiredIds(clock.instant(), hourMillis);</span>
+<span class="fc" id="L94">        int handled = 0;</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        for (UUID id : ids) {</span>
+<span class="fc" id="L96">            handled += item(() -&gt; tx.execute(status -&gt; expire(id)));</span>
+<span class="fc" id="L97">        }</span>
+<span class="fc" id="L98">        return handled;</span>
+    }
+
+    private boolean expire(UUID id) {
+<span class="fc" id="L102">        RequestEntity request = requests.findById(id).orElse(null);</span>
+<span class="pc bpc" id="L103" title="2 of 4 branches missed.">        if (request == null || request.getStatus() != OnboardingStatus.IN_PROGRESS) {</span>
+<span class="nc" id="L104">            return false;</span>
+        }
+<span class="fc" id="L106">        boolean expired = ExpiryPolicy.isExpired(</span>
+<span class="fc" id="L107">                request.getStatus(),</span>
+<span class="fc" id="L108">                request.getLastStatusUpdateAt(),</span>
+<span class="fc" id="L109">                request.getExpirationTimeframe(),</span>
+<span class="fc" id="L110">                request.getExpirationUnit(),</span>
+<span class="fc" id="L111">                properties.expiryHourLength(),</span>
+<span class="fc" id="L112">                clock.instant());</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">        if (!expired) {</span>
+<span class="nc" id="L114">            return false;</span>
+        }
+<span class="fc" id="L116">        request.setRejectionCause(ExpiryPolicy.EXPIRY_CAUSE);</span>
+<span class="fc" id="L117">        statusChanger.apply(request, Transition.EXPIRE, BusinessLog.Actor.system());</span>
+<span class="fc" id="L118">        return true;</span>
+    }
+
+    // ------------------------------------------------------------ stuck evaluation (D7, Q7)
+
+    @Scheduled(initialDelayString = &quot;PT5S&quot;, fixedDelayString = &quot;${onboarding.stuck-job-interval:PT5M}&quot;)
+    public void stuckEvaluations() {
+<span class="fc" id="L125">        runner.run(&quot;stuckEvaluation&quot;, STUCK_LOCK, this::recoverStuck);</span>
+<span class="fc" id="L126">    }</span>
+
+    int recoverStuck() {
+<span class="fc" id="L129">        Instant before = clock.instant().minus(properties.evaluationTimeout());</span>
+<span class="fc" id="L130">        List&lt;UUID&gt; ids =</span>
+<span class="fc" id="L131">                requests.findIdsByStatusChangedBefore(OnboardingStatus.EVALUATING, before, PageRequest.of(0, BATCH));</span>
+<span class="fc" id="L132">        int handled = 0;</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">        for (UUID id : ids) {</span>
+<span class="nc" id="L134">            handled += item(() -&gt; tx.execute(status -&gt; recover(id, before)));</span>
+<span class="nc" id="L135">        }</span>
+<span class="fc" id="L136">        return handled;</span>
+    }
+
+    private boolean recover(UUID id, Instant before) {
+<span class="nc" id="L140">        RequestEntity request = requests.findById(id).orElse(null);</span>
+<span class="nc bnc" id="L141" title="All 2 branches missed.">        if (request == null</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">                || request.getStatus() != OnboardingStatus.EVALUATING</span>
+<span class="nc bnc" id="L143" title="All 2 branches missed.">                || !request.getLastStatusUpdateAt().isBefore(before)) {</span>
+<span class="nc" id="L144">            return false;</span>
+        }
+<span class="nc" id="L146">        Instant now = clock.instant();</span>
+<span class="nc" id="L147">        String remarks = mapper.remarksJson(</span>
+<span class="nc" id="L148">                List.of(new RemarkDto(&quot;EVALUATION_TIMEOUT&quot;, &quot;The evaluation did not finish in time&quot;, null)));</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        for (RuleExecutionEntity execution : request.getExecutions()) {</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">            if (!execution.getStatus().isEnded()) {</span>
+<span class="nc" id="L151">                execution.finish(RuleExecutionStatus.FAULT, remarks, now);</span>
+            }
+<span class="nc" id="L153">        }</span>
+<span class="nc" id="L154">        statusChanger.apply(request, Transition.STUCK_EVALUATION_TO_REVIEW, BusinessLog.Actor.system());</span>
+<span class="nc" id="L155">        return true;</span>
+    }
+
+    // ------------------------------------------------------------ retention (D13)
+
+    @Scheduled(initialDelayString = &quot;PT5S&quot;, fixedDelayString = &quot;${onboarding.retention-job-interval:PT1H}&quot;)
+    public void retention() {
+<span class="fc" id="L162">        runner.run(&quot;retention&quot;, RETENTION_LOCK, this::retainAll);</span>
+<span class="fc" id="L163">    }</span>
+
+    int retainAll() {
+<span class="fc" id="L166">        Instant before = clock.instant().minus(properties.retentionPeriod());</span>
+<span class="fc" id="L167">        List&lt;UUID&gt; ids =</span>
+<span class="fc" id="L168">                requests.findIdsByStatusChangedBefore(OnboardingStatus.REJECTED, before, PageRequest.of(0, BATCH));</span>
+<span class="fc" id="L169">        int handled = 0;</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        for (UUID id : ids) {</span>
+<span class="fc" id="L171">            handled += item(() -&gt; retain(id, before));</span>
+<span class="fc" id="L172">        }</span>
+<span class="fc" id="L173">        return handled;</span>
+    }
+
+    private boolean retain(UUID id, Instant before) {
+<span class="fc" id="L177">        RequestEntity snapshot = tx.execute(status -&gt; requests.findById(id)</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">                .filter(r -&gt; r.getStatus() == OnboardingStatus.REJECTED</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">                        &amp;&amp; r.getLastStatusUpdateAt().isBefore(before))</span>
+<span class="fc" id="L180">                .orElse(null));</span>
+<span class="pc bpc" id="L181" title="1 of 2 branches missed.">        if (snapshot == null) {</span>
+<span class="nc" id="L182">            return false;</span>
+        }
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        boolean lastRequest = requests.countOtherRequests(snapshot.getOwnerSub(), id) == 0;</span>
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">        if (lastRequest) {</span>
+<span class="fc" id="L186">            keycloak.deleteUser(snapshot.getOwnerSub());</span>
+<span class="fc" id="L187">            businessLog</span>
+<span class="fc" id="L188">                    .entry(BusinessLog.ACCOUNT_DELETED, BusinessLog.Actor.system())</span>
+<span class="fc" id="L189">                    .with(&quot;onboardingRequestId&quot;, id)</span>
+<span class="fc" id="L190">                    .with(&quot;applicantUsername&quot;, snapshot.getApplicantUsername())</span>
+<span class="fc" id="L191">                    .log();</span>
+        }
+<span class="fc" id="L193">        return Boolean.TRUE.equals(tx.execute(status -&gt; requests.findById(id)</span>
+<span class="fc" id="L194">                .map(r -&gt; {</span>
+<span class="fc" id="L195">                    requestService.remove(r, BusinessLog.Actor.system());</span>
+<span class="fc" id="L196">                    return true;</span>
+                })
+<span class="fc" id="L198">                .orElse(false)));</span>
+    }
+
+    // ------------------------------------------------------------ account deletion (D13)
+
+    @Scheduled(initialDelayString = &quot;PT5S&quot;, fixedDelayString = &quot;${onboarding.account-deletion-job-interval:PT1M}&quot;)
+    public void accountDeletions() {
+<span class="fc" id="L205">        runner.run(&quot;accountDeletion&quot;, ACCOUNT_LOCK, this::deleteAccounts);</span>
+<span class="fc" id="L206">    }</span>
+
+    int deleteAccounts() {
+<span class="fc" id="L209">        int handled = 0;</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        for (AccountDeletionEntity mark : deletions.findOldest(PageRequest.of(0, 50))) {</span>
+<span class="fc" id="L211">            handled += item(() -&gt; deleteAccount(mark));</span>
+<span class="fc" id="L212">        }</span>
+<span class="fc" id="L213">        return handled;</span>
+    }
+
+    private boolean deleteAccount(AccountDeletionEntity mark) {
+<span class="fc" id="L217">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L218">            List&lt;RequestEntity&gt; open = requests.findByOwnerSubAndStatusIn(</span>
+<span class="fc" id="L219">                    mark.getSub(),</span>
+<span class="fc" id="L220">                    EnumSet.of(OnboardingStatus.IN_PROGRESS, OnboardingStatus.EVALUATING, OnboardingStatus.IN_REVIEW));</span>
+<span class="fc" id="L221">            open.forEach(r -&gt; requestService.remove(r, BusinessLog.Actor.system()));</span>
+<span class="fc" id="L222">        });</span>
+<span class="fc" id="L223">        keycloak.deleteUser(mark.getSub());</span>
+<span class="fc" id="L224">        tx.executeWithoutResult(status -&gt; deletions.deleteById(mark.getSub()));</span>
+<span class="fc" id="L225">        businessLog</span>
+<span class="fc" id="L226">                .entry(BusinessLog.ACCOUNT_DELETED, BusinessLog.Actor.system())</span>
+<span class="fc" id="L227">                .with(&quot;applicantUsername&quot;, mark.getUsername())</span>
+<span class="fc" id="L228">                .log();</span>
+<span class="fc" id="L229">        return true;</span>
+    }
+
+    /** Runs one item; a failing item is logged and retried on the next run. */
+    private static int item(java.util.function.BooleanSupplier work) {
+        try {
+<span class="pc bpc" id="L235" title="1 of 2 branches missed.">            return work.getAsBoolean() ? 1 : 0;</span>
+<span class="nc" id="L236">        } catch (ApiException | org.springframework.dao.DataAccessException e) {</span>
+<span class="nc" id="L237">            LOG.warn(&quot;Job item failed, retried on the next run: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L238">            return 0;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

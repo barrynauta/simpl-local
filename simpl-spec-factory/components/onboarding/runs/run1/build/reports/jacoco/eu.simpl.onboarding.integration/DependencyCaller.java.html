@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DependencyCaller.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.integration</a> &gt; <span class="el_source">DependencyCaller.java</span></div><h1>DependencyCaller.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.integration;
+
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.ProblemType;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.core.IntervalFunction;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+/**
+ * Calls a dependency with the behaviour of decision D23: connect timeout 2 s, read timeout 5 s, idempotent calls
+ * retried twice (200 ms, 400 ms), one circuit breaker per dependency (opens at 50 percent failures over 20 calls,
+ * half-open after 30 s). The caller sees 504 dependencyTimeout after a timeout and 503 dependencyUnavailable otherwise.
+ * Patterns: Circuit Breaker, Retry with exponential backoff, Timeout (resilience4j).
+ */
+@Component
+public class DependencyCaller {
+
+<span class="fc" id="L35">    public static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);</span>
+<span class="fc" id="L36">    public static final Duration READ_TIMEOUT = Duration.ofSeconds(5);</span>
+
+    private final CircuitBreakerRegistry breakers;
+<span class="fc" id="L39">    private final Map&lt;String, Retry&gt; retries = new ConcurrentHashMap&lt;&gt;();</span>
+    private final RetryConfig retryConfig;
+
+<span class="fc" id="L42">    public DependencyCaller() {</span>
+<span class="fc" id="L43">        this.breakers = CircuitBreakerRegistry.of(CircuitBreakerConfig.custom()</span>
+<span class="fc" id="L44">                .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)</span>
+<span class="fc" id="L45">                .slidingWindowSize(20)</span>
+<span class="fc" id="L46">                .minimumNumberOfCalls(20)</span>
+<span class="fc" id="L47">                .failureRateThreshold(50)</span>
+<span class="fc" id="L48">                .waitDurationInOpenState(Duration.ofSeconds(30))</span>
+<span class="fc" id="L49">                .recordException(DependencyCaller::isDependencyFailure)</span>
+<span class="fc" id="L50">                .build());</span>
+<span class="fc" id="L51">        this.retryConfig = RetryConfig.custom()</span>
+<span class="fc" id="L52">                .maxAttempts(3)</span>
+<span class="fc" id="L53">                .intervalFunction(IntervalFunction.ofExponentialBackoff(Duration.ofMillis(200), 2.0))</span>
+<span class="fc" id="L54">                .retryOnException(DependencyCaller::isDependencyFailure)</span>
+<span class="fc" id="L55">                .build();</span>
+<span class="fc" id="L56">    }</span>
+
+    /** A request factory with the D23 timeouts and no redirects. The client lives as long as the factory. */
+    @SuppressWarnings(&quot;PMD.CloseResource&quot;)
+    public static JdkClientHttpRequestFactory requestFactory(Duration readTimeout) {
+<span class="fc" id="L61">        HttpClient client = HttpClient.newBuilder()</span>
+<span class="fc" id="L62">                .connectTimeout(CONNECT_TIMEOUT)</span>
+<span class="fc" id="L63">                .version(HttpClient.Version.HTTP_1_1)</span>
+<span class="fc" id="L64">                .followRedirects(HttpClient.Redirect.NEVER)</span>
+<span class="fc" id="L65">                .build();</span>
+<span class="fc" id="L66">        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);</span>
+<span class="fc" id="L67">        factory.setReadTimeout(readTimeout);</span>
+<span class="fc" id="L68">        return factory;</span>
+    }
+
+    /**
+     * Runs an idempotent call with retries and the breaker.
+     *
+     * @param dependency the dependency name (one breaker each)
+     * @param call the call
+     * @param &lt;T&gt; the result type
+     * @return the result
+     * @throws ApiException 503 or 504 when the dependency fails
+     */
+    public &lt;T&gt; T idempotent(String dependency, Supplier&lt;T&gt; call) {
+<span class="fc" id="L81">        Retry retry = retries.computeIfAbsent(dependency, d -&gt; Retry.of(d, retryConfig));</span>
+<span class="fc" id="L82">        Supplier&lt;T&gt; guarded = CircuitBreaker.decorateSupplier(breakers.circuitBreaker(dependency), call);</span>
+<span class="fc" id="L83">        return run(Retry.decorateSupplier(retry, guarded));</span>
+    }
+
+    /**
+     * Runs a call once (not idempotent) with the breaker.
+     *
+     * @param dependency the dependency name
+     * @param call the call
+     * @param &lt;T&gt; the result type
+     * @return the result
+     * @throws ApiException 503 or 504 when the dependency fails
+     */
+    public &lt;T&gt; T once(String dependency, Supplier&lt;T&gt; call) {
+<span class="nc" id="L96">        return run(CircuitBreaker.decorateSupplier(breakers.circuitBreaker(dependency), call));</span>
+    }
+
+    private static &lt;T&gt; T run(Supplier&lt;T&gt; call) {
+        try {
+<span class="fc" id="L101">            return call.get();</span>
+<span class="nc" id="L102">        } catch (CallNotPermittedException e) {</span>
+<span class="nc" id="L103">            throw new ApiException(ProblemType.DEPENDENCY_UNAVAILABLE, &quot;A dependency is not available&quot;, e);</span>
+<span class="nc" id="L104">        } catch (ApiException e) {</span>
+<span class="nc" id="L105">            throw e;</span>
+<span class="fc" id="L106">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L107">            throw translate(e);</span>
+        }
+    }
+
+    /**
+     * Turns a client failure into the problem the caller sees.
+     *
+     * @param e the failure
+     * @return 504 for a timeout, 503 for anything else
+     */
+    public static ApiException translate(RuntimeException e) {
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (isTimeout(e)) {</span>
+<span class="fc" id="L119">            return new ApiException(ProblemType.DEPENDENCY_TIMEOUT, &quot;A dependency did not answer in time&quot;, e);</span>
+        }
+<span class="fc" id="L121">        return new ApiException(ProblemType.DEPENDENCY_UNAVAILABLE, &quot;A dependency is not available&quot;, e);</span>
+    }
+
+    static boolean isTimeout(Throwable e) {
+<span class="fc" id="L125">        Throwable current = e;</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        while (current != null) {</span>
+<span class="pc bpc" id="L127" title="1 of 4 branches missed.">            if (current instanceof HttpTimeoutException || current instanceof SocketTimeoutException) {</span>
+<span class="fc" id="L128">                return true;</span>
+            }
+<span class="fc" id="L130">            current = current.getCause();</span>
+        }
+<span class="fc" id="L132">        return false;</span>
+    }
+
+    static boolean isDependencyFailure(Throwable e) {
+<span class="fc bfc" id="L136" title="All 2 branches covered.">        if (e instanceof RestClientResponseException response) {</span>
+<span class="fc" id="L137">            return response.getStatusCode().is5xxServerError();</span>
+        }
+<span class="pc bpc" id="L139" title="7 of 8 branches missed.">        return e instanceof ResourceAccessException</span>
+                || e instanceof RestClientException
+                || e instanceof IOException
+                || e instanceof InvalidAnswerException;
+    }
+
+    /** The dependency answered, but not in the agreed format (rule OWA-API10). */
+    public static class InvalidAnswerException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        public InvalidAnswerException(String message) {
+<span class="nc" id="L150">            super(message);</span>
+<span class="nc" id="L151">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

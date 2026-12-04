@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OnboardingProperties.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.config</a> &gt; <span class="el_source">OnboardingProperties.java</span></div><h1>OnboardingProperties.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.config;
+
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+/**
+ * Configuration from the environment (decision E6, rule MACH-07). Environment variables such as
+ * ONBOARDING_EXPIRY_HOUR_LENGTH bind through relaxed binding to these properties.
+ */
+@ConfigurationProperties(prefix = &quot;onboarding&quot;)
+<span class="fc" id="L17">public record OnboardingProperties(</span>
+        @DefaultValue(&quot;PT1H&quot;) Duration expiryHourLength,
+        @DefaultValue(&quot;PT5M&quot;) Duration expiryJobInterval,
+        @DefaultValue(&quot;PT15M&quot;) Duration evaluationTimeout,
+        @DefaultValue(&quot;PT5M&quot;) Duration stuckJobInterval,
+        @DefaultValue(&quot;P30D&quot;) Duration retentionPeriod,
+        @DefaultValue(&quot;PT1H&quot;) Duration retentionJobInterval,
+        @DefaultValue(&quot;PT1M&quot;) Duration accountDeletionJobInterval,
+        @DefaultValue(&quot;10&quot;) int maxRequestsPerApplicant,
+        @DefaultValue(&quot;20&quot;) int maxSubmissionsPerRequest,
+        @DefaultValue(&quot;10485760&quot;) long maxDocumentBytes,
+        @DefaultValue(&quot;15728640&quot;) long maxBodyBytes,
+        @DefaultValue(&quot;true&quot;) boolean eidasEnabled,
+        @DefaultValue(&quot;&quot;) String validationAllowedHosts,
+        @DefaultValue(&quot;&quot;) String validationTargetOverrides,
+        @DefaultValue(&quot;&quot;) String corsAllowedOrigins,
+        @DefaultValue(&quot;http://localhost:4633&quot;) String uiBaseUrl,
+        @DefaultValue(&quot;onboarding@simpl.local&quot;) String mailFrom,
+        @DefaultValue(&quot;onboarding-be&quot;) String tokenAudiences,
+        Integrations integrations) {
+
+    /** Base URLs and credentials of the dependencies (decision E6); secrets come from the environment only. */
+<span class="fc" id="L39">    public record Integrations(</span>
+            @DefaultValue(&quot;http://localhost:8090/idp&quot;) String identityProviderUrl,
+            @DefaultValue(&quot;http://localhost:8090/sap&quot;) String securityAttributesProviderUrl,
+            @DefaultValue(&quot;http://localhost:8090/usersroles&quot;) String usersRolesUrl,
+            @DefaultValue(&quot;http://localhost:8090/t1auth&quot;) String tier1AuthUrl,
+            @DefaultValue(&quot;http://localhost:8180&quot;) String keycloakUrl,
+            @DefaultValue(&quot;simpl&quot;) String keycloakRealm,
+            @DefaultValue(&quot;onboarding-be&quot;) String keycloakClientId,
+            @DefaultValue(&quot;&quot;) String keycloakClientSecret) {}
+
+    public Set&lt;String&gt; allowedValidationHosts() {
+<span class="fc" id="L50">        return splitLower(validationAllowedHosts);</span>
+    }
+
+    public Set&lt;String&gt; allowedAudiences() {
+<span class="fc" id="L54">        return Arrays.stream(tokenAudiences.split(&quot;,&quot;))</span>
+<span class="fc" id="L55">                .map(String::trim)</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">                .filter(s -&gt; !s.isEmpty())</span>
+<span class="fc" id="L57">                .collect(Collectors.toUnmodifiableSet());</span>
+    }
+
+    public Set&lt;String&gt; corsOrigins() {
+<span class="fc" id="L61">        return Arrays.stream(corsAllowedOrigins.split(&quot;,&quot;))</span>
+<span class="fc" id="L62">                .map(String::trim)</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">                .filter(s -&gt; !s.isEmpty())</span>
+<span class="fc" id="L64">                .collect(Collectors.toUnmodifiableSet());</span>
+    }
+
+    /** host=baseUrl pairs used only in test environments to route an allow-listed host to a stub (see BUILD-LOG). */
+    public Map&lt;String, String&gt; validationOverrides() {
+<span class="fc" id="L69">        return Arrays.stream(validationTargetOverrides.split(&quot;,&quot;))</span>
+<span class="fc" id="L70">                .map(String::trim)</span>
+<span class="fc" id="L71">                .filter(s -&gt; s.contains(&quot;=&quot;))</span>
+<span class="fc" id="L72">                .collect(Collectors.toUnmodifiableMap(</span>
+<span class="fc" id="L73">                        s -&gt; s.substring(0, s.indexOf('=')).trim().toLowerCase(Locale.ROOT),</span>
+<span class="fc" id="L74">                        s -&gt; s.substring(s.indexOf('=') + 1).trim(),</span>
+<span class="nc" id="L75">                        (a, b) -&gt; a));</span>
+    }
+
+    private static Set&lt;String&gt; splitLower(String value) {
+<span class="fc" id="L79">        return Arrays.stream(value.split(&quot;,&quot;))</span>
+<span class="fc" id="L80">                .map(s -&gt; s.trim().toLowerCase(Locale.ROOT))</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                .filter(s -&gt; !s.isEmpty())</span>
+<span class="fc" id="L82">                .collect(Collectors.toUnmodifiableSet());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ValidationServiceClient.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.evaluation</a> &gt; <span class="el_source">ValidationServiceClient.java</span></div><h1>ValidationServiceClient.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.evaluation;
+
+import eu.simpl.onboarding.api.Dtos.RemarkDto;
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.RuleExecutionStatus;
+import eu.simpl.onboarding.domain.ValidationUriPolicy;
+import eu.simpl.onboarding.integration.DependencyCaller;
+import eu.simpl.onboarding.integration.Json;
+import java.net.URI;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The external validation service of content check rules (decision D22): POST to validationUri with
+ * {documentId, filename, mimeType, content}, no redirects, connect timeout 2 s, read timeout 10 s, no retry. A 200
+ * answer with outcome SUCCESS or REJECTED sets the outcome; anything else is FAULT. The allow list is checked again
+ * at call time.
+ */
+@Component
+public class ValidationServiceClient {
+
+<span class="fc" id="L33">    static final Duration READ_TIMEOUT = Duration.ofSeconds(10);</span>
+
+    /** Outcome of one call. */
+<span class="fc" id="L36">    public record Result(RuleExecutionStatus status, List&lt;RemarkDto&gt; remarks) {}</span>
+
+    private final RestClient client;
+    private final OnboardingProperties properties;
+    private final JsonMapper mapper;
+
+<span class="fc" id="L42">    public ValidationServiceClient(RestClient.Builder builder, OnboardingProperties properties, JsonMapper mapper) {</span>
+<span class="fc" id="L43">        this.client = builder.clone()</span>
+<span class="fc" id="L44">                .requestFactory(DependencyCaller.requestFactory(READ_TIMEOUT))</span>
+<span class="fc" id="L45">                .build();</span>
+<span class="fc" id="L46">        this.properties = properties;</span>
+<span class="fc" id="L47">        this.mapper = mapper;</span>
+<span class="fc" id="L48">    }</span>
+
+    public Result validate(
+            String validationUri, String ruleName, UUID documentId, String filename, String mimeType, byte[] content) {
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        if (!ValidationUriPolicy.isAllowed(validationUri, properties.allowedValidationHosts())) {</span>
+<span class="nc" id="L53">            return fault(ruleName, &quot;VALIDATION_URI_NOT_ALLOWED&quot;, &quot;The validation service is not on the allow list&quot;);</span>
+        }
+<span class="fc" id="L55">        Map&lt;String, Object&gt; body = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L56">        body.put(&quot;documentId&quot;, documentId.toString());</span>
+<span class="fc" id="L57">        body.put(&quot;filename&quot;, filename);</span>
+<span class="fc" id="L58">        body.put(&quot;mimeType&quot;, mimeType);</span>
+<span class="fc" id="L59">        body.put(&quot;content&quot;, Base64.getEncoder().encodeToString(content));</span>
+        try {
+<span class="fc" id="L61">            String answer = client.post()</span>
+<span class="fc" id="L62">                    .uri(target(validationUri))</span>
+<span class="fc" id="L63">                    .contentType(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L64">                    .accept(MediaType.APPLICATION_JSON)</span>
+<span class="fc" id="L65">                    .body(body)</span>
+<span class="fc" id="L66">                    .exchange((request, response) -&gt; {</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">                        if (response.getStatusCode().value() != 200) {</span>
+<span class="fc" id="L68">                            return null;</span>
+                        }
+<span class="fc" id="L70">                        return new String(</span>
+<span class="fc" id="L71">                                response.getBody().readNBytes(1024 * 1024), java.nio.charset.StandardCharsets.UTF_8);</span>
+                    });
+<span class="fc" id="L73">            return interpret(answer, ruleName);</span>
+<span class="nc" id="L74">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L75">            return fault(ruleName, &quot;VALIDATION_SERVICE_FAILED&quot;, &quot;The validation service could not be reached&quot;);</span>
+        }
+    }
+
+    /**
+     * Routes an allow-listed host to a configured base URL (test environments only, ONBOARDING_VALIDATION_TARGET_OVERRIDES).
+     *
+     * @param validationUri the rule's URI
+     * @return the URI actually called
+     */
+    URI target(String validationUri) {
+<span class="fc" id="L86">        URI uri = URI.create(validationUri);</span>
+<span class="fc" id="L87">        String override = properties.validationOverrides().get(uri.getHost().toLowerCase(Locale.ROOT));</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">        if (override == null) {</span>
+<span class="nc" id="L89">            return uri;</span>
+        }
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        String path = uri.getRawPath() == null ? &quot;&quot; : uri.getRawPath();</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        String query = uri.getRawQuery() == null ? &quot;&quot; : &quot;?&quot; + uri.getRawQuery();</span>
+<span class="fc" id="L93">        return URI.create(override.replaceAll(&quot;/+$&quot;, &quot;&quot;) + path + query);</span>
+    }
+
+    Result interpret(String answer, String ruleName) {
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (answer == null) {</span>
+<span class="fc" id="L98">            return fault(ruleName, &quot;VALIDATION_SERVICE_ERROR&quot;, &quot;The validation service did not answer 200&quot;);</span>
+        }
+        JsonNode node;
+        try {
+<span class="fc" id="L102">            node = mapper.readTree(answer);</span>
+<span class="nc" id="L103">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L104">            return fault(ruleName, &quot;VALIDATION_SERVICE_INVALID_ANSWER&quot;, &quot;The validation service answer is not JSON&quot;);</span>
+<span class="fc" id="L105">        }</span>
+<span class="pc bpc" id="L106" title="2 of 4 branches missed.">        String outcome = node != null &amp;&amp; node.isObject() ? Json.text(node.get(&quot;outcome&quot;)) : null;</span>
+        RuleExecutionStatus status;
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        if (&quot;SUCCESS&quot;.equals(outcome)) {</span>
+<span class="fc" id="L109">            status = RuleExecutionStatus.SUCCESS;</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        } else if (&quot;REJECTED&quot;.equals(outcome)) {</span>
+<span class="fc" id="L111">            status = RuleExecutionStatus.REJECTED;</span>
+        } else {
+<span class="fc" id="L113">            return fault(ruleName, &quot;VALIDATION_SERVICE_INVALID_ANSWER&quot;, &quot;The validation service answer has no outcome&quot;);</span>
+        }
+<span class="fc" id="L115">        return new Result(status, remarks(node.get(&quot;remarks&quot;), ruleName));</span>
+    }
+
+    private static List&lt;RemarkDto&gt; remarks(JsonNode list, String ruleName) {
+<span class="fc" id="L119">        List&lt;RemarkDto&gt; remarks = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L120" title="2 of 4 branches missed.">        if (list == null || !list.isArray()) {</span>
+<span class="nc" id="L121">            return remarks;</span>
+        }
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        for (JsonNode item : list) {</span>
+<span class="pc bpc" id="L124" title="2 of 4 branches missed.">            if (item.isObject() &amp;&amp; remarks.size() &lt; 100) {</span>
+<span class="fc" id="L125">                String message = Json.text(item.get(&quot;message&quot;));</span>
+<span class="fc" id="L126">                remarks.add(new RemarkDto(</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">                        truncate(Json.text(item.get(&quot;code&quot;))), truncate(message == null ? &quot;&quot; : message), ruleName));</span>
+            }
+<span class="fc" id="L129">        }</span>
+<span class="fc" id="L130">        return remarks;</span>
+    }
+
+    private static String truncate(String value) {
+<span class="pc bpc" id="L134" title="2 of 4 branches missed.">        return value == null || value.length() &lt;= 1000 ? value : value.substring(0, 1000);</span>
+    }
+
+    static Result fault(String ruleName, String code, String message) {
+<span class="fc" id="L138">        return new Result(RuleExecutionStatus.FAULT, List.of(new RemarkDto(code, message, ruleName)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

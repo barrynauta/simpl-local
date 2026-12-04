@@ -1,0 +1,360 @@
+[
+ {
+  "id": "P-001",
+  "target": "onboarding-tier1-v2.yaml: POST /onboardingRequests (CreateOnboardingRequest)",
+  "rule": "OWA-API3, OWA-API1, BLG-prop-req",
+  "severity": "blocker",
+  "finding": "The create body lets the client send applicant data, a full ParticipantType object and a full OnboardingTemplate object, and none of the three is required. The caller is the token holder, so it is not stated whether the body applicant counts, which of participantType and onboardingProcedureTemplate binds, and which ParticipantType field (id or value) identifies the type. Two builders will key the request on different fields, and a tester cannot write the happy path.",
+  "evidence": "onboarding-tier1-v2.yaml CreateOnboardingRequest: allOf of {participantType: $ref ParticipantType (id, label, value), onboardingProcedureTemplate: $ref OnboardingTemplate (id, participantType, documentTemplates, identityAttributes, expirationTimeframe, ...), applicant: $ref Applicant (firstName, lastName, email)} and {organization, contactEmail}; required only [contactEmail, organization]. Operation security oauth2AuthCode, x-simpl-roles [APPLICANT]. GET /user returns the same person data from the session (UserSessionData).",
+  "question": "For POST /onboardingRequests: which field identifies the participant type (participantType.id, participantType.value, or onboardingProcedureTemplate.id), is it required, and are applicant name and e-mail taken from the token (body ignored or rejected) or from the body?",
+  "options": [
+   "Participant type by participantType.id, required; applicant from the token, body applicant rejected with 400",
+   "Template by onboardingProcedureTemplate.id, required; applicant from the token, body applicant ignored",
+   "Keep the body as is and document which fields are read"
+  ],
+  "from_21a": [],
+  "see": [
+   "F-025",
+   "F-061",
+   "F-062",
+   "F-063"
+  ]
+ },
+ {
+  "id": "P-002",
+  "target": "onboarding-v1.yaml: 13 operations with an id in the path",
+  "rule": "BLG-stat-codes, OWT-A10",
+  "severity": "major",
+  "finding": "Thirteen operations that take an id in the path declare no 404, so the answer for an unknown template, rule, mime type or document is open (404, 400, 403 or 500). DELETE of a validation rule declares 400 without saying when; the rule schema has a readOnly used flag, which suggests a delete of a used rule is refused, but the code for that is not stated.",
+  "evidence": "onboarding-v1.yaml: no 404 on GET, PUT and POST .../validationRules; GET, PUT and DELETE .../validationRules/{validationRuleId}; GET and PUT /onboardingProcedureTemplates/{onboardingProcedureTemplateId}/identityAttributes; DELETE /mimeTypes/{mimeTypeId} (GET and PUT on the same path do have 404); GET and PUT /onboardingRequests/{onboardingRequestId}/identityAttributes; POST .../evaluateFaultRules; DELETE .../documents/{documentId}. OnboardingValidationRule.used: 'True if the rule is currently linked to an existing onboarding request', readOnly. The four transitions (submit, approve, reject, requestRevision) and GET template by id are already raised in F-001 and F-038.",
+  "question": "Does every operation on an unknown id answer 404 with a problem body (for administrator roles; the applicant case follows F-028), and does deleting a used validation rule or a mime type in use answer 409?",
+  "options": [
+   "404 for unknown ids, 409 for in-use deletes",
+   "404 for unknown ids, 400 for in-use deletes"
+  ],
+  "from_21a": [],
+  "see": [
+   "F-001",
+   "F-028",
+   "F-038",
+   "F-042"
+  ]
+ },
+ {
+  "id": "P-003",
+  "target": "onboarding-v1.yaml: 10 operations",
+  "rule": "BLG-evo-object, BLG-col-paging",
+  "severity": "major",
+  "finding": "Eight responses and two request bodies are bare JSON arrays. A field such as paging metadata or a total cannot be added later without a breaking change. Two of these lists have no paging although they can grow: the supported mime types and the templates.",
+  "evidence": "onboarding-v1.yaml top-level arrays: responses of GET /participantTypes, GET /onboardingProcedureTemplates, GET /onboardingStatus, GET /mimeTypes/supported, GET /eidasAttributes, GET .../documents/{documentId}/eidasAttributes, GET /onboardingProcedureTemplates/{onboardingProcedureTemplateId}/identityAttributes, GET /onboardingRequests/{onboardingRequestId}/identityAttributes; request bodies of PUT on both identityAttributes paths. GET /mimeTypes/supported has only a search parameter and no page or size. Other lists use an object wrapper: MimeTypePageResponse, OnboardingRequestPageResponse, OnboardingValidationRuleListResponse.",
+  "question": "Should all lists use an object wrapper (content plus page where paging applies), as GET /mimeTypes and GET /onboardingRequests already do, in the next major version?",
+  "from_21a": [],
+  "see": [
+   "F-069"
+  ]
+ },
+ {
+  "id": "P-004",
+  "target": "onboarding-v1.yaml and onboarding-tier1-v2.yaml: request schemas",
+  "rule": "OWA-API3, BLG-oas-rdonly, BLG-req-valid, OWT-A05",
+  "severity": "major",
+  "finding": "Request bodies are built with allOf from the full representation, so they accept fields the server owns. Ids of comments, mime types and documents, the creation timestamp and the comments of a request are not readOnly. No schema says what happens with unknown properties. One builder will ignore a client id, another will store it.",
+  "evidence": "onboarding-v1.yaml: AddCommentRequest = allOf Comment (id not readOnly); CreateMimeTypeRequest = allOf MimeType (id not readOnly); UploadDocumentRequest = allOf Document with id required (id identifies the slot, type writable); OnboardingRequest.creationTimestamp and .comments not readOnly (both files); OnboardingValidationRule.id writable, which PUT .../validationRules uses as 'without an id, such rule is created'. No schema in the three files sets additionalProperties. Readonly is set on 30 properties in onboarding-v1.yaml and 27 in onboarding-tier1-v2.yaml.",
+  "question": "For each create body, is a client-sent id or timestamp ignored or rejected with 400, and are unknown properties ignored or rejected?",
+  "options": [
+   "Server-owned fields readOnly and ignored; unknown properties rejected with 400",
+   "Server-owned fields readOnly and ignored; unknown properties ignored"
+  ],
+  "from_21a": [],
+  "see": [
+   "F-025"
+  ]
+ },
+ {
+  "id": "P-005",
+  "target": "onboarding-v1.yaml: OnboardingValidationRule.rules",
+  "rule": "OWT-A05, BLG-sch-oneof",
+  "severity": "major",
+  "finding": "The minimum of two child rules for a composite sits on the items schema, not on the array, so it constrains nothing. A schema-driven builder accepts a composite with one child; a builder who reads the intent refuses it. The composite strategy itself is raised in F-050.",
+  "evidence": "onboarding-v1.yaml OnboardingValidationRule.rules: type array; items: {discriminator ruleType, minItems: 2, oneOf [PresenceValidationRuleChild, ContentValidationRuleChild, CompositeValidationRuleChild, EidasValidationRuleChild], properties {ruleType}}. minItems is only meaningful on an array.",
+  "question": "Must a COMPOSITE rule have at least two child rules (move minItems: 2 to the array), and what is the answer when it has fewer?",
+  "from_21a": [],
+  "see": [
+   "F-050",
+   "F-023"
+  ]
+ },
+ {
+  "id": "P-006",
+  "target": "onboarding-v1.yaml: x-simpl-roles per operation",
+  "rule": "OWA-API5, OWT-A01",
+  "severity": "major",
+  "finding": "Roles are stated per operation, which is good, but some sets do not fit together. A NOTARY may create a mime type but not change or delete it, and cannot read the supported list it would choose from. The status labels are set by T2IAA_M, but only APPLICANT and NOTARY may read the statuses and their ids. Roles live in a vendor extension and the OAuth2 scopes are empty, so how a role is read from the token is not stated.",
+  "evidence": "onboarding-v1.yaml: POST /mimeTypes x-simpl-roles [T2IAA_M, NOTARY]; PUT and DELETE /mimeTypes/{mimeTypeId} [T2IAA_M]; GET /mimeTypes/supported [T2IAA_M]; PATCH /onboardingStatus/{onboardingStatusId} [T2IAA_M]; GET /onboardingStatus [APPLICANT, NOTARY]. securitySchemes oauth2AuthCode flows.authorizationCode.scopes: {} in all three files.",
+  "question": "Which roles may create mime types and read the status list, and from which token claim are the x-simpl-roles values read (realm roles, client roles)?",
+  "from_21a": [],
+  "see": [
+   "F-031",
+   "F-041",
+   "F-022"
+  ]
+ },
+ {
+  "id": "P-007",
+  "target": "all three files: securitySchemes and root security",
+  "rule": "OWA-API8, OWT-A04, BLG-sec-req",
+  "severity": "major",
+  "finding": "The root security of each file lists schemes that no operation uses, because every operation overrides it. A builder cannot tell whether service-to-service calls with client credentials or mTLS are accepted. The two mTLS schemes use type http with scheme mutual, which is not an HTTP authentication scheme in OpenAPI 3.0. Allowed origins and security headers are not stated.",
+  "evidence": "onboarding-v1.yaml and applicationinfo-v1.yaml root security: [mtls, mtlsWithEphemeralProof, oauth2AuthCode, oauth2ClientCredentials]; every operation sets security [oauth2AuthCode] or []. onboarding-tier1-v2.yaml root security [oauth2ClientCredentials], all three operations override with [oauth2AuthCode]. mtls: {type: http, scheme: mutual}. No CORS or header statement in any info or operation description.",
+  "question": "Do these APIs accept only end-user tokens (authorization code), or also client-credentials tokens and mTLS for internal callers, and on which operations?",
+  "from_21a": [],
+  "see": [
+   "F-022"
+  ]
+ },
+ {
+  "id": "P-008",
+  "target": "applicationinfo-v1.yaml: GET /info/version",
+  "rule": "OWA-API2, OWT-A02, API-41",
+  "severity": "major",
+  "finding": "The version operation has no authentication and returns the git branch, commit id and build coordinates. That tells an attacker exactly which build runs. It is not a health operation, so OWA-API2 asks for authentication. The other unauthenticated operation, GET /participantTypes, is raised in F-022.",
+  "evidence": "applicationinfo-v1.yaml GET /info/version security: []; response ApplicationVersion {git {branch, commit {id, time}}, build {artifact, group, name, time, version}}, all required.",
+  "question": "Is /info/version reachable from outside the cluster? If yes, does it require a token, or does it return only the API version?",
+  "from_21a": [
+   "A-003"
+  ],
+  "see": [
+   "F-022"
+  ]
+ },
+ {
+  "id": "P-009",
+  "target": "onboarding-v1.yaml: PATCH /onboardingStatus/{onboardingStatusId}, GET /onboardingStatus",
+  "rule": "OWA-API9, COV-01",
+  "severity": "major",
+  "finding": "No story covers status labels. A T2IAA_M user can rename a status label through a query parameter; the label then shows in every list. The UI stories use labels that do not match (F-033), so labels matter, but who may change them, the limits and the language are not stated.",
+  "evidence": "onboarding-v1.yaml setLabel: PATCH with path onboardingStatusId and required query parameter label (no description, no maxLength, example value IN_PROGRESS), no body, 204. OnboardingStatus.label readOnly. getStatus returns an array of OnboardingStatus. Step 12b links: no criterion links to either operation (A-006).",
+  "question": "Are status labels configurable? If yes, a story is needed (role, length, language, effect on the UI filter). If no, should setLabel be retired?",
+  "options": [
+   "Write a story for label management",
+   "Retire PATCH /onboardingStatus/{onboardingStatusId} and keep GET as reference data"
+  ],
+  "from_21a": [
+   "A-006",
+   "A-005"
+  ],
+  "see": [
+   "F-033"
+  ]
+ },
+ {
+  "id": "P-010",
+  "target": "onboarding-v1.yaml: DELETE /onboardingRequests/{onboardingRequestId}/documents/{documentId}",
+  "rule": "OWA-API9, COV-01",
+  "severity": "major",
+  "finding": "No story covers the applicant deleting a document. It changes what the rules evaluate and what the NOTARY sees, so it needs the same status rules as upload and comments. It is not stated whether the applicant can delete a document slot the NOTARY requested, or a mandatory one, or only its content.",
+  "evidence": "onboarding-v1.yaml deleteDocument: x-simpl-roles [APPLICANT]; responses 204, 401, 403, 500 (no 404, no 409); path parameters without description. Document.mandatory readOnly; POST .../documents (requestAdditionalDocument) lets the NOTARY add a slot. Step 12b links: none (A-006).",
+  "question": "In which statuses may the applicant delete a document, does it remove the slot or only the content, and what happens to the rule executions of that document?",
+  "from_21a": [
+   "A-006",
+   "A-005"
+  ],
+  "see": [
+   "F-010",
+   "F-048"
+  ]
+ },
+ {
+  "id": "P-011",
+  "target": "all three files",
+  "rule": "MSV-09, BLG-trace-w3c",
+  "severity": "major",
+  "finding": "No file states a correlation id. Two builders will choose different headers (traceparent, X-Correlation-Id, X-Request-Id) and a tester cannot check that it is echoed or logged. BLG-gen-header asks to describe such headers once, not per operation, so one sentence in info.description is enough.",
+  "evidence": "No header parameter in any operation of the three files; no mention of correlation or trace in any description. Project rule API-75 names traceparent and tracestate for events.",
+  "question": "Which header carries the correlation id on REST calls (for example W3C traceparent), is it created when absent and returned in the response, and does Problem.instance carry it?",
+  "options": [
+   "W3C traceparent, created when absent, not echoed",
+   "A Simpl correlation header, created when absent and echoed in every response"
+  ],
+  "from_21a": [],
+  "see": []
+ },
+ {
+  "id": "P-012",
+  "target": "all three files",
+  "rule": "MACH-08, BLG-hlth-res",
+  "severity": "major",
+  "finding": "No contract has a health, liveness or readiness operation. The platform needs them, and a builder will either add an undocumented actuator or leave them out.",
+  "evidence": "applicationinfo-v1.yaml has only GET /info/version; onboarding-tier1-v2.yaml and onboarding-v1.yaml have no /health path.",
+  "question": "Are liveness and readiness served by the framework on a management port outside the contract, or should applicationinfo-v1.yaml declare GET /health?",
+  "options": [
+   "Framework endpoints on a management port, stated in the README",
+   "Declare GET /health in applicationinfo-v1.yaml"
+  ],
+  "from_21a": [],
+  "see": []
+ },
+ {
+  "id": "P-013",
+  "target": "onboarding-v1.yaml and onboarding-tier1-v2.yaml: arrays and limits",
+  "rule": "OWA-API4",
+  "severity": "major",
+  "finding": "Beyond document size (F-016) and page size (F-023), no array in a request has a maximum, and no operation declares 413 or 429. A client cannot tell what happens when it sends 10 000 identity attributes or rules, or calls too often.",
+  "evidence": "maxItems appears 0 times in both files (14 arrays in onboarding-v1.yaml, 8 in onboarding-tier1-v2.yaml): PUT identityAttributes bodies, UpdateValidationRulesRequest.content, OnboardingTemplate.documentTemplates, OnboardingValidationRule.rules. No 413 or 429 response anywhere.",
+  "question": "What are the maximum sizes of these arrays, and is 413 or 429 with a problem body the answer when a limit is hit?",
+  "from_21a": [],
+  "see": [
+   "F-016",
+   "F-023"
+  ]
+ },
+ {
+  "id": "P-014",
+  "target": "all three files: versions",
+  "rule": "MACH-05, BLG-ver-del, BLG-evo-deprec",
+  "severity": "major",
+  "finding": "The APIs carry versions (1.0.0, 2.2.2, 1.7.2) and a major in the path. The creation API is at v2, but nothing says what happened to its v1 or how long an old major stays. No operation is marked deprecated, although stories deprecate some of them.",
+  "evidence": "info.version: applicationinfo-v1.yaml 1.0.0, onboarding-tier1-v2.yaml 2.2.2 (server /tier1/v2), onboarding-v1.yaml 1.7.2 (server /v1). No deprecated: true in any file. F-043 quotes SIMPL-21602: 'both APIs will remain available'; F-030 lists SIMPL-24271 deprecating GET /user/onboardingData.",
+  "question": "Which earlier majors are still served, until when, and should GET /user/onboardingData be marked deprecated in the contract?",
+  "from_21a": [],
+  "see": [
+   "F-030",
+   "F-043"
+  ]
+ },
+ {
+  "id": "P-015",
+  "target": "onboarding-v1.yaml: PATCH operations",
+  "rule": "API-11, BLG-doc-patch, BLG-meth-http",
+  "severity": "minor",
+  "finding": "The three PATCH operations follow three different styles. One carries its data in the query string, one patches a collection to upload one item, and one uses application/json without saying what null means. A builder cannot tell whether sending credentialId: null clears it.",
+  "evidence": "onboarding-v1.yaml: PATCH /onboardingStatus/{onboardingStatusId} uses query parameter label and no body; PATCH /onboardingRequests/{onboardingRequestId}/documents uploads one document identified by id in the body (UploadDocumentRequest); PATCH /onboardingRequests/{onboardingRequestId} takes UpdateOnboardingRequest as application/json, not application/merge-patch+json.",
+  "question": "Does PATCH follow JSON Merge Patch (null clears a field), and should label and document upload move to a body on the item resource?",
+  "from_21a": [],
+  "see": [
+   "F-011",
+   "F-012"
+  ]
+ },
+ {
+  "id": "P-016",
+  "target": "onboarding-v1.yaml: GET /onboardingRequests filter and sort",
+  "rule": "API-58, BLG-oas-enum, BLG-col-filter, BLG-qry-multi",
+  "severity": "minor",
+  "finding": "The status filter is a free string, not the status enum, and takes one value only. The filter object is exploded, so its properties travel as top-level query parameters and the name filter never appears in the URL; this is not described. Sort accepts any string with no list of sortable properties.",
+  "evidence": "onboarding-v1.yaml search: parameter filter (style form, explode true, no description) -> SearchFilterParameter.status {type: string, maxLength: 100}; OnboardingStatusValue enum [IN_PROGRESS, EVALUATING, IN_REVIEW, REJECTED, APPROVED] exists but is not used. sort: array of string, default creationTimestamp,ASC, example id,asc.",
+  "question": "Should status be the OnboardingStatusValue enum and repeatable, and which properties may sort use?",
+  "from_21a": [
+   "A-005"
+  ],
+  "see": [
+   "F-033"
+  ]
+ },
+ {
+  "id": "P-017",
+  "target": "onboarding-v1.yaml: GET /onboardingRequests",
+  "rule": "BLG-sens-dat",
+  "severity": "minor",
+  "finding": "The applicant e-mail is a query parameter of the search, so it ends up in access logs and proxies.",
+  "evidence": "onboarding-v1.yaml SearchFilterParameter.email (maxLength 255), example email: applicant@email.com, sent as a query parameter of GET /onboardingRequests.",
+  "question": "Is e-mail search needed? If yes, is a POST search body acceptable, or is the logging risk accepted?",
+  "from_21a": [],
+  "see": []
+ },
+ {
+  "id": "P-018",
+  "target": "onboarding-v1.yaml",
+  "rule": "API-57, BLG-oas-descr",
+  "severity": "minor",
+  "finding": "Eleven parameters have no description, mostly the request id of the state transitions.",
+  "evidence": "A-005: onboardingRequestId on submit, requestRevision, reject, approve and evaluateFaultRules; onboardingStatusId and label on setLabel; filter on search; onboardingRequestId and documentId on deleteDocument; search on GET /mimeTypes/supported.",
+  "question": "None; add the descriptions.",
+  "from_21a": [
+   "A-005"
+  ],
+  "see": []
+ },
+ {
+  "id": "P-019",
+  "target": "onboarding-v1.yaml and onboarding-tier1-v2.yaml: identifiers",
+  "rule": "API-52, API-51, API-54, BLG-id-name",
+  "severity": "minor",
+  "finding": "Path parameters carry the resource prefix even when a path has one id. References to other resources are named after the target id (participantId, credentialId), and no schema type exists for identifiers.",
+  "evidence": "A-004: 14 single-id paths such as /mimeTypes/{mimeTypeId} and /onboardingRequests/{onboardingRequestId}/submit. OnboardingRequest.participantId, OnboardingRequest.credentialId; all ids are inline {type: string, format: uuid}.",
+  "question": "None for the API; rename in the next major if the project wants API-52 applied. Path parameter names are not visible to clients, so this is not breaking.",
+  "from_21a": [
+   "A-004"
+  ],
+  "see": []
+ },
+ {
+  "id": "P-020",
+  "target": "onboarding-v1.yaml: /onboardingStatus",
+  "rule": "API-10, BLG-col-name",
+  "severity": "minor",
+  "finding": "The status collection has a singular name, while every other collection is plural.",
+  "evidence": "onboarding-v1.yaml GET /onboardingStatus returns an array of OnboardingStatus; PATCH /onboardingStatus/{onboardingStatusId} addresses one item. Other collections: /onboardingRequests, /mimeTypes, /participantTypes, /onboardingProcedureTemplates.",
+  "question": "None; rename to /onboardingStatuses in the next major.",
+  "from_21a": [],
+  "see": []
+ },
+ {
+  "id": "P-021",
+  "target": "onboarding-v1.yaml and onboarding-tier1-v2.yaml: examples",
+  "rule": "API-22, BLG-oas-exampl",
+  "severity": "minor",
+  "finding": "Many examples use placeholders or values the schema forbids, and some examples do not match their schema. A mock or contract test built from them will fail or mislead.",
+  "evidence": "onboarding-v1.yaml: status: '' and expirationTimeframeTimeUnit: '' (not enum values) in the search and request examples; content: content, rejectionCause: rejectionCause, organization: organization, remarks code: code, message: message; GET /onboardingStatus example repeats the same id and value twice; PUT .../validationRules 200 examples show one rule, not OnboardingValidationRuleListResponse; components.responses '400', '401', '403', '404' put {summary, value} under example, so the example is not a Problem; Problem.type example https://zalando.github.io/problem/constraint-violation is not a urn:problem-type:simpl URN.",
+  "question": "None; correct the examples.",
+  "from_21a": [],
+  "see": []
+ },
+ {
+  "id": "P-022",
+  "target": "onboarding-v1.yaml and applicationinfo-v1.yaml",
+  "rule": "ARCH-05, BLG-oas-comp, BLG-oas-types",
+  "severity": "minor",
+  "finding": "Some framework details leak into the contract: a Java class name, the empty flag of a Spring page, and generator names for schemas. Error responses are defined twice under different keys.",
+  "evidence": "onboarding-v1.yaml: Document.hasContent x-derived-property: eu.europa.ec.simpl.util.DocumentHelpers.hasContent(getFilesize()); OnboardingRequestPageResponse.empty; schema names such as UpdateOnboardingTemplateRequestAllOfDocumentTemplatesInnerAllOfMimeType; components.responses has both '400' and BadRequest, '401' and Unauthorized, '403' and Forbidden, '404' and NotFound. applicationinfo-v1.yaml exposes git and build internals (see the /info/version finding).",
+  "question": "None; move the x-derived-property hint out of the contract and keep one set of shared responses.",
+  "from_21a": [],
+  "see": []
+ },
+ {
+  "id": "P-023",
+  "target": "all three files: info and tags",
+  "rule": "API-49, ARCH-23, BLG-oas-doc",
+  "severity": "minor",
+  "finding": "The main API describes itself in technical terms only, and the tag descriptions repeat the tag names. A new client cannot learn from the file what onboarding is or in which order to call the operations.",
+  "evidence": "onboarding-v1.yaml info.description: 'OpenAPI definition for the Onboarding component of the SIMPL project'; tag description 'API for managing Onboarding Requests Management'. applicationinfo-v1.yaml: 'OpenAPI definition for the application info endpoints'. onboarding-tier1-v2.yaml is better: 'Tier 1 APIs for managing Onboarding of applicants to Simpl-Open'.",
+  "question": "None; write a short business description and the main flow (create, upload, submit, review, decide).",
+  "from_21a": [],
+  "see": []
+ },
+ {
+  "id": "P-024",
+  "target": "onboarding-v1.yaml and onboarding-tier1-v2.yaml: schema reuse",
+  "rule": "OWA-API9, BLG-oas-reuse, BLG-oas-comp, API-02, BLG-prop-req",
+  "severity": "minor",
+  "finding": "Both files define the same business types separately, with differences, and none references a shared or CDM file. The management file still holds the schemas of the old public creation, which no operation uses; one of them requires a property that does not exist.",
+  "evidence": "Schemas such as OnboardingRequest, Document, Comment, MimeType, OnboardingStatus, ParticipantType, Problem are defined in both onboarding-tier1-v2.yaml and onboarding-v1.yaml; the applicant is Applicant (3 fields) in one and OnboardingApplicant (5 fields, with writeOnly password) in the other. onboarding-v1.yaml CreateRequest and CreateRequestAllOfApplicant are unreachable from any path; CreateRequestAllOfApplicant requires firstname, while the property is firstName.",
+  "question": "Should the shared types move to one referenced file, and can CreateRequest and CreateRequestAllOfApplicant be removed?",
+  "from_21a": [],
+  "see": [
+   "F-025",
+   "F-043"
+  ]
+ },
+ {
+  "id": "P-025",
+  "target": "guidelines (owners of the project API rules)",
+  "rule": "BLG-col-repres, BLG-prf-embed, BLG-hyp-links, BLG-int-conlang, BLG-int-negot, BLG-multi-lang, BLG-cod-design, BLG-trc-header, BLG-oas-comdef, BLG-doc-refdata, BLG-prf-cach",
+  "severity": "minor",
+  "finding": "Several Belgif rules are not met by these APIs, and the project rules either say nothing or follow another convention. The API owners cannot fix this alone: the guideline owners should adopt or exclude each rule.",
+  "evidence": "No href links, no embedded object, no doc resource, no cache headers in any file; labels (OnboardingStatus.label, ParticipantType.label) in one language with no Accept-Language or Content-Language; codes are UPPER_SNAKE (IN_PROGRESS, DATA_PROVIDER) where BLG-cod-design asks lowerCamelCase; the project uses traceparent (API-75) where BLG-trc-header names BelGov-Trace-Id; BLG-oas-comdef points to Belgian definitions.",
+  "question": "For each listed Belgif rule: is it adopted for Simpl-Open, adapted, or excluded?",
+  "from_21a": [],
+  "see": []
+ }
+]

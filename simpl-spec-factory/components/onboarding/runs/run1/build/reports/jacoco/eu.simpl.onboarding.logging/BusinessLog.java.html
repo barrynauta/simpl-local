@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BusinessLog.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.logging</a> &gt; <span class="el_source">BusinessLog.java</span></div><h1>BusinessLog.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.logging;
+
+import java.time.Instant;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.spi.LoggingEventBuilder;
+import org.springframework.stereotype.Component;
+
+/**
+ * Business and security log lines with logger name 'business' (decision D29). No token, password, document content,
+ * e-mail address or eIDAS value is ever passed here.
+ */
+@Component
+<span class="fc" id="L15">public class BusinessLog {</span>
+
+    public static final String CREATED = &quot;onboarding_request_created&quot;;
+    public static final String STATUS_CHANGED = &quot;onboarding_request_status_changed&quot;;
+    public static final String DELETED = &quot;onboarding_request_deleted&quot;;
+    public static final String ACCOUNT_DELETED = &quot;applicant_account_deleted&quot;;
+    public static final String ACCESS_DENIED = &quot;access_denied&quot;;
+    public static final String TEMPLATE_CHANGED = &quot;template_changed&quot;;
+    public static final String RULE_CHANGED = &quot;validation_rule_changed&quot;;
+    public static final String MIME_TYPE_CHANGED = &quot;mime_type_changed&quot;;
+    public static final String IDENTITY_ATTRIBUTES_CHANGED = &quot;identity_attributes_changed&quot;;
+
+<span class="fc" id="L27">    private static final Logger LOG = LoggerFactory.getLogger(&quot;business&quot;);</span>
+
+    /** Who acted: a user (with user name) or the system (jobs, evaluation). */
+<span class="fc" id="L30">    public record Actor(String type, String username) {</span>
+        public static Actor user(String username) {
+<span class="fc" id="L32">            return new Actor(&quot;USER&quot;, username);</span>
+        }
+
+        public static Actor system() {
+<span class="fc" id="L36">            return new Actor(&quot;SYSTEM&quot;, null);</span>
+        }
+    }
+
+    /** Optional request facts added to a line. */
+<span class="fc" id="L41">    public record RequestFacts(</span>
+            UUID onboardingRequestId,
+            String organization,
+            String participantType,
+            Instant creationTimestamp,
+            UUID participantId) {}
+
+    public Entry entry(String operation, Actor actor) {
+<span class="fc" id="L49">        return new Entry(operation, actor);</span>
+    }
+
+    /** A business log line being built. */
+    public static final class Entry {
+        private final LoggingEventBuilder builder;
+        private final String operation;
+
+<span class="fc" id="L57">        private Entry(String operation, Actor actor) {</span>
+<span class="fc" id="L58">            this.operation = operation;</span>
+<span class="fc" id="L59">            this.builder =</span>
+<span class="fc" id="L60">                    LOG.atInfo().addKeyValue(&quot;businessOperation&quot;, operation).addKeyValue(&quot;actorType&quot;, actor.type());</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            if (actor.username() != null) {</span>
+<span class="fc" id="L62">                builder.addKeyValue(&quot;actorUsername&quot;, actor.username());</span>
+            }
+<span class="fc" id="L64">        }</span>
+
+        public Entry request(RequestFacts facts) {
+<span class="fc" id="L67">            builder.addKeyValue(&quot;onboardingRequestId&quot;, facts.onboardingRequestId());</span>
+<span class="fc" id="L68">            add(&quot;organization&quot;, facts.organization());</span>
+<span class="fc" id="L69">            add(&quot;participantType&quot;, facts.participantType());</span>
+<span class="fc" id="L70">            add(&quot;creationTimestamp&quot;, facts.creationTimestamp());</span>
+<span class="fc" id="L71">            add(&quot;participantId&quot;, facts.participantId());</span>
+<span class="fc" id="L72">            return this;</span>
+        }
+
+        public Entry status(String from, String to) {
+<span class="fc" id="L76">            add(&quot;fromStatus&quot;, from);</span>
+<span class="fc" id="L77">            add(&quot;toStatus&quot;, to);</span>
+<span class="fc" id="L78">            return this;</span>
+        }
+
+        public Entry with(String key, Object value) {
+<span class="fc" id="L82">            add(key, value);</span>
+<span class="fc" id="L83">            return this;</span>
+        }
+
+        private void add(String key, Object value) {
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (value != null) {</span>
+<span class="fc" id="L88">                builder.addKeyValue(key, value);</span>
+            }
+<span class="fc" id="L90">        }</span>
+
+        public void log() {
+<span class="fc" id="L93">            builder.setMessage(operation).log();</span>
+<span class="fc" id="L94">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EvaluationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.evaluation</a> &gt; <span class="el_source">EvaluationService.java</span></div><h1>EvaluationService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.evaluation;
+
+import eu.simpl.onboarding.domain.EvaluationOutcome;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.domain.RequestStateMachine.Transition;
+import eu.simpl.onboarding.domain.RuleDefinition;
+import eu.simpl.onboarding.domain.RuleExecutionStatus;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.persistence.DocumentContentEntity;
+import eu.simpl.onboarding.persistence.DocumentContentRepository;
+import eu.simpl.onboarding.persistence.DocumentEntity;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.persistence.RequestRepository;
+import eu.simpl.onboarding.persistence.RuleExecutionEntity;
+import eu.simpl.onboarding.request.ApprovalService;
+import eu.simpl.onboarding.request.RequestMapper;
+import eu.simpl.onboarding.request.StatusChanger;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Runs the rule executions of an EVALUATING request on the bounded evaluation pool and decides the outcome (decision
+ * D8). Executions to run are marked IN_PROGRESS by submit or retry; this service runs every IN_PROGRESS execution.
+ * Results that arrive after the request left EVALUATING (deleted, or moved by the stuck job) are discarded.
+ */
+@Service
+public class EvaluationService {
+
+<span class="fc" id="L43">    private static final Logger LOG = LoggerFactory.getLogger(EvaluationService.class);</span>
+
+    private final RequestRepository requests;
+    private final DocumentContentRepository contents;
+    private final RuleEngine engine;
+    private final StatusChanger statusChanger;
+    private final ApprovalService approvals;
+    private final RequestMapper mapper;
+    private final JsonMapper json;
+    private final TransactionTemplate tx;
+    private final Executor executor;
+    private final Clock clock;
+
+    public EvaluationService(
+            RequestRepository requests,
+            DocumentContentRepository contents,
+            RuleEngine engine,
+            StatusChanger statusChanger,
+            ApprovalService approvals,
+            RequestMapper mapper,
+            JsonMapper json,
+            TransactionTemplate tx,
+            @Qualifier(&quot;evaluationExecutor&quot;) Executor executor,
+<span class="fc" id="L66">            Clock clock) {</span>
+<span class="fc" id="L67">        this.requests = requests;</span>
+<span class="fc" id="L68">        this.contents = contents;</span>
+<span class="fc" id="L69">        this.engine = engine;</span>
+<span class="fc" id="L70">        this.statusChanger = statusChanger;</span>
+<span class="fc" id="L71">        this.approvals = approvals;</span>
+<span class="fc" id="L72">        this.mapper = mapper;</span>
+<span class="fc" id="L73">        this.json = json;</span>
+<span class="fc" id="L74">        this.tx = tx;</span>
+<span class="fc" id="L75">        this.executor = executor;</span>
+<span class="fc" id="L76">        this.clock = clock;</span>
+<span class="fc" id="L77">    }</span>
+
+    /**
+     * Starts the evaluation of a request after the current transaction commits.
+     *
+     * @param requestId the request, EVALUATING with IN_PROGRESS executions
+     */
+    public void startAfterCommit(UUID requestId) {
+<span class="fc" id="L85">        Runnable start = () -&gt; {</span>
+            try {
+<span class="fc" id="L87">                executor.execute(() -&gt; run(requestId));</span>
+<span class="nc" id="L88">            } catch (RejectedExecutionException e) {</span>
+<span class="nc" id="L89">                LOG.warn(&quot;Evaluation queue full; the stuck evaluation job will recover request {}&quot;, requestId);</span>
+<span class="fc" id="L90">            }</span>
+<span class="fc" id="L91">        };</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        if (TransactionSynchronizationManager.isSynchronizationActive()) {</span>
+<span class="fc" id="L93">            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {</span>
+                @Override
+                public void afterCommit() {
+<span class="fc" id="L96">                    start.run();</span>
+<span class="fc" id="L97">                }</span>
+            });
+        } else {
+<span class="nc" id="L100">            start.run();</span>
+        }
+<span class="fc" id="L102">    }</span>
+
+    /** One execution to run, with the documents it may read. */
+<span class="fc" id="L105">    record Work(UUID executionId, RuleDefinition rule) {}</span>
+
+<span class="fc" id="L107">    record Plan(List&lt;Work&gt; work, Map&lt;UUID, RuleEngine.DocumentView&gt; documents) {}</span>
+
+    void run(UUID requestId) {
+        try {
+<span class="fc" id="L111">            Plan plan = tx.execute(status -&gt; plan(requestId));</span>
+<span class="pc bpc" id="L112" title="1 of 2 branches missed.">            if (plan == null) {</span>
+<span class="nc" id="L113">                return;</span>
+            }
+<span class="fc" id="L115">            Map&lt;UUID, RuleEngine.Outcome&gt; outcomes = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            for (Work work : plan.work()) {</span>
+<span class="fc" id="L117">                outcomes.put(work.executionId(), engine.evaluate(work.rule(), plan.documents()));</span>
+<span class="fc" id="L118">            }</span>
+<span class="fc" id="L119">            EvaluationOutcome outcome = tx.execute(status -&gt; record(requestId, outcomes));</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">            if (outcome == EvaluationOutcome.AUTO_APPROVE) {</span>
+<span class="fc" id="L121">                approvals.approveAutomatically(requestId);</span>
+            }
+<span class="nc" id="L123">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L124">            LOG.error(&quot;Evaluation of request {} failed; the stuck evaluation job will recover it&quot;, requestId, e);</span>
+<span class="fc" id="L125">        }</span>
+<span class="fc" id="L126">    }</span>
+
+    private Plan plan(UUID requestId) {
+<span class="fc" id="L129">        RequestEntity request = requests.findById(requestId).orElse(null);</span>
+<span class="pc bpc" id="L130" title="2 of 4 branches missed.">        if (request == null || request.getStatus() != OnboardingStatus.EVALUATING) {</span>
+<span class="nc" id="L131">            return null;</span>
+        }
+<span class="fc" id="L133">        List&lt;Work&gt; work = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        for (RuleExecutionEntity e : request.getExecutions()) {</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">            if (e.getStatus() == RuleExecutionStatus.IN_PROGRESS) {</span>
+<span class="fc" id="L136">                work.add(new Work(e.getId(), json.readValue(e.getDefinition(), RuleDefinition.class)));</span>
+            }
+<span class="fc" id="L138">        }</span>
+<span class="fc" id="L139">        Map&lt;UUID, RuleEngine.DocumentView&gt; documents = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        for (DocumentEntity d : request.getDocuments()) {</span>
+<span class="pc bpc" id="L141" title="1 of 2 branches missed.">            if (d.getDocumentTemplateId() == null) {</span>
+<span class="nc" id="L142">                continue;</span>
+            }
+<span class="fc bfc" id="L144" title="All 2 branches covered.">            byte[] content = d.hasContent()</span>
+<span class="fc" id="L145">                    ? contents.findById(d.getId())</span>
+<span class="fc" id="L146">                            .map(DocumentContentEntity::getContent)</span>
+<span class="fc" id="L147">                            .orElse(null)</span>
+<span class="fc" id="L148">                    : null;</span>
+<span class="fc" id="L149">            documents.put(</span>
+<span class="fc" id="L150">                    d.getDocumentTemplateId(),</span>
+                    new RuleEngine.DocumentView(
+<span class="fc" id="L152">                            d.getId(),</span>
+<span class="fc" id="L153">                            d.getDocumentTemplateId(),</span>
+<span class="fc" id="L154">                            d.getType(),</span>
+<span class="fc" id="L155">                            d.getFilename(),</span>
+<span class="fc" id="L156">                            d.getMimeTypeValue(),</span>
+                            content));
+<span class="fc" id="L158">        }</span>
+<span class="fc" id="L159">        return new Plan(work, documents);</span>
+    }
+
+    private EvaluationOutcome record(UUID requestId, Map&lt;UUID, RuleEngine.Outcome&gt; outcomes) {
+<span class="fc" id="L163">        RequestEntity request = requests.findById(requestId).orElse(null);</span>
+<span class="pc bpc" id="L164" title="2 of 4 branches missed.">        if (request == null || request.getStatus() != OnboardingStatus.EVALUATING) {</span>
+<span class="nc" id="L165">            return null;</span>
+        }
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        for (RuleExecutionEntity e : request.getExecutions()) {</span>
+<span class="fc" id="L168">            RuleEngine.Outcome outcome = outcomes.get(e.getId());</span>
+<span class="pc bpc" id="L169" title="1 of 4 branches missed.">            if (outcome != null &amp;&amp; e.getStatus() == RuleExecutionStatus.IN_PROGRESS) {</span>
+<span class="fc" id="L170">                e.finish(outcome.status(), mapper.remarksJson(outcome.remarks()), clock.instant());</span>
+            }
+<span class="fc" id="L172">        }</span>
+<span class="fc" id="L173">        return conclude(request);</span>
+    }
+
+    /**
+     * Decides and applies the outcome once every execution has ended (also used by the stuck evaluation job).
+     *
+     * @param request the EVALUATING request, in a transaction
+     * @return the outcome; AUTO_APPROVE is left to the caller (it needs dependency calls outside the transaction)
+     */
+    public EvaluationOutcome conclude(RequestEntity request) {
+<span class="fc" id="L183">        boolean allEnded =</span>
+<span class="fc" id="L184">                request.getExecutions().stream().allMatch(e -&gt; e.getStatus().isEnded());</span>
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">        if (!allEnded) {</span>
+<span class="nc" id="L186">            return null;</span>
+        }
+<span class="fc" id="L188">        List&lt;EvaluationOutcome.ExecutionResult&gt; results = request.getExecutions().stream()</span>
+<span class="fc" id="L189">                .map(e -&gt; new EvaluationOutcome.ExecutionResult(e.getStatus(), e.isRequired(), e.isForApproval()))</span>
+<span class="fc" id="L190">                .toList();</span>
+<span class="fc" id="L191">        EvaluationOutcome outcome = EvaluationOutcome.decide(</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">                results, !request.getIdentityAttributes().isEmpty());</span>
+<span class="fc bfc" id="L193" title="All 3 branches covered.">        switch (outcome) {</span>
+            case RETURN_FOR_CORRECTION -&gt;
+<span class="fc" id="L195">                statusChanger.apply(request, Transition.EVALUATION_RETURNED_FOR_CORRECTION, BusinessLog.Actor.system());</span>
+<span class="fc" id="L196">            case REVIEW -&gt; statusChanger.apply(request, Transition.EVALUATION_TO_REVIEW, BusinessLog.Actor.system());</span>
+            case AUTO_APPROVE -&gt; {
+                // approval runs outside this transaction
+            }
+        }
+<span class="fc" id="L201">        return outcome;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

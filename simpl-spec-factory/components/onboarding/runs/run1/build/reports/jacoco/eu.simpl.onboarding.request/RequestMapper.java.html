@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestMapper.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.request</a> &gt; <span class="el_source">RequestMapper.java</span></div><h1>RequestMapper.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.request;
+
+import eu.simpl.onboarding.api.Dtos.ApplicantDto;
+import eu.simpl.onboarding.api.Dtos.CommentDto;
+import eu.simpl.onboarding.api.Dtos.DocumentDto;
+import eu.simpl.onboarding.api.Dtos.DocumentTemplateDto;
+import eu.simpl.onboarding.api.Dtos.ExecutionDto;
+import eu.simpl.onboarding.api.Dtos.IdentityAttributeDto;
+import eu.simpl.onboarding.api.Dtos.MimeTypeDto;
+import eu.simpl.onboarding.api.Dtos.ParticipantTypeDto;
+import eu.simpl.onboarding.api.Dtos.RemarkDto;
+import eu.simpl.onboarding.api.Dtos.RequestDto;
+import eu.simpl.onboarding.api.Dtos.StatusDto;
+import eu.simpl.onboarding.api.Dtos.TemplateDataDto;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.domain.ParticipantType;
+import eu.simpl.onboarding.persistence.DocumentEntity;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.persistence.RuleExecutionEntity;
+import eu.simpl.onboarding.persistence.TemplateEntity;
+import eu.simpl.onboarding.persistence.TemplateRepository;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Maps the request aggregate to its published representation (OnboardingRequestResponse, Document, Comment). */
+@Component
+public class RequestMapper {
+
+<span class="fc" id="L37">    private static final TypeReference&lt;List&lt;RemarkDto&gt;&gt; REMARKS = new TypeReference&lt;&gt;() {};</span>
+
+    private final TemplateRepository templates;
+    private final JsonMapper mapper;
+
+<span class="fc" id="L42">    public RequestMapper(TemplateRepository templates, JsonMapper mapper) {</span>
+<span class="fc" id="L43">        this.templates = templates;</span>
+<span class="fc" id="L44">        this.mapper = mapper;</span>
+<span class="fc" id="L45">    }</span>
+
+    public static StatusDto status(OnboardingStatus status) {
+<span class="fc" id="L48">        return new StatusDto(status.id(), status.label(), status.name());</span>
+    }
+
+    public static ParticipantTypeDto participantType(ParticipantType type) {
+<span class="fc" id="L52">        return new ParticipantTypeDto(type.id(), type.label(), type.name());</span>
+    }
+
+    public RequestDto toDto(RequestEntity r) {
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        Map&lt;UUID, String&gt; instructions = r.getTemplateId() == null</span>
+<span class="nc" id="L57">                ? Map.of()</span>
+                : templates
+<span class="fc" id="L59">                        .findById(r.getTemplateId())</span>
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">                        .filter(t -&gt; t.getApplicationInstructions() != null)</span>
+<span class="fc" id="L61">                        .map(t -&gt; Map.of(t.getId(), t.getApplicationInstructions()))</span>
+<span class="fc" id="L62">                        .orElse(Map.of());</span>
+<span class="fc" id="L63">        return toDto(r, instructions);</span>
+    }
+
+    /** Maps a page of requests with one template lookup. */
+    public List&lt;RequestDto&gt; toDtos(List&lt;RequestEntity&gt; requests) {
+<span class="fc" id="L68">        List&lt;UUID&gt; ids =</span>
+<span class="fc" id="L69">                requests.stream().map(RequestEntity::getTemplateId).distinct().toList();</span>
+<span class="fc" id="L70">        Map&lt;UUID, String&gt; instructions =</span>
+                templates
+<span class="fc" id="L72">                        .findAllById(</span>
+<span class="fc" id="L73">                                ids.stream().filter(java.util.Objects::nonNull).toList())</span>
+<span class="fc" id="L74">                        .stream()</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">                        .filter(t -&gt; t.getApplicationInstructions() != null)</span>
+<span class="fc" id="L76">                        .collect(Collectors.toMap(TemplateEntity::getId, TemplateEntity::getApplicationInstructions));</span>
+<span class="fc" id="L77">        return requests.stream().map(r -&gt; toDto(r, instructions)).toList();</span>
+    }
+
+    private RequestDto toDto(RequestEntity r, Map&lt;UUID, String&gt; instructions) {
+<span class="fc" id="L81">        Map&lt;UUID, List&lt;RuleExecutionEntity&gt;&gt; executionsByDocument = r.getExecutions().stream()</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">                .filter(e -&gt; e.getDocumentId() != null)</span>
+<span class="fc" id="L83">                .collect(Collectors.groupingBy(RuleExecutionEntity::getDocumentId));</span>
+<span class="fc" id="L84">        List&lt;DocumentDto&gt; documents = r.getDocuments().stream()</span>
+<span class="fc" id="L85">                .map(d -&gt; document(d, executionsByDocument.getOrDefault(d.getId(), List.of()), null))</span>
+<span class="fc" id="L86">                .toList();</span>
+<span class="fc" id="L87">        List&lt;CommentDto&gt; comments = r.getComments().stream()</span>
+<span class="fc" id="L88">                .map(c -&gt; new CommentDto(c.getId(), c.getAuthor(), c.getContent(), c.getCreatedAt(), c.getUpdatedAt()))</span>
+<span class="fc" id="L89">                .toList();</span>
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">        String applicationInstructions = r.getTemplateId() == null ? null : instructions.get(r.getTemplateId());</span>
+<span class="fc" id="L91">        return new RequestDto(</span>
+<span class="fc" id="L92">                r.getId(),</span>
+<span class="fc" id="L93">                r.getParticipantId(),</span>
+<span class="fc" id="L94">                status(r.getStatus()),</span>
+                new ApplicantDto(
+<span class="fc" id="L96">                        r.getApplicantUsername(),</span>
+<span class="fc" id="L97">                        r.getApplicantFirstName(),</span>
+<span class="fc" id="L98">                        r.getApplicantLastName(),</span>
+<span class="fc" id="L99">                        r.getApplicantEmail()),</span>
+<span class="fc" id="L100">                participantType(r.getParticipantType()),</span>
+                new TemplateDataDto(applicationInstructions),
+<span class="fc" id="L102">                r.getOrganization(),</span>
+<span class="fc" id="L103">                r.getContactEmail(),</span>
+                documents,
+                comments,
+<span class="fc" id="L106">                r.getIdentityAttributes().stream()</span>
+<span class="fc" id="L107">                        .map(IdentityAttributeDto::new)</span>
+<span class="fc" id="L108">                        .toList(),</span>
+<span class="fc" id="L109">                r.getRejectionCause(),</span>
+<span class="fc" id="L110">                r.getExpirationTimeframe(),</span>
+<span class="fc" id="L111">                r.getExpirationUnit().name(),</span>
+<span class="fc" id="L112">                r.getCreatedAt(),</span>
+<span class="fc" id="L113">                r.getUpdatedAt(),</span>
+<span class="fc" id="L114">                r.getLastStatusUpdateAt(),</span>
+<span class="fc" id="L115">                r.getCredentialId());</span>
+    }
+
+    /**
+     * Maps a document.
+     *
+     * @param d the document
+     * @param executions its rule executions
+     * @param content the content to include (base64), or null to leave it out
+     * @return the representation
+     */
+    public DocumentDto document(DocumentEntity d, List&lt;RuleExecutionEntity&gt; executions, byte[] content) {
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">        MimeTypeDto mime = d.getMimeTypeId() == null</span>
+<span class="nc" id="L128">                ? null</span>
+<span class="fc" id="L129">                : new MimeTypeDto(d.getMimeTypeId(), d.getMimeTypeValue(), d.getMimeTypeDescription());</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        DocumentTemplateDto template = d.getDocumentTemplateId() == null</span>
+<span class="fc" id="L131">                ? null</span>
+<span class="fc" id="L132">                : new DocumentTemplateDto(</span>
+<span class="fc" id="L133">                        d.getDocumentTemplateId(),</span>
+<span class="fc" id="L134">                        d.getName(),</span>
+<span class="fc" id="L135">                        d.getDescription(),</span>
+<span class="fc" id="L136">                        d.isMandatory(),</span>
+                        mime,
+<span class="fc" id="L138">                        d.getType().name(),</span>
+<span class="fc" id="L139">                        d.getCreatedAt(),</span>
+<span class="fc" id="L140">                        d.getCreatedAt());</span>
+<span class="fc" id="L141">        List&lt;ExecutionDto&gt; ruleExecutions = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        for (RuleExecutionEntity e : executions) {</span>
+<span class="fc" id="L143">            ruleExecutions.add(execution(e));</span>
+<span class="fc" id="L144">        }</span>
+<span class="fc" id="L145">        return new DocumentDto(</span>
+<span class="fc" id="L146">                d.getId(),</span>
+                template,
+                mime,
+<span class="fc" id="L149">                d.getDescription(),</span>
+<span class="fc" id="L150">                d.getFilename(),</span>
+<span class="fc" id="L151">                d.getFilesize(),</span>
+<span class="fc" id="L152">                d.hasContent(),</span>
+<span class="fc" id="L153">                d.isMandatory(),</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">                content == null ? null : Base64.getEncoder().encodeToString(content),</span>
+                ruleExecutions,
+<span class="fc" id="L156">                d.getType().name(),</span>
+<span class="fc" id="L157">                d.getCreatedAt(),</span>
+<span class="fc" id="L158">                d.getUpdatedAt());</span>
+    }
+
+    private ExecutionDto execution(RuleExecutionEntity e) {
+<span class="fc" id="L162">        return new ExecutionDto(</span>
+<span class="fc" id="L163">                e.getId(),</span>
+<span class="fc" id="L164">                e.getRuleType().name(),</span>
+<span class="fc" id="L165">                e.getName(),</span>
+<span class="fc" id="L166">                e.getDescription(),</span>
+<span class="fc" id="L167">                e.getStatus().name(),</span>
+<span class="fc" id="L168">                remarks(e.getRemarks()),</span>
+<span class="fc" id="L169">                e.getExecutionStart(),</span>
+<span class="fc" id="L170">                e.getExecutionEnd());</span>
+    }
+
+    private List&lt;RemarkDto&gt; remarks(String json) {
+<span class="pc bpc" id="L174" title="1 of 4 branches missed.">        if (json == null || json.isBlank()) {</span>
+<span class="fc" id="L175">            return List.of();</span>
+        }
+<span class="fc" id="L177">        return mapper.readValue(json, REMARKS);</span>
+    }
+
+    public String remarksJson(List&lt;RemarkDto&gt; remarks) {
+<span class="fc" id="L181">        return mapper.writeValueAsString(remarks);</span>
+    }
+
+    public static &lt;T&gt; Map&lt;UUID, T&gt; byId(List&lt;T&gt; items, Function&lt;T, UUID&gt; id) {
+<span class="nc" id="L185">        return items.stream().collect(Collectors.toMap(id, Function.identity()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

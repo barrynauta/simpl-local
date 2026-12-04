@@ -1,0 +1,310 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RuleService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.template</a> &gt; <span class="el_source">RuleService.java</span></div><h1>RuleService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.template;
+
+import eu.simpl.onboarding.api.Bodies.RuleBody;
+import eu.simpl.onboarding.api.Dtos.RuleDto;
+import eu.simpl.onboarding.api.Dtos.RuleListDto;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.common.ProblemType;
+import eu.simpl.onboarding.domain.RuleDefinition;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.persistence.DocumentTemplateEntity;
+import eu.simpl.onboarding.persistence.RuleExecutionRepository;
+import eu.simpl.onboarding.persistence.TemplateEntity;
+import eu.simpl.onboarding.persistence.ValidationRuleEntity;
+import eu.simpl.onboarding.persistence.ValidationRuleRepository;
+import eu.simpl.onboarding.security.CurrentUser;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Validation rules of a template (decisions D8, D22, D24). A rule is stored as its {@link RuleDefinition}; requests keep
+ * a snapshot, so changing or deleting a rule never touches an existing request (SIMPL-24263).
+ */
+@Service
+public class RuleService {
+
+    private static final int MAX_BULK = 100;
+
+    /** Sort properties of GET .../validationRules. */
+<span class="fc" id="L43">    static final Map&lt;String, Comparator&lt;RuleDefinition&gt;&gt; SORTABLE = Map.of(</span>
+<span class="fc" id="L44">            &quot;id&quot;, Comparator.comparing(r -&gt; r.id().toString()),</span>
+<span class="fc" id="L45">            &quot;name&quot;, Comparator.comparing(RuleDefinition::name, String.CASE_INSENSITIVE_ORDER),</span>
+<span class="pc" id="L46">            &quot;ruleType&quot;, Comparator.comparing(r -&gt; r.ruleType().name()),</span>
+<span class="fc" id="L47">            &quot;validSince&quot;, Comparator.comparing(RuleDefinition::validSince),</span>
+<span class="fc" id="L48">            &quot;validTo&quot;, Comparator.comparing(RuleDefinition::validTo, Comparator.nullsLast(Comparator.naturalOrder())),</span>
+<span class="fc" id="L49">            &quot;creationTimestamp&quot;, Comparator.comparing(RuleDefinition::creationTimestamp),</span>
+<span class="fc" id="L50">            &quot;updateTimestamp&quot;, Comparator.comparing(RuleDefinition::updateTimestamp));</span>
+
+    private final ValidationRuleRepository rules;
+    private final RuleExecutionRepository executions;
+    private final TemplateService templates;
+    private final RuleValidator validator;
+    private final TemplateMapper mapper;
+    private final BusinessLog businessLog;
+    private final JsonMapper json;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+
+    @SuppressWarnings(&quot;java:S107&quot;)
+    public RuleService(
+            ValidationRuleRepository rules,
+            RuleExecutionRepository executions,
+            TemplateService templates,
+            RuleValidator validator,
+            TemplateMapper mapper,
+            BusinessLog businessLog,
+            JsonMapper json,
+            TransactionTemplate tx,
+<span class="fc" id="L72">            Clock clock) {</span>
+<span class="fc" id="L73">        this.rules = rules;</span>
+<span class="fc" id="L74">        this.executions = executions;</span>
+<span class="fc" id="L75">        this.templates = templates;</span>
+<span class="fc" id="L76">        this.validator = validator;</span>
+<span class="fc" id="L77">        this.mapper = mapper;</span>
+<span class="fc" id="L78">        this.businessLog = businessLog;</span>
+<span class="fc" id="L79">        this.json = json;</span>
+<span class="fc" id="L80">        this.tx = tx;</span>
+<span class="fc" id="L81">        this.clock = clock;</span>
+<span class="fc" id="L82">    }</span>
+
+    public RuleListDto list(UUID templateId, List&lt;String&gt; sort) {
+<span class="fc" id="L85">        Comparator&lt;RuleDefinition&gt; order = comparator(sort);</span>
+<span class="fc" id="L86">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L87">            TemplateEntity template = templates.load(templateId);</span>
+<span class="fc" id="L88">            Map&lt;UUID, DocumentTemplateEntity&gt; slots = slots(template);</span>
+<span class="fc" id="L89">            List&lt;RuleDto&gt; content = rules.findByTemplateId(templateId).stream()</span>
+<span class="fc" id="L90">                    .map(this::definition)</span>
+<span class="fc" id="L91">                    .sorted(order)</span>
+<span class="fc" id="L92">                    .map(d -&gt; mapper.rule(sortChildren(d, order), slots, executions.existsBySourceRuleId(d.id())))</span>
+<span class="fc" id="L93">                    .toList();</span>
+<span class="fc" id="L94">            return new RuleListDto(content);</span>
+        });
+    }
+
+    static Comparator&lt;RuleDefinition&gt; comparator(List&lt;String&gt; sort) {
+<span class="fc" id="L99">        Comparator&lt;RuleDefinition&gt; result = null;</span>
+<span class="pc bpc" id="L100" title="2 of 4 branches missed.">        List&lt;String&gt; criteria = sort == null || sort.isEmpty() ? List.of(&quot;id,ASC&quot;) : sort;</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        for (String criterion : criteria) {</span>
+<span class="fc" id="L102">            Comparator&lt;RuleDefinition&gt; one = criterion(criterion);</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">            result = result == null ? one : result.thenComparing(one);</span>
+<span class="fc" id="L104">        }</span>
+<span class="fc" id="L105">        return result.thenComparing(SORTABLE.get(&quot;id&quot;));</span>
+    }
+
+    private static Comparator&lt;RuleDefinition&gt; criterion(String criterion) {
+<span class="fc" id="L109">        String[] parts = criterion.split(&quot;,&quot;);</span>
+<span class="pc bpc" id="L110" title="2 of 4 branches missed.">        Comparator&lt;RuleDefinition&gt; one = parts.length == 1 || parts.length == 2 ? SORTABLE.get(parts[0].trim()) : null;</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">        if (one == null) {</span>
+<span class="nc" id="L112">            throw ApiException.invalid(&quot;'sort' must be property,(asc|desc) with a supported property&quot;);</span>
+        }
+<span class="pc bpc" id="L114" title="1 of 2 branches missed.">        if (parts.length &lt; 2) {</span>
+<span class="nc" id="L115">            return one;</span>
+        }
+<span class="fc" id="L117">        String direction = parts[1].trim();</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (&quot;desc&quot;.equalsIgnoreCase(direction)) {</span>
+<span class="nc" id="L119">            return one.reversed();</span>
+        }
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        if (!&quot;asc&quot;.equalsIgnoreCase(direction)) {</span>
+<span class="nc" id="L122">            throw ApiException.invalid(&quot;'sort' direction must be asc or desc&quot;);</span>
+        }
+<span class="fc" id="L124">        return one;</span>
+    }
+
+    private static RuleDefinition sortChildren(RuleDefinition d, Comparator&lt;RuleDefinition&gt; order) {
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if (d.rules() == null) {</span>
+<span class="fc" id="L129">            return d;</span>
+        }
+<span class="nc" id="L131">        List&lt;RuleDefinition&gt; children = d.rules().stream()</span>
+<span class="nc" id="L132">                .map(c -&gt; sortChildren(c, order))</span>
+<span class="nc" id="L133">                .sorted(order)</span>
+<span class="nc" id="L134">                .toList();</span>
+<span class="nc" id="L135">        return new RuleDefinition(</span>
+<span class="nc" id="L136">                d.id(),</span>
+<span class="nc" id="L137">                d.ruleType(),</span>
+<span class="nc" id="L138">                d.name(),</span>
+<span class="nc" id="L139">                d.description(),</span>
+<span class="nc" id="L140">                d.validSince(),</span>
+<span class="nc" id="L141">                d.validTo(),</span>
+<span class="nc" id="L142">                d.active(),</span>
+<span class="nc" id="L143">                d.forApproval(),</span>
+<span class="nc" id="L144">                d.required(),</span>
+<span class="nc" id="L145">                d.documentTemplateId(),</span>
+<span class="nc" id="L146">                d.validationUri(),</span>
+<span class="nc" id="L147">                d.strategy(),</span>
+                children,
+<span class="nc" id="L149">                d.eidasPersonType(),</span>
+<span class="nc" id="L150">                d.eidasAttributeId(),</span>
+<span class="nc" id="L151">                d.eidasAttributeCondition(),</span>
+<span class="nc" id="L152">                d.eidasAttributeValue(),</span>
+<span class="nc" id="L153">                d.creationTimestamp(),</span>
+<span class="nc" id="L154">                d.updateTimestamp());</span>
+    }
+
+    public RuleDto get(UUID templateId, UUID ruleId) {
+<span class="fc" id="L158">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L159">            TemplateEntity template = templates.load(templateId);</span>
+<span class="fc" id="L160">            ValidationRuleEntity rule = load(templateId, ruleId);</span>
+<span class="fc" id="L161">            return toDto(rule, slots(template));</span>
+        });
+    }
+
+    public RuleDto create(UUID templateId, RuleBody body, CurrentUser user) {
+<span class="fc" id="L166">        validator.checkShape(body, true);</span>
+<span class="fc" id="L167">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L168">            TemplateEntity template = templates.load(templateId);</span>
+<span class="fc" id="L169">            Map&lt;UUID, DocumentTemplateEntity&gt; slots = slots(template);</span>
+<span class="fc" id="L170">            ValidationRuleEntity rule = insert(templateId, body, slots, clock.instant());</span>
+<span class="fc" id="L171">            log(rule, user, &quot;created&quot;);</span>
+<span class="fc" id="L172">            return toDto(rule, slots);</span>
+        });
+    }
+
+    public RuleDto update(UUID templateId, UUID ruleId, RuleBody body, CurrentUser user) {
+<span class="fc" id="L177">        validator.checkShape(body, true);</span>
+<span class="fc" id="L178">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L179">            TemplateEntity template = templates.load(templateId);</span>
+<span class="fc" id="L180">            ValidationRuleEntity rule = load(templateId, ruleId);</span>
+<span class="fc" id="L181">            Map&lt;UUID, DocumentTemplateEntity&gt; slots = slots(template);</span>
+<span class="fc" id="L182">            change(rule, body, slots, clock.instant());</span>
+<span class="fc" id="L183">            log(rule, user, &quot;updated&quot;);</span>
+<span class="fc" id="L184">            return toDto(rule, slots);</span>
+        });
+    }
+
+    /**
+     * Bulk update (published updateValidationRules): rules with an id are updated, rules without are created. Stored
+     * rules not in the list are kept; the OpenAPI describes no deletion here.
+     *
+     * @param templateId the template
+     * @param body the full list
+     * @param user the T2IAA_M
+     * @return the stored list
+     */
+    public RuleListDto replaceAll(UUID templateId, List&lt;RuleBody&gt; body, CurrentUser user) {
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">        if (body.size() &gt; MAX_BULK) {</span>
+<span class="nc" id="L199">            throw ApiException.invalid(&quot;At most 100 rules are allowed&quot;);</span>
+        }
+<span class="fc" id="L201">        Set&lt;UUID&gt; ids = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        for (RuleBody rule : body) {</span>
+<span class="fc" id="L203">            validator.checkShape(rule, true);</span>
+<span class="pc bpc" id="L204" title="1 of 4 branches missed.">            if (rule.id() != null &amp;&amp; !ids.add(rule.id())) {</span>
+<span class="nc" id="L205">                throw ApiException.invalid(&quot;A rule id appears twice&quot;);</span>
+            }
+<span class="fc" id="L207">        }</span>
+<span class="fc" id="L208">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L209">            TemplateEntity template = templates.load(templateId);</span>
+<span class="fc" id="L210">            Map&lt;UUID, DocumentTemplateEntity&gt; slots = slots(template);</span>
+<span class="fc" id="L211">            Map&lt;UUID, ValidationRuleEntity&gt; stored = rules.findByTemplateId(templateId).stream()</span>
+<span class="fc" id="L212">                    .collect(Collectors.toMap(ValidationRuleEntity::getId, Function.identity()));</span>
+<span class="fc" id="L213">            Instant now = clock.instant();</span>
+<span class="fc" id="L214">            List&lt;ValidationRuleEntity&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            for (RuleBody rule : body) {</span>
+<span class="fc bfc" id="L216" title="All 2 branches covered.">                if (rule.id() == null) {</span>
+<span class="fc" id="L217">                    result.add(insert(templateId, rule, slots, now));</span>
+                } else {
+<span class="fc" id="L219">                    ValidationRuleEntity existing = stored.remove(rule.id());</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">                    if (existing == null) {</span>
+<span class="nc" id="L221">                        throw ApiException.invalid(&quot;'id' &quot; + rule.id() + &quot; is not a rule of this template&quot;);</span>
+                    }
+<span class="fc" id="L223">                    change(existing, rule, slots, now);</span>
+<span class="fc" id="L224">                    result.add(existing);</span>
+                }
+<span class="fc" id="L226">            }</span>
+<span class="fc" id="L227">            rules.flush();</span>
+<span class="fc" id="L228">            businessLog</span>
+<span class="fc" id="L229">                    .entry(BusinessLog.RULE_CHANGED, BusinessLog.Actor.user(user.username()))</span>
+<span class="fc" id="L230">                    .with(&quot;templateId&quot;, templateId)</span>
+<span class="fc" id="L231">                    .with(&quot;change&quot;, &quot;bulk_updated&quot;)</span>
+<span class="fc" id="L232">                    .with(&quot;ruleCount&quot;, result.size())</span>
+<span class="fc" id="L233">                    .log();</span>
+<span class="fc" id="L234">            return new RuleListDto(result.stream().map(r -&gt; toDto(r, slots)).toList());</span>
+        });
+    }
+
+    public void delete(UUID templateId, UUID ruleId, CurrentUser user) {
+<span class="fc" id="L239">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L240">            templates.load(templateId);</span>
+<span class="fc" id="L241">            ValidationRuleEntity rule = load(templateId, ruleId);</span>
+<span class="fc bfc" id="L242" title="All 2 branches covered.">            if (executions.existsBySourceRuleId(rule.getId())) {</span>
+<span class="fc" id="L243">                throw new ApiException(</span>
+                        ProblemType.RESOURCE_IN_USE, &quot;The validation rule is used by an onboarding request&quot;);
+            }
+<span class="fc" id="L246">            rules.delete(rule);</span>
+<span class="fc" id="L247">            log(rule, user, &quot;deleted&quot;);</span>
+<span class="fc" id="L248">        });</span>
+<span class="fc" id="L249">    }</span>
+
+    private ValidationRuleEntity insert(
+            UUID templateId, RuleBody body, Map&lt;UUID, DocumentTemplateEntity&gt; slots, Instant now) {
+<span class="fc" id="L253">        UUID id = UUID.randomUUID();</span>
+<span class="fc" id="L254">        RuleDefinition definition = validator.toDefinition(body, slots, id, now, now);</span>
+<span class="fc" id="L255">        ValidationRuleEntity rule = new ValidationRuleEntity(id, templateId, body.ruleType(), now);</span>
+<span class="fc" id="L256">        store(rule, definition, now);</span>
+<span class="fc" id="L257">        return rules.saveAndFlush(rule);</span>
+    }
+
+    private void change(
+            ValidationRuleEntity rule, RuleBody body, Map&lt;UUID, DocumentTemplateEntity&gt; slots, Instant now) {
+<span class="pc bpc" id="L262" title="1 of 2 branches missed.">        if (body.ruleType() != rule.getRuleType()) {</span>
+<span class="nc" id="L263">            throw ApiException.invalid(Messages.RULE_TYPE_IMMUTABLE);</span>
+        }
+<span class="fc" id="L265">        RuleDefinition definition = validator.toDefinition(body, slots, rule.getId(), rule.getCreatedAt(), now);</span>
+<span class="fc" id="L266">        store(rule, definition, now);</span>
+<span class="fc" id="L267">    }</span>
+
+    private void store(ValidationRuleEntity rule, RuleDefinition d, Instant now) {
+<span class="fc" id="L270">        rule.update(</span>
+<span class="fc" id="L271">                d.name(),</span>
+<span class="fc" id="L272">                d.description(),</span>
+<span class="fc" id="L273">                d.validSince(),</span>
+<span class="fc" id="L274">                d.validTo(),</span>
+<span class="fc" id="L275">                d.active(),</span>
+<span class="fc" id="L276">                d.forApproval(),</span>
+<span class="fc" id="L277">                d.required(),</span>
+<span class="fc" id="L278">                json.writeValueAsString(d),</span>
+                now);
+<span class="fc" id="L280">    }</span>
+
+    private ValidationRuleEntity load(UUID templateId, UUID ruleId) {
+<span class="fc" id="L283">        return rules.findByIdAndTemplateId(ruleId, templateId)</span>
+<span class="fc" id="L284">                .orElseThrow(() -&gt; ApiException.notFound(&quot;The validation rule does not exist&quot;));</span>
+    }
+
+    private RuleDefinition definition(ValidationRuleEntity rule) {
+<span class="fc" id="L288">        return json.readValue(rule.getDefinition(), RuleDefinition.class);</span>
+    }
+
+    private RuleDto toDto(ValidationRuleEntity rule, Map&lt;UUID, DocumentTemplateEntity&gt; slots) {
+<span class="fc" id="L292">        return mapper.rule(definition(rule), slots, executions.existsBySourceRuleId(rule.getId()));</span>
+    }
+
+    private static Map&lt;UUID, DocumentTemplateEntity&gt; slots(TemplateEntity template) {
+<span class="fc" id="L296">        Map&lt;UUID, DocumentTemplateEntity&gt; slots = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L297">        template.getDocumentTemplates().forEach(d -&gt; slots.put(d.getId(), d));</span>
+<span class="fc" id="L298">        return slots;</span>
+    }
+
+    private void log(ValidationRuleEntity rule, CurrentUser user, String change) {
+<span class="fc" id="L302">        businessLog</span>
+<span class="fc" id="L303">                .entry(BusinessLog.RULE_CHANGED, BusinessLog.Actor.user(user.username()))</span>
+<span class="fc" id="L304">                .with(&quot;templateId&quot;, rule.getTemplateId())</span>
+<span class="fc" id="L305">                .with(&quot;validationRuleId&quot;, rule.getId())</span>
+<span class="fc" id="L306">                .with(&quot;change&quot;, change)</span>
+<span class="fc" id="L307">                .log();</span>
+<span class="fc" id="L308">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

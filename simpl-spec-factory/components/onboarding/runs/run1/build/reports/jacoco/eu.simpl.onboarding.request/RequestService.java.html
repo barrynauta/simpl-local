@@ -1,0 +1,473 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.request</a> &gt; <span class="el_source">RequestService.java</span></div><h1>RequestService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.request;
+
+import eu.simpl.onboarding.api.Bodies.CommentBody;
+import eu.simpl.onboarding.api.Bodies.CreateRequestBody;
+import eu.simpl.onboarding.api.Bodies.IdentityAttributeBody;
+import eu.simpl.onboarding.api.Bodies.RejectBody;
+import eu.simpl.onboarding.api.Bodies.UpdateRequestBody;
+import eu.simpl.onboarding.api.Dtos.IdentityAttributeDto;
+import eu.simpl.onboarding.api.Dtos.RequestDto;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.common.ProblemType;
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.CredentialIdPolicy;
+import eu.simpl.onboarding.domain.ExpiryPolicy;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.domain.ParticipantType;
+import eu.simpl.onboarding.domain.PlainText;
+import eu.simpl.onboarding.domain.RequestStateMachine;
+import eu.simpl.onboarding.domain.RequestStateMachine.Action;
+import eu.simpl.onboarding.domain.RequestStateMachine.Transition;
+import eu.simpl.onboarding.domain.RuleDefinition;
+import eu.simpl.onboarding.domain.RuleExecutionStatus;
+import eu.simpl.onboarding.evaluation.EvaluationService;
+import eu.simpl.onboarding.integration.KeycloakAdminClient;
+import eu.simpl.onboarding.integration.SecurityAttributesClient;
+import eu.simpl.onboarding.integration.UsersRolesClient;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.persistence.CommentEntity;
+import eu.simpl.onboarding.persistence.DocumentEntity;
+import eu.simpl.onboarding.persistence.DocumentTemplateEntity;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.persistence.RequestRepository;
+import eu.simpl.onboarding.persistence.RuleExecutionEntity;
+import eu.simpl.onboarding.persistence.TemplateEntity;
+import eu.simpl.onboarding.persistence.TemplateRepository;
+import eu.simpl.onboarding.persistence.ValidationRuleEntity;
+import eu.simpl.onboarding.persistence.ValidationRuleRepository;
+import eu.simpl.onboarding.security.CurrentUser;
+import eu.simpl.onboarding.security.Roles;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Use cases of the onboarding request aggregate (decisions D6 to D18). */
+@Service
+public class RequestService {
+
+    private final RequestRepository requests;
+    private final TemplateRepository templates;
+    private final ValidationRuleRepository rules;
+    private final RequestAccess access;
+    private final RequestMapper mapper;
+    private final StatusChanger statusChanger;
+    private final ApprovalService approvals;
+    private final EvaluationService evaluations;
+    private final KeycloakAdminClient keycloak;
+    private final UsersRolesClient usersRoles;
+    private final SecurityAttributesClient securityAttributes;
+    private final BusinessLog businessLog;
+    private final OnboardingProperties properties;
+    private final JsonMapper json;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+
+    @SuppressWarnings(&quot;java:S107&quot;)
+    public RequestService(
+            RequestRepository requests,
+            TemplateRepository templates,
+            ValidationRuleRepository rules,
+            RequestAccess access,
+            RequestMapper mapper,
+            StatusChanger statusChanger,
+            ApprovalService approvals,
+            EvaluationService evaluations,
+            KeycloakAdminClient keycloak,
+            UsersRolesClient usersRoles,
+            SecurityAttributesClient securityAttributes,
+            BusinessLog businessLog,
+            OnboardingProperties properties,
+            JsonMapper json,
+            TransactionTemplate tx,
+<span class="fc" id="L93">            Clock clock) {</span>
+<span class="fc" id="L94">        this.requests = requests;</span>
+<span class="fc" id="L95">        this.templates = templates;</span>
+<span class="fc" id="L96">        this.rules = rules;</span>
+<span class="fc" id="L97">        this.access = access;</span>
+<span class="fc" id="L98">        this.mapper = mapper;</span>
+<span class="fc" id="L99">        this.statusChanger = statusChanger;</span>
+<span class="fc" id="L100">        this.approvals = approvals;</span>
+<span class="fc" id="L101">        this.evaluations = evaluations;</span>
+<span class="fc" id="L102">        this.keycloak = keycloak;</span>
+<span class="fc" id="L103">        this.usersRoles = usersRoles;</span>
+<span class="fc" id="L104">        this.securityAttributes = securityAttributes;</span>
+<span class="fc" id="L105">        this.businessLog = businessLog;</span>
+<span class="fc" id="L106">        this.properties = properties;</span>
+<span class="fc" id="L107">        this.json = json;</span>
+<span class="fc" id="L108">        this.tx = tx;</span>
+<span class="fc" id="L109">        this.clock = clock;</span>
+<span class="fc" id="L110">    }</span>
+
+    // ---------------------------------------------------------------- create (D14, D15)
+
+    /**
+     * Creates a request for the caller (POST /tier1/v2/onboardingRequests).
+     *
+     * @param body the body
+     * @param user the caller
+     * @return the created request
+     */
+    public RequestDto create(CreateRequestBody body, CurrentUser user) {
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (usersRoles.hasPendingRoleRequest(user.sub())) {</span>
+<span class="fc" id="L123">            throw ApiException.forbidden(&quot;A role request of the caller is pending&quot;);</span>
+        }
+<span class="fc" id="L125">        String organization = body.organization().trim();</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">        if (organization.isEmpty()) {</span>
+<span class="nc" id="L127">            throw ApiException.invalid(&quot;'organization' must not be blank&quot;);</span>
+        }
+<span class="fc" id="L129">        ParticipantType type = ParticipantType.fromValue(body.participantType().value())</span>
+<span class="fc" id="L130">                .orElseThrow(() -&gt; ApiException.invalid(&quot;'participantType.value' is not a known participant type&quot;));</span>
+        UUID id;
+        try {
+<span class="fc" id="L133">            id = tx.execute(status -&gt; save(organization, body.contactEmail().trim(), type, user));</span>
+<span class="nc" id="L134">        } catch (DataIntegrityViolationException e) {</span>
+<span class="nc" id="L135">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, Messages.DUPLICATE_ORGANISATION);</span>
+<span class="fc" id="L136">        }</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (!user.has(Roles.APPLICANT)) {</span>
+            try {
+<span class="fc" id="L139">                keycloak.assignRealmRole(user.sub(), Roles.APPLICANT);</span>
+<span class="fc" id="L140">            } catch (ApiException e) {</span>
+<span class="fc" id="L141">                tx.executeWithoutResult(status -&gt; requests.deleteById(id));</span>
+<span class="fc" id="L142">                throw new ApiException(</span>
+                        ProblemType.DEPENDENCY_UNAVAILABLE, &quot;The APPLICANT role could not be assigned&quot;, e);
+<span class="fc" id="L144">            }</span>
+        }
+<span class="fc" id="L146">        return tx.execute(status -&gt; mapper.toDto(access.loadAny(id)));</span>
+    }
+
+    private UUID save(String organization, String contactEmail, ParticipantType type, CurrentUser user) {
+<span class="fc" id="L150">        TemplateEntity template = templates</span>
+<span class="fc" id="L151">                .findByParticipantType(type)</span>
+<span class="fc" id="L152">                .orElseThrow(() -&gt; ApiException.invalid(Messages.NO_TEMPLATE_FOR_TYPE));</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        if (requests.existsByOwnerSubAndOrganizationKey(user.sub(), RequestEntity.organizationKey(organization))) {</span>
+<span class="fc" id="L154">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, Messages.DUPLICATE_ORGANISATION);</span>
+        }
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">        if (requests.countByOwnerSub(user.sub()) &gt;= properties.maxRequestsPerApplicant()) {</span>
+<span class="nc" id="L157">            throw new ApiException(</span>
+                    ProblemType.LIMIT_REACHED,
+<span class="nc" id="L159">                    &quot;An applicant may hold at most &quot; + properties.maxRequestsPerApplicant() + &quot; onboarding requests&quot;);</span>
+        }
+<span class="fc" id="L161">        Instant now = clock.instant();</span>
+<span class="fc" id="L162">        RequestEntity request = new RequestEntity(UUID.randomUUID(), user.sub(), now);</span>
+<span class="fc" id="L163">        request.setApplicant(user.username(), user.firstName(), user.lastName(), user.email(), user.authProvider());</span>
+<span class="fc" id="L164">        request.setOrganization(organization);</span>
+<span class="fc" id="L165">        request.setContactEmail(contactEmail);</span>
+<span class="fc" id="L166">        request.setParticipantType(type);</span>
+<span class="fc" id="L167">        request.setTemplateId(template.getId());</span>
+<span class="fc" id="L168">        request.setExpirationTimeframe(template.getExpirationTimeframe());</span>
+<span class="fc" id="L169">        request.setExpirationUnit(template.getExpirationUnit());</span>
+<span class="fc" id="L170">        request.replaceIdentityAttributes(template.getIdentityAttributes());</span>
+<span class="fc" id="L171">        Map&lt;UUID, UUID&gt; documentBySlot = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        for (DocumentTemplateEntity slot : template.getDocumentTemplates()) {</span>
+<span class="fc" id="L173">            DocumentEntity document = new DocumentEntity(</span>
+<span class="fc" id="L174">                    UUID.randomUUID(), request, request.getDocuments().size(), now);</span>
+<span class="fc" id="L175">            document.describe(slot.getId(), slot.getName(), slot.getDescription(), slot.isMandatory(), slot.getType());</span>
+<span class="fc" id="L176">            document.mimeType(</span>
+<span class="fc" id="L177">                    slot.getMimeType().getId(),</span>
+<span class="fc" id="L178">                    slot.getMimeType().getValue(),</span>
+<span class="fc" id="L179">                    slot.getMimeType().getDescription());</span>
+<span class="fc" id="L180">            request.getDocuments().add(document);</span>
+<span class="fc" id="L181">            documentBySlot.put(slot.getId(), document.getId());</span>
+<span class="fc" id="L182">        }</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">        for (ValidationRuleEntity rule : rules.findByTemplateId(template.getId())) {</span>
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">            if (rule.isApplicableAt(now)) {</span>
+<span class="fc" id="L185">                UUID documentId = linkedDocument(rule, documentBySlot);</span>
+<span class="fc" id="L186">                int executionPosition = request.getExecutions().size();</span>
+<span class="fc" id="L187">                request.getExecutions()</span>
+<span class="fc" id="L188">                        .add(new RuleExecutionEntity(UUID.randomUUID(), request, rule, documentId, executionPosition));</span>
+            }
+<span class="fc" id="L190">        }</span>
+<span class="fc" id="L191">        requests.saveAndFlush(request);</span>
+<span class="fc" id="L192">        businessLog</span>
+<span class="fc" id="L193">                .entry(BusinessLog.CREATED, BusinessLog.Actor.user(user.username()))</span>
+<span class="fc" id="L194">                .request(StatusChanger.facts(request))</span>
+<span class="fc" id="L195">                .status(null, OnboardingStatus.IN_PROGRESS.name())</span>
+<span class="fc" id="L196">                .log();</span>
+<span class="fc" id="L197">        return request.getId();</span>
+    }
+
+    private UUID linkedDocument(ValidationRuleEntity rule, Map&lt;UUID, UUID&gt; documentBySlot) {
+<span class="fc" id="L201">        RuleDefinition definition = json.readValue(rule.getDefinition(), RuleDefinition.class);</span>
+<span class="pc bpc" id="L202" title="1 of 2 branches missed.">        for (UUID slot : definition.documentTemplateIds()) {</span>
+<span class="fc" id="L203">            UUID documentId = documentBySlot.get(slot);</span>
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">            if (documentId != null) {</span>
+<span class="fc" id="L205">                return documentId;</span>
+            }
+<span class="nc" id="L207">        }</span>
+<span class="nc" id="L208">        return null;</span>
+    }
+
+    // ---------------------------------------------------------------- read
+
+    public RequestDto get(UUID id, CurrentUser user) {
+<span class="fc" id="L214">        return tx.execute(status -&gt; mapper.toDto(access.load(id, user)));</span>
+    }
+
+    // ---------------------------------------------------------------- update (D6, D12, D18)
+
+    /**
+     * PATCH of a request: the NOTARY sets the expiration timeframe; the owner or the NOTARY sets credentialId.
+     *
+     * @param id the request id
+     * @param body the body
+     * @param user the caller
+     * @return the request
+     */
+    public RequestDto update(UUID id, UpdateRequestBody body, CurrentUser user) {
+<span class="pc bpc" id="L228" title="1 of 4 branches missed.">        boolean expiration = body.expirationTimeframe() != null || body.expirationTimeframeTimeUnit() != null;</span>
+<span class="fc bfc" id="L229" title="All 2 branches covered.">        boolean credential = body.credentialId() != null;</span>
+<span class="fc" id="L230">        checkUpdateBody(body, user, expiration, credential);</span>
+<span class="fc" id="L231">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L232">            RequestEntity request = access.load(id, user);</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">            if (expiration) {</span>
+<span class="fc" id="L234">                requireAllowed(request, Action.NOTARY_SET_EXPIRATION);</span>
+            }
+<span class="fc bfc" id="L236" title="All 2 branches covered.">            if (credential) {</span>
+<span class="fc" id="L237">                requireAllowed(request, Action.SET_CREDENTIAL_ID);</span>
+            }
+<span class="fc bfc" id="L239" title="All 2 branches covered.">            if (expiration) {</span>
+<span class="fc" id="L240">                request.setExpirationTimeframe(body.expirationTimeframe().intValue());</span>
+<span class="fc" id="L241">                request.setExpirationUnit(body.expirationTimeframeTimeUnit());</span>
+            }
+<span class="fc bfc" id="L243" title="All 2 branches covered.">            if (credential) {</span>
+<span class="fc" id="L244">                request.setCredentialId(body.credentialId());</span>
+            }
+<span class="fc" id="L246">            request.touch(clock.instant());</span>
+<span class="fc" id="L247">            requests.flush();</span>
+<span class="fc" id="L248">            return mapper.toDto(request);</span>
+        });
+    }
+
+    private static void checkUpdateBody(
+            UpdateRequestBody body, CurrentUser user, boolean expiration, boolean credential) {
+<span class="pc bpc" id="L254" title="1 of 4 branches missed.">        if (!expiration &amp;&amp; !credential) {</span>
+<span class="nc" id="L255">            throw ApiException.invalid(&quot;The body sets no property&quot;);</span>
+        }
+<span class="fc bfc" id="L257" title="All 2 branches covered.">        if (expiration) {</span>
+<span class="fc" id="L258">            checkExpiration(body, user);</span>
+        }
+<span class="fc bfc" id="L260" title="All 4 branches covered.">        if (credential &amp;&amp; !CredentialIdPolicy.isValid(body.credentialId())) {</span>
+<span class="fc" id="L261">            throw ApiException.invalid(&quot;'credentialId' must be a base58btc value of 48 bytes&quot;);</span>
+        }
+<span class="fc" id="L263">    }</span>
+
+    private static void checkExpiration(UpdateRequestBody body, CurrentUser user) {
+<span class="fc bfc" id="L266" title="All 2 branches covered.">        if (!user.isNotary()) {</span>
+<span class="fc" id="L267">            throw ApiException.invalid(&quot;Only the NOTARY may change the expiration timeframe&quot;);</span>
+        }
+<span class="pc bpc" id="L269" title="1 of 2 branches missed.">        if (body.expirationTimeframe() == null</span>
+<span class="pc bpc" id="L270" title="1 of 2 branches missed.">                || body.expirationTimeframeTimeUnit() == null</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">                || !ExpiryPolicy.isValidTimeframe(body.expirationTimeframe())) {</span>
+<span class="fc" id="L272">            throw ApiException.invalid(</span>
+                    &quot;'expirationTimeframe' must be 1 to 1000 and 'expirationTimeframeTimeUnit' must be given&quot;);
+        }
+<span class="fc" id="L275">    }</span>
+
+    private static void requireAllowed(RequestEntity request, Action action) {
+<span class="pc bpc" id="L278" title="1 of 2 branches missed.">        if (!RequestStateMachine.allows(request.getStatus(), action)) {</span>
+<span class="nc" id="L279">            throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+        }
+<span class="fc" id="L281">    }</span>
+
+    // ---------------------------------------------------------------- delete (D13)
+
+    public void delete(UUID id, CurrentUser user) {
+<span class="fc" id="L286">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L287">            RequestEntity request = access.load(id, user);</span>
+<span class="fc bfc" id="L288" title="All 2 branches covered.">            Action action = user.isNotary() ? Action.NOTARY_DELETE : Action.APPLICANT_DELETE;</span>
+<span class="fc bfc" id="L289" title="All 2 branches covered.">            if (!RequestStateMachine.allows(request.getStatus(), action)) {</span>
+<span class="fc" id="L290">                throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+            }
+<span class="fc" id="L292">            remove(request, BusinessLog.Actor.user(user.username()));</span>
+<span class="fc" id="L293">        });</span>
+<span class="fc" id="L294">    }</span>
+
+    /** Deletes a request with everything it holds and writes the business log; inside a transaction. */
+    public void remove(RequestEntity request, BusinessLog.Actor actor) {
+<span class="fc" id="L298">        businessLog</span>
+<span class="fc" id="L299">                .entry(BusinessLog.DELETED, actor)</span>
+<span class="fc" id="L300">                .request(StatusChanger.facts(request))</span>
+<span class="fc" id="L301">                .status(request.getStatus().name(), null)</span>
+<span class="fc" id="L302">                .log();</span>
+<span class="fc" id="L303">        requests.delete(request);</span>
+<span class="fc" id="L304">        requests.flush();</span>
+<span class="fc" id="L305">    }</span>
+
+    // ---------------------------------------------------------------- submit (D7, D8, D15)
+
+    public RequestDto submit(UUID id, CurrentUser user) {
+<span class="fc" id="L310">        RequestDto result = tx.execute(status -&gt; {</span>
+<span class="fc" id="L311">            RequestEntity request = access.loadOwned(id, user);</span>
+<span class="fc" id="L312">            statusChanger.check(request, Transition.SUBMIT_TO_EVALUATION);</span>
+<span class="pc bpc" id="L313" title="1 of 2 branches missed.">            if (request.getSubmitCount() &gt;= properties.maxSubmissionsPerRequest()) {</span>
+<span class="nc" id="L314">                throw new ApiException(</span>
+                        ProblemType.LIMIT_REACHED,
+<span class="nc" id="L316">                        &quot;A request may be submitted at most &quot; + properties.maxSubmissionsPerRequest() + &quot; times&quot;);</span>
+            }
+<span class="fc bfc" id="L318" title="All 4 branches covered.">            boolean missing = request.getDocuments().stream().anyMatch(d -&gt; d.isMandatory() &amp;&amp; !d.hasContent());</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">            if (missing) {</span>
+<span class="fc" id="L320">                throw ApiException.precondition(Messages.MISSING_MANDATORY_DOCUMENTS);</span>
+            }
+<span class="fc" id="L322">            request.countSubmit();</span>
+<span class="fc" id="L323">            Instant now = clock.instant();</span>
+<span class="fc" id="L324">            boolean toRun = false;</span>
+<span class="fc bfc" id="L325" title="All 2 branches covered.">            for (RuleExecutionEntity execution : request.getExecutions()) {</span>
+<span class="pc bpc" id="L326" title="1 of 2 branches missed.">                if (execution.getStatus() != RuleExecutionStatus.SUCCESS) {</span>
+<span class="fc" id="L327">                    execution.start(now);</span>
+<span class="fc" id="L328">                    toRun = true;</span>
+                }
+<span class="fc" id="L330">            }</span>
+<span class="fc" id="L331">            BusinessLog.Actor actor = BusinessLog.Actor.user(user.username());</span>
+<span class="fc bfc" id="L332" title="All 2 branches covered.">            if (toRun) {</span>
+<span class="fc" id="L333">                statusChanger.apply(request, Transition.SUBMIT_TO_EVALUATION, actor);</span>
+<span class="fc" id="L334">                evaluations.startAfterCommit(request.getId());</span>
+            } else {
+<span class="fc" id="L336">                statusChanger.apply(request, Transition.SUBMIT_TO_REVIEW, actor);</span>
+            }
+<span class="fc" id="L338">            requests.flush();</span>
+<span class="fc" id="L339">            return mapper.toDto(request);</span>
+        });
+<span class="fc" id="L341">        return result;</span>
+    }
+
+    // ---------------------------------------------------------------- NOTARY decisions (D7, D17)
+
+    public RequestDto requestRevision(UUID id, CurrentUser user) {
+<span class="fc" id="L347">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L348">            RequestEntity request = access.loadAny(id);</span>
+<span class="fc" id="L349">            statusChanger.apply(request, Transition.REQUEST_REVISION, BusinessLog.Actor.user(user.username()));</span>
+<span class="fc" id="L350">            requests.flush();</span>
+<span class="fc" id="L351">            return mapper.toDto(request);</span>
+        });
+    }
+
+    public RequestDto reject(UUID id, RejectBody body, CurrentUser user) {
+<span class="fc" id="L356">        String cause = body.rejectionCause().trim();</span>
+<span class="pc bpc" id="L357" title="2 of 4 branches missed.">        if (cause.isEmpty() || !PlainText.isPlainText(cause)) {</span>
+<span class="nc" id="L358">            throw ApiException.invalid(&quot;'rejectionCause' must be 1 to 255 characters of plain text&quot;);</span>
+        }
+<span class="fc" id="L360">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L361">            RequestEntity request = access.loadAny(id);</span>
+<span class="fc" id="L362">            statusChanger.check(request, Transition.REJECT);</span>
+<span class="fc" id="L363">            request.setRejectionCause(cause);</span>
+<span class="fc" id="L364">            statusChanger.apply(request, Transition.REJECT, BusinessLog.Actor.user(user.username()));</span>
+<span class="fc" id="L365">            requests.flush();</span>
+<span class="fc" id="L366">            return mapper.toDto(request);</span>
+        });
+    }
+
+    public RequestDto approve(UUID id, CurrentUser user) {
+<span class="fc" id="L371">        approvals.approve(id, BusinessLog.Actor.user(user.username()));</span>
+<span class="fc" id="L372">        return tx.execute(status -&gt; mapper.toDto(access.loadAny(id)));</span>
+    }
+
+    /** POST .../evaluateFaultRules: re-runs only FAULT executions (decision D7). */
+    public void evaluateFaultRules(UUID id, CurrentUser user) {
+<span class="fc" id="L377">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L378">            RequestEntity request = access.loadAny(id);</span>
+<span class="fc" id="L379">            statusChanger.check(request, Transition.RETRY_FAULT_RULES);</span>
+<span class="fc" id="L380">            List&lt;RuleExecutionEntity&gt; faults = request.getExecutions().stream()</span>
+<span class="fc bfc" id="L381" title="All 2 branches covered.">                    .filter(e -&gt; e.getStatus() == RuleExecutionStatus.FAULT)</span>
+<span class="fc" id="L382">                    .toList();</span>
+<span class="fc bfc" id="L383" title="All 2 branches covered.">            if (faults.isEmpty()) {</span>
+<span class="fc" id="L384">                throw ApiException.precondition(Messages.NO_FAULT_EXECUTIONS);</span>
+            }
+<span class="fc" id="L386">            Instant now = clock.instant();</span>
+<span class="fc" id="L387">            faults.forEach(e -&gt; e.start(now));</span>
+<span class="fc" id="L388">            statusChanger.apply(request, Transition.RETRY_FAULT_RULES, BusinessLog.Actor.user(user.username()));</span>
+<span class="fc" id="L389">            requests.flush();</span>
+<span class="fc" id="L390">            evaluations.startAfterCommit(request.getId());</span>
+<span class="fc" id="L391">        });</span>
+<span class="fc" id="L392">    }</span>
+
+    // ---------------------------------------------------------------- comments (D10, D25)
+
+    public RequestDto addComment(UUID id, CommentBody body, CurrentUser user) {
+<span class="fc" id="L397">        String content = body.content();</span>
+<span class="pc bpc" id="L398" title="2 of 4 branches missed.">        if (!PlainText.hasText(content) || !PlainText.isPlainText(content)) {</span>
+<span class="nc" id="L399">            throw ApiException.invalid(&quot;'content' must be plain text with at least one visible character&quot;);</span>
+        }
+<span class="fc" id="L401">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L402">            RequestEntity request = access.load(id, user);</span>
+<span class="fc bfc" id="L403" title="All 2 branches covered.">            Action action = user.isNotary() ? Action.NOTARY_COMMENT : Action.APPLICANT_COMMENT;</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">            if (!RequestStateMachine.allows(request.getStatus(), action)) {</span>
+<span class="fc" id="L405">                throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+            }
+<span class="fc" id="L407">            Instant now = clock.instant();</span>
+<span class="fc" id="L408">            request.getComments()</span>
+<span class="fc" id="L409">                    .addFirst(new CommentEntity(UUID.randomUUID(), request, user.username(), content, now));</span>
+<span class="fc" id="L410">            request.touch(now);</span>
+<span class="fc" id="L411">            requests.flush();</span>
+<span class="fc" id="L412">            return mapper.toDto(request);</span>
+        });
+    }
+
+    // ---------------------------------------------------------------- identity attributes (D17)
+
+    public List&lt;IdentityAttributeDto&gt; identityAttributes(UUID id) {
+<span class="fc" id="L419">        return tx.execute(status -&gt; access.loadAny(id).getIdentityAttributes().stream()</span>
+<span class="fc" id="L420">                .map(IdentityAttributeDto::new)</span>
+<span class="fc" id="L421">                .toList());</span>
+    }
+
+    public void replaceIdentityAttributes(UUID id, List&lt;IdentityAttributeBody&gt; body, CurrentUser user) {
+<span class="fc" id="L425">        List&lt;String&gt; codes = distinctCodes(body);</span>
+<span class="fc" id="L426">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L427">            RequestEntity request = access.loadAny(id);</span>
+<span class="pc bpc" id="L428" title="1 of 2 branches missed.">            if (!RequestStateMachine.allows(request.getStatus(), Action.NOTARY_SET_IDENTITY_ATTRIBUTES)) {</span>
+<span class="nc" id="L429">                throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+            }
+<span class="fc" id="L431">        });</span>
+<span class="fc" id="L432">        checkCatalogue(codes);</span>
+<span class="fc" id="L433">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L434">            RequestEntity request = access.loadAny(id);</span>
+<span class="pc bpc" id="L435" title="1 of 2 branches missed.">            if (!RequestStateMachine.allows(request.getStatus(), Action.NOTARY_SET_IDENTITY_ATTRIBUTES)) {</span>
+<span class="nc" id="L436">                throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+            }
+<span class="fc" id="L438">            request.replaceIdentityAttributes(codes);</span>
+<span class="fc" id="L439">            request.touch(clock.instant());</span>
+<span class="fc" id="L440">            businessLog</span>
+<span class="fc" id="L441">                    .entry(BusinessLog.IDENTITY_ATTRIBUTES_CHANGED, BusinessLog.Actor.user(user.username()))</span>
+<span class="fc" id="L442">                    .request(StatusChanger.facts(request))</span>
+<span class="fc" id="L443">                    .with(&quot;identityAttributes&quot;, String.join(&quot;,&quot;, codes))</span>
+<span class="fc" id="L444">                    .log();</span>
+<span class="fc" id="L445">        });</span>
+<span class="fc" id="L446">    }</span>
+
+    /** Removes duplicates and keeps the order of the body. */
+    public static List&lt;String&gt; distinctCodes(List&lt;IdentityAttributeBody&gt; body) {
+<span class="pc bpc" id="L450" title="1 of 2 branches missed.">        if (body.size() &gt; 100) {</span>
+<span class="nc" id="L451">            throw ApiException.invalid(&quot;At most 100 identity attributes are allowed&quot;);</span>
+        }
+<span class="fc" id="L453">        Set&lt;String&gt; codes = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">        for (IdentityAttributeBody attribute : body) {</span>
+<span class="fc" id="L455">            codes.add(attribute.code().trim());</span>
+<span class="fc" id="L456">        }</span>
+<span class="fc" id="L457">        return new ArrayList&lt;&gt;(codes);</span>
+    }
+
+    /** Every code must exist in the Security Attributes Provider catalogue (decision D17), else 400. */
+    public void checkCatalogue(List&lt;String&gt; codes) {
+<span class="fc bfc" id="L462" title="All 2 branches covered.">        if (codes.isEmpty()) {</span>
+<span class="fc" id="L463">            return;</span>
+        }
+<span class="fc" id="L465">        Set&lt;String&gt; catalogue = securityAttributes.catalogueCodes();</span>
+<span class="fc" id="L466">        List&lt;String&gt; unknown =</span>
+<span class="fc bfc" id="L467" title="All 2 branches covered.">                codes.stream().filter(c -&gt; !catalogue.contains(c)).toList();</span>
+<span class="fc bfc" id="L468" title="All 2 branches covered.">        if (!unknown.isEmpty()) {</span>
+<span class="fc" id="L469">            throw ApiException.invalid(&quot;Unknown identity attribute codes: &quot; + String.join(&quot;, &quot;, unknown));</span>
+        }
+<span class="fc" id="L471">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

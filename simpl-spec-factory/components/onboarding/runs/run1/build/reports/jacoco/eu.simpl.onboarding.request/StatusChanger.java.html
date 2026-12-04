@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StatusChanger.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.request</a> &gt; <span class="el_source">StatusChanger.java</span></div><h1>StatusChanger.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.request;
+
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.domain.RequestStateMachine;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.notification.NotificationService;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import java.time.Clock;
+import org.springframework.stereotype.Component;
+
+/**
+ * Applies one transition of the state machine: checks it (409 invalidState otherwise), sets the status and
+ * lastStatusUpdateTimestamp, writes the status change business log and schedules the e-mails (decisions D7, D20,
+ * D29). The caller is inside a transaction.
+ */
+@Component
+public class StatusChanger {
+
+    private final BusinessLog businessLog;
+    private final NotificationService notifications;
+    private final Clock clock;
+
+<span class="fc" id="L25">    public StatusChanger(BusinessLog businessLog, NotificationService notifications, Clock clock) {</span>
+<span class="fc" id="L26">        this.businessLog = businessLog;</span>
+<span class="fc" id="L27">        this.notifications = notifications;</span>
+<span class="fc" id="L28">        this.clock = clock;</span>
+<span class="fc" id="L29">    }</span>
+
+    /**
+     * Checks a transition without applying it.
+     *
+     * @param request the request
+     * @param transition the transition
+     * @return the target status
+     * @throws ApiException 409 invalidState when not allowed
+     */
+    public OnboardingStatus check(RequestEntity request, RequestStateMachine.Transition transition) {
+<span class="fc" id="L40">        return RequestStateMachine.target(request.getStatus(), transition)</span>
+<span class="fc" id="L41">                .orElseThrow(() -&gt; ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED));</span>
+    }
+
+    /**
+     * Applies a transition.
+     *
+     * @param request the request
+     * @param transition the transition
+     * @param actor who acts
+     */
+    public void apply(RequestEntity request, RequestStateMachine.Transition transition, BusinessLog.Actor actor) {
+<span class="fc" id="L52">        OnboardingStatus from = request.getStatus();</span>
+<span class="fc" id="L53">        OnboardingStatus to = check(request, transition);</span>
+<span class="fc" id="L54">        request.changeStatus(to, clock.instant());</span>
+<span class="fc" id="L55">        businessLog</span>
+<span class="fc" id="L56">                .entry(BusinessLog.STATUS_CHANGED, actor)</span>
+<span class="fc" id="L57">                .request(facts(request))</span>
+<span class="fc" id="L58">                .status(from.name(), to.name())</span>
+<span class="fc" id="L59">                .log();</span>
+<span class="fc" id="L60">        notifications.statusChanged(request);</span>
+<span class="fc" id="L61">    }</span>
+
+    public static BusinessLog.RequestFacts facts(RequestEntity r) {
+<span class="fc" id="L64">        return new BusinessLog.RequestFacts(</span>
+<span class="fc" id="L65">                r.getId(), r.getOrganization(), r.getParticipantType().name(), r.getCreatedAt(), r.getParticipantId());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

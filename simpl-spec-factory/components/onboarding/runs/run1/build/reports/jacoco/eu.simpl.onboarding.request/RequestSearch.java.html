@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestSearch.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.request</a> &gt; <span class="el_source">RequestSearch.java</span></div><h1>RequestSearch.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.request;
+
+import eu.simpl.onboarding.api.Dtos.PageMetadataDto;
+import eu.simpl.onboarding.api.Dtos.RequestPageDto;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.persistence.RequestRepository;
+import eu.simpl.onboarding.security.CurrentUser;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * GET /onboardingRequests: paging (decision D16), sorting and the published SearchFilterParameter filters as flat query
+ * parameters. The APPLICANT sees only its own requests (D6).
+ */
+@Service
+public class RequestSearch {
+
+    public static final int DEFAULT_SIZE = 10;
+    public static final int MAX_SIZE = 100;
+
+    /** Published sort properties and the entity attributes they map to. */
+<span class="fc" id="L38">    static final Map&lt;String, String&gt; SORTABLE = Map.ofEntries(</span>
+<span class="fc" id="L39">            Map.entry(&quot;id&quot;, &quot;id&quot;),</span>
+<span class="fc" id="L40">            Map.entry(&quot;creationTimestamp&quot;, &quot;createdAt&quot;),</span>
+<span class="fc" id="L41">            Map.entry(&quot;updateTimestamp&quot;, &quot;updatedAt&quot;),</span>
+<span class="fc" id="L42">            Map.entry(&quot;lastStatusUpdateTimestamp&quot;, &quot;lastStatusUpdateAt&quot;),</span>
+<span class="fc" id="L43">            Map.entry(&quot;organization&quot;, &quot;organizationKey&quot;),</span>
+<span class="fc" id="L44">            Map.entry(&quot;status&quot;, &quot;status&quot;),</span>
+<span class="fc" id="L45">            Map.entry(&quot;participantType&quot;, &quot;participantType&quot;),</span>
+<span class="fc" id="L46">            Map.entry(&quot;email&quot;, &quot;applicantEmail&quot;),</span>
+<span class="fc" id="L47">            Map.entry(&quot;contactEmail&quot;, &quot;contactEmail&quot;));</span>
+
+    /** The query parameters this operation reads; anything else answers 400. */
+<span class="fc" id="L50">    public static final List&lt;String&gt; PARAMETERS = List.of(</span>
+            &quot;page&quot;,
+            &quot;size&quot;,
+            &quot;sort&quot;,
+            &quot;status&quot;,
+            &quot;email&quot;,
+            &quot;organization&quot;,
+            &quot;participantType&quot;,
+            &quot;creationTimestampFrom&quot;,
+            &quot;creationTimestampTo&quot;,
+            &quot;updateTimestampFrom&quot;,
+            &quot;updateTimestampTo&quot;,
+            &quot;lastStatusUpdateTimestampFrom&quot;,
+            &quot;lastStatusUpdateTimestampTo&quot;);
+
+<span class="fc" id="L65">    private static final DateTimeFormatter LENIENT_OFFSET = new DateTimeFormatterBuilder()</span>
+<span class="fc" id="L66">            .parseCaseInsensitive()</span>
+<span class="fc" id="L67">            .append(DateTimeFormatter.ISO_LOCAL_DATE)</span>
+<span class="fc" id="L68">            .optionalStart()</span>
+<span class="fc" id="L69">            .appendLiteral('T')</span>
+<span class="fc" id="L70">            .optionalEnd()</span>
+<span class="fc" id="L71">            .optionalStart()</span>
+<span class="fc" id="L72">            .appendLiteral(' ')</span>
+<span class="fc" id="L73">            .optionalEnd()</span>
+<span class="fc" id="L74">            .append(DateTimeFormatter.ISO_LOCAL_TIME)</span>
+<span class="fc" id="L75">            .appendOffset(&quot;+HH:MM:ss&quot;, &quot;Z&quot;)</span>
+<span class="fc" id="L76">            .toFormatter(Locale.ROOT);</span>
+
+    private final RequestRepository requests;
+    private final RequestMapper mapper;
+
+<span class="fc" id="L81">    public RequestSearch(RequestRepository requests, RequestMapper mapper) {</span>
+<span class="fc" id="L82">        this.requests = requests;</span>
+<span class="fc" id="L83">        this.mapper = mapper;</span>
+<span class="fc" id="L84">    }</span>
+
+    /** The parsed search. */
+<span class="fc" id="L87">    public record Query(</span>
+            int page,
+            int size,
+            List&lt;String&gt; sort,
+            String status,
+            String email,
+            String organization,
+            String participantType,
+            Map&lt;String, String&gt; dates) {}
+
+    @Transactional(readOnly = true)
+    public RequestPageDto search(Query query, CurrentUser user) {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (query.page() &lt; 0) {</span>
+<span class="fc" id="L100">            throw ApiException.invalid(&quot;'page' must be 0 or more&quot;);</span>
+        }
+<span class="pc bpc" id="L102" title="1 of 4 branches missed.">        if (query.size() &lt; 1 || query.size() &gt; MAX_SIZE) {</span>
+<span class="fc" id="L103">            throw ApiException.invalid(&quot;'size' must be 1 to &quot; + MAX_SIZE);</span>
+        }
+<span class="fc" id="L105">        Sort sort = sort(query.sort());</span>
+<span class="fc" id="L106">        Specification&lt;RequestEntity&gt; spec = specification(query, user);</span>
+<span class="fc" id="L107">        PageRequest request = PageRequest.of(query.page(), query.size(), sort);</span>
+        // a page past the 32-bit offset limit is past the last page: empty, with the real total
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">        Page&lt;RequestEntity&gt; page = request.getOffset() &gt; Integer.MAX_VALUE</span>
+<span class="nc" id="L110">                ? new PageImpl&lt;&gt;(List.of(), request, requests.count(spec))</span>
+<span class="fc" id="L111">                : requests.findAll(spec, request);</span>
+<span class="fc" id="L112">        return new RequestPageDto(</span>
+<span class="fc" id="L113">                mapper.toDtos(page.getContent()),</span>
+<span class="fc" id="L114">                new PageMetadataDto(page.getSize(), page.getNumber(), page.getTotalElements(), page.getTotalPages()),</span>
+<span class="fc" id="L115">                page.isEmpty());</span>
+    }
+
+    static Sort sort(List&lt;String&gt; criteria) {
+<span class="pc bpc" id="L119" title="1 of 4 branches missed.">        if (criteria == null || criteria.isEmpty()) {</span>
+<span class="fc" id="L120">            return Sort.by(Sort.Direction.ASC, &quot;createdAt&quot;).and(Sort.by(&quot;id&quot;));</span>
+        }
+<span class="fc" id="L122">        List&lt;Sort.Order&gt; orders = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        for (String criterion : criteria) {</span>
+<span class="fc" id="L124">            String[] parts = criterion.split(&quot;,&quot;);</span>
+<span class="pc bpc" id="L125" title="2 of 4 branches missed.">            if (parts.length &lt; 1 || parts.length &gt; 2) {</span>
+<span class="nc" id="L126">                throw ApiException.invalid(&quot;'sort' must be property,(asc|desc)&quot;);</span>
+            }
+<span class="fc" id="L128">            String property = SORTABLE.get(parts[0].trim());</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">            if (property == null) {</span>
+<span class="nc" id="L130">                throw ApiException.invalid(&quot;'sort' property is not supported: &quot; + parts[0].trim());</span>
+            }
+<span class="fc" id="L132">            Sort.Direction direction = Sort.Direction.ASC;</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">            if (parts.length == 2) {</span>
+<span class="fc" id="L134">                direction = Sort.Direction.fromOptionalString(parts[1].trim())</span>
+<span class="pc" id="L135">                        .orElseThrow(() -&gt; ApiException.invalid(&quot;'sort' direction must be asc or desc&quot;));</span>
+            }
+<span class="fc" id="L137">            orders.add(new Sort.Order(direction, property));</span>
+<span class="fc" id="L138">        }</span>
+<span class="fc" id="L139">        orders.add(Sort.Order.asc(&quot;id&quot;));</span>
+<span class="fc" id="L140">        return Sort.by(orders);</span>
+    }
+
+    private static Specification&lt;RequestEntity&gt; specification(Query q, CurrentUser user) {
+<span class="fc" id="L144">        List&lt;Specification&lt;RequestEntity&gt;&gt; parts = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (!user.isNotary()) {</span>
+<span class="fc" id="L146">            parts.add((root, cq, cb) -&gt; cb.equal(root.get(&quot;ownerSub&quot;), user.sub()));</span>
+        }
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        if (q.status() != null) {</span>
+<span class="fc" id="L149">            OnboardingStatus status = parseEnum(OnboardingStatus.class, q.status(), &quot;status&quot;);</span>
+<span class="fc" id="L150">            parts.add((root, cq, cb) -&gt; cb.equal(root.get(&quot;status&quot;), status));</span>
+        }
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">        if (q.participantType() != null) {</span>
+<span class="nc" id="L153">            var type =</span>
+<span class="nc" id="L154">                    parseEnum(eu.simpl.onboarding.domain.ParticipantType.class, q.participantType(), &quot;participantType&quot;);</span>
+<span class="nc" id="L155">            parts.add((root, cq, cb) -&gt; cb.equal(root.get(&quot;participantType&quot;), type));</span>
+        }
+<span class="fc bfc" id="L157" title="All 2 branches covered.">        if (q.email() != null) {</span>
+<span class="fc" id="L158">            String pattern = likePattern(q.email());</span>
+<span class="fc" id="L159">            parts.add((root, cq, cb) -&gt; cb.like(cb.lower(root.get(&quot;applicantEmail&quot;)), pattern, '\\'));</span>
+        }
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        if (q.organization() != null) {</span>
+<span class="fc" id="L162">            String pattern = likePattern(q.organization());</span>
+<span class="fc" id="L163">            parts.add((root, cq, cb) -&gt; cb.like(root.get(&quot;organizationKey&quot;), pattern, '\\'));</span>
+        }
+<span class="fc" id="L165">        dateFilter(parts, q.dates(), &quot;creationTimestamp&quot;, &quot;createdAt&quot;);</span>
+<span class="fc" id="L166">        dateFilter(parts, q.dates(), &quot;updateTimestamp&quot;, &quot;updatedAt&quot;);</span>
+<span class="fc" id="L167">        dateFilter(parts, q.dates(), &quot;lastStatusUpdateTimestamp&quot;, &quot;lastStatusUpdateAt&quot;);</span>
+<span class="fc" id="L168">        return Specification.allOf(parts);</span>
+    }
+
+    private static void dateFilter(
+            List&lt;Specification&lt;RequestEntity&gt;&gt; parts, Map&lt;String, String&gt; dates, String name, String attribute) {
+<span class="fc" id="L173">        String from = dates.get(name + &quot;From&quot;);</span>
+<span class="fc" id="L174">        String to = dates.get(name + &quot;To&quot;);</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        if (from != null) {</span>
+<span class="fc" id="L176">            Instant instant = parseInstant(from, name + &quot;From&quot;);</span>
+<span class="fc" id="L177">            parts.add((root, cq, cb) -&gt; cb.greaterThanOrEqualTo(root.get(attribute), instant));</span>
+        }
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        if (to != null) {</span>
+<span class="fc" id="L180">            Instant instant = parseInstant(to, name + &quot;To&quot;);</span>
+<span class="fc" id="L181">            parts.add((root, cq, cb) -&gt; cb.lessThanOrEqualTo(root.get(attribute), instant));</span>
+        }
+<span class="fc" id="L183">    }</span>
+
+    /**
+     * Parses a date-time filter. The published examples use '2000-01-23 04:56:07+00:00'; a '+' sent unencoded in a
+     * query string arrives as a space, which is put back.
+     */
+    static Instant parseInstant(String value, String name) {
+<span class="fc" id="L190">        String text = value.trim();</span>
+<span class="pc bpc" id="L191" title="1 of 4 branches missed.">        if (text.length() &gt; 19 &amp;&amp; text.charAt(text.length() - 6) == ' ') {</span>
+<span class="nc" id="L192">            text = text.substring(0, text.length() - 6) + &quot;+&quot; + text.substring(text.length() - 5);</span>
+        }
+        try {
+<span class="fc" id="L195">            return OffsetDateTime.parse(text, LENIENT_OFFSET).toInstant();</span>
+<span class="fc" id="L196">        } catch (DateTimeParseException e) {</span>
+<span class="fc" id="L197">            throw ApiException.invalid(&quot;'&quot; + name + &quot;' must be a date-time with offset&quot;);</span>
+        }
+    }
+
+    static &lt;E extends Enum&lt;E&gt;&gt; E parseEnum(Class&lt;E&gt; type, String value, String name) {
+        try {
+<span class="fc" id="L203">            return Enum.valueOf(type, value.trim());</span>
+<span class="fc" id="L204">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L205">            throw ApiException.invalid(&quot;'&quot; + name + &quot;' has an unknown value&quot;);</span>
+        }
+    }
+
+    /** Case-insensitive substring pattern with LIKE wildcards escaped. */
+    static String likePattern(String value) {
+<span class="fc" id="L211">        String lower = value.trim().toLowerCase(Locale.ROOT);</span>
+<span class="fc" id="L212">        StringBuilder escaped = new StringBuilder(&quot;%&quot;);</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">        for (char c : lower.toCharArray()) {</span>
+<span class="pc bpc" id="L214" title="3 of 6 branches missed.">            if (c == '%' || c == '_' || c == '\\') {</span>
+<span class="nc" id="L215">                escaped.append('\\');</span>
+            }
+<span class="fc" id="L217">            escaped.append(c);</span>
+        }
+<span class="fc" id="L219">        return escaped.append('%').toString();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

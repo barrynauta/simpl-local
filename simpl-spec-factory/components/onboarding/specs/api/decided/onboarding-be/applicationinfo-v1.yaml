@@ -1,0 +1,275 @@
+openapi: 3.0.1
+info:
+  title: Application Info
+  description: |
+    OpenAPI definition for the application info endpoints
+    This is the spec factory's decided copy (decision D65), not the published contract.
+  contact:
+    name: Simpl Programme
+    url: https://simpl-programme.ec.europa.eu/
+    email: cnect-simpl@ec.europa.eu
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  version: 1.0.0-decided
+  x-decision: D65
+servers:
+- url: https://localhost:8080/v1
+  description: applicationinfo
+security:
+- oauth2AuthCode: []
+x-decision: D26
+tags:
+- name: Application Info
+  description: API for retrieving information about the running application
+paths:
+  /info/version:
+    get:
+      tags:
+      - Application Info
+      summary: Retrieve information about the version of the running application
+      description: Retrieve information about the version of the running application
+      operationId: version
+      responses:
+        "200":
+          description: Version information returned successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationVersion"
+              examples:
+                default:
+                  summary: Default example
+                  value:
+                    git:
+                      commit:
+                        id: id
+                        time: time
+                      branch: branch
+                    build:
+                      artifact: artifact
+                      name: name
+                      time: time
+                      version: version
+                      group: group
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+      security:
+      - oauth2AuthCode: []
+      x-decision: D26
+      x-decision-responses:
+        "401": D5
+        "406": D5
+        "500": D5
+components:
+  schemas:
+    ApplicationVersion:
+      type: object
+      example:
+        git:
+          commit:
+            id: id
+            time: time
+          branch: branch
+        build:
+          artifact: artifact
+          name: name
+          time: time
+          version: version
+          group: group
+      properties:
+        git:
+          $ref: "#/components/schemas/ApplicationVersionGit"
+        build:
+          $ref: "#/components/schemas/ApplicationVersionBuild"
+      required:
+      - build
+      - git
+    ApplicationVersionGitCommit:
+      type: object
+      example:
+        id: id
+        time: time
+      properties:
+        id:
+          type: string
+        time:
+          type: string
+      required:
+      - id
+      - time
+    ApplicationVersionGit:
+      type: object
+      example:
+        commit:
+          id: id
+          time: time
+        branch: branch
+      properties:
+        branch:
+          type: string
+        commit:
+          $ref: "#/components/schemas/ApplicationVersionGitCommit"
+      required:
+      - branch
+      - commit
+    ApplicationVersionBuild:
+      type: object
+      example:
+        artifact: artifact
+        name: name
+        time: time
+        version: version
+        group: group
+      properties:
+        artifact:
+          type: string
+        name:
+          type: string
+        time:
+          type: string
+        version:
+          type: string
+        group:
+          type: string
+      required:
+      - artifact
+      - group
+      - name
+      - time
+      - version
+    Problem:
+      type: object
+      description: "A Problem Details object (RFC 9457) with exactly the members of decision D4.\ntype is 'urn:problem-type:simpl:onboarding:' plus one of the D4 types (methodNotAllowed from D62).\ntitle is a fixed English text per type. detail carries the occurrence message.\ninstance is 'urn:uuid:' plus a new random UUID.\n"
+      x-decision: D4, D62
+      example:
+        type: urn:problem-type:simpl:onboarding:invalidInput
+        title: Invalid input
+        status: 400
+        detail: Field 'expirationTimeframe' must be 1 to 1000
+        instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri
+          description: The problem type URN (D4).
+          enum:
+          - urn:problem-type:simpl:onboarding:invalidInput
+          - urn:problem-type:simpl:onboarding:preconditionNotMet
+          - urn:problem-type:simpl:onboarding:authenticationRequired
+          - urn:problem-type:simpl:onboarding:accessDenied
+          - urn:problem-type:simpl:onboarding:featureDisabled
+          - urn:problem-type:simpl:onboarding:resourceNotFound
+          - urn:problem-type:simpl:onboarding:methodNotAllowed
+          - urn:problem-type:simpl:onboarding:notAcceptable
+          - urn:problem-type:simpl:onboarding:invalidState
+          - urn:problem-type:simpl:onboarding:duplicateResource
+          - urn:problem-type:simpl:onboarding:resourceInUse
+          - urn:problem-type:simpl:onboarding:limitReached
+          - urn:problem-type:simpl:onboarding:authenticationMethodNotAllowed
+          - urn:problem-type:simpl:onboarding:payloadTooLarge
+          - urn:problem-type:simpl:onboarding:unsupportedMediaType
+          - urn:problem-type:simpl:onboarding:internalError
+          - urn:problem-type:simpl:onboarding:dependencyUnavailable
+          - urn:problem-type:simpl:onboarding:dependencyTimeout
+        title:
+          type: string
+          description: A fixed English text per problem type (D4).
+        status:
+          type: integer
+          format: int32
+          description: The HTTP status code of this answer.
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: The occurrence message. Messages that a criterion quotes appear here (D4).
+        instance:
+          type: string
+          format: uri
+          description: "'urn:uuid:' plus a new random UUID (D4)."
+          pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+  responses:
+    Unauthorized:
+      description: No token, or a token that fails signature, issuer, audience or expiry (D5 step 1, D26)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            authenticationRequired:
+              summary: Authentication required
+              value:
+                type: urn:problem-type:simpl:onboarding:authenticationRequired
+                title: Authentication required
+                status: 401
+                detail: A valid bearer token is required
+                instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+      x-decision: D4, D26
+    NotAcceptable:
+      description: The Accept header allows neither application/json nor application/problem+json (D5 step 5)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            notAcceptable:
+              summary: Not acceptable
+              value:
+                type: urn:problem-type:simpl:onboarding:notAcceptable
+                title: Not acceptable
+                status: 406
+                detail: The Accept header allows no supported media type
+                instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+      x-decision: D4, D5
+    InternalServerError:
+      description: An unexpected error (D5 step 10)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            internalError:
+              summary: Internal error
+              value:
+                type: urn:problem-type:simpl:onboarding:internalError
+                title: Internal error
+                status: 500
+                detail: An unexpected error occurred
+                instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+      x-decision: D4, D5
+  securitySchemes:
+    mtls:
+      type: http
+      description: Simpl Tier 2 mTLS authentication process
+      scheme: mutual
+    mtlsWithEphemeralProof:
+      type: http
+      description: Simpl Tier 2 mTLS authentication process with Ephemeral Proof exchange
+      scheme: mutual
+    oauth2AuthCode:
+      type: oauth2
+      description: Simpl Tier1 end users authentication process
+      flows:
+        authorizationCode:
+          authorizationUrl: https://tier1.example.com/auth/realms/participant/protocol/openid-connect/auth
+          tokenUrl: https://tier1.example.com/auth/realms/participant/protocol/openid-connect/token
+          scopes: {}
+    oauth2ClientCredentials:
+      type: oauth2
+      description: Simpl internal APIs authentication process
+      flows:
+        clientCredentials:
+          tokenUrl: https://tier1.example.com/auth/realms/participant/protocol/openid-connect/token
+          scopes: {}

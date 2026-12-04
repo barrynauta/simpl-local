@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JobRunner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.jobs</a> &gt; <span class="el_source">JobRunner.java</span></div><h1>JobRunner.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.jobs;
+
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.function.IntSupplier;
+import javax.sql.DataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Runs one background job under a PostgreSQL advisory lock so that one replica runs each job run (decision E7, Q5),
+ * inside an observation (trace id in the logs) and with metrics for runs, items handled and failures (Q8).
+ */
+@Component
+public class JobRunner {
+
+<span class="fc" id="L23">    private static final Logger LOG = LoggerFactory.getLogger(JobRunner.class);</span>
+
+    private final DataSource dataSource;
+    private final MeterRegistry meters;
+    private final ObservationRegistry observations;
+
+<span class="fc" id="L29">    public JobRunner(DataSource dataSource, MeterRegistry meters, ObservationRegistry observations) {</span>
+<span class="fc" id="L30">        this.dataSource = dataSource;</span>
+<span class="fc" id="L31">        this.meters = meters;</span>
+<span class="fc" id="L32">        this.observations = observations;</span>
+<span class="fc" id="L33">    }</span>
+
+    /**
+     * Runs a job if no other replica holds its lock.
+     *
+     * @param name the job name
+     * @param lockKey the advisory lock key
+     * @param job the work; returns the number of items handled
+     */
+    public void run(String name, long lockKey, IntSupplier job) {
+<span class="fc" id="L43">        Observation.createNotStarted(&quot;onboarding.job&quot;, observations)</span>
+<span class="fc" id="L44">                .lowCardinalityKeyValue(&quot;job&quot;, name)</span>
+<span class="fc" id="L45">                .observe(() -&gt; runLocked(name, lockKey, job));</span>
+<span class="fc" id="L46">    }</span>
+
+    private void runLocked(String name, long lockKey, IntSupplier job) {
+<span class="fc" id="L49">        try (Connection connection = dataSource.getConnection()) {</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">            if (!tryLock(connection, lockKey)) {</span>
+<span class="nc" id="L51">                return;</span>
+            }
+            try {
+<span class="fc" id="L54">                int items = job.getAsInt();</span>
+<span class="fc" id="L55">                meters.counter(&quot;onboarding.job.runs&quot;, &quot;job&quot;, name).increment();</span>
+<span class="fc" id="L56">                meters.counter(&quot;onboarding.job.items&quot;, &quot;job&quot;, name).increment(items);</span>
+<span class="nc" id="L57">            } catch (RuntimeException e) {</span>
+<span class="nc" id="L58">                meters.counter(&quot;onboarding.job.failures&quot;, &quot;job&quot;, name).increment();</span>
+<span class="nc" id="L59">                LOG.error(&quot;Job {} failed; it runs again on its next interval&quot;, name, e);</span>
+            } finally {
+<span class="fc" id="L61">                unlock(connection, lockKey);</span>
+            }
+<span class="nc bnc" id="L63" title="All 2 branches missed.">        } catch (SQLException | RuntimeException e) {</span>
+<span class="nc" id="L64">            meters.counter(&quot;onboarding.job.failures&quot;, &quot;job&quot;, name).increment();</span>
+<span class="nc" id="L65">            LOG.warn(&quot;Job {} could not start: {}&quot;, name, e.getMessage());</span>
+<span class="fc" id="L66">        }</span>
+<span class="fc" id="L67">    }</span>
+
+    private static boolean tryLock(Connection connection, long key) throws SQLException {
+<span class="fc" id="L70">        try (PreparedStatement statement = connection.prepareStatement(&quot;select pg_try_advisory_lock(?)&quot;)) {</span>
+<span class="fc" id="L71">            statement.setLong(1, key);</span>
+<span class="fc" id="L72">            try (ResultSet result = statement.executeQuery()) {</span>
+<span class="pc bpc" id="L73" title="2 of 4 branches missed.">                return result.next() &amp;&amp; result.getBoolean(1);</span>
+            }
+        }
+    }
+
+    private static void unlock(Connection connection, long key) throws SQLException {
+<span class="fc" id="L79">        try (PreparedStatement statement = connection.prepareStatement(&quot;select pg_advisory_unlock(?)&quot;)) {</span>
+<span class="fc" id="L80">            statement.setLong(1, key);</span>
+<span class="fc" id="L81">            statement.execute();</span>
+        }
+<span class="fc" id="L83">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,73 @@
+diff -ru run1/tests/features/steps/domain_steps.py run1-testfix/tests/features/steps/domain_steps.py
+--- run1/tests/features/steps/domain_steps.py	2026-12-02 19:57:40
++++ run1-testfix/tests/features/steps/domain_steps.py	2026-12-03 09:41:48
+@@ -26,7 +26,7 @@
+ 
+ 
+ def _doc_id(context, alias, doc):
+-    return domain.document_id(domain.request_body(rid_of(context, alias)), doc)
++    return domain.document_id(domain.request_body(rid_of(context, alias)), resolve(context, doc))  # testfix: resolve {RID}
+ 
+ 
+ def _register_if_created(context, alias, user, org):
+@@ -272,20 +272,21 @@
+ 
+ @step('the document "{doc:Q}" of "{alias:Q}" has content')
+ def step_doc_has(context, doc, alias):
+-    d = domain.document(domain.request_body(rid_of(context, alias)), doc)
++    d = domain.document(domain.request_body(rid_of(context, alias)), resolve(context, doc))
+     assert d.get("hasContent") is True, f"document {doc} has no content: {d}"
+ 
+ 
+ @step('the document "{doc:Q}" of "{alias:Q}" has no content but still exists')
+ def step_doc_empty(context, doc, alias):
+-    d = domain.document(domain.request_body(rid_of(context, alias)), doc)
++    d = domain.document(domain.request_body(rid_of(context, alias)), resolve(context, doc))
+     assert d.get("hasContent") is False, f"document {doc} still has content: {d}"
+     assert not d.get("filename"), f"document {doc} keeps its file name {d.get('filename')!r}"
+ 
+ 
+ @step('the document "{doc:Q}" of "{alias:Q}" has the file name "{fname:Q}"')
+ def step_doc_name(context, doc, alias, fname):
+-    d = domain.document(domain.request_body(rid_of(context, alias)), doc)
++    d = domain.document(domain.request_body(rid_of(context, alias)), resolve(context, doc))
++    fname = resolve(context, fname)  # testfix: resolve {RID}
+     assert d.get("filename") == fname, f"file name is {d.get('filename')!r}"
+ 
+ 
+@@ -530,7 +531,9 @@
+ 
+ 
+ def _matches(org):
+-    return [r for r in domain.all_requests(organization=org) if r.get("organization") == org]
++    # testfix: the build refuses a filter over 255 characters with 400, so list unfiltered
++    flt = org if len(org) <= 255 else None
++    return [r for r in domain.all_requests(organization=flt) if r.get("organization") == org]
+ 
+ 
+ @step('no onboarding request with the organisation of "{alias:Q}" exists')
+diff -ru run1/tests/features/steps/setup_steps.py run1-testfix/tests/features/steps/setup_steps.py
+--- run1/tests/features/steps/setup_steps.py	2026-12-02 19:54:40
++++ run1-testfix/tests/features/steps/setup_steps.py	2026-12-03 09:41:48
+@@ -104,7 +104,7 @@
+ 
+ @step('the free participant type has a template with the document "{name:Q}"')
+ def step_free_template(context, name):
+-    body = domain.template_body(context.free_ptype, [domain.doc_template(name)], [domain.identity_codes()[0]])
++    body = domain.template_body(context.free_ptype, [domain.doc_template(resolve(context, name))], [domain.identity_codes()[0]])
+     resp = domain.ok(domain.api().call("POST", f"{V1}/onboardingProcedureTemplates", user=MANAGER, json=body), 201)
+     context.template = resp.json()
+     context.vars.setdefault("templates", {})[context.free_ptype] = context.template["id"]
+Only in run1-testfix/tests/support: __pycache__
+diff -ru run1/tests/support/ctx.py run1-testfix/tests/support/ctx.py
+--- run1/tests/support/ctx.py	2026-12-02 16:34:25
++++ run1-testfix/tests/support/ctx.py	2026-12-03 09:41:48
+@@ -88,6 +88,8 @@
+ 
+ def body_from(context):
+     text = resolve(context, context.text)
++    if text is not None and text.strip() == "null":
++        return None, "null"  # testfix: send the JSON literal null, not an empty body
+     try:
+         return json.loads(text), None
+     except ValueError:

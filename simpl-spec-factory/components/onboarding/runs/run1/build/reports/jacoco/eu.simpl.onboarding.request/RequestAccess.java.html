@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestAccess.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.request</a> &gt; <span class="el_source">RequestAccess.java</span></div><h1>RequestAccess.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.request;
+
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.persistence.RequestRepository;
+import eu.simpl.onboarding.security.CurrentUser;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+
+/**
+ * Whose requests a caller reaches (decision D6): the NOTARY every request, the APPLICANT only the requests it created.
+ * Not existing and not owned answer the same 404 with the same detail, so existence is never revealed.
+ */
+@Component
+public class RequestAccess {
+
+    private final RequestRepository requests;
+
+<span class="fc" id="L20">    public RequestAccess(RequestRepository requests) {</span>
+<span class="fc" id="L21">        this.requests = requests;</span>
+<span class="fc" id="L22">    }</span>
+
+    /**
+     * Loads a request the caller may reach.
+     *
+     * @param id the request id
+     * @param user the caller
+     * @return the request
+     * @throws ApiException 404 when the request does not exist or is not reachable
+     */
+    public RequestEntity load(UUID id, CurrentUser user) {
+<span class="fc" id="L33">        RequestEntity request =</span>
+<span class="fc" id="L34">                requests.findById(id).orElseThrow(() -&gt; ApiException.notFound(Messages.REQUEST_NOT_FOUND));</span>
+<span class="fc bfc" id="L35" title="All 4 branches covered.">        if (!user.isNotary() &amp;&amp; !request.getOwnerSub().equals(user.sub())) {</span>
+<span class="fc" id="L36">            throw ApiException.notFound(Messages.REQUEST_NOT_FOUND);</span>
+        }
+<span class="fc" id="L38">        return request;</span>
+    }
+
+    /**
+     * Loads a request for an operation that only its owner (an APPLICANT) may do.
+     *
+     * @param id the request id
+     * @param user the caller
+     * @return the request
+     */
+    public RequestEntity loadOwned(UUID id, CurrentUser user) {
+<span class="fc" id="L49">        RequestEntity request =</span>
+<span class="pc" id="L50">                requests.findById(id).orElseThrow(() -&gt; ApiException.notFound(Messages.REQUEST_NOT_FOUND));</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        if (!request.getOwnerSub().equals(user.sub())) {</span>
+<span class="fc" id="L52">            throw ApiException.notFound(Messages.REQUEST_NOT_FOUND);</span>
+        }
+<span class="fc" id="L54">        return request;</span>
+    }
+
+    /**
+     * Loads a request for a NOTARY operation.
+     *
+     * @param id the request id
+     * @return the request
+     */
+    public RequestEntity loadAny(UUID id) {
+<span class="fc" id="L64">        return requests.findById(id).orElseThrow(() -&gt; ApiException.notFound(Messages.REQUEST_NOT_FOUND));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TokenValidators.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.security</a> &gt; <span class="el_source">TokenValidators.java</span></div><h1>TokenValidators.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.security;
+
+import java.util.List;
+import java.util.Set;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+
+/** Audience and end-user checks added to the framework's signature, issuer and expiry validation (decision D26). */
+public final class TokenValidators {
+
+    private TokenValidators() {}
+
+    /** The token audience must contain one of the configured audiences. */
+    public static OAuth2TokenValidator&lt;Jwt&gt; audience(Set&lt;String&gt; allowed) {
+<span class="fc" id="L17">        return jwt -&gt; {</span>
+<span class="nc" id="L18">            List&lt;String&gt; audience = jwt.getAudience();</span>
+<span class="nc bnc" id="L19" title="All 4 branches missed.">            if (audience != null &amp;&amp; audience.stream().anyMatch(allowed::contains)) {</span>
+<span class="nc" id="L20">                return OAuth2TokenValidatorResult.success();</span>
+            }
+<span class="nc" id="L22">            return failure(&quot;The token audience is not accepted&quot;);</span>
+        };
+    }
+
+    /** Only end-user tokens: no client credentials (service account) token and a subject must be present. */
+    public static OAuth2TokenValidator&lt;Jwt&gt; endUser() {
+<span class="fc" id="L28">        return jwt -&gt; {</span>
+<span class="nc" id="L29">            String username = jwt.getClaimAsString(&quot;preferred_username&quot;);</span>
+<span class="nc bnc" id="L30" title="All 2 branches missed.">            boolean serviceAccount = jwt.hasClaim(&quot;client_id&quot;)</span>
+<span class="nc bnc" id="L31" title="All 4 branches missed.">                    || jwt.hasClaim(&quot;clientId&quot;)</span>
+<span class="nc bnc" id="L32" title="All 2 branches missed.">                    || (username != null &amp;&amp; username.startsWith(&quot;service-account-&quot;));</span>
+<span class="nc bnc" id="L33" title="All 6 branches missed.">            if (serviceAccount || jwt.getSubject() == null || jwt.getSubject().isBlank()) {</span>
+<span class="nc" id="L34">                return failure(&quot;Only end-user tokens are accepted&quot;);</span>
+            }
+<span class="nc" id="L36">            return OAuth2TokenValidatorResult.success();</span>
+        };
+    }
+
+    private static OAuth2TokenValidatorResult failure(String description) {
+<span class="nc" id="L41">        return OAuth2TokenValidatorResult.failure(new OAuth2Error(&quot;invalid_token&quot;, description, null));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

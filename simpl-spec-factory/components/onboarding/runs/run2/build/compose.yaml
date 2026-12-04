@@ -1,0 +1,207 @@
+# Onboarding stack of the spec factory, run 2. Start: bash stack.sh up (or docker compose up -d --build --wait).
+# Host ports are the ones of the build profile only. The backends share the network namespace of the WireMock
+# container, so the stubs (http 8090, https 8443) are reached as localhost (decision D60); that is also why every
+# backend port is published on the wiremock service.
+name: ob-factory-run2
+
+x-backend-env: &backend-env
+  ONBOARDING_DB_URL: jdbc:postgresql://postgres:5432/onboarding
+  ONBOARDING_DB_USER: onboarding
+  ONBOARDING_DB_PASSWORD: onboarding-db-pw
+  ONBOARDING_KEYCLOAK_INTERNAL_URL: http://keycloak:8180
+  ONBOARDING_KEYCLOAK_CLIENT_ID: onboarding-be
+  ONBOARDING_KEYCLOAK_CLIENT_SECRET: onboarding-be-test-secret
+  ONBOARDING_JWT_ISSUER: http://localhost:8393/realms/simpl
+  ONBOARDING_JWT_AUDIENCES: onboarding-be
+  ONBOARDING_SMTP_HOST: mailpit
+  ONBOARDING_SMTP_PORT: "1025"
+  ONBOARDING_MAIL_FROM: onboarding@simpl.local
+  ONBOARDING_UI_URL: http://localhost:4633
+  ONBOARDING_EXPIRY_HOUR_LENGTH: PT1S
+  ONBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+  ONBOARDING_STUCK_JOB_INTERVAL: PT2S
+  ONBOARDING_RETENTION_JOB_INTERVAL: PT2S
+  ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL: PT2S
+  ONBOARDING_MAIL_JOB_INTERVAL: PT2S
+  ONBOARDING_EVALUATION_TIMEOUT: PT15M
+  ONBOARDING_RETENTION_PERIOD: P30D
+  ONBOARDING_VALIDATION_ALLOWED_HOSTS: localhost
+  ONBOARDING_EIDAS_TRUST_LIST: /certs/eidas-tl-ca.pem
+  ONBOARDING_CORS_ALLOWED_ORIGINS: http://localhost:4633,http://localhost:4634
+  JAVA_TOOL_OPTIONS: >-
+    -Djavax.net.ssl.trustStore=/certs/truststore.p12 -Djavax.net.ssl.trustStorePassword=changeit
+    -Djavax.net.ssl.trustStoreType=PKCS12
+  JAVA_OPTS: -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError
+
+x-backend: &backend
+  build:
+    context: ./backend
+  image: ob-factory-run2/onboarding-be:1.7.2
+  network_mode: service:wiremock
+  volumes:
+    - ./stubs/certs/truststore.p12:/certs/truststore.p12:ro
+    - ./stubs/certs/eidas-tl-ca.pem:/certs/eidas-tl-ca.pem:ro
+  stop_grace_period: 25s
+  cpus: 1.0
+  mem_limit: 1g
+  restart: unless-stopped
+
+services:
+  postgres:
+    build: ./images/postgres
+    image: ob-factory-run2/postgres:16
+    environment:
+      POSTGRES_DB: onboarding
+      POSTGRES_USER: onboarding
+      POSTGRES_PASSWORD: onboarding-db-pw
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backup:/backup
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onboarding -d onboarding"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    command: ["start-dev", "--import-realm", "--http-port=8180", "--health-enabled=true"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-test-pw
+      KC_HOSTNAME: http://localhost:8393
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "false"
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      - ./keycloak/realm-simpl.json:/opt/keycloak/data/import/realm-simpl.json:ro
+    ports:
+      - "8393:8180"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+    restart: unless-stopped
+
+  mailpit:
+    build: ./images/mailpit
+    image: ob-factory-run2/mailpit:1.34.1
+    ports:
+      - "8395:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  wiremock:
+    build: ./images/wiremock
+    image: ob-factory-run2/wiremock:3.13.2
+    command:
+      - --port=8090
+      - --https-port=8443
+      - --https-keystore=/home/wiremock/certs/wiremock-keystore.p12
+      - --keystore-type=PKCS12
+      - --keystore-password=changeit
+      - --key-manager-password=changeit
+      - --disable-banner
+    volumes:
+      - ./stubs/mappings:/home/wiremock/mappings:ro
+      - ./stubs/__files:/home/wiremock/__files:ro
+      - ./stubs/certs/wiremock-keystore.p12:/home/wiremock/certs/wiremock-keystore.p12:ro
+    ports:
+      - "8390:8090"   # stubs and WireMock admin
+      - "8396:8080"   # onboarding-be API
+      - "8397:8081"   # onboarding-be management
+      - "8394:8082"   # onboarding-be with eIDAS off
+      - "8399:8083"   # onboarding-be with an unreachable store (profile store-down)
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8090 && printf \"GET /__admin/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q healthy <&3'"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  onboarding-be:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      SERVER_PORT: "8080"
+      MANAGEMENT_SERVER_PORT: "8081"
+      ONBOARDING_EIDAS_ENABLED: "true"
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+      wiremock: { condition: service_healthy }
+
+  onboarding-be-eidas-off:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      SERVER_PORT: "8082"
+      MANAGEMENT_SERVER_PORT: "8084"
+      ONBOARDING_EIDAS_ENABLED: "false"
+      ONBOARDING_UI_URL: http://localhost:4634
+    depends_on:
+      onboarding-be: { condition: service_healthy }
+
+  onboarding-be-store-down:
+    <<: *backend
+    profiles: ["store-down"]
+    environment:
+      <<: *backend-env
+      SERVER_PORT: "8083"
+      MANAGEMENT_SERVER_PORT: "8085"
+      ONBOARDING_EIDAS_ENABLED: "true"
+      ONBOARDING_DB_URL: jdbc:postgresql://store-unreachable.invalid:5432/onboarding?connectTimeout=2
+      ONBOARDING_FLYWAY_ENABLED: "false"
+      ONBOARDING_DB_INIT_FAIL_TIMEOUT: "-1"
+      ONBOARDING_DB_METADATA_AT_BOOT: "false"
+      SPRING_JPA_HIBERNATE_DDL_AUTO: none   # no schema validation: the store is down on purpose (D55)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8085/health/liveness || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    depends_on:
+      wiremock: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
+  onboarding-ui:
+    build:
+      context: ./ui
+    image: ob-factory-run2/onboarding-ui:1.0.0
+    environment:
+      UI_API_UPSTREAM: wiremock:8080
+      UI_KEYCLOAK_URL: http://localhost:8393
+      UI_KEYCLOAK_REALM: simpl
+      UI_KEYCLOAK_CLIENT_ID: onboarding-fe
+      UI_EIDAS_ENABLED: "true"
+    ports:
+      - "4633:8080"
+    depends_on:
+      onboarding-be: { condition: service_healthy }
+    restart: unless-stopped
+
+  onboarding-ui-eidas-off:
+    image: ob-factory-run2/onboarding-ui:1.0.0
+    environment:
+      UI_API_UPSTREAM: wiremock:8082
+      UI_KEYCLOAK_URL: http://localhost:8393
+      UI_KEYCLOAK_REALM: simpl
+      UI_KEYCLOAK_CLIENT_ID: onboarding-fe
+      UI_EIDAS_ENABLED: "false"
+    ports:
+      - "4634:8080"
+    depends_on:
+      onboarding-ui: { condition: service_started }
+      onboarding-be-eidas-off: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReferenceController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.api</a> &gt; <span class="el_source">ReferenceController.java</span></div><h1>ReferenceController.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.api;
+
+import eu.simpl.onboarding.api.Dtos.BuildDto;
+import eu.simpl.onboarding.api.Dtos.CommitDto;
+import eu.simpl.onboarding.api.Dtos.EidasAttributeDto;
+import eu.simpl.onboarding.api.Dtos.GitDto;
+import eu.simpl.onboarding.api.Dtos.ParticipantTypeDto;
+import eu.simpl.onboarding.api.Dtos.StatusDto;
+import eu.simpl.onboarding.api.Dtos.VersionDto;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.common.ProblemType;
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.domain.ParticipantType;
+import eu.simpl.onboarding.reference.EidasCatalogue;
+import eu.simpl.onboarding.request.RequestMapper;
+import java.util.Arrays;
+import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.info.BuildProperties;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Reference data and the application version (decisions D24, D26, D28, D33). */
+@RestController
+@RequestMapping(path = &quot;/v1&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+public class ReferenceController {
+
+    private final EidasCatalogue catalogue;
+    private final OnboardingProperties properties;
+    private final BuildProperties build;
+    private final String gitBranch;
+    private final String gitCommit;
+    private final String gitTime;
+
+    public ReferenceController(
+            EidasCatalogue catalogue,
+            OnboardingProperties properties,
+            ObjectProvider&lt;BuildProperties&gt; build,
+            @Value(&quot;${GIT_BRANCH:unknown}&quot;) String gitBranch,
+            @Value(&quot;${GIT_COMMIT:unknown}&quot;) String gitCommit,
+<span class="fc" id="L46">            @Value(&quot;${GIT_COMMIT_TIME:unknown}&quot;) String gitTime) {</span>
+<span class="fc" id="L47">        this.catalogue = catalogue;</span>
+<span class="fc" id="L48">        this.properties = properties;</span>
+<span class="fc" id="L49">        this.build = build.getIfAvailable();</span>
+<span class="fc" id="L50">        this.gitBranch = gitBranch;</span>
+<span class="fc" id="L51">        this.gitCommit = gitCommit;</span>
+<span class="fc" id="L52">        this.gitTime = gitTime;</span>
+<span class="fc" id="L53">    }</span>
+
+    @GetMapping(&quot;/participantTypes&quot;)
+    public List&lt;ParticipantTypeDto&gt; participantTypes() {
+<span class="fc" id="L57">        return Arrays.stream(ParticipantType.values())</span>
+<span class="fc" id="L58">                .map(RequestMapper::participantType)</span>
+<span class="fc" id="L59">                .toList();</span>
+    }
+
+    @GetMapping(&quot;/onboardingStatus&quot;)
+    public List&lt;StatusDto&gt; statuses() {
+<span class="fc" id="L64">        return Arrays.stream(OnboardingStatus.values())</span>
+<span class="fc" id="L65">                .map(RequestMapper::status)</span>
+<span class="fc" id="L66">                .toList();</span>
+    }
+
+    @GetMapping(&quot;/eidasAttributes&quot;)
+    public List&lt;EidasAttributeDto&gt; eidasAttributes() {
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        if (!properties.eidasEnabled()) {</span>
+<span class="nc" id="L72">            throw new ApiException(ProblemType.FEATURE_DISABLED, Messages.EIDAS_DISABLED);</span>
+        }
+<span class="fc" id="L74">        return catalogue.all();</span>
+    }
+
+    @GetMapping(&quot;/info/version&quot;)
+    public VersionDto version() {
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">        BuildDto buildDto = build == null</span>
+<span class="nc" id="L80">                ? new BuildDto(&quot;onboarding-be&quot;, &quot;onboarding-be&quot;, null, &quot;1.7.2&quot;, &quot;eu.simpl.onboarding&quot;)</span>
+<span class="fc" id="L81">                : new BuildDto(</span>
+<span class="fc" id="L82">                        build.getArtifact(),</span>
+<span class="fc" id="L83">                        build.getName(),</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">                        build.getTime() == null ? null : build.getTime().toString(),</span>
+<span class="fc" id="L85">                        build.getVersion(),</span>
+<span class="fc" id="L86">                        build.getGroup());</span>
+<span class="fc" id="L87">        return new VersionDto(new GitDto(gitBranch, new CommitDto(gitCommit, gitTime)), buildDto);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

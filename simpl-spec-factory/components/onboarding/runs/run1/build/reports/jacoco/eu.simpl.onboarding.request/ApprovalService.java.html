@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApprovalService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.request</a> &gt; <span class="el_source">ApprovalService.java</span></div><h1>ApprovalService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.request;
+
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.domain.RequestStateMachine.Transition;
+import eu.simpl.onboarding.integration.IdentityProviderClient;
+import eu.simpl.onboarding.integration.SecurityAttributesClient;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.persistence.RequestRepository;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Approval across systems as a saga with compensation (decision D17, rule MSV-08): (1) check the status and that the
+ * request has identity attributes, (2) create the participant in the Identity Provider with the request id as
+ * reference, (3) assign the identity attributes in the Security Attributes Provider, (4) set APPROVED. If step 3
+ * fails the participant is deleted again; the request never shows an approval that did not happen.
+ */
+@Service
+public class ApprovalService {
+
+<span class="fc" id="L28">    private static final Logger LOG = LoggerFactory.getLogger(ApprovalService.class);</span>
+
+    private final RequestRepository requests;
+    private final RequestAccess access;
+    private final IdentityProviderClient identityProvider;
+    private final SecurityAttributesClient securityAttributes;
+    private final StatusChanger statusChanger;
+    private final TransactionTemplate tx;
+
+    public ApprovalService(
+            RequestRepository requests,
+            RequestAccess access,
+            IdentityProviderClient identityProvider,
+            SecurityAttributesClient securityAttributes,
+            StatusChanger statusChanger,
+<span class="fc" id="L43">            TransactionTemplate tx) {</span>
+<span class="fc" id="L44">        this.requests = requests;</span>
+<span class="fc" id="L45">        this.access = access;</span>
+<span class="fc" id="L46">        this.identityProvider = identityProvider;</span>
+<span class="fc" id="L47">        this.securityAttributes = securityAttributes;</span>
+<span class="fc" id="L48">        this.statusChanger = statusChanger;</span>
+<span class="fc" id="L49">        this.tx = tx;</span>
+<span class="fc" id="L50">    }</span>
+
+    /** What the saga needs, read in the first transaction. */
+<span class="fc" id="L53">    record Snapshot(</span>
+            UUID id,
+            long version,
+            String organization,
+            String contactEmail,
+            String participantType,
+            List&lt;String&gt; codes) {}
+
+    /**
+     * Manual approval by the NOTARY.
+     *
+     * @param id the request id
+     * @param actor the NOTARY
+     * @throws ApiException 404, 409, 400 preconditionNotMet, 503 or 504
+     */
+    public void approve(UUID id, BusinessLog.Actor actor) {
+<span class="fc" id="L69">        Snapshot snapshot = tx.execute(status -&gt; {</span>
+<span class="fc" id="L70">            RequestEntity r = access.loadAny(id);</span>
+<span class="fc" id="L71">            statusChanger.check(r, Transition.APPROVE);</span>
+<span class="fc" id="L72">            return snapshot(r);</span>
+        });
+<span class="fc" id="L74">        UUID participantId = provision(snapshot);</span>
+<span class="fc" id="L75">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L76">            RequestEntity r = access.loadAny(id);</span>
+<span class="pc bpc" id="L77" title="2 of 4 branches missed.">            if (r.getVersion() != snapshot.version() || r.getStatus() != OnboardingStatus.IN_REVIEW) {</span>
+<span class="nc" id="L78">                throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+            }
+<span class="fc" id="L80">            r.setParticipantId(participantId);</span>
+<span class="fc" id="L81">            statusChanger.apply(r, Transition.APPROVE, actor);</span>
+<span class="fc" id="L82">        });</span>
+<span class="fc" id="L83">    }</span>
+
+    /**
+     * Automatic approval at the end of an evaluation. On any failure the request goes to IN_REVIEW instead.
+     *
+     * @param id the request id (EVALUATING)
+     */
+    public void approveAutomatically(UUID id) {
+<span class="fc" id="L91">        Snapshot snapshot = tx.execute(status -&gt; requests.findById(id)</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">                .filter(r -&gt; r.getStatus() == OnboardingStatus.EVALUATING)</span>
+<span class="fc" id="L93">                .map(this::snapshot)</span>
+<span class="fc" id="L94">                .orElse(null));</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">        if (snapshot == null) {</span>
+<span class="nc" id="L96">            return;</span>
+        }
+        UUID participantId;
+        try {
+<span class="fc" id="L100">            participantId = provision(snapshot);</span>
+<span class="nc" id="L101">        } catch (ApiException e) {</span>
+<span class="nc" id="L102">            LOG.warn(&quot;Automatic approval failed, the request goes to review: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L103">            finishEvaluation(id, snapshot.version(), Transition.EVALUATION_TO_REVIEW, null);</span>
+<span class="nc" id="L104">            return;</span>
+<span class="fc" id="L105">        }</span>
+<span class="fc" id="L106">        finishEvaluation(id, snapshot.version(), Transition.EVALUATION_APPROVED, participantId);</span>
+<span class="fc" id="L107">    }</span>
+
+    private void finishEvaluation(UUID id, long version, Transition transition, UUID participantId) {
+<span class="fc" id="L110">        tx.executeWithoutResult(status -&gt; requests.findById(id)</span>
+<span class="pc bpc" id="L111" title="2 of 4 branches missed.">                .filter(r -&gt; r.getStatus() == OnboardingStatus.EVALUATING &amp;&amp; r.getVersion() == version)</span>
+<span class="fc" id="L112">                .ifPresent(r -&gt; {</span>
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">                    if (participantId != null) {</span>
+<span class="fc" id="L114">                        r.setParticipantId(participantId);</span>
+                    }
+<span class="fc" id="L116">                    statusChanger.apply(r, transition, BusinessLog.Actor.system());</span>
+<span class="fc" id="L117">                }));</span>
+<span class="fc" id="L118">    }</span>
+
+    private Snapshot snapshot(RequestEntity r) {
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (r.getIdentityAttributes().isEmpty()) {</span>
+<span class="fc" id="L122">            throw ApiException.precondition(Messages.NO_IDENTITY_ATTRIBUTES);</span>
+        }
+<span class="fc" id="L124">        return new Snapshot(</span>
+<span class="fc" id="L125">                r.getId(),</span>
+<span class="fc" id="L126">                r.getVersion(),</span>
+<span class="fc" id="L127">                r.getOrganization(),</span>
+<span class="fc" id="L128">                r.getContactEmail(),</span>
+<span class="fc" id="L129">                r.getParticipantType().name(),</span>
+<span class="fc" id="L130">                List.copyOf(r.getIdentityAttributes()));</span>
+    }
+
+    private UUID provision(Snapshot s) {
+<span class="fc" id="L134">        UUID participantId =</span>
+<span class="fc" id="L135">                identityProvider.createParticipant(s.id(), s.organization(), s.contactEmail(), s.participantType());</span>
+        try {
+<span class="fc" id="L137">            securityAttributes.assign(participantId, s.codes());</span>
+<span class="fc" id="L138">        } catch (ApiException e) {</span>
+<span class="fc" id="L139">            compensate(s.id(), participantId);</span>
+<span class="fc" id="L140">            throw e;</span>
+<span class="fc" id="L141">        }</span>
+<span class="fc" id="L142">        return participantId;</span>
+    }
+
+    private void compensate(UUID requestId, UUID participantId) {
+        try {
+<span class="fc" id="L147">            identityProvider.deleteParticipant(participantId);</span>
+<span class="nc" id="L148">        } catch (ApiException e) {</span>
+<span class="nc" id="L149">            LOG.atError()</span>
+<span class="nc" id="L150">                    .addKeyValue(&quot;onboardingRequestId&quot;, requestId)</span>
+<span class="nc" id="L151">                    .addKeyValue(&quot;participantId&quot;, participantId)</span>
+<span class="nc" id="L152">                    .setMessage(&quot;Compensation failed: the participant could not be deleted&quot;)</span>
+<span class="nc" id="L153">                    .log();</span>
+<span class="fc" id="L154">        }</span>
+<span class="fc" id="L155">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

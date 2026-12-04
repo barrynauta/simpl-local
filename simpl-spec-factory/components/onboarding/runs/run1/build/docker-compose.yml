@@ -1,0 +1,188 @@
+# Onboarding stack for local evaluation and the acceptance tests (build profile, decisions E1 to E7).
+# Host ports are the ones of the build profile only; inside the stack the decision E5 ports apply.
+name: ob-factory-run1
+
+x-backend-env: &backend-env
+  ONBOARDING_DB_URL: jdbc:postgresql://postgres:5432/onboarding
+  ONBOARDING_DB_USER: onboarding
+  ONBOARDING_DB_PASSWORD: ${ONBOARDING_DB_PASSWORD:-onboarding-test-only}
+  ONBOARDING_JWK_SET_URI: http://keycloak:8180/realms/simpl/protocol/openid-connect/certs
+  ONBOARDING_TOKEN_ISSUER: http://localhost:8393/realms/simpl
+  ONBOARDING_SMTP_HOST: mailpit
+  ONBOARDING_SMTP_PORT: "1025"
+  ONBOARDING_INTEGRATIONS_KEYCLOAK_URL: http://keycloak:8180
+  ONBOARDING_INTEGRATIONS_KEYCLOAK_REALM: simpl
+  ONBOARDING_INTEGRATIONS_KEYCLOAK_CLIENT_ID: onboarding-be
+  ONBOARDING_INTEGRATIONS_KEYCLOAK_CLIENT_SECRET: ${ONBOARDING_KEYCLOAK_CLIENT_SECRET:-onboarding-be-test-secret}
+  ONBOARDING_INTEGRATIONS_IDENTITY_PROVIDER_URL: http://wiremock:8090/idp
+  ONBOARDING_INTEGRATIONS_SECURITY_ATTRIBUTES_PROVIDER_URL: http://wiremock:8090/sap
+  ONBOARDING_INTEGRATIONS_USERS_ROLES_URL: http://wiremock:8090/usersroles
+  ONBOARDING_INTEGRATIONS_TIER1_AUTH_URL: http://wiremock:8090/t1auth
+  ONBOARDING_UI_BASE_URL: http://localhost:4633
+  ONBOARDING_EXPIRY_HOUR_LENGTH: PT1S
+  ONBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+  ONBOARDING_EVALUATION_TIMEOUT: PT15M
+  ONBOARDING_STUCK_JOB_INTERVAL: PT2S
+  ONBOARDING_RETENTION_PERIOD: P30D
+  ONBOARDING_RETENTION_JOB_INTERVAL: PT2S
+  ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL: PT2S
+  ONBOARDING_MAX_REQUESTS_PER_APPLICANT: "10"
+  ONBOARDING_MAX_SUBMISSIONS_PER_REQUEST: "20"
+  ONBOARDING_MAX_DOCUMENT_BYTES: "10485760"
+  ONBOARDING_EIDAS_ENABLED: "true"
+  ONBOARDING_VALIDATION_ALLOWED_HOSTS: localhost
+  # Test environment only: routes the allow-listed host 'localhost' to the WireMock validation stub (BUILD-LOG.md).
+  ONBOARDING_VALIDATION_TARGET_OVERRIDES: localhost=http://wiremock:8090
+  ONBOARDING_CORS_ALLOWED_ORIGINS: http://localhost:4633
+
+services:
+  postgres:
+    build: ./images/postgres
+    image: ob-factory-run1/postgres:16-patched
+    environment:
+      POSTGRES_DB: onboarding
+      POSTGRES_USER: onboarding
+      POSTGRES_PASSWORD: ${ONBOARDING_DB_PASSWORD:-onboarding-test-only}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onboarding -d onboarding"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 512M }
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-test-only}
+      KC_HTTP_PORT: "8180"
+      # No fixed hostname: the issuer follows the request host, so tokens fetched on the host port carry
+      # iss http://localhost:8393/realms/simpl and the backend's own admin token (via keycloak:8180) matches the admin API.
+      KC_HOSTNAME_STRICT: "false"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/realm-simpl.json:/opt/keycloak/data/import/realm-simpl.json:ro
+    ports:
+      - "8393:8180"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { cpus: "2", memory: 1536M }
+    restart: unless-stopped
+
+  mailpit:
+    build: ./images/mailpit
+    image: ob-factory-run1/mailpit:1.34.1-patched
+    ports:
+      - "8395:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+    restart: unless-stopped
+
+  wiremock:
+    build: ./images/wiremock
+    image: ob-factory-run1/wiremock:3.13.2-patched
+    command: ["--port", "8090", "--global-response-templating", "--disable-banner"]
+    volumes:
+      - ./wiremock/mappings:/home/wiremock/mappings:ro
+    ports:
+      - "8390:8090"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8090/__admin/health >/dev/null || wget -qO- http://localhost:8090/__admin/health >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 512M }
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: ob-factory-run1/onboarding-be:1.7.2
+    environment:
+      <<: *backend-env
+    ports:
+      - "8396:8080"
+      - "8397:8081"
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+      wiremock: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/health/readiness | grep -q UP"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    stop_grace_period: 25s
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1G }
+    restart: unless-stopped
+
+  backend-store-down:
+    image: ob-factory-run1/onboarding-be:1.7.2
+    profiles: ["store-down"]
+    environment:
+      <<: *backend-env
+      ONBOARDING_DB_URL: jdbc:postgresql://store-unreachable.invalid:5432/onboarding
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_JPA_PROPERTIES_HIBERNATE_BOOT_ALLOW_JDBC_METADATA_ACCESS: "false"
+      SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: org.hibernate.dialect.PostgreSQLDialect
+      SPRING_JPA_HIBERNATE_DDL_AUTO: none
+      ONBOARDING_EXPIRY_JOB_INTERVAL: PT1M
+      ONBOARDING_STUCK_JOB_INTERVAL: PT1M
+      ONBOARDING_RETENTION_JOB_INTERVAL: PT1M
+      ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL: PT1M
+    ports:
+      - "8399:8080"
+    depends_on:
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/health/liveness | grep -q UP"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { cpus: "1", memory: 1G }
+
+  ui:
+    build: ./ui
+    image: ob-factory-run1/onboarding-ui:1.7.2
+    ports:
+      - "4633:8080"
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz | grep -q ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+    restart: unless-stopped
+
+volumes:
+  pgdata:

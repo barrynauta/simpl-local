@@ -1,0 +1,62 @@
+# Build profile of Onboarding for steps 40 to 70 (run 1, 2 Dec 2026; updated for run 2, 3 Dec 2026). Stack chosen like the
+# Vocabulary Manager runs, so the results can be compared; store, stubs and mail from decisions E1 to E7 (provisional,
+# journal O8). Run 2 adds the decisions D52 to D76 (answers to run 1's owner questions, journal O9 to O33).
+component: onboarding
+compose_project: ob-factory-run2
+start: bash stack.sh up
+stack:
+  backend: Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed)
+  store: PostgreSQL 16 (decision E3), document content in the database
+  identity_provider: Keycloak, realm 'simpl', clients, roles and users of decision E1, imported at startup; password grant enabled for a public test client 'onboarding-tests'
+  mail: Mailpit (decision E6), SMTP inside the stack, read API exposed for the tests
+  stubs: WireMock for the Identity Provider, Security Attributes Provider, Users and Roles and Tier 1 authentication provider (decision E6); the validation service on a WireMock https listener on 8443 inside the stack, reached as localhost, with a certificate from a test CA that the backend trusts in the test environment, no host override in the code (decision D60). The Tier 1 stub serves two signed eIDAS test documents, one valid and one tampered, checked against a test trust list (decision D69)
+  ui: Vue 3 + Vite + TypeScript, PrimeVue (unstyled) and TailwindCSS from npm (reuse catalogue ui-components), served by nginx that also proxies the API
+ports:            # host ports; only these may be exposed. Inside the stack the decision E5 ports apply.
+  api: 8396       # API base http://localhost:8396 with /v1 and /tier1/v2 (decision E5)
+  management: 8397  # /health/liveness, /health/readiness, /metrics
+  ui: 4633
+  keycloak: 8393  # token endpoint http://localhost:8393/realms/simpl/protocol/openid-connect/token
+  mail_api: 8395  # Mailpit read API
+  stubs: 8390     # WireMock admin and stub base
+  api_store_down: 8399   # second backend with an unreachable store (stack.sh store-down-up)
+  api_eidas_off: 8394    # third backend with ONBOARDING_EIDAS_ENABLED=false, same store and Keycloak, started by stack.sh up (decision D68)
+  ui_eidas_off: 4634     # second UI whose runtime config has the eIDAS switch off and points at api_eidas_off (decision D68)
+tests:
+  harness: Python 3, behave, requests; Playwright for Python for the UI steps of step 60
+  environment:
+    API_URL: http://localhost:8396
+    MANAGEMENT_URL: http://localhost:8397
+    TOKEN_URL: http://localhost:8393/realms/simpl/protocol/openid-connect/token
+    TOKEN_CLIENT: onboarding-tests
+    MAIL_API_URL: http://localhost:8395
+    STUBS_URL: http://localhost:8390
+    UI_URL: http://localhost:4633
+    STORE_DOWN_API_URL: http://localhost:8399
+    EIDAS_OFF_API_URL: http://localhost:8394
+    EIDAS_OFF_UI_URL: http://localhost:4634
+  users: from decision E1 (applicant1, applicant2, newuser1, newuser2, notary1, manager1, both1, other1, eidas1; password = user name + '-pw')
+  reset: tests may not reset the store; every scenario creates its own data with a unique run id
+  timing: the stack starts with the short test durations of decision E6 (ONBOARDING_EXPIRY_HOUR_LENGTH=PT1S, job intervals PT2S, the mail outbox job of D71 included), so expiry, background jobs and mail can be observed
+  load: the load test seeds 10,000 onboarding requests straight into PostgreSQL before it starts, with a SQL seed script in the test suite (decision D76); it never lifts a limit of the component
+  contract: the decided OpenAPI copy in specs/api/decided/ is the contract to test and build against (decision D65); the published files in specs/api/onboarding-be/ are kept for reference
+  lessons_from_run1:   # harness bugs that cost run 1 twenty-four scenarios (run 1 addendum, 3 Dec 2026); they say how to write the harness, not what to test
+    - every step parameter that may hold a placeholder such as {RID} passes through the one resolve() helper before it is sent or compared, including names used only as lookup keys (document slots, file names, template documents)
+    - a step that sends a JSON null body sends the literal null with Content-Type application/json; no body at all is a different case
+    - a check that 'nothing was stored' must not use as a list filter a value the API refuses (for example an organisation name over 255 characters); list without the filter and compare client-side
+    - before handing over, run every setup step once for real against the stack (not only a dry run), so a setup step that never reaches its assertion is found
+finish_line:
+  - the start command succeeds from a clean state
+  - smoke.sh: token for applicant1, create an onboarding request, add a document, submit; notary1 lists it and approves or rejects it; other1 gets 403 on the request list; no token gets 401
+  - mvn verify green, with a JaCoCo report
+  - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)
+  - leave the stack running
+compare_with:
+  run: Onboarding run 1 (2 Dec 2026), components/onboarding/runs/run1, and its addendum runs/run1-testfix (API 97% after the test fixes, 82% of all scenarios).
+fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
+  openapi: specs/api/decided/onboarding-be/onboarding-v1.yaml   # decision D65
+  base_url: http://localhost:8396/v1   # the v1 API is served under /v1 (decision E5)
+  user: manager1   # decision E1
+  password: manager1-pw
+  max_examples: 30
+  seed: 1
+  max_time: 300

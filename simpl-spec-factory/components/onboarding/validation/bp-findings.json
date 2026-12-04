@@ -1,0 +1,231 @@
+[
+ {
+  "id": "B-001",
+  "target": "BP03A.01 (trigger and creation of the request)",
+  "rule": "FLOW",
+  "severity": "blocker",
+  "finding": "Three sources give three orders for the start of the flow. In the dynamic view the account comes first and the request second. In the TCV the request is saved first and the account second. In the newer stories the applicant already has an account (Keycloak or eIDAS) and creating the request assigns the APPLICANT role. A builder of the create operation cannot tell which component creates the account, when, and what is left behind when the second half fails.",
+  "evidence": "bp03a-dynamic-view.md Step 1: 'Credentials are created in the Governance Authority Tier1 Authentication provider through the Users&Roles component. After the credentials have been created ..., the onboarding component creates an onboarding request with the status IN PROGRESS.' bp03a-tcv-dynamic-view.md first diagram: 'ob ->> ob: save onboarding request' then 'ob ->> uar: create user', then 'login using temporary credentials'. SIMPL-22686/AC1 'Given I have registered using the Keycloak registration form ... When I call POST v2/onboardingRequests'; SIMPL-21602/AC1 'logged in using eIDAS ... I have no roles assigned'. Operation onboarding-be:POST /onboardingRequests (onboarding-tier1-v2.yaml) is authenticated. SIMPL-10115/AC2 and SIMPL-24269 still delete 'the user's temporary credentials'.",
+  "question": "Which order is binding for BP03A.01: account first (self-registration or eIDAS, then create request and assign the role), or request first with an account created by the onboarding component? And when the role assignment or account creation fails, is the request kept, rolled back, or left for a retry?",
+  "options": [
+   "Account first: the applicant registers (Keycloak or eIDAS), then POST /onboardingRequests creates the request and assigns APPLICANT; if the role assignment fails the request is not created",
+   "Request first: the onboarding component creates the request and asks Users and Roles for a temporary account; if that fails the request is deleted (compensation)",
+   "Keep both paths, and state per path which one applies and how a failure in the second system is undone"
+  ],
+  "from_22a": ["BA-010", "BA-044"],
+  "see": ["F-009", "F-019", "F-043", "F-061", "F-071"]
+ },
+ {
+  "id": "B-002",
+  "target": "BP03A.02, BP03A.04, 3A.5, 3A.6",
+  "rule": "BP-01",
+  "severity": "blocker",
+  "finding": "The monetisation steps sit on the main path, but their order, their party and their hand-over are open, and no story or operation exists. BP03A.02 places the agreement between submission and review. BP03A.03 says approval continues 'at the start of the billing cycle in BP03A.04'. BP03A.04 says the request triggers BP14, while 3A.6 says the Governance Authority triggers it. No state says that the agreement is pending or done, so a builder cannot tell whether review or approval must wait for it.",
+  "evidence": "README.md BP03A.02: 'The Governance Authority presents the configured monetisation model ... the Applicant ... shall agree ... Once the Applicant agrees ..., the Governance Authority may trigger the monetisation lifecycle'. BP03A.04: 'The onboarding request triggers the start of BP14'. 3A.6 file: 'Simpl-Open shall enable the Governance Authority to trigger the applicable monetisation lifecycle once the onboarding request is approved'. 3A.5 and 3A.6 files: 'Status ... Proposed', 'None published'. SIMPL-6700 and SIMPL-6701 are named by the process but are not in the inventory. bp-checks.md: BP03A.02 and BP03A.04 have 0 criteria and 0 operations. The overview list of main steps does not mention monetisation.",
+  "question": "Is monetisation part of this build of the onboarding component? If yes: is the agreement a precondition of submit, of approval, or neither; which party starts BP14 (the Governance Authority by hand, or the onboarding component on APPROVED); and how does BP14 learn of it (an API call or an event)?",
+  "options": [
+   "Out of scope for this build: mark BP03A.02 and BP03A.04 as future steps and remove them from the main path",
+   "Agreement is part of the request before submit; the onboarding component publishes an 'approved' event that BP14 consumes",
+   "Agreement and trigger are done by the Governance Authority outside the onboarding component after approval"
+  ],
+  "from_22a": [],
+  "see": []
+ },
+ {
+  "id": "B-003",
+  "target": "BP03A.03 (review), the automatic evaluation and the 'deficiencies' loop",
+  "rule": "FLOW",
+  "severity": "blocker",
+  "finding": "The process has one review step with three outcomes. The stories add an automatic evaluation stage with its own state (EVALUATING) and three automatic outcomes: approval without a reviewer, 'temporary rejection' back to IN PROGRESS, and IN REVIEW. The process says that after deficiencies the applicant 'starts over from BP03A.01'. The stories keep the same request and move it back to IN PROGRESS, and the create operation refuses a second request. A builder cannot tell from the process whether a revision is a new request or the same one, and whether the automatic outcomes are part of BP03A.03 or a step of their own.",
+  "evidence": "README.md BP03A.03: 'The review can be either manual or automatic. ... If deficiencies are found, the Applicant has the possibility to address them and start over from BP03A.01.' SIMPL-7924/AC1 submit moves IN PROGRESS to EVALUATING when rules exist; SIMPL-10611/AC2 'at least one rule is flagged for auto approval ... status APPROVED'; SIMPL-10611/AC5 'rejected rule is required ... status IN PROGRESS'; SIMPL-19833/AC5 'automatically temporary rejected ... changes to IN PROGRESS'; SIMPL-6270/AC1 request-revision from IN REVIEW; SIMPL-10820/AC1 'my onboarding request IS in state IN PROGRESS after a rejection ... POST /onboardingRequests/{id}/submit'; SIMPL-22686/AC3 and SIMPL-21602/AC5 '409 Conflict ... an applicant can create only one onboarding request'. The bp03a-dynamic-view.md Step 3 lists APPROVE, REQUEST A REVIEW, REJECT only. The state machine the stories rely on is outside the input set (F-005), and no step 30 decisions exist yet.",
+  "question": "Should the process show the automatic evaluation as its own step (submit, evaluate, review) with the outcomes approve, temporarily reject (back to IN PROGRESS) and pass to review, and should 'start over from BP03A.01' read 'the same request returns to IN PROGRESS and is resubmitted'?",
+  "options": [
+   "Add a step 'Automatic evaluation' between BP03A.01 and BP03A.03, and reword the deficiencies outcome as a revision loop on the same request",
+   "Keep one review step and list the automatic outcomes inside it, with the state each one leads to"
+  ],
+  "from_22a": [],
+  "see": ["F-004", "F-005", "F-014", "F-029", "F-032", "F-052"]
+ },
+ {
+  "id": "B-004",
+  "target": "BP03A.05 (identify identity attributes) and approval",
+  "rule": "FLOW",
+  "severity": "blocker",
+  "finding": "The process puts the identification of identity attributes after approval and after the monetisation trigger (BP03A.03, then .04, then .05). The stories and the TCV do it before approval: the NOTARY selects the attributes on the request while it is IN REVIEW, approval is refused without them, and approval itself creates the participant and assigns the attributes. For automatic approval no step selects or confirms the attributes at all. Two builders would place the attribute step differently and treat auto-approved requests differently.",
+  "evidence": "README.md order BP03A.03, .04, .05 and BP03A.05: 'As part of the approval process the Governance Authority identifies the relevant identity attributes'. SIMPL-8228/AC6 'the onboarding request is IN REVIEW AND neither default identity attributes nor custom ones are associated ... When I try to approve ... I should see a pop-up'. SIMPL-7929/AC2 PUT /onboardingRequests/{id}/identityAttributes. SIMPL-1152/AC3 'clicks on Approve button Then the system assign the selected Identity Attributes'. bp03a-tcv-dynamic-view.md review diagram, alt Approve: 'ob ->> idp: create participant', 'ob ->> sap: assign identity attributes'. SIMPL-10611/AC2 sets APPROVED automatically with no attribute step.",
+  "question": "Is BP03A.05 a step before the approval decision (part of the NOTARY review), and for automatic approval do the template's default attributes apply without a check, or does auto-approval stop when no attributes are set?",
+  "options": [
+   "Move BP03A.05 before the decision in BP03A.03; on automatic approval the template defaults are assigned, and an empty set blocks auto-approval and sends the request to IN REVIEW",
+   "Keep BP03A.05 after approval as a separate NOTARY step, and change the stories so approval no longer requires attributes"
+  ],
+  "from_22a": [],
+  "see": ["F-049", "F-069", "F-070"]
+ },
+ {
+  "id": "B-005",
+  "target": "BP03A.07 to BP03A.10, 3A.4.1 to 3A.4.7",
+  "rule": "FLOW",
+  "severity": "blocker",
+  "finding": "After APPROVED the hand-over between the applicant's agent, the onboarding component and the Identity Provider is open. The dynamic view says the onboarding component invokes the Identity Provider. The TCV routes the CSR from the Onboarding UI through the Tier 1 gateway straight to the Identity Provider, past the onboarding back end. A story shows the credential download on the onboarding summary page, another lets the applicant write a credentialId onto the request, and no onboarding operation takes a CSR or serves a credential. No state follows APPROVED, so the request cannot show that a credential was requested, issued or installed, while the outcome 'Participant onboarded' is only reached after BP03A.10.",
+  "evidence": "bp03a-dynamic-view.md Step 5: 'The Onboarding component invokes the Identity Provider to create a Tier 2 identity credential. After creation, the applicant can download the credential.' bp03a-tcv-dynamic-view.md third diagram: 'obui ->> t1: upload CSR', 't1 ->> idp: CSR', 'idp ->> EJBCA: generateCredential', 'obui --> applicant: credential'. SIMPL-4637/AC2 'if the onboarding request is approved and the CSR is uploaded, I should see a link to download the credentials'. SIMPL-22405/AC2 and AC6: the APPLICANT may PATCH credentialId on the request. The API status enum has five values, the last being APPROVED (F-033). README.md Outcomes: 'Participant onboarded ... fully onboarded'. bp-checks.md: BP3A.4.1 to 3A.4.7 have 0 criteria; BP03A.09 has one inferred link (SIMPL-4637/AC2).",
+  "question": "Which component owns the CSR upload and the credential download for an approved request: the onboarding back end (as a proxy to the Identity Provider) or the Identity Provider directly, with the Onboarding UI only linking to it? And does the onboarding request track the credential phase (a state or a field after APPROVED), or does it end at APPROVED?",
+  "options": [
+   "The onboarding component owns the credential phase: add operations for CSR upload and credential download, and a state or field after APPROVED",
+   "The Identity Provider owns the credential phase; the onboarding request ends at APPROVED and stores only the credentialId it is told about; drop the download link from the onboarding summary page",
+   "The onboarding component ends at APPROVED and knows nothing of credentials; remove credentialId from the request"
+  ],
+  "from_22a": ["BA-001", "BA-002", "BA-004", "BA-043"],
+  "see": ["F-024", "F-035"]
+ },
+ {
+  "id": "B-006",
+  "target": "BP03A.03 approval: onboarding, Identity Provider, Security Attributes Provider",
+  "rule": "MSV-08",
+  "severity": "major",
+  "finding": "Approval changes three systems in a row: the request status, a participant in the Identity Provider and the attributes in the Security Attributes Provider. The process and the TCV show only the success path. It is not said whether the status changes before or after the two calls, nor what remains when the second or third call fails (a participant without attributes, an APPROVED request without a participant). The same holds for automatic approval, which runs in a background job with no user to see an error.",
+  "evidence": "bp03a-tcv-dynamic-view.md review diagram, alt Approve: 'ob ->> idp: create participant', 'idp -->> ob: participantId', 'ob ->> sap: assign identity attributes', 'ob -->> t1: Ok, approved'; no failure branch. bp03a-dynamic-view.md Step 3: 'Upon approval, the Onboarding component creates the participant record and saves the participant's identity attributes in the Security Attributes Provider.' SIMPL-10611/AC2 automatic APPROVED. Operation onboarding-be:POST /onboardingRequests/{onboardingRequestId}/approve declares 200, 401, 403, 500 only.",
+  "question": "When approval fails after the participant was created, is the participant removed and the request kept IN REVIEW (compensation), or is the request APPROVED with a pending step that is retried?",
+  "options": [
+   "Saga with compensation: on any failure the created participant is removed and the request stays IN REVIEW; the caller gets an error",
+   "Request becomes APPROVED first; participant creation and attribute assignment are retried until they succeed, with a visible 'provisioning' flag"
+  ],
+  "from_22a": [],
+  "see": ["F-019", "F-070"]
+ },
+ {
+  "id": "B-007",
+  "target": "All state changes of the onboarding request",
+  "rule": "MSV-03",
+  "severity": "major",
+  "finding": "Several parties must learn about status changes: the applicant and the NOTARY by e-mail, BP14 on approval, and the Identity Provider side for the credential phase. The process names no event and no channel. The dynamic view says the notification service is not integrated, while two stories require e-mails, so the sender and the way it learns of the change are open.",
+  "evidence": "bp03a-dynamic-view.md Steps 2 and 6: 'Integration with the Simpl-Open notification service is not yet included in the current release.' SIMPL-19832/AC1 and AC2, SIMPL-19833/AC1 to AC6 require e-mails on IN REVIEW, APPROVED, REJECTED, IN PROGRESS and expiry. SIMPL-6620/AC1 and SIMPL-32181 log status changes internally only. The only event in the TCV is 'credential installed (EVENT)' on the participant side. README.md BP03A.04 and BP03A.12 say 'triggers' and 'is notified' without a mechanism.",
+  "question": "Does the onboarding component publish a status-changed event that the notification service (and BP14) consume, or does it send e-mails itself?",
+  "options": [
+   "Publish an event per status change; the notification service and BP14 subscribe",
+   "The onboarding component sends e-mails directly; no event is published"
+  ],
+  "from_22a": [],
+  "see": ["F-055", "F-067"]
+ },
+ {
+  "id": "B-008",
+  "target": "BP03A.11, 3A.4.6",
+  "rule": "BP-01",
+  "severity": "major",
+  "finding": "No criterion covers the notice of successful onboarding, and no party is named for it. The only e-mail on success is sent at APPROVED, before the applicant has a credential. The end of the flow (credential installed, Tier 1 key sent) happens in the participant's agent and the Identity Provider, and the process does not say how the onboarding component or the notifier learns of it.",
+  "evidence": "README.md BP03A.11: 'The Applicant is notified that they are now fully onboarded'. 3A.4.6: 'Simpl shall provide a service that will notify the data space participant'. bp-checks.md: BP03A.11 and BP3A.4.6 have 0 criteria. SIMPL-19833/AC1 e-mail on APPROVED. bp03a-tcv-dynamic-view.md: 'authp -->> uarp: credential installed (EVENT)', then 'uarp ->> t2: upload Tier 1 public key', 't2 ->> idp'; nothing reaches the onboarding component.",
+  "question": "Is the APPROVED e-mail the 'successful onboarding' notice, or is there a second notice after the credential is installed, and which component sends it?",
+  "options": [
+   "The APPROVED e-mail is the notice; reword BP03A.11 and place it after BP03A.03",
+   "A second notice after installation, sent by the Identity Provider side; out of scope for the onboarding component"
+  ],
+  "from_22a": ["BA-006"],
+  "see": ["F-055"]
+ },
+ {
+  "id": "B-009",
+  "target": "Expiry of an inactive request (no process step)",
+  "rule": "OWT-A10",
+  "severity": "major",
+  "finding": "The stories close inactive requests by a background job, but the process has no expiry step and no expiry outcome. The process outcomes are only a decision by the Governance Authority. Whether an expired request ends as rejected (and then follows BP03A.12 and the deletion job) or is deleted at once changes the flow for the applicant.",
+  "evidence": "SIMPL-6248/AC2 'automatically transitioned to the REJECTED state', AC3 'closed due to inactivity'. SIMPL-19833/AC6 'When my onboarding request expires Then ... an email notification that informs me about the deletion'. SIMPL-5693 and SIMPL-22405 set the expiration timeframe per request. README.md Outcomes list 'Participant onboarded' and 'Participant onboarding rejected' only; BP03A.12 covers a rejection by the Governance Authority.",
+  "question": "Should the process add an exit 'request expired' after BP03A.01, and does it end in REJECTED (with the BP03A.12 notice) or in deletion?",
+  "options": [
+   "Expiry ends in REJECTED with cause 'inactivity'; BP03A.12 covers it; the deletion job removes it later",
+   "Expiry deletes the request and the account at once, with its own notice"
+  ],
+  "from_22a": ["BA-026", "BA-043"],
+  "see": ["F-007", "F-008", "F-045"]
+ },
+ {
+  "id": "B-010",
+  "target": "Withdrawal and deletion of a request (no process step)",
+  "rule": "MSV-08",
+  "severity": "major",
+  "finding": "The applicant may delete an open request, the NOTARY may delete a decided one, and a job deletes rejected requests and sometimes the account. None of this is in the process, so there is no 'withdrawn' outcome and nothing says which earlier work is undone: the account created in BP03A.01, a running evaluation, or a participant created at approval when an APPROVED request is deleted.",
+  "evidence": "SIMPL-31515/AC1 applicant deletes in 'IN PROGRESS', 'IN REVIEW', or 'EVALUATING'. SIMPL-31514/AC1 NOTARY deletes an APPROVED request with comments and rule results. SIMPL-10115/AC2 deletes rejected requests 'along with ... the user's temporary credentials'. SIMPL-24269/AC1 and AC2 keep the account when other requests are pending. SIMPL-31018, SIMPL-31019 are the UI side. README.md has no withdrawal step and two outcomes only.",
+  "question": "Should the process add an exit 'applicant withdraws' from BP03A.01 to BP03A.03, and say for each deletion which earlier work is undone (account, evaluation, participant) and which is kept?",
+  "options": [
+   "Add the exit; on withdrawal the evaluation is stopped and the account follows the SIMPL-24269 rule; deleting an APPROVED request never touches the participant",
+   "Treat deletion as data housekeeping outside the process; state this in the process text"
+  ],
+  "from_22a": ["BA-033", "BA-048", "BA-052", "BA-053", "BA-058", "BA-059"],
+  "see": ["F-051", "F-064", "F-066", "F-081"]
+ },
+ {
+  "id": "B-011",
+  "target": "Outcome 'Participant onboarding rejected' and reapplication",
+  "rule": "FLOW",
+  "severity": "major",
+  "finding": "The process says a rejected applicant 'cannot join the data space'. Some stories allow one request per applicant, a later rule allows several, and the account survives a rejection when other requests are pending. Whether and when a rejected organisation may apply again is open, and it decides what the create operation checks.",
+  "evidence": "README.md Outcomes: 'rejected and cannot join the data space'. SIMPL-21602/AC5 and SIMPL-22686/AC3: 409 'an applicant can create only one onboarding request'. SIMPL-24269/AC2 'the applicant has other pending onboarding requests ... the applicant account is not deleted'. F-029 records the newer rule of many requests with distinct organisation names.",
+  "question": "After a rejection, may the same applicant or organisation submit a new request, and if so is there a waiting time or a limit?",
+  "options": [
+   "Rejection is final for the organisation name; a new request with the same name is refused",
+   "A new request is allowed after the rejected one is deleted",
+   "A new request is allowed at any time, with a limit per applicant"
+  ],
+  "from_22a": ["BA-048"],
+  "see": ["F-029", "F-064"]
+ },
+ {
+  "id": "B-012",
+  "target": "Loops that cost the Governance Authority: resubmit, revision, credential issuance",
+  "rule": "OWA-API6",
+  "severity": "major",
+  "finding": "Each submit starts a rule evaluation (which may call an external service) and an e-mail to every NOTARY, and the revision loop can repeat without end. The credential step lets an approved applicant ask the Governance Authority's CA for a credential, with no stated limit on how many CSRs one approved request may turn into credentials. The process states no limit or check for these loops (OWT-A06 asks for abuse cases next to the normal ones).",
+  "evidence": "SIMPL-10820/AC1 to AC3 resubmit from IN PROGRESS, which runs the rules again. SIMPL-19832/AC1 e-mail to the NOTARY on each move to IN REVIEW. SIMPL-6270/AC1 revision from IN REVIEW back to IN PROGRESS, no count. bp03a-tcv-dynamic-view.md: 'idp ->> EJBCA: generateCredential' per 'upload CSR', no check shown. F-023 covers the number of requests per applicant; F-017 covers the external call target.",
+  "question": "Is there a maximum number of submit and revision rounds per request, or a minimum time between them, and is credential issuance limited to one active credential per approved request?",
+  "options": [
+   "Limit rounds per request (for example a configurable maximum) and allow one active credential per approved request",
+   "No limit; rely on the expiry job and manual rejection, and write that down as an accepted risk"
+  ],
+  "from_22a": [],
+  "see": ["F-017", "F-023", "F-024"]
+ },
+ {
+  "id": "B-013",
+  "target": "Actors of BP03A and the review channel",
+  "rule": "FLOW",
+  "severity": "minor",
+  "finding": "The process names two actors, Applicant and Governance Authority. The stories and the API split the Governance Authority into NOTARY (review), T2IAA_M (procedure templates) and IATTR_M (attributes in another component), and the trigger names a 'Participant'. The TCV has the reviewer work in the 'Identity Provider UI', while the stories use the onboarding administration dashboard.",
+  "evidence": "README.md Actors and Trigger: 'The Participant initiates'. inventory-review.md Vocabulary: NOTARY, T2IAA_M, IATTR_M. bp03a-tcv-dynamic-view.md review diagram: 'participant idpui as Identity Provider UI', 'idpui ->> kc: login using temporary credentials'. SIMPL-271 to SIMPL-278 and SIMPL-6283/AC1 'onboarding administration dashboard'.",
+  "question": "Can the process name the roles per step (APPLICANT for BP03A.01, NOTARY for BP03A.03 and .05, T2IAA_M for the prerequisite configuration) and the TCV use the onboarding dashboard as the review channel?",
+  "options": [
+   "Name the roles per step and correct the TCV",
+   "Keep the process at actor level and add a role table to specs/README.md"
+  ],
+  "from_22a": ["BA-008", "BA-009", "BA-011", "BA-012"],
+  "see": ["F-031", "F-054"]
+ },
+ {
+  "id": "B-014",
+  "target": "BP03A.01 to BP03A.12: states per step",
+  "rule": "FLOW",
+  "severity": "minor",
+  "finding": "The process text names no status, so the mapping from steps to the five API statuses is left to the reader. The flow table in bp-review.md gives a proposed mapping. No step 30 decisions exist yet to check it against.",
+  "evidence": "README.md uses 'approve', 'reject', 'deficiencies' only. The API status enum IN_PROGRESS, EVALUATING, IN_REVIEW, REJECTED, APPROVED (F-033). SIMPL-6273/AC1 and SIMPL-6620/AC1 refer to a state machine outside the input set (F-005). decisions/decisions.json is absent.",
+  "question": "Can the process name the state before and after each step, once step 30 has decided the state machine?",
+  "options": [
+   "Add 'state before / after' per step in the process, taken from the step 30 decision",
+   "Leave the process without states and let the state machine decision carry the mapping"
+  ],
+  "from_22a": ["BA-027", "BA-028"],
+  "see": ["F-005", "F-033"]
+ },
+ {
+  "id": "B-015",
+  "target": "Numbering across README, HLR files and dynamic views",
+  "rule": "FLOW",
+  "severity": "minor",
+  "finding": "Four numbering schemes describe the same flow and none maps to another: steps BP03A.01 to .12, HLRs 3A.1 to 3A.6 (with swapped public slugs for 3A.3 and 3A.4), dynamic view Steps 1 to 6, and three TCV diagrams. The overview lists five main steps without monetisation. BP03A.06 opens with 'If the application is approved' after two steps that already assume approval.",
+  "evidence": "README.md Overview (5 steps) and Process steps (12); README.md HLR note 'source-site swaps 3A.3 and 3A.4 slugs'; bp03a-dynamic-view.md Steps 1 to 6; bp03a-tcv-dynamic-view.md three headings. inventory-review.md: the requirement text of BP03A.02 and BP03A.03 was cut at 600 characters, so the 'deficiencies' outcome was lost in the inventory.",
+  "question": "Can the process add one mapping table (step, HLR, dynamic view step, TCV diagram)?",
+  "options": [
+   "Add the mapping table to README.md",
+   "Renumber the dynamic views to the BP03A step ids"
+  ],
+  "from_22a": [],
+  "see": []
+ }
+]

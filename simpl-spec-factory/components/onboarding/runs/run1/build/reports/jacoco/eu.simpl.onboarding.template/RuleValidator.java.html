@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RuleValidator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.template</a> &gt; <span class="el_source">RuleValidator.java</span></div><h1>RuleValidator.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.template;
+
+import eu.simpl.onboarding.api.Bodies.RuleBody;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.common.ProblemType;
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.CompositeStrategy;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.EidasAttributeCondition;
+import eu.simpl.onboarding.domain.PlainText;
+import eu.simpl.onboarding.domain.RuleDefinition;
+import eu.simpl.onboarding.domain.RuleType;
+import eu.simpl.onboarding.domain.ValidationUriPolicy;
+import eu.simpl.onboarding.persistence.DocumentTemplateEntity;
+import eu.simpl.onboarding.reference.EidasCatalogue;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+
+/**
+ * Checks a rule body against decisions D8, D22 and D24 and turns it into the stored {@link RuleDefinition}. Body and
+ * limit errors answer 400; an EIDAS rule while the eIDAS feature is off answers 403 featureDisabled.
+ */
+@Component
+public class RuleValidator {
+
+    private final OnboardingProperties properties;
+    private final EidasCatalogue catalogue;
+
+<span class="fc" id="L34">    public RuleValidator(OnboardingProperties properties, EidasCatalogue catalogue) {</span>
+<span class="fc" id="L35">        this.properties = properties;</span>
+<span class="fc" id="L36">        this.catalogue = catalogue;</span>
+<span class="fc" id="L37">    }</span>
+
+    /** Body checks that need no stored data; run before any lookup (decision D5 step 6). */
+    public void checkShape(RuleBody body, boolean topLevel) {
+<span class="fc" id="L41">        checkCommon(body, topLevel);</span>
+<span class="pc bpc" id="L42" title="1 of 5 branches missed.">        switch (body.ruleType()) {</span>
+<span class="fc" id="L43">            case DOCUMENT_PRESENCE_CHECK -&gt; requireDocument(body);</span>
+<span class="fc" id="L44">            case DOCUMENT_CONTENT_CHECK -&gt; checkContent(body);</span>
+<span class="fc" id="L45">            case EIDAS -&gt; checkEidas(body);</span>
+<span class="fc" id="L46">            case COMPOSITE -&gt; checkComposite(body);</span>
+        }
+<span class="fc" id="L48">    }</span>
+
+    private static void checkCommon(RuleBody body, boolean topLevel) {
+<span class="pc bpc" id="L51" title="3 of 8 branches missed.">        if (topLevel &amp;&amp; (body.active() == null || body.forApproval() == null || body.required() == null)) {</span>
+<span class="nc" id="L52">            throw ApiException.invalid(&quot;'active', 'forApproval' and 'required' are required&quot;);</span>
+        }
+<span class="fc" id="L54">        checkTexts(body);</span>
+<span class="pc bpc" id="L55" title="1 of 4 branches missed.">        if (body.validTo() != null &amp;&amp; !body.validTo().isAfter(body.validSince())) {</span>
+<span class="fc" id="L56">            throw ApiException.invalid(&quot;'validTo' must be after 'validSince'&quot;);</span>
+        }
+<span class="fc" id="L58">    }</span>
+
+    private static void checkTexts(RuleBody body) {
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        if (!PlainText.hasText(body.name())</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">                || !PlainText.isPlainText(body.name())</span>
+<span class="pc bpc" id="L63" title="1 of 2 branches missed.">                || !PlainText.isPlainText(body.description())) {</span>
+<span class="nc" id="L64">            throw ApiException.invalid(&quot;'name' and 'description' must be plain text&quot;);</span>
+        }
+<span class="fc" id="L66">    }</span>
+
+    private void checkContent(RuleBody body) {
+<span class="fc" id="L69">        requireDocument(body);</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (!ValidationUriPolicy.isAllowed(body.validationUri(), properties.allowedValidationHosts())) {</span>
+<span class="fc" id="L71">            throw ApiException.invalid(</span>
+                    &quot;'validationUri' must be an https URL on the allowed host list, without user information&quot;);
+        }
+<span class="fc" id="L74">    }</span>
+
+    private void checkEidas(RuleBody body) {
+<span class="fc" id="L77">        requireDocument(body);</span>
+<span class="pc bpc" id="L78" title="3 of 6 branches missed.">        if (body.eidasAttribute() == null || body.eidasAttributeCondition() == null || body.eidasPersonType() == null) {</span>
+<span class="nc" id="L79">            throw ApiException.invalid(</span>
+                    &quot;'eidasAttribute', 'eidasAttributeCondition' and 'eidasPersonType' are required&quot;);
+        }
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (catalogue.byId(body.eidasAttribute().id()).isEmpty()) {</span>
+<span class="fc" id="L83">            throw ApiException.invalid(&quot;'eidasAttribute.id' is not a known eIDAS attribute&quot;);</span>
+        }
+<span class="fc" id="L85">        boolean noValue =</span>
+<span class="pc bpc" id="L86" title="2 of 4 branches missed.">                body.eidasAttributeValue() == null || body.eidasAttributeValue().isEmpty();</span>
+<span class="pc bpc" id="L87" title="2 of 4 branches missed.">        if (body.eidasAttributeCondition() == EidasAttributeCondition.CONTAINS &amp;&amp; noValue) {</span>
+<span class="nc" id="L88">            throw ApiException.invalid(&quot;'eidasAttributeValue' is required for the condition CONTAINS&quot;);</span>
+        }
+<span class="fc" id="L90">    }</span>
+
+    private static void requireDocument(RuleBody body) {
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">        if (body.documentTemplate() == null) {</span>
+<span class="nc" id="L94">            throw ApiException.invalid(&quot;'documentTemplate' is required for rule type &quot; + body.ruleType());</span>
+        }
+<span class="fc" id="L96">    }</span>
+
+    private void checkComposite(RuleBody body) {
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">        List&lt;RuleBody&gt; children = body.rules() == null ? List.of() : body.rules();</span>
+<span class="pc bpc" id="L100" title="1 of 4 branches missed.">        if (children.size() &lt; RuleDefinition.MIN_CHILDREN || children.size() &gt; RuleDefinition.MAX_CHILDREN) {</span>
+<span class="fc" id="L101">            throw ApiException.invalid(&quot;A composite rule has 2 to 10 rules&quot;);</span>
+        }
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (depth(body) &gt; RuleDefinition.MAX_DEPTH) {</span>
+<span class="fc" id="L104">            throw ApiException.invalid(&quot;Composite rules are nested at most 3 levels deep&quot;);</span>
+        }
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        for (RuleBody child : children) {</span>
+<span class="fc" id="L107">            checkShape(child, false);</span>
+<span class="fc" id="L108">        }</span>
+<span class="fc" id="L109">    }</span>
+
+    static int depth(RuleBody body) {
+<span class="pc bpc" id="L112" title="2 of 4 branches missed.">        if (body.ruleType() != RuleType.COMPOSITE || body.rules() == null) {</span>
+<span class="nc" id="L113">            return 1;</span>
+        }
+<span class="fc" id="L115">        int deepest = 0;</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        for (RuleBody child : body.rules()) {</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">            if (child.ruleType() == RuleType.COMPOSITE) {</span>
+<span class="fc" id="L118">                deepest = Math.max(deepest, depth(child));</span>
+            }
+<span class="fc" id="L120">        }</span>
+<span class="fc" id="L121">        return 1 + deepest;</span>
+    }
+
+    /** True when the tree holds an EIDAS rule. */
+    public static boolean hasEidas(RuleBody body) {
+<span class="nc bnc" id="L126" title="All 2 branches missed.">        if (body.ruleType() == RuleType.EIDAS) {</span>
+<span class="nc" id="L127">            return true;</span>
+        }
+<span class="nc bnc" id="L129" title="All 4 branches missed.">        return body.rules() != null &amp;&amp; body.rules().stream().anyMatch(RuleValidator::hasEidas);</span>
+    }
+
+    /**
+     * Checks the feature flag and the references into the template, then builds the definition.
+     *
+     * @param body the checked body
+     * @param slots the document templates of the template, by id
+     * @param id the rule id
+     * @param created creation time (kept on update)
+     * @param now the update time
+     * @return the definition
+     */
+    public RuleDefinition toDefinition(
+            RuleBody body, Map&lt;UUID, DocumentTemplateEntity&gt; slots, UUID id, Instant created, Instant now) {
+<span class="pc bpc" id="L144" title="3 of 4 branches missed.">        if (!properties.eidasEnabled() &amp;&amp; hasEidas(body)) {</span>
+<span class="nc" id="L145">            throw new ApiException(ProblemType.FEATURE_DISABLED, Messages.EIDAS_DISABLED);</span>
+        }
+<span class="fc" id="L147">        return build(body, slots, id, created, now);</span>
+    }
+
+    private RuleDefinition build(
+            RuleBody body, Map&lt;UUID, DocumentTemplateEntity&gt; slots, UUID id, Instant created, Instant now) {
+<span class="fc" id="L152">        UUID slotId = slotId(body, slots);</span>
+<span class="fc" id="L153">        List&lt;RuleDefinition&gt; children = children(body, slots, created, now);</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        boolean composite = body.ruleType() == RuleType.COMPOSITE;</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        boolean content = body.ruleType() == RuleType.DOCUMENT_CONTENT_CHECK;</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        boolean eidas = body.ruleType() == RuleType.EIDAS;</span>
+<span class="fc" id="L157">        return new RuleDefinition(</span>
+                id,
+<span class="fc" id="L159">                body.ruleType(),</span>
+<span class="fc" id="L160">                body.name().trim(),</span>
+<span class="fc" id="L161">                body.description(),</span>
+<span class="fc" id="L162">                body.validSince(),</span>
+<span class="fc" id="L163">                body.validTo(),</span>
+<span class="fc" id="L164">                bool(body.active(), true),</span>
+<span class="fc" id="L165">                bool(body.forApproval(), false),</span>
+<span class="fc" id="L166">                bool(body.required(), false),</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                composite ? null : slotId,</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">                content ? body.validationUri() : null,</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">                composite ? strategy(body) : null,</span>
+                children,
+<span class="fc bfc" id="L171" title="All 2 branches covered.">                eidas ? body.eidasPersonType() : null,</span>
+<span class="fc bfc" id="L172" title="All 2 branches covered.">                eidas ? body.eidasAttribute().id() : null,</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">                eidas ? body.eidasAttributeCondition() : null,</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">                eidas ? body.eidasAttributeValue() : null,</span>
+                created,
+                now);
+    }
+
+    private static UUID slotId(RuleBody body, Map&lt;UUID, DocumentTemplateEntity&gt; slots) {
+<span class="fc bfc" id="L180" title="All 2 branches covered.">        if (body.documentTemplate() == null) {</span>
+<span class="fc" id="L181">            return null;</span>
+        }
+<span class="fc" id="L183">        DocumentTemplateEntity slot = slots.get(body.documentTemplate().id());</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (slot == null) {</span>
+<span class="fc" id="L185">            throw ApiException.invalid(&quot;'documentTemplate.id' is not a document template of this template&quot;);</span>
+        }
+<span class="pc bpc" id="L187" title="1 of 4 branches missed.">        if (body.ruleType() == RuleType.EIDAS &amp;&amp; slot.getType() != DocumentType.EIDAS) {</span>
+<span class="nc" id="L188">            throw ApiException.invalid(&quot;An eIDAS rule checks a document template of type EIDAS&quot;);</span>
+        }
+<span class="fc" id="L190">        return slot.getId();</span>
+    }
+
+    private List&lt;RuleDefinition&gt; children(
+            RuleBody body, Map&lt;UUID, DocumentTemplateEntity&gt; slots, Instant created, Instant now) {
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        if (body.ruleType() != RuleType.COMPOSITE) {</span>
+<span class="fc" id="L196">            return null;</span>
+        }
+<span class="fc" id="L198">        List&lt;RuleDefinition&gt; children = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        for (RuleBody child : body.rules()) {</span>
+<span class="pc bpc" id="L200" title="1 of 2 branches missed.">            UUID childId = child.id() == null ? UUID.randomUUID() : child.id();</span>
+<span class="fc" id="L201">            children.add(build(child, slots, childId, created, now));</span>
+<span class="fc" id="L202">        }</span>
+<span class="fc" id="L203">        return children;</span>
+    }
+
+    private static CompositeStrategy strategy(RuleBody body) {
+<span class="pc bpc" id="L207" title="1 of 2 branches missed.">        return body.strategy() == null ? CompositeStrategy.ALL : body.strategy();</span>
+    }
+
+    private static boolean bool(Boolean value, boolean fallback) {
+<span class="pc bpc" id="L211" title="1 of 2 branches missed.">        return value == null ? fallback : value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

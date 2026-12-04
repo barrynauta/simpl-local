@@ -1,0 +1,318 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.persistence</a> &gt; <span class="el_source">RequestEntity.java</span></div><h1>RequestEntity.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.persistence;
+
+import eu.simpl.onboarding.domain.AuthProvider;
+import eu.simpl.onboarding.domain.ExpirationTimeUnit;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.domain.ParticipantType;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * Onboarding request, the aggregate root of its documents, comments, identity attributes and rule executions (CDM
+ * OnboardingRequest, rule DDD-11). The applicant fields are a snapshot of the Keycloak user taken at creation (D14).
+ */
+@Entity
+@Table(name = &quot;onboarding_request&quot;)
+public class RequestEntity {
+
+    @Id
+    private UUID id;
+
+    @Column(name = &quot;owner_sub&quot;, nullable = false)
+    private String ownerSub;
+
+    @Column(name = &quot;applicant_username&quot;)
+    private String applicantUsername;
+
+    @Column(name = &quot;applicant_first_name&quot;)
+    private String applicantFirstName;
+
+    @Column(name = &quot;applicant_last_name&quot;)
+    private String applicantLastName;
+
+    @Column(name = &quot;applicant_email&quot;)
+    private String applicantEmail;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;auth_provider&quot;, nullable = false)
+    private AuthProvider authProvider;
+
+    @Column(nullable = false)
+    private String organization;
+
+    @Column(name = &quot;organization_key&quot;, nullable = false)
+    private String organizationKey;
+
+    @Column(name = &quot;contact_email&quot;, nullable = false)
+    private String contactEmail;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;participant_type&quot;, nullable = false)
+    private ParticipantType participantType;
+
+    @Column(name = &quot;template_id&quot;)
+    private UUID templateId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private OnboardingStatus status;
+
+    @Column(name = &quot;rejection_cause&quot;)
+    private String rejectionCause;
+
+    @Column(name = &quot;expiration_timeframe&quot;, nullable = false)
+    private int expirationTimeframe;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;expiration_unit&quot;, nullable = false)
+    private ExpirationTimeUnit expirationUnit;
+
+    @Column(name = &quot;participant_id&quot;)
+    private UUID participantId;
+
+    @Column(name = &quot;credential_id&quot;)
+    private String credentialId;
+
+    @Column(name = &quot;submit_count&quot;, nullable = false)
+    private int submitCount;
+
+    @Column(name = &quot;created_at&quot;, nullable = false)
+    private Instant createdAt;
+
+    @Column(name = &quot;updated_at&quot;, nullable = false)
+    private Instant updatedAt;
+
+    @Column(name = &quot;last_status_update_at&quot;, nullable = false)
+    private Instant lastStatusUpdateAt;
+
+    @Column(name = &quot;evaluation_started_at&quot;)
+    private Instant evaluationStartedAt;
+
+    @Version
+    private long version;
+
+<span class="fc" id="L111">    @ElementCollection</span>
+    @CollectionTable(name = &quot;request_identity_attribute&quot;, joinColumns = @JoinColumn(name = &quot;request_id&quot;))
+    @OrderColumn(name = &quot;position&quot;)
+    @Column(name = &quot;code&quot;, nullable = false)
+    private List&lt;String&gt; identityAttributes = new ArrayList&lt;&gt;();
+
+<span class="fc" id="L117">    @OneToMany(mappedBy = &quot;request&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    @OrderBy(&quot;position ASC&quot;)
+    private List&lt;DocumentEntity&gt; documents = new ArrayList&lt;&gt;();
+
+<span class="fc" id="L121">    @OneToMany(mappedBy = &quot;request&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    @OrderBy(&quot;createdAt DESC&quot;)
+    private List&lt;CommentEntity&gt; comments = new ArrayList&lt;&gt;();
+
+<span class="fc" id="L125">    @OneToMany(mappedBy = &quot;request&quot;, cascade = CascadeType.ALL, orphanRemoval = true)</span>
+    @OrderBy(&quot;position ASC&quot;)
+    private List&lt;RuleExecutionEntity&gt; executions = new ArrayList&lt;&gt;();
+
+<span class="fc" id="L129">    protected RequestEntity() {}</span>
+
+<span class="fc" id="L131">    public RequestEntity(UUID id, String ownerSub, Instant now) {</span>
+<span class="fc" id="L132">        this.id = id;</span>
+<span class="fc" id="L133">        this.ownerSub = ownerSub;</span>
+<span class="fc" id="L134">        this.status = OnboardingStatus.IN_PROGRESS;</span>
+<span class="fc" id="L135">        this.createdAt = now;</span>
+<span class="fc" id="L136">        this.updatedAt = now;</span>
+<span class="fc" id="L137">        this.lastStatusUpdateAt = now;</span>
+<span class="fc" id="L138">    }</span>
+
+    public static String organizationKey(String organization) {
+<span class="fc" id="L141">        return organization.trim().toLowerCase(Locale.ROOT);</span>
+    }
+
+    /** Applies a status change and restarts the expiry clock (decision D7, D12). */
+    public void changeStatus(OnboardingStatus newStatus, Instant now) {
+<span class="fc" id="L146">        this.status = newStatus;</span>
+<span class="fc" id="L147">        this.lastStatusUpdateAt = now;</span>
+<span class="fc" id="L148">        this.updatedAt = now;</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        this.evaluationStartedAt = newStatus == OnboardingStatus.EVALUATING ? now : null;</span>
+<span class="fc" id="L150">    }</span>
+
+    public void touch(Instant now) {
+<span class="fc" id="L153">        this.updatedAt = now;</span>
+<span class="fc" id="L154">    }</span>
+
+    public void setApplicant(String username, String firstName, String lastName, String email, AuthProvider provider) {
+<span class="fc" id="L157">        this.applicantUsername = username;</span>
+<span class="fc" id="L158">        this.applicantFirstName = firstName;</span>
+<span class="fc" id="L159">        this.applicantLastName = lastName;</span>
+<span class="fc" id="L160">        this.applicantEmail = email;</span>
+<span class="fc" id="L161">        this.authProvider = provider;</span>
+<span class="fc" id="L162">    }</span>
+
+    public void setOrganization(String organization) {
+<span class="fc" id="L165">        this.organization = organization;</span>
+<span class="fc" id="L166">        this.organizationKey = organizationKey(organization);</span>
+<span class="fc" id="L167">    }</span>
+
+    public UUID getId() {
+<span class="fc" id="L170">        return id;</span>
+    }
+
+    public String getOwnerSub() {
+<span class="fc" id="L174">        return ownerSub;</span>
+    }
+
+    public String getApplicantUsername() {
+<span class="fc" id="L178">        return applicantUsername;</span>
+    }
+
+    public String getApplicantFirstName() {
+<span class="fc" id="L182">        return applicantFirstName;</span>
+    }
+
+    public String getApplicantLastName() {
+<span class="fc" id="L186">        return applicantLastName;</span>
+    }
+
+    public String getApplicantEmail() {
+<span class="fc" id="L190">        return applicantEmail;</span>
+    }
+
+    public AuthProvider getAuthProvider() {
+<span class="nc" id="L194">        return authProvider;</span>
+    }
+
+    public String getOrganization() {
+<span class="fc" id="L198">        return organization;</span>
+    }
+
+    public String getContactEmail() {
+<span class="fc" id="L202">        return contactEmail;</span>
+    }
+
+    public void setContactEmail(String contactEmail) {
+<span class="fc" id="L206">        this.contactEmail = contactEmail;</span>
+<span class="fc" id="L207">    }</span>
+
+    public ParticipantType getParticipantType() {
+<span class="fc" id="L210">        return participantType;</span>
+    }
+
+    public void setParticipantType(ParticipantType participantType) {
+<span class="fc" id="L214">        this.participantType = participantType;</span>
+<span class="fc" id="L215">    }</span>
+
+    public UUID getTemplateId() {
+<span class="fc" id="L218">        return templateId;</span>
+    }
+
+    public void setTemplateId(UUID templateId) {
+<span class="fc" id="L222">        this.templateId = templateId;</span>
+<span class="fc" id="L223">    }</span>
+
+    public OnboardingStatus getStatus() {
+<span class="fc" id="L226">        return status;</span>
+    }
+
+    public String getRejectionCause() {
+<span class="fc" id="L230">        return rejectionCause;</span>
+    }
+
+    public void setRejectionCause(String rejectionCause) {
+<span class="fc" id="L234">        this.rejectionCause = rejectionCause;</span>
+<span class="fc" id="L235">    }</span>
+
+    public int getExpirationTimeframe() {
+<span class="fc" id="L238">        return expirationTimeframe;</span>
+    }
+
+    public void setExpirationTimeframe(int expirationTimeframe) {
+<span class="fc" id="L242">        this.expirationTimeframe = expirationTimeframe;</span>
+<span class="fc" id="L243">    }</span>
+
+    public ExpirationTimeUnit getExpirationUnit() {
+<span class="fc" id="L246">        return expirationUnit;</span>
+    }
+
+    public void setExpirationUnit(ExpirationTimeUnit expirationUnit) {
+<span class="fc" id="L250">        this.expirationUnit = expirationUnit;</span>
+<span class="fc" id="L251">    }</span>
+
+    public UUID getParticipantId() {
+<span class="fc" id="L254">        return participantId;</span>
+    }
+
+    public void setParticipantId(UUID participantId) {
+<span class="fc" id="L258">        this.participantId = participantId;</span>
+<span class="fc" id="L259">    }</span>
+
+    public String getCredentialId() {
+<span class="fc" id="L262">        return credentialId;</span>
+    }
+
+    public void setCredentialId(String credentialId) {
+<span class="fc" id="L266">        this.credentialId = credentialId;</span>
+<span class="fc" id="L267">    }</span>
+
+    public int getSubmitCount() {
+<span class="fc" id="L270">        return submitCount;</span>
+    }
+
+    public void countSubmit() {
+<span class="fc" id="L274">        this.submitCount++;</span>
+<span class="fc" id="L275">    }</span>
+
+    public Instant getCreatedAt() {
+<span class="fc" id="L278">        return createdAt;</span>
+    }
+
+    public Instant getUpdatedAt() {
+<span class="fc" id="L282">        return updatedAt;</span>
+    }
+
+    public Instant getLastStatusUpdateAt() {
+<span class="fc" id="L286">        return lastStatusUpdateAt;</span>
+    }
+
+    public Instant getEvaluationStartedAt() {
+<span class="nc" id="L290">        return evaluationStartedAt;</span>
+    }
+
+    public long getVersion() {
+<span class="fc" id="L294">        return version;</span>
+    }
+
+    public List&lt;String&gt; getIdentityAttributes() {
+<span class="fc" id="L298">        return identityAttributes;</span>
+    }
+
+    public void replaceIdentityAttributes(List&lt;String&gt; codes) {
+<span class="fc" id="L302">        identityAttributes.clear();</span>
+<span class="fc" id="L303">        identityAttributes.addAll(codes);</span>
+<span class="fc" id="L304">    }</span>
+
+    public List&lt;DocumentEntity&gt; getDocuments() {
+<span class="fc" id="L307">        return documents;</span>
+    }
+
+    public List&lt;CommentEntity&gt; getComments() {
+<span class="fc" id="L311">        return comments;</span>
+    }
+
+    public List&lt;RuleExecutionEntity&gt; getExecutions() {
+<span class="fc" id="L315">        return executions;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

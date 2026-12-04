@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EidasDocument.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.evaluation</a> &gt; <span class="el_source">EidasDocument.java</span></div><h1>EidasDocument.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.evaluation;
+
+import eu.simpl.onboarding.api.Dtos.EidasAttributeDto;
+import eu.simpl.onboarding.api.Dtos.EidasAttributeWithValueDto;
+import eu.simpl.onboarding.integration.Json;
+import eu.simpl.onboarding.reference.EidasCatalogue;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Reads an eIDAS document as received from the Tier 1 authentication provider (decision D18). Accepted shapes: an
+ * object with an attribute list (attributes, eidasAttributes or content), a bare list, or an object that maps
+ * attribute keys (id, URI or friendly name) to a value or a list of values. Each list entry has the structure of
+ * EidasAttributeWithValue: a key (id, uri, friendlyName or name) and a value (text or list of texts).
+ */
+public final class EidasDocument {
+
+    /** One attribute with its values; catalogue is empty for attributes the catalogue does not know. */
+<span class="fc" id="L25">    public record Attribute(String key, Optional&lt;EidasAttributeDto&gt; catalogue, List&lt;String&gt; values) {}</span>
+
+    private final List&lt;Attribute&gt; attributes;
+
+<span class="fc" id="L29">    private EidasDocument(List&lt;Attribute&gt; attributes) {</span>
+<span class="fc" id="L30">        this.attributes = attributes;</span>
+<span class="fc" id="L31">    }</span>
+
+    public List&lt;Attribute&gt; attributes() {
+<span class="nc" id="L34">        return attributes;</span>
+    }
+
+    /**
+     * Parses and validates a document.
+     *
+     * @param bytes the raw document
+     * @param mapper the JSON mapper
+     * @param catalogue the eIDAS attribute catalogue
+     * @return the document, or empty when it is not valid
+     */
+    public static Optional&lt;EidasDocument&gt; parse(byte[] bytes, JsonMapper mapper, EidasCatalogue catalogue) {
+        JsonNode root;
+        try {
+<span class="fc" id="L48">            root = mapper.readTree(bytes);</span>
+<span class="nc" id="L49">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L50">            return Optional.empty();</span>
+<span class="fc" id="L51">        }</span>
+<span class="pc bpc" id="L52" title="2 of 6 branches missed.">        if (root == null || !(root.isObject() || root.isArray())) {</span>
+<span class="nc" id="L53">            return Optional.empty();</span>
+        }
+<span class="fc" id="L55">        JsonNode list = Json.array(root, &quot;attributes&quot;, &quot;eidasAttributes&quot;, &quot;content&quot;);</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        JsonNode map = root.isObject()</span>
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">                        &amp;&amp; root.has(&quot;attributes&quot;)</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">                        &amp;&amp; root.get(&quot;attributes&quot;).isObject()</span>
+<span class="nc" id="L59">                ? root.get(&quot;attributes&quot;)</span>
+<span class="fc" id="L60">                : root;</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        List&lt;Attribute&gt; result = list != null ? fromList(list, catalogue) : fromMap(map, catalogue);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        return result == null ? Optional.empty() : Optional.of(new EidasDocument(result));</span>
+    }
+
+    private static List&lt;Attribute&gt; fromList(JsonNode list, EidasCatalogue catalogue) {
+<span class="fc" id="L66">        List&lt;Attribute&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        for (JsonNode item : list) {</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            if (!item.isObject()) {</span>
+<span class="fc" id="L69">                return null;</span>
+            }
+<span class="fc" id="L71">            String key = firstText(item, &quot;id&quot;, &quot;uri&quot;, &quot;friendlyName&quot;, &quot;name&quot;);</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">            JsonNode valueNode = item.has(&quot;value&quot;) ? item.get(&quot;value&quot;) : item.get(&quot;values&quot;);</span>
+<span class="pc bpc" id="L73" title="2 of 4 branches missed.">            if (key == null || !isValue(valueNode)) {</span>
+<span class="nc" id="L74">                return null;</span>
+            }
+<span class="fc" id="L76">            Optional&lt;EidasAttributeDto&gt; known = Optional.&lt;EidasAttributeDto&gt;empty();</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">            for (String field : List.of(&quot;id&quot;, &quot;uri&quot;, &quot;friendlyName&quot;, &quot;name&quot;)) {</span>
+<span class="fc" id="L78">                known = catalogue.byKey(Json.text(item.get(field)));</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">                if (known.isPresent()) {</span>
+<span class="fc" id="L80">                    break;</span>
+                }
+<span class="fc" id="L82">            }</span>
+<span class="fc" id="L83">            result.add(new Attribute(key, known, Json.texts(valueNode)));</span>
+<span class="fc" id="L84">        }</span>
+<span class="fc" id="L85">        return result;</span>
+    }
+
+    private static List&lt;Attribute&gt; fromMap(JsonNode root, EidasCatalogue catalogue) {
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        if (!root.isObject()) {</span>
+<span class="nc" id="L90">            return null;</span>
+        }
+<span class="nc" id="L92">        List&lt;Attribute&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        for (Map.Entry&lt;String, JsonNode&gt; entry : root.properties()) {</span>
+<span class="nc bnc" id="L94" title="All 2 branches missed.">            if (!isValue(entry.getValue())) {</span>
+<span class="nc" id="L95">                return null;</span>
+            }
+<span class="nc" id="L97">            result.add(new Attribute(entry.getKey(), catalogue.byKey(entry.getKey()), Json.texts(entry.getValue())));</span>
+<span class="nc" id="L98">        }</span>
+<span class="nc" id="L99">        return result;</span>
+    }
+
+    private static boolean isValue(JsonNode node) {
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        if (node == null) {</span>
+<span class="nc" id="L104">            return false;</span>
+        }
+<span class="pc bpc" id="L106" title="2 of 4 branches missed.">        if (node.isNull() || node.isValueNode()) {</span>
+<span class="fc" id="L107">            return true;</span>
+        }
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        if (node.isArray()) {</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">            for (JsonNode item : node) {</span>
+<span class="nc bnc" id="L111" title="All 2 branches missed.">                if (!item.isValueNode()) {</span>
+<span class="nc" id="L112">                    return false;</span>
+                }
+<span class="nc" id="L114">            }</span>
+<span class="nc" id="L115">            return true;</span>
+        }
+<span class="nc" id="L117">        return false;</span>
+    }
+
+    private static String firstText(JsonNode item, String... names) {
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        for (String name : names) {</span>
+<span class="fc" id="L122">            String value = Json.text(item.get(name));</span>
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">            if (value != null &amp;&amp; !value.isBlank()) {</span>
+<span class="fc" id="L124">                return value;</span>
+            }
+        }
+<span class="nc" id="L127">        return null;</span>
+    }
+
+    /**
+     * The values of a catalogue attribute.
+     *
+     * @param attributeId the catalogue id
+     * @return the values (empty when absent)
+     */
+    public List&lt;String&gt; valuesOf(UUID attributeId) {
+<span class="nc" id="L137">        List&lt;String&gt; values = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L138" title="All 2 branches missed.">        for (Attribute attribute : attributes) {</span>
+<span class="nc bnc" id="L139" title="All 2 branches missed.">            if (attribute.catalogue().map(c -&gt; c.id().equals(attributeId)).orElse(false)) {</span>
+<span class="nc" id="L140">                values.addAll(attribute.values());</span>
+            }
+<span class="nc" id="L142">        }</span>
+<span class="nc" id="L143">        return values;</span>
+    }
+
+    /**
+     * The attributes as published EidasAttributeWithValue items; multiple values are joined with ', '.
+     *
+     * @return the list
+     */
+    public List&lt;EidasAttributeWithValueDto&gt; asDtos() {
+<span class="fc" id="L152">        Map&lt;String, EidasAttributeWithValueDto&gt; out = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        for (Attribute a : attributes) {</span>
+<span class="fc" id="L154">            String value = String.join(&quot;, &quot;, a.values());</span>
+<span class="fc" id="L155">            EidasAttributeWithValueDto dto = a.catalogue()</span>
+<span class="fc" id="L156">                    .map(c -&gt; new EidasAttributeWithValueDto(</span>
+<span class="fc" id="L157">                            c.id(),</span>
+<span class="fc" id="L158">                            c.uri(),</span>
+<span class="fc" id="L159">                            c.friendlyName(),</span>
+<span class="fc" id="L160">                            c.humanReadableName(),</span>
+<span class="fc" id="L161">                            c.category(),</span>
+<span class="fc" id="L162">                            c.personType(),</span>
+                            value))
+<span class="fc" id="L164">                    .orElse(new EidasAttributeWithValueDto(null, null, a.key(), a.key(), null, null, value));</span>
+<span class="fc" id="L165">            out.putIfAbsent(a.key(), dto);</span>
+<span class="fc" id="L166">        }</span>
+<span class="fc" id="L167">        return List.copyOf(out.values());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

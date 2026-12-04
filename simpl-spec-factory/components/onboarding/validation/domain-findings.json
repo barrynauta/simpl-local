@@ -1,0 +1,353 @@
+[
+ {
+  "id": "D-001",
+  "target": "onboarding-be: schema OnboardingRequest (onboarding-v1.yaml and onboarding-tier1-v2.yaml), property applicant",
+  "rule": "DDD-09",
+  "severity": "blocker",
+  "finding": "The schema OnboardingRequest is defined twice, once in each API file, and the two definitions differ in the applicant. In v1 the applicant is OnboardingApplicant with a username and a password; in v2 it is Applicant with neither. The applicant's identity (username) exists in one file only. A test writer reading the v2 create response and a code writer reading the v1 read response will build two different request objects under one name.",
+  "evidence": "onboarding-v1.yaml OnboardingRequest.applicant -> OnboardingApplicant {username, firstName, lastName, email, password (writeOnly)}. onboarding-tier1-v2.yaml OnboardingRequest.applicant -> Applicant {firstName, lastName, email}. Both files return OnboardingRequestResponse (allOf OnboardingRequest): v2 POST /onboardingRequests (createOnboardingRequest), v1 GET /onboardingRequests/{onboardingRequestId}. CDM ApplicantUser {FirstName, LastName, Email, AuthenticationProvider}: no username. SIMPL-22924 description: first name, last name and email are 'managed and handled exclusively by Keycloak'.",
+  "question": "Which applicant shape does an onboarding request expose, and by which name is the applicant identified in the API?",
+  "options": [
+   "One OnboardingRequest schema shared by both files, with applicant = Applicant {firstName, lastName, email} and no username or password",
+   "One shared schema with applicant identified by username (read only), first name, last name and email; password removed",
+   "Keep two schemas but give them different names (for example OnboardingRequest and OnboardingRequestV2) and say which operations return which"
+  ],
+  "from_23a": [],
+  "see": ["F-025", "F-043", "F-009"]
+ },
+ {
+  "id": "D-002",
+  "target": "onboarding-be: path parameter onboardingProcedureTemplateId, CreateOnboardingRequest.onboardingProcedureTemplate, OnboardingRequest.onboardingTemplate; stories using 'onboarding procedure template', 'onboarding template', 'onboarding procedure'",
+  "rule": "DDD-09",
+  "severity": "blocker",
+  "finding": "The template an onboarding request is based on has three names and two shapes on the main create path. The create body sends a full OnboardingTemplate under 'onboardingProcedureTemplate'; the response returns 'onboardingTemplate' holding only applicationInstructions; the paths say onboardingProcedureTemplateId; the schema and the CDM class say OnboardingTemplate. Neither participantType nor the template is required on create, so it is not clear which one the client sends to pick the procedure. Stories use all three names, sometimes in one story.",
+  "evidence": "onboarding-tier1-v2.yaml CreateOnboardingRequest properties: participantType (ParticipantType), onboardingProcedureTemplate (OnboardingTemplate), applicant, organization, contactEmail; required: contactEmail, organization. OnboardingRequest.onboardingTemplate -> OnboardingTemplateData {applicationInstructions}. onboarding-v1.yaml paths /onboardingProcedureTemplates/{onboardingProcedureTemplateId}..., tag 'Onboarding Templates', schema OnboardingTemplate. CDM class OnboardingTemplate; CDM OnboardingRequest description 'An instance of an onboarding procedure'. inventory-review: 'onboarding procedure template' in 40 stories, 'onboarding template' in 17, 'onboarding procedure' in 12; all three in SIMPL-4746, 4747, 8410, 9745, 9746. BP03A prerequisite: 'the Governance Authority has defined the onboarding procedure'.",
+  "question": "What is the one name of the template concept, and on create does the client identify it by participant type, by template id, or by a full template object?",
+  "options": [
+   "Term 'onboarding procedure template' (stories use it most); create body carries onboardingProcedureTemplateId only; response carries onboardingProcedureTemplateId plus applicationInstructions",
+   "Term 'onboarding template' (CDM and schema); rename the path parameter to onboardingTemplateId and the create field to onboardingTemplateId",
+   "The client sends only participantType; the server picks the template; drop the template field from the create body"
+  ],
+  "from_23a": [],
+  "see": ["F-062", "F-063", "F-011"]
+ },
+ {
+  "id": "D-003",
+  "target": "term 'Applicant': BP03A, CDM ApplicantUser, API Applicant / OnboardingApplicant, role APPLICANT",
+  "rule": "DDD-02",
+  "severity": "major",
+  "finding": "'Applicant' names an organisation in the business process and a person everywhere else. The process says applicants are organisations and people act on their behalf; the CDM, the API and the stories use Applicant for the individual user with the APPLICANT role. The organisation exists in the API only as two strings on the request.",
+  "evidence": "BP03A Assumptions: 'Data space Applicants are assumed to be an organisation and not an individual person.' and 'The person/people acting on behalf of the Applicant'. CDM ApplicantUser: 'The individual who manages onboarding requests ... on behalf of their organisation'. API Applicant {firstName, lastName, email}. Stories: role APPLICANT in 46 stories; 'user responsible for onboarding' in 44. API OnboardingRequest.organization (string), contactEmail (string). SIMPL-22924 'multiple onboarding requests per applicant with varying organisation names'.",
+  "question": "Does 'applicant' mean the organisation that applies or the person who acts for it, and what is the other one called?",
+  "options": [
+   "'Applicant' is the organisation (as in the process); the person is the 'applicant user' (as the CDM class ApplicantUser already says)",
+   "'Applicant' is the person (as in API, CDM and stories); the process uses 'applicant organisation' for the organisation"
+  ],
+  "from_23a": [],
+  "see": []
+ },
+ {
+  "id": "D-004",
+  "target": "CDM ApplicantUser; API OnboardingApplicant, Applicant, UserOnboardingData, UserSessionData, DELETE /user",
+  "rule": "MSV-01",
+  "severity": "major",
+  "finding": "The applicant's account is owned by three places in the specs. The onboarding CDM owns ApplicantUser with name, email and authentication provider; the Users and Roles CDM owns User with the same attributes; the stories say Keycloak alone handles them. The onboarding API still accepts a username and password and deletes the account. One concept should have one owner, with the others holding a reference.",
+  "evidence": "CDM onboarding-be-6b7b9d1 'Owned concepts: ... ApplicantUser' {FirstName, LastName, Email, AuthenticationProvider}. cdm/inventory.json users-roles-be User {Username, FirstName, LastName, Email, Status} (owned); identity-provider-be ApplicantUser marked external. BP03A dynamic view step 1: 'Credentials are created in the Governance Authority Tier1 Authentication provider through the Users&Roles component'. SIMPL-22924: 'this information is now managed and handled exclusively by Keycloak'. onboarding-v1.yaml OnboardingApplicant.password (writeOnly); onboarding-tier1-v2.yaml DELETE /user 'Marks the applicant user account for deletion'.",
+  "question": "Which component owns the applicant's account (name, email, credentials), and what does onboarding keep: a reference only, or a copy taken at request time?",
+  "options": [
+   "Users and Roles owns it; onboarding keeps a reference (username or user id) and reads the rest from the session; ApplicantUser becomes external in the onboarding CDM",
+   "Onboarding owns ApplicantUser as a snapshot of who applied (name, email at request time) and Users and Roles owns the live account; say so in both CDMs"
+  ],
+  "from_23a": [],
+  "see": ["F-025", "F-068", "F-019"]
+ },
+ {
+  "id": "D-005",
+  "target": "status words REJECTED and IN_PROGRESS across OnboardingRequest.Status and OnboardingValidationRuleExecution.Status; SIMPL-10611, SIMPL-10820",
+  "rule": "DDD-02",
+  "severity": "major",
+  "finding": "'Rejected' names three different things: the final decision on a request, the outcome of one rule execution, and a temporary return of the request to IN_PROGRESS. IN_PROGRESS also names two states: a request being prepared and a rule being run. A reader of 'IN PROGRESS after a rejection' cannot tell which rejection is meant.",
+  "evidence": "CDM OnboardingRequest.Status: IN_PROGRESS, EVALUATING, IN_REVIEW, REJECTED, APPROVED. CDM OnboardingValidationRuleExecution.Status: NOT_EXECUTED, IN_PROGRESS, SUCCESS, REJECTED, FAULT (same in API OnboardingStatusValue and ValidationRuleExecutionStatus). SIMPL-10611/AC5 'evaluated with a REJECTION and the rejected rule is required ... status IN PROGRESS according to the \"Temporarily Reject\" event'. SIMPL-10820/AC1 'my onboarding request IS in state IN PROGRESS after a rejection'. SIMPL-8226 uses 'IN PROGRESS' for failed rules after retry (inventory-review statuses).",
+  "question": "Should the rule execution outcomes use words that differ from the request statuses?",
+  "options": [
+   "Rename the rule execution values (for example NOT_EXECUTED, RUNNING, PASSED, FAILED, FAULT) and call the IN_PROGRESS return 'returned for correction' in prose",
+   "Keep the values; the glossary always qualifies them ('request status REJECTED', 'rule outcome REJECTED') and stories stop using 'rejection' for the temporary return"
+  ],
+  "from_23a": [],
+  "see": ["F-006", "F-014", "F-005"]
+ },
+ {
+  "id": "D-006",
+  "target": "onboarding-be: OnboardingStatus, OnboardingRequestStatus, OnboardingStatusValue, GET /onboardingStatus, PATCH /onboardingStatus/{onboardingStatusId}",
+  "rule": "DDD-10",
+  "severity": "major",
+  "finding": "The request status is a value set in the CDM but an entity in the API, with a UUID and a label that can be changed at run time. The label is the only written mapping from value to UI text, it is data rather than specification, and the UI stories use other labels. No criterion covers the two status operations.",
+  "evidence": "CDM OnboardingRequest.Status: IN_PROGRESS, EVALUATING, IN_REVIEW, REJECTED, APPROVED; CDM assumptions 'OnboardingStatus and MimeType are kept as value sets rather than entities'. API OnboardingStatus {id (uuid), label (readOnly), value}; example label 'In Progress'. PATCH /onboardingStatus/{onboardingStatusId} 'Set the onboarding status label' (query parameter label). inventory-review: 'Operations with no criterion': GET /onboardingStatus, PATCH /onboardingStatus/{onboardingStatusId}. SIMPL-274/AC2 'in progress/accepted/rejected'.",
+  "question": "Is the status label part of the specification (fixed mapping value to label) or configuration that the governance authority may change?",
+  "options": [
+   "Fixed: write the five labels into the glossary, expose status as the enum value only, and drop the status id and the label operations",
+   "Configurable: keep the operations, add the default labels to the glossary, and add criteria for changing a label"
+  ],
+  "from_23a": [],
+  "see": ["F-033"]
+ },
+ {
+  "id": "D-007",
+  "target": "participant type: CDM OnboardingRequest.ParticipantType, OnboardingTemplate.ParticipantType; API ParticipantType, GET /participantTypes; BP 3A.1",
+  "rule": "DDD-04",
+  "severity": "major",
+  "finding": "Participant type is a fixed list of four values in the CDM, an open list of objects with UUIDs and free string values in the API, and possibly a combination in the business process. The API declares no enum, so a test cannot know the valid values.",
+  "evidence": "CDM ParticipantType: CONSUMER, DATA_PROVIDER, INFRASTRUCTURE_PROVIDER, APPLICATION_PROVIDER. API ParticipantType {id (uuid), label, value (string, no enum)}; GET /participantTypes 'Returns a set of all participant types available in the system'. BP 3A.1 'with a certain role (Consumer, Data/Application/Infrastructure Provider) or a combination of these'. SIMPL-2815, SIMPL-3910, SIMPL-18603: 'one between Consumer, Application Provider, Data Provider, Infrastructure Provider'.",
+  "question": "Is the participant type a fixed set of four values, one per request, or a list the data space can extend, and can one request carry several?",
+  "options": [
+   "Fixed four values, one per request: add the enum to the API value and treat label as display text",
+   "Configurable list owned elsewhere (for example by the data space configuration): mark it external in the CDM and drop the enum from the CDM",
+   "Allow several types per request, as the process says: make the request attribute a list"
+  ],
+  "from_23a": [],
+  "see": []
+ },
+ {
+  "id": "D-008",
+  "target": "onboarding-be: MimeType (/mimeTypes CRUD), EidasAttribute and EidasAttributeWithValue (/eidasAttributes, .../documents/{documentId}/eidasAttributes)",
+  "rule": "DDD-06",
+  "severity": "major",
+  "finding": "Two business objects the API manages have no CDM class. MIME types have full create, read, update and delete with their own id, but the CDM keeps MimeType as a plain attribute. eIDAS attributes are a catalogue with id, URI, names, category and person type, but the CDM has only an attribute EidasRule.EidasAttribute. Stories also call eIDAS attributes 'eIDAS identity attributes', which is close to the different concept IdentityAttribute.",
+  "evidence": "onboarding-v1.yaml GET/POST /mimeTypes, GET/PUT/DELETE /mimeTypes/{mimeTypeId}, MimeType {id, value, description}. CDM OnboardingDocumentTemplate.MimeType, OnboardingDocument.MimeType; CDM assumption 'MimeType ... kept as value sets'. API EidasAttribute {id, uri, friendlyName, humanReadableName, category: MANDATORY_MDS, OPTIONAL_MDS, COMMON, SECTOR_SPECIFIC, personType}; GET /eidasAttributes. CDM EidasRule {EidasAttribute, EidasAttributeCondition, EidasPersonType}. SIMPL-20243/AC4 and SIMPL-21599/AC1 'eIDAS identity attributes'. CDM IdentityAttribute: 'A Tier 2 identity attribute'.",
+  "question": "Should MimeType and EidasAttribute be CDM classes, and what is the one term for the attributes read from an eIDAS document?",
+  "options": [
+   "Add MimeType (managed, owned) and EidasAttribute (reference catalogue) as CDM classes; use the term 'eIDAS attribute' and retire 'eIDAS identity attribute'",
+   "Keep MimeType a value set and drop the MIME type CRUD from the API (configuration instead); add only EidasAttribute"
+  ],
+  "from_23a": [],
+  "see": ["F-013", "F-078"]
+ },
+ {
+  "id": "D-009",
+  "target": "validation rules: CDM ValidationRule, PresenceCheckRule, ContentCheckRule, CompositeRule, EidasRule; API OnboardingValidationRule, PresenceValidationRule, ContentValidationRule, CompositeValidationRule, EidasValidationRule, ValidationRuleType",
+  "rule": "DDD-08",
+  "severity": "major",
+  "finding": "The validation rule family has different class names and different attributes in the CDM and the API, and stories add a third vocabulary. The CDM uses business values (Necessity, ApprovalMode, ValidityInterval); the API uses booleans and dates (required, forApproval, active, validSince, validTo) plus 'used', which the CDM lacks. Rule types have four spellings each.",
+  "evidence": "CDM ValidationRule {Name, Description, Necessity: MANDATORY, OPTIONAL, ApprovalMode: AUTOMATIC, MANUAL, ValidityInterval}; subclasses PresenceCheckRule, ContentCheckRule {ValidationURI}, CompositeRule {Strategy}, EidasRule. API OnboardingValidationRule {ruleType, name, description, validSince, validTo, active, documentTemplate, forApproval, required, used, validationUri, rules, strategy, eidas*}; ValidationRuleType: DOCUMENT_CONTENT_CHECK, DOCUMENT_PRESENCE_CHECK, COMPOSITE, EIDAS. Stories: 'CONTENT CHECK' (7923), 'DOCUMENT_CONTENT_CHECK' (6364), 'CONTENT' (8500); 'autoapprove' (SIMPL-7923/AC6, SIMPL-8500/AC3, SIMPL-20250/AC4), 'auto approval' (10611), forApproval (20251); 'Valid From' (SIMPL-20250/AC4); 'validation interval' (SIMPL-8500/AC7); 'enabled' (7923, 20250), 'active' (20251).",
+  "question": "Which names and attribute shapes are the reference for validation rules: the CDM's business terms or the API's fields?",
+  "options": [
+   "API names win (schema names, booleans, validSince/validTo); update the CDM classes and attributes to match and record 'required', 'auto approval', 'active' in the glossary",
+   "CDM names win; rename the API schemas to ValidationRule and *CheckRule and express required and auto approval as the CDM value sets",
+   "Keep both, and add a written mapping table CDM attribute to API field in the CDM"
+  ],
+  "from_23a": [],
+  "see": ["F-050", "F-057"]
+ },
+ {
+  "id": "D-010",
+  "target": "'requester email': SIMPL-273/AC1, SIMPL-274/AC1, SIMPL-274/AC2, SIMPL-276/AC3, SIMPL-276/AC4, SIMPL-277/AC3; API SearchFilterParameter.email",
+  "rule": "DDD-02",
+  "severity": "major",
+  "finding": "'Requester email' can mean two different emails since the organisation contact email was added: the applicant user's email or the organisation's contact email. The list filter in the API is just 'email'. The dashboard column and the filter therefore have no fixed meaning.",
+  "evidence": "SIMPL-273/AC1 headings 'Status', 'Requester Email', 'Participant Type', 'Request Date'; SIMPL-276 'filter ... by requester email'. API OnboardingRequest.applicant.email ('E-mail of the applicant user') and OnboardingRequest.contactEmail ('Contact email of the organization'); SearchFilterParameter.email (no description of which). SIMPL-31459, SIMPL-31308/AC1 'Organization contact email'. CDM ApplicantUser.Email and OnboardingRequest.OrganisationContactEmail.",
+  "question": "Does 'requester email' (column and filter) mean the applicant user's email or the organisation contact email?",
+  "options": [
+   "Applicant user's email: rename the column 'Applicant email' and document SearchFilterParameter.email as applicant.email",
+   "Organisation contact email: rename the column 'Contact email' and the filter field contactEmail",
+   "Both: two columns and two filter fields"
+  ],
+  "from_23a": ["stories DDD-04 'Requester Email'"],
+  "see": []
+ },
+ {
+  "id": "D-011",
+  "target": "dates of an onboarding request: 'request date', 'last update date', 'Last change date'; API creationTimestamp, updateTimestamp, lastStatusUpdateTimestamp",
+  "rule": "DDD-01",
+  "severity": "major",
+  "finding": "The UI names two dates of a request and the API has three timestamps. 'Request date' most likely is creationTimestamp, but 'last update date' and 'Last change date' could be updateTimestamp or lastStatusUpdateTimestamp. The CDM has no dates at all, although expiry and sorting depend on them.",
+  "evidence": "SIMPL-273/AC1 'Request Date'; SIMPL-275/AC1 to AC3 sort by 'request date' or 'last update date'; SIMPL-22676/AC2 'Request Date, Last change date'; SIMPL-4637 'last update date of the onboarding request'. API OnboardingRequest creationTimestamp, updateTimestamp, lastStatusUpdateTimestamp; SearchFilterParameter has from/to filters on all three. CDM OnboardingRequest has no date attribute (DATA-12 asks for dates named after business events).",
+  "question": "Which timestamp is the 'request date' and which is the 'last update date', and should the CDM name them as business events?",
+  "options": [
+   "Request date = creationTimestamp, last update date = lastStatusUpdateTimestamp; add 'request date' and 'last status change date' to the CDM",
+   "Request date = creationTimestamp, last update date = updateTimestamp (any change, including comments and uploads)"
+  ],
+  "from_23a": ["stories DDD-04 'Request Date'"],
+  "see": ["F-083", "F-045"]
+ },
+ {
+  "id": "D-012",
+  "target": "lifecycle of OnboardingRequest and OnboardingValidationRuleExecution (CDM, API state-changing operations, ACs)",
+  "rule": "DDD-12",
+  "severity": "major",
+  "finding": "The CDM lists the states of both entities but no transitions. The transitions can be pieced together from stories (see the entity table in domain-review.md), but two of them happen without an API operation (expiry, stuck evaluation), the rule outcome ERROR used by three stories is not a state, and NOT_EXECUTED appears in no criterion. The lifecycle should be defined once, in or next to the CDM.",
+  "evidence": "CDM OnboardingRequest.Status and OnboardingValidationRuleExecution.Status: values only. Transitions in criteria: create -> IN_PROGRESS (BP03A dynamic view step 1); submit IN_PROGRESS -> EVALUATING (SIMPL-7924/AC1) or IN_REVIEW (SIMPL-10820/AC3); evaluation -> IN_REVIEW, APPROVED or IN_PROGRESS (SIMPL-10611/AC1, AC2, AC5); requestRevision IN_REVIEW -> IN_PROGRESS (SIMPL-6283); evaluateFaultRules IN_REVIEW -> EVALUATING (SIMPL-6362/AC1); background job EVALUATING -> IN_REVIEW (SIMPL-12206/AC2); expiry -> REJECTED or deleted (SIMPL-6248). SIMPL-12206/AC2 'rules that did not complete are marked with the ERROR status'.",
+  "question": "Where is the binding state machine of the request and of a rule execution written, and will it be added to the CDM document?",
+  "options": [
+   "Add a state diagram for both entities to the CDM document, built from the transition table in domain-review.md once step 30 settles F-004, F-005, F-006 and F-008",
+   "Bring the Confluence state machine into the input set as a frozen file and reference it from the CDM"
+  ],
+  "from_23a": [],
+  "see": ["F-005", "F-004", "F-006", "F-008", "F-047"]
+ },
+ {
+  "id": "D-013",
+  "target": "approval and status changes: BP03A TCV dynamic view 'Governance Authority Onboarding Review'; BP03A dynamic view notes",
+  "rule": "MSV-03",
+  "severity": "major",
+  "finding": "Approval is a chain of synchronous calls: onboarding asks the Identity Provider to create the participant and the Security Attributes Provider to assign attributes before it answers. Status changes the applicant must know about are sent by e-mail in stories, while the process says notification integration is not included. No event is published for any status change.",
+  "evidence": "TCV dynamic view: 'ob ->> idp: create participant', 'idp -->> ob: participantId', 'ob ->> sap: assign identity attributes', then 'ob -->> t1: Ok, approved'. BP03A dynamic view: 'Integration with the Simpl-Open notification service is not yet included in the current release.' SIMPL-19832, SIMPL-19833 e-mail criteria. SIMPL-6620 'event of type STATUS CHANGED' (event log); no AsyncAPI in specs/api.",
+  "question": "Should a request status change be published as an event that the Identity Provider, the Security Attributes Provider and notification consume, instead of synchronous calls?",
+  "options": [
+   "Yes: publish OnboardingRequestStatusChanged (and Approved) events; the other services react",
+   "Keep the synchronous chain for approval, but publish status change events for notification only",
+   "Keep as is and record the choice and its failure handling"
+  ],
+  "from_23a": [],
+  "see": ["F-019", "F-055", "F-070"]
+ },
+ {
+  "id": "D-014",
+  "target": "authentication provider: CDM ApplicantUser.AuthenticationProvider; API UserSessionData.authProvider (AuthProvider)",
+  "rule": "DDD-04",
+  "severity": "minor",
+  "finding": "The API exposes OID4VP as an authentication provider, while the CDM lists only SIMPL_AUTH and EIDAS and says OID4VP is handled as SIMPL_AUTH.",
+  "evidence": "CDM ApplicantUser.AuthenticationProvider: SIMPL_AUTH, EIDAS; CDM assumption 'an applicant who logs in with OID4VP is handled as SIMPL_AUTH'. onboarding-tier1-v2.yaml AuthProvider: SIMPL_AUTH, EIDAS, OID4VP. SIMPL-23296 names SIMPL_AUTH.",
+  "question": "Is OID4VP a value the API returns, or is it mapped to SIMPL_AUTH?",
+  "options": [
+   "Add OID4VP to the CDM value set",
+   "Remove OID4VP from the API enum and map it to SIMPL_AUTH, as the CDM says"
+  ],
+  "from_23a": [],
+  "see": []
+ },
+ {
+  "id": "D-015",
+  "target": "CDM OnboardingDocument, OnboardingDocumentTemplate, OnboardingComment versus API Document, DocumentTemplate, Comment",
+  "rule": "DDD-06",
+  "severity": "minor",
+  "finding": "Three classes have a different name in the CDM and in the API. The CDM explains the prefix (to avoid clashes with other CDMs, for example the signer's Document), so the meaning is clear, but the names still differ.",
+  "evidence": "CDM 'Assumptions and open questions': 'The actual name of OnboardingDocument, OnboardingDocumentTemplate and OnboardingComment in the OpenAPI specification is Document, DocumentTemplate and Comment.' cdm/inventory.json signer-service-be owns Document {name, content, mimeType}.",
+  "question": "Should the API schemas take the CDM names, or the CDM take the API names with the clash handled by context?",
+  "options": [
+   "Rename the API schemas to OnboardingDocument, OnboardingDocumentTemplate, OnboardingComment",
+   "Keep the API names; in the glossary the terms are 'document', 'document template' and 'comment' within this component"
+  ],
+  "from_23a": [],
+  "see": []
+ },
+ {
+  "id": "D-016",
+  "target": "organisation name: CDM OrganisationName; API OnboardingRequest.organization, UserOnboardingData.organizationName; stories",
+  "rule": "DDD-01",
+  "severity": "minor",
+  "finding": "The organisation's name has five spellings: OrganisationName (CDM), organization and organizationName (API), 'organisation name', 'organization name' and 'company name' (stories). The owner of Participant calls it Organization.",
+  "evidence": "CDM OnboardingRequest.OrganisationName. API OnboardingRequest.organization ('Applicant organization'); UserOnboardingData.organizationName; SearchFilterParameter.organization. Stories: 'Organisation Name' (19832, 19833, 22676), 'organization name' (22924, 23302), 'company name' (24267, 24271). cdm/inventory.json identity-provider-be Participant.Organization.",
+  "question": "One term and one field name for the organisation's name?",
+  "options": [
+   "Term 'organisation name'; API field organizationName everywhere (US spelling as the API already uses)",
+   "Term 'organisation name'; keep the API field 'organization' and rename UserOnboardingData.organizationName to organization"
+  ],
+  "from_23a": [],
+  "see": []
+ },
+ {
+  "id": "D-017",
+  "target": "roles: CDM actor Notary; stories NOTARY, Tier2 authorization operator, T2IAA_M, Tier 2 authorization manager, Governance Authority",
+  "rule": "DDD-01",
+  "severity": "minor",
+  "finding": "The reviewer has three names and the template manager is missing from the CDM. The CDM has a Notary actor, but its OnboardingComment description says 'Governance Authority user'. The role that manages templates, rules and MIME types (T2IAA_M) appears in 32 stories but not in the CDM.",
+  "evidence": "CDM Notary <<actor>> 'reviews onboarding requests'; OnboardingComment 'added ... by an applicant user or a Governance Authority user'; relation 'Notary creates OnboardingComment'. inventory-review actors: NOTARY (60 stories), 'Tier2 authorization operator' (29), T2IAA_M (32), 'Tier 2 authorization manager' (30). BP03A actors: Governance Authority, Applicant. TCV dynamic view 'GA Representative'.",
+  "question": "Which role names go into the glossary and the CDM?",
+  "options": [
+   "Roles 'notary' (reviews requests) and 'onboarding template manager' (T2IAA_M) as CDM actors, both acting for the Governance Authority",
+   "Keep only role codes NOTARY and T2IAA_M and drop the long forms"
+  ],
+  "from_23a": [],
+  "see": ["F-031"]
+ },
+ {
+  "id": "D-018",
+  "target": "'credentials': BP03A, dynamic view, stories, API credentialId",
+  "rule": "DDD-02",
+  "severity": "minor",
+  "finding": "'Credentials' names two concepts: the applicant's login account (temporary or login credentials) and the participant's security credential issued after approval (ParticipantCredential, credentialId). The process uses both in adjacent steps.",
+  "evidence": "BP03A dynamic view step 1 'Credentials are created in the ... Tier1 Authentication provider'; step 2 'Using the temporary credentials, the applicant logs in'; BP03A.08 'security credentials (e.g. x.509 certificates)'. API OnboardingRequest.credentialId; CDM 'OnboardingRequest references ParticipantCredential'. Stories: temporary credentials (5123, 10115), login credentials (2815, 3910), CSR and credentials (4637).",
+  "question": "Can the glossary reserve 'credential' for the participant credential and call the login side 'applicant account'?",
+  "options": [
+   "Yes: 'participant credential' and 'applicant account'",
+   "Use 'Tier 1 login credentials' and 'Tier 2 participant credential'"
+  ],
+  "from_23a": [],
+  "see": ["F-035"]
+ },
+ {
+  "id": "D-019",
+  "target": "onboarding-be wrapper and projection schemas: CreateRequest (v1), OnboardingTemplateData, UserOnboardingData, UserSessionData",
+  "rule": "DDD-07",
+  "severity": "minor",
+  "finding": "Some wrappers are not recognisable as such. CreateRequest in v1 is used by no operation and still carries the applicant with a password. OnboardingTemplateData is named like the template but holds only applicationInstructions. UserOnboardingData and UserSessionData are two projections of the same user with overlapping fields.",
+  "evidence": "onboarding-v1.yaml CreateRequest (allOf OnboardingRequest, applicant CreateRequestAllOfApplicant): 0 references from paths. OnboardingTemplateData {applicationInstructions}. UserOnboardingData {username, firstName, lastName, email, organizationName} (GET /user/onboardingData); UserSessionData {username, firstName, lastName, email, authProvider, roles} (GET /user).",
+  "question": "Can the unused schema be removed and the projections be named as views (for example OnboardingRequestTemplateInfo)?",
+  "options": [
+   "Remove CreateRequest; rename OnboardingTemplateData; merge the two user projections",
+   "Keep them and list each as a wrapper in the glossary"
+  ],
+  "from_23a": [],
+  "see": ["F-025"]
+ },
+ {
+  "id": "D-020",
+  "target": "CDM 'Referenced concepts, by owning CDM' table; external class IdentityAttribute",
+  "rule": "DDD-15",
+  "severity": "minor",
+  "finding": "The CDM's reference table works as a small context map and agrees with the owners for Participant, ParticipantCredential and IdentityAttribute. It misses the dependencies the process shows on Users and Roles (create user), and the stories' external validation service and eIDAS node. It also repeats three attributes of the external IdentityAttribute, which the API does not need (the API carries only code).",
+  "evidence": "CDM table: Identity Provider (Participant, ParticipantCredential), Security Attributes Provider (IdentityAttribute). TCV dynamic view 'ob ->> uar: create user'. SIMPL-7923 'external validation service'; SIMPL-20249 eIDAS. CDM IdentityAttribute <<external context>> {Code, Name, Description}; owner security-attributes-provider-be IdentityAttribute {Code, Name, Description, Visibility, ...}. API IdentityAttribute {code}.",
+  "question": "Should the reference table list Users and Roles and the two outside services, and should the external IdentityAttribute keep only its code?",
+  "options": [
+   "Yes to both",
+   "Add the dependencies only; keep the attributes for readability"
+  ],
+  "from_23a": [],
+  "see": ["F-018"]
+ },
+ {
+  "id": "D-021",
+  "target": "cdm/onboarding-be-6b7b9d1.md; cdm/cdm-index.md; cdm/SOURCES.json; validation/domain-checks.json",
+  "rule": "DATA-01",
+  "severity": "minor",
+  "finding": "A CDM exists and points to the API, but it is not approved, and two versions exist: the register's branch copy and the copy at the API commit used here. They differ only in multiplicities and in the 'CDMs that reference this one' list. The 23a script read the register snapshot only, so it reported 'no CDM'; the class names in both copies are the same.",
+  "evidence": "cdm-index.md 'Onboarding BE | IAA Team | In review | No'. SOURCES.json onboarding-be.md: branch feature/add-cdm, commit ef89e71. sources.yaml 'cdm: onboarding-be: onboarding-be-6b7b9d1.md # repo CDM at the API commit'. Diff: 'OnboardingRequest \"1\" --> \"0..1\" ParticipantCredential' versus '\"0..1\" --> \"0..1\"'. domain-checks.json DDD-06 'no CDM for this API in the snapshot'.",
+  "question": "Which CDM copy is the reference for this run, and when will it be approved?",
+  "options": [
+   "The copy at the API commit (as sources.yaml says); add it to the register snapshot so 23a can match it",
+   "The register copy; re-run 23a against it"
+  ],
+  "from_23a": ["onboarding-be DDD-06 'no CDM for this API in the snapshot'"],
+  "see": []
+ },
+ {
+  "id": "D-022",
+  "target": "CDM OnboardingTemplate and OnboardingRequest (ParticipantType, ExpirationTimeframe, ExpirationTimeframeTimeUnit); OnboardingDocumentTemplate and OnboardingDocument (MimeType, Type)",
+  "rule": "DATA-16",
+  "severity": "minor",
+  "finding": "Several attributes appear on both the template and the instance made from it. The CDM does not say whether the instance copies the value at creation or follows the template, which matters when a template changes during a request.",
+  "evidence": "CDM OnboardingTemplate {ExpirationTimeframe, ExpirationTimeframeTimeUnit, ParticipantType} and OnboardingRequest {ExpirationTimeframe, ExpirationTimeframeTimeUnit, ParticipantType}; OnboardingDocumentTemplate {MimeType, OnboardingDocumentType} and OnboardingDocument {MimeType, Type}. API PATCH /onboardingRequests/{onboardingRequestId} sets expirationTimeframe on the request only. SIMPL-24263 'at the time it was applied'.",
+  "question": "Are these instance attributes copies taken at creation (snapshot) or derived from the template?",
+  "options": [
+   "Copies at creation; say so in the CDM descriptions",
+   "Derived; remove them from the instance classes"
+  ],
+  "from_23a": [],
+  "see": ["F-048"]
+ },
+ {
+  "id": "D-023",
+  "target": "stories naming Keycloak; API DELETE /user",
+  "rule": "DDD-14",
+  "severity": "minor",
+  "finding": "The API itself speaks onboarding language, but stories use the identity product's terms for onboarding concepts ('Keycloak profile', 'Keycloak account', 'Keycloak registration form'), and the onboarding API deletes the user account, which belongs to the user management context.",
+  "evidence": "SIMPL-22686/AC1 'my Keycloak profile information are linked to my onboarding request'; SIMPL-22924 'their onboarding request will be linked to their Keycloak account'. onboarding-tier1-v2.yaml DELETE /user 'Marks the applicant user account for deletion'.",
+  "question": "Can the stories use 'applicant account' instead of the product name, and should account deletion move behind the user management API?",
+  "options": [
+   "Yes to both",
+   "Keep account deletion in onboarding as a translation to user management, documented in one place"
+  ],
+  "from_23a": [],
+  "see": ["F-071", "F-068"]
+ }
+]

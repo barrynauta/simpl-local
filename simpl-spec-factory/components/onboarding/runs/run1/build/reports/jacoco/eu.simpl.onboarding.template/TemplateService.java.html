@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TemplateService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.template</a> &gt; <span class="el_source">TemplateService.java</span></div><h1>TemplateService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.template;
+
+import eu.simpl.onboarding.api.Bodies.DocumentTemplateBody;
+import eu.simpl.onboarding.api.Bodies.IdentityAttributeBody;
+import eu.simpl.onboarding.api.Bodies.TemplateBody;
+import eu.simpl.onboarding.api.Dtos.IdentityAttributeDto;
+import eu.simpl.onboarding.api.Dtos.TemplateDto;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.common.ProblemType;
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.ParticipantType;
+import eu.simpl.onboarding.domain.PlainText;
+import eu.simpl.onboarding.domain.RuleDefinition;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.persistence.DocumentTemplateEntity;
+import eu.simpl.onboarding.persistence.MimeTypeEntity;
+import eu.simpl.onboarding.persistence.MimeTypeRepository;
+import eu.simpl.onboarding.persistence.RequestRepository;
+import eu.simpl.onboarding.persistence.TemplateEntity;
+import eu.simpl.onboarding.persistence.TemplateRepository;
+import eu.simpl.onboarding.persistence.ValidationRuleEntity;
+import eu.simpl.onboarding.persistence.ValidationRuleRepository;
+import eu.simpl.onboarding.request.RequestService;
+import eu.simpl.onboarding.security.CurrentUser;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Onboarding procedure templates and their document templates and identity attributes (decision D21). */
+@Service
+public class TemplateService {
+
+    private final TemplateRepository templates;
+    private final MimeTypeRepository mimeTypes;
+    private final ValidationRuleRepository rules;
+    private final RequestRepository requests;
+    private final RequestService requestService;
+    private final TemplateMapper mapper;
+    private final BusinessLog businessLog;
+    private final OnboardingProperties properties;
+    private final JsonMapper json;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+
+    @SuppressWarnings(&quot;java:S107&quot;)
+    public TemplateService(
+            TemplateRepository templates,
+            MimeTypeRepository mimeTypes,
+            ValidationRuleRepository rules,
+            RequestRepository requests,
+            RequestService requestService,
+            TemplateMapper mapper,
+            BusinessLog businessLog,
+            OnboardingProperties properties,
+            JsonMapper json,
+            TransactionTemplate tx,
+<span class="fc" id="L70">            Clock clock) {</span>
+<span class="fc" id="L71">        this.templates = templates;</span>
+<span class="fc" id="L72">        this.mimeTypes = mimeTypes;</span>
+<span class="fc" id="L73">        this.rules = rules;</span>
+<span class="fc" id="L74">        this.requests = requests;</span>
+<span class="fc" id="L75">        this.requestService = requestService;</span>
+<span class="fc" id="L76">        this.mapper = mapper;</span>
+<span class="fc" id="L77">        this.businessLog = businessLog;</span>
+<span class="fc" id="L78">        this.properties = properties;</span>
+<span class="fc" id="L79">        this.json = json;</span>
+<span class="fc" id="L80">        this.tx = tx;</span>
+<span class="fc" id="L81">        this.clock = clock;</span>
+<span class="fc" id="L82">    }</span>
+
+    public List&lt;TemplateDto&gt; list() {
+<span class="fc" id="L85">        return tx.execute(status -&gt; templates.findAll().stream()</span>
+<span class="fc" id="L86">                .sorted(Comparator.comparing(TemplateEntity::getParticipantType))</span>
+<span class="fc" id="L87">                .map(mapper::template)</span>
+<span class="fc" id="L88">                .toList());</span>
+    }
+
+    public TemplateDto get(UUID id) {
+<span class="fc" id="L92">        return tx.execute(status -&gt; mapper.template(load(id)));</span>
+    }
+
+    TemplateEntity load(UUID id) {
+<span class="fc" id="L96">        return templates</span>
+<span class="fc" id="L97">                .findById(id)</span>
+<span class="fc" id="L98">                .orElseThrow(() -&gt; ApiException.notFound(&quot;The onboarding procedure template does not exist&quot;));</span>
+    }
+
+    public TemplateDto create(TemplateBody body, CurrentUser user) {
+<span class="fc" id="L102">        ParticipantType type = checkBody(body, true);</span>
+        try {
+<span class="fc" id="L104">            return tx.execute(status -&gt; {</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">                if (templates.findByParticipantType(type).isPresent()) {</span>
+<span class="fc" id="L106">                    throw new ApiException(</span>
+                            ProblemType.DUPLICATE_RESOURCE,
+                            &quot;An onboarding procedure template already exists for this participant type&quot;);
+                }
+<span class="fc" id="L110">                Instant now = clock.instant();</span>
+<span class="fc" id="L111">                TemplateEntity template = new TemplateEntity(UUID.randomUUID(), now);</span>
+<span class="fc" id="L112">                apply(template, body, type, now);</span>
+<span class="fc" id="L113">                templates.saveAndFlush(template);</span>
+<span class="fc" id="L114">                log(template, user, &quot;created&quot;);</span>
+<span class="fc" id="L115">                return mapper.template(template);</span>
+            });
+<span class="nc" id="L117">        } catch (DataIntegrityViolationException e) {</span>
+<span class="nc" id="L118">            throw new ApiException(</span>
+                    ProblemType.DUPLICATE_RESOURCE,
+                    &quot;An onboarding procedure template already exists for this participant type&quot;);
+        }
+    }
+
+    public TemplateDto update(UUID id, TemplateBody body, CurrentUser user) {
+<span class="fc" id="L125">        ParticipantType type = checkBody(body, false);</span>
+        try {
+<span class="fc" id="L127">            return tx.execute(status -&gt; {</span>
+<span class="fc" id="L128">                TemplateEntity template = load(id);</span>
+<span class="pc bpc" id="L129" title="3 of 4 branches missed.">                if (!properties.eidasEnabled() &amp;&amp; hasEidasSlot(body)) {</span>
+<span class="nc" id="L130">                    throw new ApiException(ProblemType.FEATURE_DISABLED, Messages.EIDAS_DISABLED);</span>
+                }
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">                if (type != template.getParticipantType()</span>
+<span class="nc bnc" id="L133" title="All 2 branches missed.">                        &amp;&amp; templates.findByParticipantType(type).isPresent()) {</span>
+<span class="nc" id="L134">                    throw new ApiException(</span>
+                            ProblemType.DUPLICATE_RESOURCE,
+                            &quot;An onboarding procedure template already exists for this participant type&quot;);
+                }
+<span class="fc" id="L138">                Instant now = clock.instant();</span>
+<span class="fc" id="L139">                apply(template, body, type, now);</span>
+<span class="fc" id="L140">                template.touch(now);</span>
+<span class="fc" id="L141">                templates.saveAndFlush(template);</span>
+<span class="fc" id="L142">                log(template, user, &quot;updated&quot;);</span>
+<span class="fc" id="L143">                return mapper.template(template);</span>
+            });
+<span class="nc" id="L145">        } catch (DataIntegrityViolationException e) {</span>
+<span class="nc" id="L146">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, &quot;The change conflicts with existing data&quot;);</span>
+        }
+    }
+
+    public void delete(UUID id, CurrentUser user) {
+<span class="fc" id="L151">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L152">            TemplateEntity template = load(id);</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">            if (requests.existsByTemplateId(id)) {</span>
+<span class="fc" id="L154">                throw new ApiException(</span>
+                        ProblemType.RESOURCE_IN_USE, &quot;An onboarding request still references the template&quot;);
+            }
+<span class="fc" id="L157">            rules.deleteAll(rules.findByTemplateId(id));</span>
+<span class="fc" id="L158">            templates.delete(template);</span>
+<span class="fc" id="L159">            templates.flush();</span>
+<span class="fc" id="L160">            log(template, user, &quot;deleted&quot;);</span>
+<span class="fc" id="L161">        });</span>
+<span class="fc" id="L162">    }</span>
+
+    public List&lt;IdentityAttributeDto&gt; identityAttributes(UUID id) {
+<span class="fc" id="L165">        return tx.execute(status -&gt; load(id).getIdentityAttributes().stream()</span>
+<span class="fc" id="L166">                .map(IdentityAttributeDto::new)</span>
+<span class="fc" id="L167">                .toList());</span>
+    }
+
+    public void replaceIdentityAttributes(UUID id, List&lt;IdentityAttributeBody&gt; body, CurrentUser user) {
+<span class="fc" id="L171">        List&lt;String&gt; codes = RequestService.distinctCodes(body);</span>
+<span class="fc" id="L172">        tx.executeWithoutResult(status -&gt; load(id));</span>
+<span class="fc" id="L173">        requestService.checkCatalogue(codes);</span>
+<span class="fc" id="L174">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L175">            TemplateEntity template = load(id);</span>
+<span class="fc" id="L176">            template.replaceIdentityAttributes(codes);</span>
+<span class="fc" id="L177">            template.touch(clock.instant());</span>
+<span class="fc" id="L178">            log(template, user, &quot;identityAttributesUpdated&quot;);</span>
+<span class="fc" id="L179">        });</span>
+<span class="fc" id="L180">    }</span>
+
+    // ------------------------------------------------------------------ checks
+
+    /** Body checks without stored data (decision D5 step 6) and the eIDAS feature switch on POST. */
+    private ParticipantType checkBody(TemplateBody body, boolean create) {
+<span class="fc" id="L186">        ParticipantType type = ParticipantType.fromId(body.participantType().id())</span>
+<span class="pc" id="L187">                .orElseThrow(() -&gt; ApiException.invalid(&quot;'participantType.id' is not a known participant type&quot;));</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">        if (!PlainText.isPlainText(body.description())) {</span>
+<span class="nc" id="L189">            throw ApiException.invalid(&quot;'description' must be plain text&quot;);</span>
+        }
+<span class="fc bfc" id="L191" title="All 4 branches covered.">        if (body.applicationInstructions() != null &amp;&amp; !PlainText.isPlainText(body.applicationInstructions())) {</span>
+<span class="fc" id="L192">            throw ApiException.invalid(&quot;'applicationInstructions' must be plain text&quot;);</span>
+        }
+<span class="fc" id="L194">        Set&lt;UUID&gt; ids = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">        for (DocumentTemplateBody slot : body.documentTemplates()) {</span>
+<span class="fc" id="L196">            checkSlot(slot, ids, create);</span>
+<span class="fc" id="L197">        }</span>
+<span class="fc bfc" id="L198" title="All 2 branches covered.">        if (create) {</span>
+<span class="fc" id="L199">            checkEidasSlots(body);</span>
+        }
+<span class="fc" id="L201">        return type;</span>
+    }
+
+    private static void checkSlot(DocumentTemplateBody slot, Set&lt;UUID&gt; ids, boolean create) {
+<span class="pc bpc" id="L205" title="1 of 2 branches missed.">        if (!PlainText.isPlainText(slot.description())) {</span>
+<span class="nc" id="L206">            throw ApiException.invalid(&quot;'documentTemplates.description' must be plain text&quot;);</span>
+        }
+<span class="pc bpc" id="L208" title="1 of 4 branches missed.">        if (slot.id() != null &amp;&amp; !ids.add(slot.id())) {</span>
+<span class="nc" id="L209">            throw ApiException.invalid(&quot;A document template id appears twice&quot;);</span>
+        }
+<span class="pc bpc" id="L211" title="1 of 6 branches missed.">        if (!create &amp;&amp; slot.id() == null &amp;&amp; slot.type() == null) {</span>
+<span class="fc" id="L212">            throw ApiException.invalid(&quot;'documentTemplates.type' is required for a new document template&quot;);</span>
+        }
+<span class="fc" id="L214">    }</span>
+
+    private void checkEidasSlots(TemplateBody body) {
+<span class="fc" id="L217">        long eidasSlots = body.documentTemplates().stream()</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">                .filter(s -&gt; s.type() == DocumentType.EIDAS)</span>
+<span class="fc" id="L219">                .count();</span>
+<span class="pc bpc" id="L220" title="1 of 4 branches missed.">        if (eidasSlots &gt; 0 &amp;&amp; !properties.eidasEnabled()) {</span>
+<span class="nc" id="L221">            throw new ApiException(ProblemType.FEATURE_DISABLED, Messages.EIDAS_DISABLED);</span>
+        }
+<span class="pc bpc" id="L223" title="1 of 2 branches missed.">        if (eidasSlots &gt; 1) {</span>
+<span class="nc" id="L224">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, Messages.ONE_EIDAS_TEMPLATE);</span>
+        }
+<span class="fc" id="L226">    }</span>
+
+    private static boolean hasEidasSlot(TemplateBody body) {
+<span class="nc bnc" id="L229" title="All 2 branches missed.">        return body.documentTemplates().stream().anyMatch(s -&gt; s.type() == DocumentType.EIDAS);</span>
+    }
+
+    private void apply(TemplateEntity template, TemplateBody body, ParticipantType type, Instant now) {
+<span class="fc" id="L233">        template.setParticipantType(type);</span>
+<span class="fc" id="L234">        template.setDescription(body.description());</span>
+<span class="fc" id="L235">        String instructions = body.applicationInstructions();</span>
+<span class="fc bfc" id="L236" title="All 4 branches covered.">        template.setApplicationInstructions(instructions == null || instructions.isBlank() ? null : instructions);</span>
+<span class="fc" id="L237">        template.setExpirationTimeframe(body.expirationTimeframe().intValue());</span>
+<span class="fc" id="L238">        template.setExpirationUnit(body.expirationTimeframeTimeUnit());</span>
+<span class="fc" id="L239">        template.replaceIdentityAttributes(RequestService.distinctCodes(body.identityAttributes()));</span>
+<span class="fc" id="L240">        applySlots(template, body.documentTemplates(), now);</span>
+<span class="fc" id="L241">    }</span>
+
+    private void applySlots(TemplateEntity template, List&lt;DocumentTemplateBody&gt; slots, Instant now) {
+<span class="fc" id="L244">        Map&lt;UUID, DocumentTemplateEntity&gt; existing = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L245">        template.getDocumentTemplates().forEach(d -&gt; existing.put(d.getId(), d));</span>
+<span class="fc" id="L246">        List&lt;DocumentTemplateEntity&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L247" title="All 2 branches covered.">        for (DocumentTemplateBody slot : slots) {</span>
+<span class="fc" id="L248">            MimeTypeEntity mime = mimeTypes</span>
+<span class="fc" id="L249">                    .findById(slot.mimeType().id())</span>
+<span class="pc" id="L250">                    .orElseThrow(() -&gt; ApiException.invalid(&quot;'mimeType.id' is not a known mime type&quot;));</span>
+<span class="fc" id="L251">            DocumentTemplateEntity entity = slotEntity(template, slot, existing, now);</span>
+<span class="fc" id="L252">            entity.update(slot.name().trim(), slot.description(), slot.mandatory(), mime, result.size(), now);</span>
+<span class="fc" id="L253">            result.add(entity);</span>
+<span class="fc" id="L254">        }</span>
+<span class="pc bpc" id="L255" title="1 of 4 branches missed.">        if (result.stream().filter(d -&gt; d.getType() == DocumentType.EIDAS).count() &gt; 1) {</span>
+<span class="nc" id="L256">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, Messages.ONE_EIDAS_TEMPLATE);</span>
+        }
+<span class="fc" id="L258">        checkRemovedSlotsUnused(template, existing.keySet());</span>
+<span class="fc" id="L259">        template.getDocumentTemplates().clear();</span>
+<span class="fc" id="L260">        template.getDocumentTemplates().addAll(result);</span>
+<span class="fc" id="L261">    }</span>
+
+    private static DocumentTemplateEntity slotEntity(
+            TemplateEntity template,
+            DocumentTemplateBody slot,
+            Map&lt;UUID, DocumentTemplateEntity&gt; existing,
+            Instant now) {
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        if (slot.id() == null) {</span>
+<span class="pc bpc" id="L269" title="1 of 2 branches missed.">            DocumentType type = slot.type() == null ? DocumentType.UPLOAD : slot.type();</span>
+<span class="fc" id="L270">            return new DocumentTemplateEntity(UUID.randomUUID(), template, type, now);</span>
+        }
+<span class="fc" id="L272">        DocumentTemplateEntity entity = existing.remove(slot.id());</span>
+<span class="pc bpc" id="L273" title="1 of 2 branches missed.">        if (entity == null) {</span>
+<span class="nc" id="L274">            throw ApiException.invalid(&quot;'documentTemplates.id' is not a document template of this template&quot;);</span>
+        }
+<span class="pc bpc" id="L276" title="3 of 4 branches missed.">        if (slot.type() != null &amp;&amp; slot.type() != entity.getType()) {</span>
+<span class="nc" id="L277">            throw ApiException.invalid(&quot;The type of an existing document template cannot be changed&quot;);</span>
+        }
+<span class="fc" id="L279">        return entity;</span>
+    }
+
+    private void checkRemovedSlotsUnused(TemplateEntity template, Set&lt;UUID&gt; removed) {
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        if (removed.isEmpty()) {</span>
+<span class="fc" id="L284">            return;</span>
+        }
+<span class="fc" id="L286">        Set&lt;UUID&gt; used = usedSlots(template.getId());</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">        if (removed.stream().anyMatch(used::contains)) {</span>
+<span class="fc" id="L288">            throw new ApiException(ProblemType.RESOURCE_IN_USE, &quot;A validation rule uses the removed document template&quot;);</span>
+        }
+<span class="fc" id="L290">    }</span>
+
+    private Set&lt;UUID&gt; usedSlots(UUID templateId) {
+<span class="pc bpc" id="L293" title="1 of 2 branches missed.">        if (templateId == null) {</span>
+<span class="nc" id="L294">            return Set.of();</span>
+        }
+<span class="fc" id="L296">        Set&lt;UUID&gt; used = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L297" title="All 2 branches covered.">        for (ValidationRuleEntity rule : rules.findByTemplateId(templateId)) {</span>
+<span class="fc" id="L298">            used.addAll(</span>
+<span class="fc" id="L299">                    json.readValue(rule.getDefinition(), RuleDefinition.class).documentTemplateIds());</span>
+<span class="fc" id="L300">        }</span>
+<span class="fc" id="L301">        return used;</span>
+    }
+
+    private void log(TemplateEntity template, CurrentUser user, String change) {
+<span class="fc" id="L305">        businessLog</span>
+<span class="fc" id="L306">                .entry(BusinessLog.TEMPLATE_CHANGED, BusinessLog.Actor.user(user.username()))</span>
+<span class="fc" id="L307">                .with(&quot;templateId&quot;, template.getId())</span>
+<span class="fc" id="L308">                .with(&quot;participantType&quot;, template.getParticipantType().name())</span>
+<span class="fc" id="L309">                .with(&quot;change&quot;, change)</span>
+<span class="fc" id="L310">                .log();</span>
+<span class="fc" id="L311">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

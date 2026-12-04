@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DocumentService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.request</a> &gt; <span class="el_source">DocumentService.java</span></div><h1>DocumentService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.request;
+
+import eu.simpl.onboarding.api.Bodies.AdditionalDocumentBody;
+import eu.simpl.onboarding.api.Bodies.UploadBody;
+import eu.simpl.onboarding.api.Dtos.DocumentDto;
+import eu.simpl.onboarding.api.Dtos.EidasAttributeWithValueDto;
+import eu.simpl.onboarding.api.Dtos.RequestDto;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.common.Messages;
+import eu.simpl.onboarding.common.ProblemType;
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.AuthProvider;
+import eu.simpl.onboarding.domain.ContentSignature;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.PlainText;
+import eu.simpl.onboarding.domain.RequestStateMachine;
+import eu.simpl.onboarding.domain.RequestStateMachine.Action;
+import eu.simpl.onboarding.evaluation.EidasDocument;
+import eu.simpl.onboarding.integration.Tier1AuthClient;
+import eu.simpl.onboarding.persistence.DocumentContentEntity;
+import eu.simpl.onboarding.persistence.DocumentContentRepository;
+import eu.simpl.onboarding.persistence.DocumentEntity;
+import eu.simpl.onboarding.persistence.MimeTypeEntity;
+import eu.simpl.onboarding.persistence.MimeTypeRepository;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.persistence.RequestRepository;
+import eu.simpl.onboarding.persistence.RuleExecutionEntity;
+import eu.simpl.onboarding.reference.EidasCatalogue;
+import eu.simpl.onboarding.security.CurrentUser;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Documents of a request: upload, delete content, additional document, read, eIDAS fetch (decisions D10, D11, D18). */
+@Service
+public class DocumentService {
+
+    private final RequestRepository requests;
+    private final DocumentContentRepository contents;
+    private final MimeTypeRepository mimeTypes;
+    private final RequestAccess access;
+    private final RequestMapper mapper;
+    private final Tier1AuthClient tier1Auth;
+    private final EidasCatalogue catalogue;
+    private final OnboardingProperties properties;
+    private final JsonMapper json;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+
+    @SuppressWarnings(&quot;java:S107&quot;)
+    public DocumentService(
+            RequestRepository requests,
+            DocumentContentRepository contents,
+            MimeTypeRepository mimeTypes,
+            RequestAccess access,
+            RequestMapper mapper,
+            Tier1AuthClient tier1Auth,
+            EidasCatalogue catalogue,
+            OnboardingProperties properties,
+            JsonMapper json,
+            TransactionTemplate tx,
+<span class="fc" id="L67">            Clock clock) {</span>
+<span class="fc" id="L68">        this.requests = requests;</span>
+<span class="fc" id="L69">        this.contents = contents;</span>
+<span class="fc" id="L70">        this.mimeTypes = mimeTypes;</span>
+<span class="fc" id="L71">        this.access = access;</span>
+<span class="fc" id="L72">        this.mapper = mapper;</span>
+<span class="fc" id="L73">        this.tier1Auth = tier1Auth;</span>
+<span class="fc" id="L74">        this.catalogue = catalogue;</span>
+<span class="fc" id="L75">        this.properties = properties;</span>
+<span class="fc" id="L76">        this.json = json;</span>
+<span class="fc" id="L77">        this.tx = tx;</span>
+<span class="fc" id="L78">        this.clock = clock;</span>
+<span class="fc" id="L79">    }</span>
+
+    /**
+     * Upload into a document slot (PATCH .../documents).
+     *
+     * @param id the request
+     * @param body slot id, file name, base64 content
+     * @param user the owner
+     * @return the request
+     */
+    public RequestDto upload(UUID id, UploadBody body, CurrentUser user) {
+<span class="fc" id="L90">        byte[] content = decode(body.content());</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        if (content.length &gt; properties.maxDocumentBytes()) {</span>
+<span class="nc" id="L92">            throw new ApiException(ProblemType.PAYLOAD_TOO_LARGE, &quot;The document is larger than 10 MiB&quot;);</span>
+        }
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        if (content.length == 0) {</span>
+<span class="nc" id="L95">            throw ApiException.invalid(&quot;The document must not be empty&quot;);</span>
+        }
+<span class="fc" id="L97">        String filename = body.filename().trim();</span>
+<span class="pc bpc" id="L98" title="3 of 6 branches missed.">        if (filename.isEmpty() || !PlainText.isPlainText(filename) || filename.contains(&quot;\n&quot;)) {</span>
+<span class="nc" id="L99">            throw ApiException.invalid(&quot;'filename' must be 1 to 255 characters without control characters&quot;);</span>
+        }
+<span class="fc" id="L101">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L102">            RequestEntity request = access.loadOwned(id, user);</span>
+<span class="fc" id="L103">            DocumentEntity document = request.getDocuments().stream()</span>
+<span class="fc" id="L104">                    .filter(d -&gt; d.getId().equals(body.id()))</span>
+<span class="fc" id="L105">                    .findFirst()</span>
+<span class="pc" id="L106">                    .orElseThrow(() -&gt; ApiException.invalid(&quot;'id' is not a document of this onboarding request&quot;));</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            if (!RequestStateMachine.allows(request.getStatus(), Action.APPLICANT_DOCUMENT_CHANGE)) {</span>
+<span class="fc" id="L108">                throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+            }
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">            if (document.getType() == DocumentType.EIDAS) {</span>
+<span class="nc" id="L111">                throw ApiException.invalid(&quot;A document of type eIDAS is filled by fetching the eIDAS attributes&quot;);</span>
+            }
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">            if (!ContentSignature.matches(document.getMimeTypeValue(), content)) {</span>
+<span class="nc" id="L114">                throw ApiException.invalid(&quot;The content does not match the mime type &quot; + document.getMimeTypeValue());</span>
+            }
+<span class="fc" id="L116">            store(request, document, filename, content);</span>
+<span class="fc" id="L117">            requests.flush();</span>
+<span class="fc" id="L118">            return mapper.toDto(request);</span>
+        });
+    }
+
+    private static byte[] decode(String base64) {
+        try {
+<span class="fc" id="L124">            return Base64.getMimeDecoder().decode(base64.strip());</span>
+<span class="nc" id="L125">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L126">            throw ApiException.invalid(&quot;'content' must be base64&quot;);</span>
+        }
+    }
+
+    private void store(RequestEntity request, DocumentEntity document, String filename, byte[] content) {
+<span class="fc" id="L131">        Instant now = clock.instant();</span>
+<span class="fc" id="L132">        DocumentContentEntity stored = contents.findById(document.getId()).orElse(null);</span>
+<span class="pc bpc" id="L133" title="1 of 2 branches missed.">        if (stored == null) {</span>
+<span class="fc" id="L134">            contents.save(new DocumentContentEntity(document.getId(), content));</span>
+        } else {
+<span class="nc" id="L136">            stored.setContent(content);</span>
+        }
+<span class="fc" id="L138">        document.contentSet(filename, content.length, now);</span>
+<span class="fc" id="L139">        resetExecutions(request, document);</span>
+<span class="fc" id="L140">        request.touch(now);</span>
+<span class="fc" id="L141">    }</span>
+
+    private static void resetExecutions(RequestEntity request, DocumentEntity document) {
+<span class="fc bfc" id="L144" title="All 2 branches covered.">        for (RuleExecutionEntity execution : request.getExecutions()) {</span>
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">            if (document.getId().equals(execution.getDocumentId())) {</span>
+<span class="fc" id="L146">                execution.reset();</span>
+            }
+<span class="fc" id="L148">        }</span>
+<span class="fc" id="L149">    }</span>
+
+    /**
+     * Removes the content of a document (DELETE .../documents/{documentId}); the slot stays.
+     *
+     * @param id the request
+     * @param documentId the document
+     * @param user the owner
+     */
+    public void deleteContent(UUID id, UUID documentId, CurrentUser user) {
+<span class="fc" id="L159">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L160">            RequestEntity request = access.loadOwned(id, user);</span>
+<span class="fc" id="L161">            DocumentEntity document = find(request, documentId);</span>
+<span class="pc bpc" id="L162" title="1 of 2 branches missed.">            if (!RequestStateMachine.allows(request.getStatus(), Action.APPLICANT_DOCUMENT_CHANGE)) {</span>
+<span class="nc" id="L163">                throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+            }
+<span class="fc" id="L165">            Instant now = clock.instant();</span>
+<span class="fc" id="L166">            contents.findById(document.getId()).ifPresent(contents::delete);</span>
+<span class="fc" id="L167">            document.contentRemoved(now);</span>
+<span class="fc" id="L168">            resetExecutions(request, document);</span>
+<span class="fc" id="L169">            request.touch(now);</span>
+<span class="fc" id="L170">        });</span>
+<span class="fc" id="L171">    }</span>
+
+    /**
+     * The NOTARY asks for one more document (POST .../documents).
+     *
+     * @param id the request
+     * @param body description and mime type
+     * @return the request
+     */
+    public RequestDto requestAdditional(UUID id, AdditionalDocumentBody body) {
+<span class="fc" id="L181">        String description = body.description().trim();</span>
+<span class="pc bpc" id="L182" title="2 of 4 branches missed.">        if (description.isEmpty() || !PlainText.isPlainText(description)) {</span>
+<span class="nc" id="L183">            throw ApiException.invalid(&quot;'description' must be 1 to 255 characters of plain text&quot;);</span>
+        }
+<span class="fc" id="L185">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L186">            MimeTypeEntity mime = mimeTypes</span>
+<span class="fc" id="L187">                    .findById(body.mimeType().id())</span>
+<span class="fc" id="L188">                    .orElseThrow(() -&gt; ApiException.invalid(&quot;'mimeType.id' is not a known mime type&quot;));</span>
+<span class="fc" id="L189">            RequestEntity request = access.loadAny(id);</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">            if (!RequestStateMachine.allows(request.getStatus(), Action.NOTARY_REQUEST_DOCUMENT)) {</span>
+<span class="fc" id="L191">                throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+            }
+<span class="fc" id="L193">            Instant now = clock.instant();</span>
+<span class="fc" id="L194">            int position = request.getDocuments().stream()</span>
+<span class="fc" id="L195">                            .mapToInt(DocumentEntity::getPosition)</span>
+<span class="fc" id="L196">                            .max()</span>
+<span class="fc" id="L197">                            .orElse(-1)</span>
+                    + 1;
+<span class="fc" id="L199">            DocumentEntity document = new DocumentEntity(UUID.randomUUID(), request, position, now);</span>
+<span class="fc" id="L200">            document.describe(null, description, description, true, DocumentType.UPLOAD);</span>
+<span class="fc" id="L201">            document.mimeType(mime.getId(), mime.getValue(), mime.getDescription());</span>
+<span class="fc" id="L202">            request.getDocuments().add(document);</span>
+<span class="fc" id="L203">            request.touch(now);</span>
+<span class="fc" id="L204">            requests.flush();</span>
+<span class="fc" id="L205">            return mapper.toDto(request);</span>
+        });
+    }
+
+    /**
+     * One document with its content (GET .../documents/{documentId}).
+     *
+     * @param id the request
+     * @param documentId the document
+     * @param user the caller
+     * @return the document
+     */
+    public DocumentDto get(UUID id, UUID documentId, CurrentUser user) {
+<span class="fc" id="L218">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L219">            RequestEntity request = access.load(id, user);</span>
+<span class="fc" id="L220">            DocumentEntity document = find(request, documentId);</span>
+<span class="pc bpc" id="L221" title="1 of 2 branches missed.">            byte[] content = document.hasContent()</span>
+<span class="fc" id="L222">                    ? contents.findById(document.getId())</span>
+<span class="fc" id="L223">                            .map(DocumentContentEntity::getContent)</span>
+<span class="fc" id="L224">                            .orElse(null)</span>
+<span class="pc" id="L225">                    : null;</span>
+<span class="fc" id="L226">            List&lt;RuleExecutionEntity&gt; executions = request.getExecutions().stream()</span>
+<span class="pc" id="L227">                    .filter(e -&gt; document.getId().equals(e.getDocumentId()))</span>
+<span class="fc" id="L228">                    .toList();</span>
+<span class="fc" id="L229">            return mapper.document(document, executions, content);</span>
+        });
+    }
+
+    private static DocumentEntity find(RequestEntity request, UUID documentId) {
+<span class="fc" id="L234">        return request.getDocuments().stream()</span>
+<span class="fc" id="L235">                .filter(d -&gt; d.getId().equals(documentId))</span>
+<span class="fc" id="L236">                .findFirst()</span>
+<span class="fc" id="L237">                .orElseThrow(() -&gt; ApiException.notFound(&quot;The document does not exist&quot;));</span>
+    }
+
+    /**
+     * The attributes of a fetched eIDAS document (GET .../documents/{documentId}/eidasAttributes).
+     *
+     * @param id the request
+     * @param documentId the document
+     * @param user the caller
+     * @return the attributes with their values
+     */
+    public List&lt;EidasAttributeWithValueDto&gt; eidasAttributes(UUID id, UUID documentId, CurrentUser user) {
+<span class="fc" id="L249">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L250">            RequestEntity request = access.load(id, user);</span>
+<span class="fc" id="L251">            DocumentEntity document = find(request, documentId);</span>
+<span class="pc bpc" id="L252" title="1 of 2 branches missed.">            if (document.getType() != DocumentType.EIDAS) {</span>
+<span class="nc" id="L253">                throw ApiException.invalid(Messages.EIDAS_ONLY_ON_EIDAS_DOCUMENTS);</span>
+            }
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">            byte[] content = document.hasContent()</span>
+<span class="fc" id="L256">                    ? contents.findById(document.getId())</span>
+<span class="fc" id="L257">                            .map(DocumentContentEntity::getContent)</span>
+<span class="fc" id="L258">                            .orElse(null)</span>
+<span class="pc" id="L259">                    : null;</span>
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">            if (content == null) {</span>
+<span class="nc" id="L261">                throw ApiException.invalid(Messages.EIDAS_NOT_UPLOADED);</span>
+            }
+<span class="fc" id="L263">            return EidasDocument.parse(content, json, catalogue)</span>
+<span class="fc" id="L264">                    .map(EidasDocument::asDtos)</span>
+<span class="fc" id="L265">                    .orElseThrow(</span>
+<span class="nc" id="L266">                            () -&gt; new ApiException(ProblemType.INTERNAL_ERROR, &quot;The stored eIDAS document is invalid&quot;));</span>
+        });
+    }
+
+    /**
+     * Fetches the eIDAS document of the caller from the Tier 1 authentication provider into an EIDAS slot (POST
+     * .../documents/{documentId}/eidasAttributes).
+     *
+     * @param id the request
+     * @param documentId the EIDAS slot
+     * @param user the owner, logged in with eIDAS
+     */
+    public void fetchEidas(UUID id, UUID documentId, CurrentUser user) {
+<span class="fc" id="L279">        tx.executeWithoutResult(status -&gt; checkFetch(id, documentId, user));</span>
+<span class="fc" id="L280">        byte[] raw = tier1Auth.fetchEidasDocument(user.sub());</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">        if (EidasDocument.parse(raw, json, catalogue).isEmpty()) {</span>
+<span class="fc" id="L282">            throw new ApiException(</span>
+                    ProblemType.DEPENDENCY_UNAVAILABLE,
+                    &quot;The Tier 1 authentication provider answered an invalid document&quot;);
+        }
+<span class="fc" id="L286">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L287">            RequestEntity request = checkFetch(id, documentId, user);</span>
+<span class="fc" id="L288">            DocumentEntity document = find(request, documentId);</span>
+<span class="fc" id="L289">            store(request, document, &quot;eidas-attributes.json&quot;, raw);</span>
+<span class="fc" id="L290">        });</span>
+<span class="fc" id="L291">    }</span>
+
+    private RequestEntity checkFetch(UUID id, UUID documentId, CurrentUser user) {
+<span class="fc" id="L294">        RequestEntity request = access.loadOwned(id, user);</span>
+<span class="fc" id="L295">        DocumentEntity document = find(request, documentId);</span>
+<span class="pc bpc" id="L296" title="1 of 2 branches missed.">        if (!RequestStateMachine.allows(request.getStatus(), Action.APPLICANT_DOCUMENT_CHANGE)) {</span>
+<span class="nc" id="L297">            throw ApiException.invalidState(Messages.OPERATION_NOT_PERMITTED);</span>
+        }
+<span class="fc bfc" id="L299" title="All 2 branches covered.">        if (user.authProvider() != AuthProvider.EIDAS) {</span>
+<span class="fc" id="L300">            throw new ApiException(ProblemType.AUTHENTICATION_METHOD_NOT_ALLOWED, Messages.ONLY_EIDAS_USERS);</span>
+        }
+<span class="fc bfc" id="L302" title="All 2 branches covered.">        if (document.getType() != DocumentType.EIDAS) {</span>
+<span class="fc" id="L303">            throw ApiException.precondition(Messages.ONLY_EIDAS_DOCUMENT);</span>
+        }
+<span class="fc" id="L305">        return request;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

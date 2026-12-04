@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.api</a> &gt; <span class="el_source">RequestController.java</span></div><h1>RequestController.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.api;
+
+import eu.simpl.onboarding.api.Bodies.AdditionalDocumentBody;
+import eu.simpl.onboarding.api.Bodies.CommentBody;
+import eu.simpl.onboarding.api.Bodies.IdentityAttributeBody;
+import eu.simpl.onboarding.api.Bodies.RejectBody;
+import eu.simpl.onboarding.api.Bodies.UpdateRequestBody;
+import eu.simpl.onboarding.api.Bodies.UploadBody;
+import eu.simpl.onboarding.api.Dtos.DocumentDto;
+import eu.simpl.onboarding.api.Dtos.EidasAttributeWithValueDto;
+import eu.simpl.onboarding.api.Dtos.IdentityAttributeDto;
+import eu.simpl.onboarding.api.Dtos.RequestDto;
+import eu.simpl.onboarding.api.Dtos.RequestPageDto;
+import eu.simpl.onboarding.common.ApiException;
+import eu.simpl.onboarding.request.DocumentService;
+import eu.simpl.onboarding.request.RequestSearch;
+import eu.simpl.onboarding.request.RequestService;
+import eu.simpl.onboarding.security.CurrentUser;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Onboarding request operations of onboarding v1 (decisions D6 to D18). */
+@RestController
+@RequestMapping(path = &quot;/v1/onboardingRequests&quot;, produces = MediaType.APPLICATION_JSON_VALUE)
+public class RequestController {
+
+    private static final String JSON = MediaType.APPLICATION_JSON_VALUE;
+
+    private final RequestService requests;
+    private final RequestSearch search;
+    private final DocumentService documents;
+
+<span class="fc" id="L52">    public RequestController(RequestService requests, RequestSearch search, DocumentService documents) {</span>
+<span class="fc" id="L53">        this.requests = requests;</span>
+<span class="fc" id="L54">        this.search = search;</span>
+<span class="fc" id="L55">        this.documents = documents;</span>
+<span class="fc" id="L56">    }</span>
+
+    @GetMapping
+    public RequestPageDto search(HttpServletRequest http) {
+<span class="fc" id="L60">        Map&lt;String, String&gt; dates = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        for (String name : List.of(</span>
+                &quot;creationTimestampFrom&quot;,
+                &quot;creationTimestampTo&quot;,
+                &quot;updateTimestampFrom&quot;,
+                &quot;updateTimestampTo&quot;,
+                &quot;lastStatusUpdateTimestampFrom&quot;,
+                &quot;lastStatusUpdateTimestampTo&quot;)) {
+<span class="fc" id="L68">            String value = single(http, name);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (value != null) {</span>
+<span class="fc" id="L70">                dates.put(name, value);</span>
+            }
+<span class="fc" id="L72">        }</span>
+<span class="fc" id="L73">        String[] sort = http.getParameterValues(&quot;sort&quot;);</span>
+<span class="fc" id="L74">        RequestSearch.Query query = new RequestSearch.Query(</span>
+<span class="fc" id="L75">                integer(single(http, &quot;page&quot;), 0, &quot;page&quot;),</span>
+<span class="fc" id="L76">                integer(single(http, &quot;size&quot;), RequestSearch.DEFAULT_SIZE, &quot;size&quot;),</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">                sort == null ? List.of() : expandSort(sort),</span>
+<span class="fc" id="L78">                limited(single(http, &quot;status&quot;), 100, &quot;status&quot;),</span>
+<span class="fc" id="L79">                limited(single(http, &quot;email&quot;), 255, &quot;email&quot;),</span>
+<span class="fc" id="L80">                limited(single(http, &quot;organization&quot;), 255, &quot;organization&quot;),</span>
+<span class="fc" id="L81">                limited(single(http, &quot;participantType&quot;), 100, &quot;participantType&quot;),</span>
+                dates);
+<span class="fc" id="L83">        return search.search(query, CurrentUser.get());</span>
+    }
+
+    /** 'sort=a,asc&amp;sort=b' or 'sort=a,asc,b,desc' are both accepted. */
+    static List&lt;String&gt; expandSort(String[] values) {
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">        return Arrays.stream(values).filter(v -&gt; !v.isBlank()).toList();</span>
+    }
+
+    static String single(HttpServletRequest http, String name) {
+<span class="fc" id="L92">        String[] values = http.getParameterValues(name);</span>
+<span class="pc bpc" id="L93" title="1 of 4 branches missed.">        if (values == null || values.length == 0) {</span>
+<span class="fc" id="L94">            return null;</span>
+        }
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">        if (values.length &gt; 1) {</span>
+<span class="nc" id="L97">            throw ApiException.invalid(&quot;'&quot; + name + &quot;' is given more than once&quot;);</span>
+        }
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">        return values[0].isEmpty() ? null : values[0];</span>
+    }
+
+    static int integer(String value, int fallback, String name) {
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L104">            return fallback;</span>
+        }
+        try {
+<span class="fc" id="L107">            return Integer.parseInt(value.trim());</span>
+<span class="nc" id="L108">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L109">            throw ApiException.invalid(&quot;'&quot; + name + &quot;' must be an integer&quot;);</span>
+        }
+    }
+
+    private static String limited(String value, int max, String name) {
+<span class="pc bpc" id="L114" title="1 of 4 branches missed.">        if (value != null &amp;&amp; value.length() &gt; max) {</span>
+<span class="nc" id="L115">            throw ApiException.invalid(&quot;'&quot; + name + &quot;' is longer than &quot; + max + &quot; characters&quot;);</span>
+        }
+<span class="fc" id="L117">        return value;</span>
+    }
+
+    @GetMapping(&quot;/{onboardingRequestId}&quot;)
+    public RequestDto get(@PathVariable UUID onboardingRequestId) {
+<span class="fc" id="L122">        return requests.get(onboardingRequestId, CurrentUser.get());</span>
+    }
+
+    @PatchMapping(path = &quot;/{onboardingRequestId}&quot;, consumes = JSON)
+    public RequestDto update(@PathVariable UUID onboardingRequestId, @Valid @RequestBody UpdateRequestBody body) {
+<span class="fc" id="L127">        return requests.update(onboardingRequestId, body, CurrentUser.get());</span>
+    }
+
+    @DeleteMapping(&quot;/{onboardingRequestId}&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID onboardingRequestId) {
+<span class="fc" id="L133">        requests.delete(onboardingRequestId, CurrentUser.get());</span>
+<span class="fc" id="L134">    }</span>
+
+    @PostMapping(&quot;/{onboardingRequestId}/submit&quot;)
+    public RequestDto submit(@PathVariable UUID onboardingRequestId) {
+<span class="fc" id="L138">        return requests.submit(onboardingRequestId, CurrentUser.get());</span>
+    }
+
+    @PostMapping(&quot;/{onboardingRequestId}/requestRevision&quot;)
+    public RequestDto requestRevision(@PathVariable UUID onboardingRequestId) {
+<span class="fc" id="L143">        return requests.requestRevision(onboardingRequestId, CurrentUser.get());</span>
+    }
+
+    @PostMapping(path = &quot;/{onboardingRequestId}/reject&quot;, consumes = JSON)
+    public RequestDto reject(@PathVariable UUID onboardingRequestId, @Valid @RequestBody RejectBody body) {
+<span class="fc" id="L148">        return requests.reject(onboardingRequestId, body, CurrentUser.get());</span>
+    }
+
+    @PostMapping(&quot;/{onboardingRequestId}/approve&quot;)
+    public RequestDto approve(@PathVariable UUID onboardingRequestId) {
+<span class="fc" id="L153">        return requests.approve(onboardingRequestId, CurrentUser.get());</span>
+    }
+
+    @PostMapping(&quot;/{onboardingRequestId}/evaluateFaultRules&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void evaluateFaultRules(@PathVariable UUID onboardingRequestId) {
+<span class="fc" id="L159">        requests.evaluateFaultRules(onboardingRequestId, CurrentUser.get());</span>
+<span class="fc" id="L160">    }</span>
+
+    @PostMapping(path = &quot;/{onboardingRequestId}/comments&quot;, consumes = JSON)
+    public RequestDto addComment(@PathVariable UUID onboardingRequestId, @Valid @RequestBody CommentBody body) {
+<span class="fc" id="L164">        return requests.addComment(onboardingRequestId, body, CurrentUser.get());</span>
+    }
+
+    @GetMapping(&quot;/{onboardingRequestId}/identityAttributes&quot;)
+    public List&lt;IdentityAttributeDto&gt; identityAttributes(@PathVariable UUID onboardingRequestId) {
+<span class="fc" id="L169">        return requests.identityAttributes(onboardingRequestId);</span>
+    }
+
+    @PutMapping(path = &quot;/{onboardingRequestId}/identityAttributes&quot;, consumes = JSON)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void replaceIdentityAttributes(
+            @PathVariable UUID onboardingRequestId,
+            @RequestBody @NotNull @Size(max = 100) List&lt;@NotNull @Valid IdentityAttributeBody&gt; body) {
+<span class="fc" id="L177">        requests.replaceIdentityAttributes(onboardingRequestId, body, CurrentUser.get());</span>
+<span class="fc" id="L178">    }</span>
+
+    @PostMapping(path = &quot;/{onboardingRequestId}/documents&quot;, consumes = JSON)
+    public RequestDto requestAdditionalDocument(
+            @PathVariable UUID onboardingRequestId, @Valid @RequestBody AdditionalDocumentBody body) {
+<span class="fc" id="L183">        return documents.requestAdditional(onboardingRequestId, body);</span>
+    }
+
+    @PatchMapping(path = &quot;/{onboardingRequestId}/documents&quot;, consumes = JSON)
+    public RequestDto upload(@PathVariable UUID onboardingRequestId, @Valid @RequestBody UploadBody body) {
+<span class="fc" id="L188">        return documents.upload(onboardingRequestId, body, CurrentUser.get());</span>
+    }
+
+    @GetMapping(&quot;/{onboardingRequestId}/documents/{documentId}&quot;)
+    public DocumentDto document(@PathVariable UUID onboardingRequestId, @PathVariable UUID documentId) {
+<span class="fc" id="L193">        return documents.get(onboardingRequestId, documentId, CurrentUser.get());</span>
+    }
+
+    @DeleteMapping(&quot;/{onboardingRequestId}/documents/{documentId}&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDocument(@PathVariable UUID onboardingRequestId, @PathVariable UUID documentId) {
+<span class="fc" id="L199">        documents.deleteContent(onboardingRequestId, documentId, CurrentUser.get());</span>
+<span class="fc" id="L200">    }</span>
+
+    @GetMapping(&quot;/{onboardingRequestId}/documents/{documentId}/eidasAttributes&quot;)
+    public List&lt;EidasAttributeWithValueDto&gt; eidasAttributes(
+            @PathVariable UUID onboardingRequestId, @PathVariable UUID documentId) {
+<span class="fc" id="L205">        return documents.eidasAttributes(onboardingRequestId, documentId, CurrentUser.get());</span>
+    }
+
+    @PostMapping(&quot;/{onboardingRequestId}/documents/{documentId}/eidasAttributes&quot;)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void fetchEidasAttributes(@PathVariable UUID onboardingRequestId, @PathVariable UUID documentId) {
+<span class="fc" id="L211">        documents.fetchEidas(onboardingRequestId, documentId, CurrentUser.get());</span>
+<span class="fc" id="L212">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

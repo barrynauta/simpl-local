@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Bodies.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.api</a> &gt; <span class="el_source">Bodies.java</span></div><h1>Bodies.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.api;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import eu.simpl.onboarding.domain.CompositeStrategy;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.EidasAttributeCondition;
+import eu.simpl.onboarding.domain.EidasPersonType;
+import eu.simpl.onboarding.domain.ExpirationTimeUnit;
+import eu.simpl.onboarding.domain.RuleType;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Request bodies. Unknown properties are refused with 400 (decision D31, FAIL_ON_UNKNOWN_PROPERTIES); properties the
+ * server owns are listed in {@link JsonIgnoreProperties} and ignored when sent.
+ */
+public final class Bodies {
+
+    private Bodies() {}
+
+    /** ParticipantType in a create request: only value is read (decision D14). */
+    @JsonIgnoreProperties({&quot;label&quot;})
+<span class="fc" id="L32">    public record ParticipantTypeValue(UUID id, @NotNull String value) {}</span>
+
+    /** POST /tier1/v2/onboardingRequests (decision D14). */
+    @JsonIgnoreProperties({&quot;applicant&quot;, &quot;onboardingProcedureTemplate&quot;})
+<span class="fc" id="L36">    public record CreateRequestBody(</span>
+            @NotNull @Size(max = 255) String organization,
+            @NotNull @Size(max = 255) @Email(regexp = &quot;.+@.+\\..+&quot;) String contactEmail,
+            @NotNull @Valid ParticipantTypeValue participantType) {}
+
+    /** PATCH /onboardingRequests/{onboardingRequestId} (decisions D6, D12, D18). */
+<span class="fc" id="L42">    public record UpdateRequestBody(</span>
+            Long expirationTimeframe,
+            ExpirationTimeUnit expirationTimeframeTimeUnit,
+            @Size(max = 255) String credentialId) {}
+
+    /** POST .../reject (decision D7). */
+<span class="fc" id="L48">    public record RejectBody(@NotNull @NotBlank @Size(min = 1, max = 255) String rejectionCause) {}</span>
+
+    /** POST .../comments (decisions D16, D25). */
+    @JsonIgnoreProperties({&quot;id&quot;, &quot;author&quot;, &quot;creationTimestamp&quot;, &quot;updateTimestamp&quot;})
+<span class="fc" id="L52">    public record CommentBody(@NotNull @NotBlank @Size(min = 1, max = 5000) String content) {}</span>
+
+    /** PATCH .../documents (decision D11): the slot id, a file name and base64 content. */
+    @JsonIgnoreProperties({
+        &quot;documentTemplate&quot;,
+        &quot;mimeType&quot;,
+        &quot;description&quot;,
+        &quot;filesize&quot;,
+        &quot;hasContent&quot;,
+        &quot;mandatory&quot;,
+        &quot;ruleExecutions&quot;,
+        &quot;type&quot;,
+        &quot;creationTimestamp&quot;,
+        &quot;updateTimestamp&quot;
+    })
+<span class="fc" id="L67">    public record UploadBody(</span>
+            @NotNull UUID id, @NotNull @Size(min = 1, max = 255) String filename, @NotNull String content) {}
+
+    /** A reference to a managed mime type by id. */
+    @JsonIgnoreProperties({&quot;value&quot;, &quot;description&quot;})
+<span class="fc" id="L72">    public record MimeTypeRef(@NotNull UUID id) {}</span>
+
+    /** POST .../documents by the NOTARY (decision D11). */
+    @JsonIgnoreProperties({
+        &quot;id&quot;,
+        &quot;documentTemplate&quot;,
+        &quot;filename&quot;,
+        &quot;filesize&quot;,
+        &quot;hasContent&quot;,
+        &quot;mandatory&quot;,
+        &quot;content&quot;,
+        &quot;ruleExecutions&quot;,
+        &quot;type&quot;,
+        &quot;creationTimestamp&quot;,
+        &quot;updateTimestamp&quot;
+    })
+<span class="fc" id="L88">    public record AdditionalDocumentBody(</span>
+            @NotNull @NotBlank @Size(min = 1, max = 255) String description, @NotNull @Valid MimeTypeRef mimeType) {}
+
+    /** One identity attribute by code. */
+<span class="fc" id="L92">    public record IdentityAttributeBody(@NotNull @NotBlank @Size(max = 255) String code) {}</span>
+
+    /** ParticipantType in a template: referenced by id (published UpdateOnboardingTemplateRequest). */
+    @JsonIgnoreProperties({&quot;label&quot;})
+<span class="fc" id="L96">    public record ParticipantTypeRef(@NotNull UUID id, String value) {}</span>
+
+    /** A document template inside a template body (decision D21). */
+    @JsonIgnoreProperties({&quot;creationTimestamp&quot;, &quot;updateTimestamp&quot;})
+<span class="fc" id="L100">    public record DocumentTemplateBody(</span>
+            UUID id,
+            @NotNull @Size(min = 1, max = 50) @Pattern(regexp = &quot;^[a-zA-Z0-9 _\\-.@+,=]{1,255}$&quot;) String name,
+            @NotNull @Size(max = 255) String description,
+            @NotNull Boolean mandatory,
+            @NotNull @Valid MimeTypeRef mimeType,
+            DocumentType type) {}
+
+    /** POST and PUT of an onboarding procedure template. */
+    @JsonIgnoreProperties({&quot;id&quot;, &quot;creationTimestamp&quot;, &quot;updateTimestamp&quot;})
+<span class="fc" id="L110">    public record TemplateBody(</span>
+            @NotNull @Valid ParticipantTypeRef participantType,
+            @NotNull @Size(max = 255) String description,
+            @NotNull @Size(max = 50) List&lt;@NotNull @Valid DocumentTemplateBody&gt; documentTemplates,
+            @NotNull @Size(max = 100) List&lt;@NotNull @Valid IdentityAttributeBody&gt; identityAttributes,
+            @NotNull @Min(1) @Max(1000) Long expirationTimeframe,
+            @NotNull ExpirationTimeUnit expirationTimeframeTimeUnit,
+            @Size(max = 2000) String applicationInstructions) {}
+
+    /** POST /mimeTypes. */
+    @JsonIgnoreProperties({&quot;id&quot;})
+<span class="fc" id="L121">    public record CreateMimeTypeBody(</span>
+            @NotNull @Size(max = 255) @Pattern(regexp = MIME_PATTERN) String value,
+            @NotNull @NotBlank @Size(max = 255) String description) {}
+
+    /** PUT /mimeTypes/{mimeTypeId}. 'label' is required by the published schema but not defined; it is ignored. */
+    @JsonIgnoreProperties({&quot;label&quot;})
+<span class="fc" id="L127">    public record UpdateMimeTypeBody(</span>
+            UUID id,
+            @Size(max = 255) @Pattern(regexp = MIME_PATTERN) String value,
+            @Size(min = 1, max = 255) String description) {}
+
+    public static final String MIME_PATTERN =
+            &quot;^[A-Za-z0-9][A-Za-z0-9!#$&amp;^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&amp;^_.+-]{0,126}$&quot;;
+
+    /** A reference to a document template by id (rules). */
+    @JsonIgnoreProperties({
+        &quot;name&quot;,
+        &quot;description&quot;,
+        &quot;mandatory&quot;,
+        &quot;mimeType&quot;,
+        &quot;type&quot;,
+        &quot;creationTimestamp&quot;,
+        &quot;updateTimestamp&quot;
+    })
+<span class="fc" id="L145">    public record DocumentTemplateRef(@NotNull UUID id) {}</span>
+
+    /** A reference to an eIDAS attribute by id (rules). */
+    @JsonIgnoreProperties({&quot;uri&quot;, &quot;friendlyName&quot;, &quot;humanReadableName&quot;, &quot;category&quot;, &quot;personType&quot;})
+<span class="fc" id="L149">    public record EidasAttributeRef(@NotNull UUID id) {}</span>
+
+    /**
+     * A validation rule (published OnboardingValidationRule, one schema for the four rule types). The type-specific
+     * checks are done by the rule validator.
+     */
+    @JsonIgnoreProperties({&quot;used&quot;, &quot;creationTimestamp&quot;, &quot;updateTimestamp&quot;})
+<span class="fc" id="L156">    public record RuleBody(</span>
+            UUID id,
+            @NotNull RuleType ruleType,
+            @NotNull @NotBlank @Size(max = 255) String name,
+            @NotNull @Size(max = 500) String description,
+            @NotNull Instant validSince,
+            Instant validTo,
+            Boolean active,
+            @Valid DocumentTemplateRef documentTemplate,
+            Boolean forApproval,
+            Boolean required,
+            @Size(max = 2048) String validationUri,
+            @Size(max = 10) List&lt;@NotNull @Valid RuleBody&gt; rules,
+            CompositeStrategy strategy,
+            EidasPersonType eidasPersonType,
+            @Valid EidasAttributeRef eidasAttribute,
+            EidasAttributeCondition eidasAttributeCondition,
+            @Size(max = 255) String eidasAttributeValue) {}
+
+    /** PUT .../validationRules (bulk). */
+<span class="fc" id="L176">    public record RuleListBody(@NotNull @Size(max = 100) List&lt;@NotNull @Valid RuleBody&gt; content) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

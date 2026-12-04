@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ExpiryPolicy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.domain</a> &gt; <span class="el_source">ExpiryPolicy.java</span></div><h1>ExpiryPolicy.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.domain;
+
+import java.time.Duration;
+import java.time.Instant;
+
+/**
+ * Expiry of IN_PROGRESS requests (decision D12). The length of one HOUR is configurable
+ * (ONBOARDING_EXPIRY_HOUR_LENGTH, decision E6); DAY and YEAR are 24 and 8760 of it.
+ */
+public final class ExpiryPolicy {
+
+    public static final String EXPIRY_CAUSE = &quot;Closed due to inactivity&quot;;
+    public static final int MIN_TIMEFRAME = 1;
+    public static final int MAX_TIMEFRAME = 1000;
+
+    private ExpiryPolicy() {}
+
+    /**
+     * Computes the length of a timeframe.
+     *
+     * @param timeframe the count of units, 1 to 1000
+     * @param unit the unit
+     * @param hourLength the configured length of one HOUR
+     * @return the duration
+     */
+    public static Duration length(long timeframe, ExpirationTimeUnit unit, Duration hourLength) {
+<span class="fc" id="L27">        return hourLength.multipliedBy(timeframe).multipliedBy(unit.hours());</span>
+    }
+
+    /**
+     * Computes the expiry instant of a request.
+     *
+     * @param lastStatusUpdate the last status change
+     * @param timeframe the count of units
+     * @param unit the unit
+     * @param hourLength the configured length of one HOUR
+     * @return the instant from which the request has expired
+     */
+    public static Instant expiresAt(
+            Instant lastStatusUpdate, long timeframe, ExpirationTimeUnit unit, Duration hourLength) {
+<span class="fc" id="L41">        return lastStatusUpdate.plus(length(timeframe, unit, hourLength));</span>
+    }
+
+    /**
+     * Tells whether a request has expired. Only IN_PROGRESS requests expire.
+     *
+     * @param status the current status
+     * @param lastStatusUpdate the last status change
+     * @param timeframe the count of units
+     * @param unit the unit
+     * @param hourLength the configured length of one HOUR
+     * @param now the current time
+     * @return true when the request must be rejected by the expiry job
+     */
+    public static boolean isExpired(
+            OnboardingStatus status,
+            Instant lastStatusUpdate,
+            long timeframe,
+            ExpirationTimeUnit unit,
+            Duration hourLength,
+            Instant now) {
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (status != OnboardingStatus.IN_PROGRESS) {</span>
+<span class="fc" id="L63">            return false;</span>
+        }
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        return !now.isBefore(expiresAt(lastStatusUpdate, timeframe, unit, hourLength));</span>
+    }
+
+    /**
+     * Checks the range of a timeframe value.
+     *
+     * @param timeframe the value
+     * @return true when 1 to 1000
+     */
+    public static boolean isValidTimeframe(long timeframe) {
+<span class="fc bfc" id="L75" title="All 4 branches covered.">        return timeframe &gt;= MIN_TIMEFRAME &amp;&amp; timeframe &lt;= MAX_TIMEFRAME;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

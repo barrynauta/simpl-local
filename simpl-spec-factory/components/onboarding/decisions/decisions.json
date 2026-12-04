@@ -1,0 +1,1766 @@
+[
+ {
+  "id": "D1",
+  "theme": "Sources and scope",
+  "topic": "Source hierarchy, and legacy paths in the criteria",
+  "closes": [
+   "F-011"
+  ],
+  "decision": "Apply this order when sources disagree: (1) these decisions; (2) the acceptance criteria of the newest live story for behaviour (which outcome, which status code); a story that says it replaces or deprecates another wins over it; (3) the OpenAPI for the wire format: paths, methods, field names, schemas and enum values; (4) the CDM for the meaning of terms; (5) technical notes in stories; (6) the business process for the order of steps. Every path or method in a criterion that differs from the OpenAPI is read as the OpenAPI operation for the same action: '/onboarding-request/{id}/document' POST by the NOTARY = POST /onboardingRequests/{onboardingRequestId}/documents (requestAdditionalDocument); the same path POST by the APPLICANT = PATCH /onboardingRequests/{onboardingRequestId}/documents (uploadDocument); PATCH '/onboarding-request/{id}/comment' = POST /onboardingRequests/{onboardingRequestId}/comments; PUT '/onboarding-template/{participantType}' = POST /onboardingProcedureTemplates; POST /onboardingProcedureTemplates/{id} (SIMPL-9745 note) = PUT on that path; GET /tier1/onboardingRequests/{id} (SIMPL-31472) = GET /v1/onboardingRequests/{onboardingRequestId}; GET /onboardingTemplates (SIMPL-24286) = GET /onboardingProcedureTemplates.",
+  "options": [
+   "OpenAPI binds paths and methods; criteria mapped by action",
+   "Criteria bind; the OpenAPI changes"
+  ],
+  "basis": "The OpenAPI is the only source that is complete and versioned for the wire format; criteria are complete for behaviour. Engine rules DDD-01, SOA-06 (one published contract). The mapping follows the role and the action named in each criterion.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the order, and fix the legacy paths in SIMPL-5152, 5190, 5193, 8410, 9745, 24286 and 31472.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "D2",
+  "theme": "Sources and scope",
+  "topic": "Retired and superseded stories and criteria",
+  "closes": [
+   "F-030",
+   "F-040",
+   "F-043",
+   "F-044",
+   "F-062",
+   "F-069",
+   "F-054",
+   "F-029",
+   "F-065"
+  ],
+  "decision": "The writers ignore these as sources: SIMPL-1152 (replaced by SIMPL-7929 and SIMPL-8228); SIMPL-6275 (replaced by SIMPL-10821, but its AC2 message 'Missing mandatory documents' and its AC4 status rule carry over, see D9 and D10); SIMPL-6619 and SIMPL-6620 (replaced by SIMPL-32181); SIMPL-2815, SIMPL-3910, SIMPL-15909, SIMPL-18603 (see D3); SIMPL-256 default button (replaced by SIMPL-23304); SIMPL-20636 prefill API (deprecated by SIMPL-24271); SIMPL-5691/AC1 to AC7 and SIMPL-5693/AC1 to AC5 (copies of generic CRUD; the timeframe rules are in SIMPL-9745 and SIMPL-22405, see D12); SIMPL-5123 (public creation; replaced by SIMPL-21602, SIMPL-22686, SIMPL-23307: no public creation operation is built); SIMPL-5236/AC2 and AC3 (replaced by SIMPL-22405, SIMPL-31514, SIMPL-31515); SIMPL-1148 (replaced by SIMPL-8228; no paging on identity attributes); SIMPL-18671 (participant management, out of scope); SIMPL-21602/AC5 and SIMPL-22686/AC3 (deprecated by SIMPL-22677). Older creation criteria that send only organisation name and participant type are read as also sending contactEmail (SIMPL-31459 makes it required). After login every applicant lands on the request list page /onboarding/application/onboarding-requests (SIMPL-22676). In SIMPL-31019 the redirect happens only after the deletion is confirmed and has succeeded (AC5); AC3 is read that way.",
+  "options": [
+   "Retire the listed stories",
+   "Keep all live stories as sources"
+  ],
+  "basis": "Each retirement follows a 'replaces' or 'deprecates' statement in a newer story, or a scope note (SIMPL-18671 names Participants Management). Source hierarchy D1. Engine rule OWA-API9 (no legacy operations).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Mark the listed stories [Replaced] or [Deprecated] in Jira and move SIMPL-6275/AC2 and AC4 into SIMPL-10821.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ],
+  "refined_by": "D74",
+  "later_change": "Retired criteria marked in the ids (D74)"
+ },
+ {
+  "id": "D3",
+  "theme": "Sources and scope",
+  "topic": "Registration is Keycloak, not an onboarding form",
+  "closes": [
+   "F-009"
+  ],
+  "decision": "The registration form is the Keycloak registration page (SIMPL-22684/AC2: username, first name, last name, e-mail, password), configured in the identity provider, not built by this component. Password rules are Keycloak password policy, outside this build. The component builds no registration form and no greetings page. SIMPL-2815, SIMPL-3910, SIMPL-15909 and SIMPL-18603 are not sources for this build. Organisation name and participant type are asked on the request creation page (D14), not at registration.",
+  "options": [
+   "Keycloak registration only",
+   "An onboarding-owned form"
+  ],
+  "basis": "SIMPL-22684 and SIMPL-23302 are the newest and say Keycloak handles registration. Reuse catalogue: identity-provider = Keycloak (REUSE-03, REUSE-05, OWASP-08: no custom password handling). Conservative reading: builds the least.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm that the four older registration stories are retired and that the Keycloak password policy is set by the deployment.",
+  "affects": [
+   "ui",
+   "tests"
+  ],
+  "refined_by": "D66, D74",
+  "later_change": "A minimal public start page is built (D66); Retired criteria marked in the ids (D74)"
+ },
+ {
+  "id": "D4",
+  "theme": "API conventions",
+  "topic": "One error format",
+  "closes": [
+   "F-027"
+  ],
+  "decision": "Every 4xx and 5xx response has media type application/problem+json and an RFC 9457 body with exactly these members: type, title, status, detail, instance. type is 'urn:problem-type:simpl:onboarding:<type>' with <type> from this list: invalidInput (400), preconditionNotMet (400), authenticationRequired (401), accessDenied (403), featureDisabled (403), resourceNotFound (404), notAcceptable (406), invalidState (409), duplicateResource (409), resourceInUse (409), limitReached (409), authenticationMethodNotAllowed (409), payloadTooLarge (413), unsupportedMediaType (415), internalError (500), dependencyUnavailable (503), dependencyTimeout (504). title is a fixed English text per type. detail carries the occurrence message; every message a criterion quotes (for example 'Missing mandatory documents', 'Operation not permitted', 'Only users authenticated via eIDAS can upload this document') appears in detail, also where the criterion says 'title' or 'error field'. instance is 'urn:uuid:' plus a new random UUID. No stack trace, class name, SQL or upstream body ever appears. Tests compare status and type exactly, and check that detail contains the quoted message, ignoring case.",
+  "options": [
+   "RFC 9457 with message in detail",
+   "RFC 9457 with message in title",
+   "Custom error field"
+  ],
+  "basis": "The OpenAPI Problem schema is RFC 9457; project rules API-45, API-46 (URN form simpl:<api>:<type>), API-47; engine rules REUSE-04, OWT-A02. Putting quoted text in detail keeps title stable per type.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the type list and that quoted messages live in detail (SIMPL-20249 says title).",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D62",
+  "later_change": "405 methodNotAllowed added (D62)"
+ },
+ {
+  "id": "D5",
+  "theme": "API conventions",
+  "topic": "Status codes and the order of checks",
+  "closes": [
+   "F-001",
+   "F-020",
+   "F-021",
+   "F-046",
+   "F-038",
+   "F-042",
+   "P-002"
+  ],
+  "decision": "One rule for every operation, checked in this order, the first failing check answers: (1) 401 authenticationRequired: no token, or a token that fails signature, issuer, audience or expiry. (2) 403 accessDenied: the caller has none of the operation's roles (D26); a user without the NOTARY role on requestRevision also gets 403 (SIMPL-6270/AC3 read as 403). (3) 413 payloadTooLarge: body above the limit (Q3). (4) 415 unsupportedMediaType: an operation with a body called without Content-Type application/json. (5) 406 notAcceptable: an Accept header that allows neither application/json nor application/problem+json (absent Accept or */* is fine). (6) 400 invalidInput: a path id that is not a UUID, a malformed query parameter, a body that is not JSON, fails the schema, has an unknown property (D31) or breaks a decided limit, or references an unknown id inside the body (mime type, participant type, eIDAS attribute). (7) 404 resourceNotFound: an id in the path that does not exist, or (for the APPLICANT) is not the caller's own (D6). This includes GET /onboardingProcedureTemplates/{onboardingProcedureTemplateId}, which answers 404, not 204. (8) 409: the current state forbids the action: invalidState when the request status does not allow it (table in D7 and D10); duplicateResource, resourceInUse, limitReached, authenticationMethodNotAllowed as named in other decisions. 403 featureDisabled (D24) is checked at this point too, after step 7, not with the role check. (9) 400 preconditionNotMet: the status allows the action but required content is missing: submit without all mandatory documents ('Missing mandatory documents'), evaluateFaultRules with no FAULT execution ('Validation rule executions in FAULT status not found'), approve with no identity attribute, fetchEidasAttributes on a document that is not of type EIDAS ('This operation is allowed only on a document of type eIDAS'). (10) 5xx: 500 internalError, 503 dependencyUnavailable, 504 dependencyTimeout (D23). Deleting a mime type or a validation rule that is still used gives 409 resourceInUse; removing a document template that a rule uses (SIMPL-24176, which says 422) also gives 409 resourceInUse. An unknown mime type id on GET, PUT and DELETE gives 404. The code wins over what older criteria say where they differ (400 for wrong status in SIMPL-5504/AC3, SIMPL-6270/AC2, SIMPL-6275/AC4 becomes 409).",
+  "options": [
+   "Extend the OpenAPI with the codes the criteria need",
+   "Keep the OpenAPI codes and rewrite the criteria"
+  ],
+  "basis": "Newest stories use 409 for state (SIMPL-31514, 31515, 22677, 20519) and 404 for unknown ids; project rules API-12, API-37, API-38, API-44; engine rules OWT-A10, OWA-API2, NFR-04. A fixed order lets both writers agree when several checks fail (F-020). Every added code is listed in D36.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the order, 409 for every wrong-status case, and 404 instead of 204 for an unknown template; add the codes listed in D36 to the OpenAPI.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D55",
+  "later_change": "Store outage answers 503 (D55)"
+ },
+ {
+  "id": "D6",
+  "theme": "API conventions",
+  "topic": "Whose objects each role reaches, and which properties",
+  "closes": [
+   "F-028",
+   "F-025",
+   "F-041"
+  ],
+  "decision": "APPLICANT: reaches only onboarding requests it created (owner = the Keycloak 'sub' of the creator). A request id that does not exist or belongs to someone else answers 404 resourceNotFound on every operation, with the same detail text, so existence is never revealed. This replaces 400 in SIMPL-22405/AC10 and AC11 and 403 in SIMPL-31515/AC4, SIMPL-5236/AC8, SIMPL-5152/AC7, SIMPL-5193/AC10, SIMPL-20596/AC5. GET /onboardingRequests for an APPLICANT returns only its own requests. The APPLICANT may call, of the template operations, only GET /onboardingProcedureTemplates (list); every other template, rule, identity attribute, mime type and eIDAS catalogue operation answers 403. NOTARY: reaches every onboarding request; unknown id answers 404. T2IAA_M: reaches every template, rule and mime type. Properties: the applicant's password is never accepted and never returned (the property is removed). On PATCH /onboardingRequests/{onboardingRequestId} the APPLICANT may set only credentialId; expirationTimeframe or expirationTimeframeTimeUnit from the APPLICANT answers 400 (SIMPL-22405/AC7). Server-owned properties (D31) are never written by a client.",
+  "options": [
+   "Same code for not-owned and not-existing",
+   "403 for not-owned and 404 for not-existing"
+  ],
+  "basis": "SIMPL-22405/AC11 states the anti-enumeration intent; engine rules OWA-API1, OWA-API3, OWT-A01. 404 is the code the OpenAPI already declares on most of these operations, so it is the smallest contract change.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm 404 for both cases for the APPLICANT, replacing 400 and 403 in the named criteria.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ]
+ },
+ {
+  "id": "D7",
+  "theme": "Request lifecycle",
+  "topic": "The onboarding request state machine",
+  "closes": [
+   "F-003",
+   "F-004",
+   "F-005",
+   "D-005",
+   "D-012",
+   "B-003",
+   "F-047"
+  ],
+  "decision": "States: IN_PROGRESS, EVALUATING, IN_REVIEW, APPROVED, REJECTED (no other state; 'new' in SIMPL-5504/AC1 and SIMPL-5505/AC1 means IN_REVIEW). Transitions, all others refused with 409 invalidState: create (APPLICANT) -> IN_PROGRESS. submit (APPLICANT, owner) IN_PROGRESS -> EVALUATING when at least one rule execution must run (D8), else -> IN_REVIEW. Evaluation end (system) EVALUATING -> IN_PROGRESS, IN_REVIEW or APPROVED (D8). requestRevision (NOTARY) IN_REVIEW -> IN_PROGRESS. approve (NOTARY) IN_REVIEW -> APPROVED (D17). reject (NOTARY) IN_REVIEW -> REJECTED, with rejectionCause required (1 to 255 characters, else 400). evaluateFaultRules (NOTARY) IN_REVIEW -> EVALUATING, re-running only FAULT executions. Stuck evaluation job (system) EVALUATING older than the evaluation timeout -> IN_REVIEW, unfinished executions -> FAULT. Expiry job (system) IN_PROGRESS -> REJECTED (D12). APPROVED and REJECTED are final: approve on APPROVED, reject on REJECTED and every other call on a final request that changes status answers 409 (not 200; SIMPL-5504/AC5 and SIMPL-5505/AC6 are read as 'no further change is possible'). Every transition sets lastStatusUpdateTimestamp and writes a status change business log (D29). Prose names: the automatic move EVALUATING -> IN_PROGRESS is 'returned for correction'; the NOTARY move IN_REVIEW -> IN_PROGRESS is 'revision requested'. Neither is called a rejection. A revision keeps the same request; there is no new request. The full table is in glossary.md.",
+  "options": [
+   "Approve and reject only from IN_REVIEW",
+   "From any status except APPROVED and REJECTED",
+   "Repeated approve is a no-op 200"
+  ],
+  "basis": "Transitions from SIMPL-7924, 10611, 10820, 6283, 6362, 12206, 6248 (domain-review entity table); the Confluence diagram is outside the input set, so the table here is the oracle. Only-from-IN_REVIEW and refuse-on-final promise least and are easiest to widen later. Engine rules DDD-12, OWT-A10.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the table against the Confluence state machine, in particular that the NOTARY cannot reject or approve a request in IN_PROGRESS or EVALUATING, and add it to the CDM.",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ]
+ },
+ {
+  "id": "D8",
+  "theme": "Request lifecycle",
+  "topic": "Rule evaluation: snapshot, outcomes and precedence",
+  "closes": [
+   "F-006",
+   "F-014",
+   "F-048",
+   "F-050",
+   "F-052",
+   "P-005"
+  ],
+  "decision": "Rule execution states: NOT_EXECUTED, IN_PROGRESS, SUCCESS, REJECTED, FAULT. FAULT is a technical failure (timeout, unreachable service, invalid answer) and is retryable; every 'ERROR' in the criteria means FAULT. REJECTED is the business negative outcome. Snapshot: at request creation the component copies every rule of the template that is active and valid at that moment (validSince <= now < validTo, validTo empty = open) into the request; later changes to rules do not touch existing requests (SIMPL-7924/AC4, SIMPL-24263/AC1). Each rule is linked to its document template, so to one document of the request. On submit, a rule execution is (re)run when it is not SUCCESS, or when its document content changed since its last run; if none needs to run, the request goes to IN_REVIEW. A required rule that was REJECTED is therefore re-run on resubmit even if the document did not change. Outcome when all executions have ended, first match wins: (1) any execution of a required rule is REJECTED -> IN_PROGRESS (returned for correction); (2) any execution is FAULT -> IN_REVIEW; (3) every execution is SUCCESS, at least one rule has forApproval true, and the request has at least one identity attribute -> APPROVED through D17 (automatic approval); (4) otherwise (including a REJECTED non-required rule) -> IN_REVIEW. Composite rules: at least 2 and at most 10 children, nesting depth at most 3 (else 400). ALL: any child FAULT -> FAULT, else any child REJECTED -> REJECTED, else SUCCESS. AT_LEAST_ONE: any child SUCCESS -> SUCCESS, else any child FAULT -> FAULT, else REJECTED. The 'validation interval' of SIMPL-8500 is validSince and validTo. A presence check rule is SUCCESS when its document has content, else REJECTED.",
+  "options": [
+   "ERROR means FAULT, FAULT retryable",
+   "A separate ERROR status"
+  ],
+  "basis": "OpenAPI ValidationRuleExecutionStatus has no ERROR; SIMPL-6362/AC2 writes 'ERROR (FAULT)'. Precedence puts the safe outcomes first: automatic approval only when nothing failed, so no request is approved by mistake (conservative reading). Snapshot at creation follows SIMPL-7924/AC4.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the precedence, especially that one passing auto-approval rule never approves a request with other failures, and the composite semantics.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "refined_by": "D52, D69",
+  "later_change": "Bulk PUT replaces the list (D52); eIDAS document verified with EU DSS before evaluation (D69)"
+ },
+ {
+  "id": "D9",
+  "theme": "Request lifecycle",
+  "topic": "Create and submit are separate; submit answers 200",
+  "closes": [
+   "F-002",
+   "F-032"
+  ],
+  "decision": "POST /onboardingRequests/{onboardingRequestId}/submit answers 200 OK with the full onboarding request in the body (OpenAPI and SIMPL-7924/AC1), not 204. Submit checks, after D5 steps 1 to 8: every mandatory document has content, else 400 preconditionNotMet with detail 'Missing mandatory documents'. The UI creation form only creates the request (IN_PROGRESS) and then shows its detail page; submitting is a separate button on that page (SIMPL-6284).",
+  "options": [
+   "200 with body",
+   "204 without body"
+  ],
+  "basis": "The OpenAPI declares 200 with OnboardingRequestResponse; keeping the declared contract is the smaller change. Criteria SIMPL-6275/AC1, SIMPL-10820, SIMPL-10821 that say 204 are read as 200.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm 200 with body and change the criteria that say 204.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ]
+ },
+ {
+  "id": "D10",
+  "theme": "Request lifecycle",
+  "topic": "Comments, documents and eIDAS fetch per status",
+  "closes": [
+   "F-010",
+   "F-036",
+   "P-010",
+   "F-056"
+  ],
+  "decision": "APPLICANT (owner) may only in IN_PROGRESS: add a comment, upload a document (PATCH .../documents), delete a document's content (DELETE .../documents/{documentId}), fetch eIDAS attributes. NOTARY may only in IN_REVIEW: add a comment, request an additional document (POST .../documents). Any other status answers 409 invalidState with detail 'Operation not permitted'. Reading (GET request, document, eIDAS attributes) is allowed in every status. Requesting an additional document adds a document slot with hasContent false and mandatory true; the request status does not change; the applicant can fill the slot after the NOTARY requests a revision (SIMPL-13256/AC2). Deleting a document removes only its content and file name (hasContent becomes false; the slot stays) and resets that document's rule executions to NOT_EXECUTED; an unknown document id answers 404. Fetching eIDAS attributes a second time overwrites the stored eIDAS document and resets its rule executions to NOT_EXECUTED. Fetching from a session not logged in with eIDAS answers 409 authenticationMethodNotAllowed with detail 'Only users authenticated via eIDAS can upload this document' (SIMPL-20249/AC2).",
+  "options": [
+   "Applicant only in IN_PROGRESS, NOTARY only in IN_REVIEW",
+   "Both roles until the decision"
+  ],
+  "basis": "Newest criteria SIMPL-6275/AC4, SIMPL-6283/AC6, SIMPL-13256/AC1, SIMPL-20243/AC2; the narrow window promises least. Status code per D5.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the windows, that EVALUATING allows no change by anyone, and that deleting a document keeps the slot.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ],
+  "refined_by": "D61, D75",
+  "later_change": "Additive writes never 409 on concurrency (D61); Badge text for requested documents (D75)"
+ },
+ {
+  "id": "D11",
+  "theme": "Request lifecycle",
+  "topic": "Upload body, mime type and document size",
+  "closes": [
+   "F-012",
+   "F-013",
+   "F-016"
+  ],
+  "decision": "Upload (PATCH .../documents) body: id (the document slot), filename (1 to 255 characters), content (base64). Mime type is not sent: it comes from the slot's document template. The server checks: content is valid base64; decoded size is 1 byte to 10 MiB (above: 413 payloadTooLarge); for application/pdf, image/png and image/jpeg the first bytes match the type's signature, for other types only the size is checked; a mismatch answers 400 invalidInput. No malware scan in this build. Request additional document (POST .../documents) body: description (1 to 255) and mimeType referenced by id from the managed list (SIMPL-5115); an unknown mime type id answers 400 invalidInput (an unknown id inside a body, D5). Mime type values are not checked against RFC 6838 by free text; they are managed values.",
+  "options": [
+   "Mime type from the template",
+   "Mime type in the upload body"
+  ],
+  "basis": "The OpenAPI UploadDocumentRequest has no mimeType and requires id, filename, content; RequestAdditionalDocumentRequest references a managed mime type. Engine rules OWA-API4, OWT-A05, NFR-04. 10 MiB fits a scanned PDF and keeps a base64 JSON body under 15 MiB.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the 10 MiB limit, the signature check, and whether a malware scan is required.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ],
+  "refined_by": "D63",
+  "later_change": "MIME type values unique (D63)"
+ },
+ {
+  "id": "D12",
+  "theme": "Request lifecycle",
+  "topic": "Expiration timeframe and expiry",
+  "closes": [
+   "F-007",
+   "F-008",
+   "F-045",
+   "B-009"
+  ],
+  "decision": "The expiration timeframe is an integer 1 to 1000 plus a unit HOUR, DAY or YEAR (OpenAPI ExpirationTimeframeTimeUnit); 0 is refused with 400. HOUR = 3600 s, DAY = 86400 s, YEAR = 365 days. The template holds the default; at request creation the request copies the template's value and unit; later template changes do not touch existing requests. The NOTARY may change the request's value and unit with PATCH while the request is IN_PROGRESS, EVALUATING or IN_REVIEW (409 on APPROVED or REJECTED). Only requests in IN_PROGRESS expire: expiry instant = lastStatusUpdateTimestamp + timeframe. Only status changes restart the clock; uploads and comments do not. The expiry job moves an expired request to REJECTED with rejectionCause exactly 'Closed due to inactivity', logs the status change with actor SYSTEM, and sends the applicant the rejection e-mail (D20), not a deletion e-mail. Deletion happens later through the retention job (D13). The OpenAPI wording 'milliseconds' and SIMPL-6248 'seconds' are not used.",
+  "options": [
+   "REJECTED on expiry, deleted later",
+   "Deleted at once on expiry"
+  ],
+  "basis": "OpenAPI enum and SIMPL-22405 give number plus unit; SIMPL-6248/AC1 to AC3 give REJECTED with a cause and SIMPL-10115 the later deletion. Rejecting keeps the data and is easier to undo than deleting (conservative reading). Expiry only in IN_PROGRESS avoids closing a request that waits for the governance authority.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm number plus unit, 1 as the minimum, expiry only in IN_PROGRESS, the cause text, and change the SIMPL-19833/AC6 e-mail to announce a rejection.",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ]
+ },
+ {
+  "id": "D13",
+  "theme": "Request lifecycle",
+  "topic": "Deletion: by the applicant, the NOTARY, the retention job and DELETE /user",
+  "closes": [
+   "F-051",
+   "F-064",
+   "F-066",
+   "F-068",
+   "B-010"
+  ],
+  "decision": "Applicant delete (SIMPL-31515): owner, status IN_PROGRESS, EVALUATING or IN_REVIEW -> 204; APPROVED or REJECTED -> 409 invalidState. A running evaluation is abandoned: results that arrive after deletion are discarded. The applicant's Keycloak account is kept. NOTARY delete (SIMPL-31514): APPROVED or REJECTED -> 204, else 409; the participant in the Identity Provider is never touched. Both delete the request with its documents, comments and rule executions, and log onboarding_request_deleted. Retention job: deletes REJECTED requests whose lastStatusUpdateTimestamp is older than the retention period (default 30 days), with actor SYSTEM in the log. If the applicant then has no other onboarding request in any status, the job first deletes the applicant's Keycloak account; if that call fails, nothing is deleted and the job retries on its next run. DELETE /user: marks the caller's account for deletion and answers 204; within one minute a job deletes the caller's requests that are IN_PROGRESS, EVALUATING or IN_REVIEW, then the Keycloak account, and logs applicant_account_deleted. APPROVED and REJECTED requests stay (they hold the record of who applied). This build never answers 504 on DELETE /user.",
+  "options": [
+   "Account deleted only when no request of any status remains",
+   "Account deleted when no open request remains"
+  ],
+  "basis": "SIMPL-31514, 31515, 10115, 24269, 31516 and the OpenAPI description of deleteApplicantUser. Counting every status as pending keeps the account longest (conservative). Deleting the account first avoids a half-done deletion (OWT-A10, MSV-08).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the 30-day default, that every status counts as pending, and what DELETE /user should do with APPROVED requests.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "refined_by": "D58",
+  "later_change": "applicant_account_deleted carries deletedUserId (D58)"
+ },
+ {
+  "id": "D14",
+  "theme": "Creation and the applicant",
+  "topic": "Creating a request: who, which body fields, which template, and the account",
+  "closes": [
+   "P-001",
+   "D-001",
+   "D-002",
+   "B-001",
+   "F-061",
+   "F-063",
+   "D-004"
+  ],
+  "decision": "Order (BP03A.01): the person registers or logs in first (Keycloak or eIDAS, outside this component), then calls POST /tier1/v2/onboardingRequests. Callers allowed: a token with no Simpl role, or with APPLICANT and no other Simpl role (NOTARY, T2IAA_M or any other role answers 403). A caller with a pending role request in Users and Roles answers 403 (SIMPL-21602/AC8). Body fields read: organization (required, 1 to 255, trimmed), contactEmail (required, e-mail, max 255), participantType.value (required, one of the four values of D33). participantType.id, participantType.label, applicant and onboardingProcedureTemplate are ignored: the applicant data comes from the token (sub, preferred_username, given_name, family_name, email) and the template is the one template of that participant type. No template for the type answers 400 invalidInput. A template is 'active' when it exists; there is no active flag. The server saves the request (IN_PROGRESS, template defaults copied: document slots, identity attributes, expiration timeframe, rule snapshot), then, if the caller lacks APPLICANT, assigns the APPLICANT realm role in Keycloak. If the role assignment fails, the saved request is deleted again and the caller gets 503 dependencyUnavailable. Answer: 201 with the full request. The applicant shape is one schema everywhere: applicant {username, firstName, lastName, email}, all read-only, no password. Account ownership: Keycloak owns the account; onboarding keeps a snapshot of who applied (the four fields plus sub) taken at creation and never updates it. The term for the template is 'onboarding procedure template' (D32); the API names stay as published.",
+  "options": [
+   "Participant type by value, applicant from the token",
+   "Template by id",
+   "Keep the body as is"
+  ],
+  "basis": "SIMPL-21602, 22686, 22677, 23307, 31459; dynamic view step 1 order is matched by the newer stories (account first). Reuse catalogue: Keycloak for roles (REUSE-05). Compensation per MSV-08. Ignoring client-sent server fields closes mass assignment (OWA-API3). Value rather than id keys the type on a stable business value.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm account-first, key by participantType.value, the ignore rule for applicant and template, and mark ApplicantUser in the onboarding CDM as a snapshot of the external Keycloak user.",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ],
+  "refined_by": "D59",
+  "later_change": "applicant.username and applicant.password now refused with 400 (D59)"
+ },
+ {
+  "id": "D15",
+  "theme": "Creation and the applicant",
+  "topic": "Several requests, reapplication and loop limits",
+  "closes": [
+   "B-011",
+   "B-012"
+  ],
+  "decision": "An applicant may hold several requests. A new request is refused with 409 duplicateResource and detail 'It is not possible to create multiple onboarding requests with the same organisation name' when its organization equals, ignoring case and surrounding spaces, the organization of another request of the same applicant that still exists, in any status. After a rejected request is deleted (D13) the name is free again. At most 10 requests per applicant exist at one time (409 limitReached). At most 20 submits per request (the 21st answers 409 limitReached). The NOTARY can always reject to end a loop. Credential issuance is not part of this component (D18), so no credential limit is set here.",
+  "options": [
+   "Refuse the same organisation name while a request exists",
+   "Rejection is final for the name",
+   "No limit"
+  ],
+  "basis": "SIMPL-22677 (distinct names, case-insensitive); engine rules OWT-A06, OWA-API6. A rejected organisation may apply again once its rejected request is gone, which matches the retention rule.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the limits (10 requests, 20 submits) and whether a rejected organisation may reapply.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D67",
+  "later_change": "Landing route depends on the number of requests (D67)"
+ },
+ {
+  "id": "D16",
+  "theme": "Creation and the applicant",
+  "topic": "Limits on pages and arrays",
+  "closes": [
+   "F-023",
+   "P-013",
+   "P-003"
+  ],
+  "decision": "Page size: default 10, maximum 100; size above 100 or below 1 answers 400. Arrays in request bodies: identity attributes per PUT at most 100; document templates per template at most 50; rules per bulk PUT at most 100; composite children 2 to 10, depth at most 3; comment content 1 to 5000 characters; application instructions at most 2000. Beyond a limit: 400 invalidInput (or 413 for the body size, D11). The unpaged lists keep their published bare array shape in this build (no breaking change) and are bounded: GET /mimeTypes/supported at most 500 items, other bare-array responses are bounded by the array limits above. Rate limits are applied by the gateway, not by this component; it never answers 429. Job and timeout values are in Q3 and E6.",
+  "options": [
+   "State limits now; keep bare arrays",
+   "Wrap lists now"
+  ],
+  "basis": "OpenAPI size default 10 with no maximum; engine rules OWA-API4, NFR-04, NFR-05, MSV-11 (no breaking change inside a major).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the values, and plan wrapper objects for the bare arrays in the next major version.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D64",
+  "later_change": "Page past the end is an empty 200 (D64)"
+ },
+ {
+  "id": "D17",
+  "theme": "Approval and beyond",
+  "topic": "Approval: identity attributes and the cross-system steps",
+  "closes": [
+   "B-004",
+   "B-006",
+   "F-019",
+   "F-070",
+   "D-013",
+   "F-049"
+  ],
+  "decision": "Identity attributes are chosen before the decision: at creation the request copies the template's identity attributes; the NOTARY may replace them with PUT .../identityAttributes only while the request is IN_REVIEW (409 otherwise, 404 for an unknown request, each code must exist in the Security Attributes Provider catalogue, else 400). Approval (manual by the NOTARY, or automatic by D8) runs these steps: (1) check IN_REVIEW (or EVALUATING for the automatic case) and at least one identity attribute (else 400 preconditionNotMet); (2) call the Identity Provider to create the participant, passing the onboarding request id as reference so a repeated call returns the same participant; (3) call the Security Attributes Provider to assign the identity attributes to that participant; (4) set APPROVED and participantId, log, send the e-mail (D20). If step 2 fails, nothing changed: the request stays IN_REVIEW and the NOTARY gets 503 or 504. If step 3 fails, the component asks the Identity Provider to delete the participant (compensation), the request stays IN_REVIEW and the NOTARY gets 503 or 504; if the compensation also fails, it is logged at error level with the request id and participant id, and the next approval reuses the same participant through the reference. In the automatic case a failure moves the request to IN_REVIEW instead of APPROVED. Status changes are not published as events in this build. Tests observe success through participantId being set and the stub calls.",
+  "options": [
+   "Saga with compensation, request stays IN_REVIEW",
+   "APPROVED first, provisioning retried"
+  ],
+  "basis": "TCV dynamic view (create participant, assign attributes before 'Ok, approved'); SIMPL-8228/AC6 (no approval without attributes); engine rules MSV-08 (saga with compensation), OWT-A10 (no half-done change). Staying in IN_REVIEW never shows an approval that did not happen (conservative). Deviation from MSV-03 (events): see D20.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm attribute selection before the decision, the compensation, and that automatic approval needs a non-empty attribute set; move BP03A.05 before the decision in the process.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "refined_by": "D70, D73",
+  "later_change": "Compensation on a lost race and an idempotency key (D70); Codes checked at every write (D73)"
+ },
+ {
+  "id": "D18",
+  "theme": "Approval and beyond",
+  "topic": "The credential phase belongs to the Identity Provider",
+  "closes": [
+   "B-005",
+   "F-035",
+   "F-024"
+  ],
+  "decision": "The onboarding request ends at APPROVED. CSR upload, credential issuance and credential download belong to the Identity Provider; the onboarding component has no operation for them and the onboarding UI shows no CSR link and no credential download (SIMPL-4637/AC1 CSR item and AC2 are dropped). The request only stores a credentialId it is told about: PATCH by the owner APPLICANT or the NOTARY, accepted only when the request is APPROVED (409 otherwise). credentialId must be a base58btc string (Bitcoin alphabet, no multibase prefix) that decodes to exactly 48 bytes (a SHA-384 digest), else 400. The component does not check that the credential belongs to the applicant. The eIDAS document is stored as received from the Tier 1 authentication provider over the authenticated server-to-server call; the component checks only that it is a JSON object of at most 1 MiB with the attribute structure of EidasAttributeWithValue (else the fetch answers 503 dependencyUnavailable and nothing is stored); signature checking is the provider's.",
+  "options": [
+   "Identity Provider owns the credential phase",
+   "Onboarding owns it",
+   "Onboarding knows nothing of credentials"
+  ],
+  "basis": "No onboarding operation serves a CSR or a credential; the TCV routes the CSR past the onboarding back end. This promises least and keeps credentialId as published (SIMPL-22405). Engine rules OWA-API10, OWT-A08 (validated, with the open check recorded).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm that the credential phase is out of the onboarding component, whether credentialId should be accepted before APPROVED, and who verifies credential ownership.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ],
+  "refined_by": "D69, D74",
+  "later_change": "eIDAS document verified with EU DSS before evaluation (D69); Retired criteria marked in the ids (D74)"
+ },
+ {
+  "id": "D19",
+  "theme": "Approval and beyond",
+  "topic": "Monetisation is out of scope for this build",
+  "closes": [
+   "B-002"
+  ],
+  "decision": "BP03A.02 agreement, BP03A.04 trigger, 3A.5 and 3A.6 are not built: no state, field, operation or event. Approval does not wait for an agreement and does not start BP14.",
+  "options": [
+   "Out of scope",
+   "Agreement before submit with an event",
+   "Governance authority outside the component"
+  ],
+  "basis": "3A.5 and 3A.6 are 'Proposed' and 'None published'; no story or operation exists. Building nothing is the most conservative and easiest to undo.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm that monetisation is a later step and move it off the main path of BP03A.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "D20",
+  "theme": "Approval and beyond",
+  "topic": "Notifications by e-mail, no events",
+  "closes": [
+   "B-007",
+   "B-008",
+   "F-055"
+  ],
+  "decision": "The onboarding component sends e-mails itself through SMTP, after the status change is committed; a failed send is retried 3 times with backoff and then logged, and never undoes the change. No event is published in this build. E-mails: on every move to IN_REVIEW (also after resubmission and after the stuck job), one e-mail to each Keycloak user with the NOTARY role, subject '<organisation name> - Onboarding Request Ready for Review'; to the applicant (snapshot e-mail, D14) on APPROVED, on REJECTED (also by expiry, with the cause), on revision requested and on returned for correction. Binding parts: recipients, the subject pattern, and that the body contains the organisation name, the new status label (D28) and, for REJECTED, the rejection cause. The rest of the proposal text is a guide. Inserted values are HTML-escaped. The APPROVED e-mail is the notice of successful onboarding for this component; a notice after credential installation belongs to the Identity Provider side.",
+  "options": [
+   "E-mails sent by onboarding, no events",
+   "Publish status events for a notification service"
+  ],
+  "basis": "SIMPL-19832 and SIMPL-19833 require e-mails; the dynamic view says the notification service is not integrated; no AsyncAPI and no consumer exist in the input set. Deviation from MSV-03 and ARCH-27 (events): no consumer to build against yet; adding an event later is additive. Reuse catalogue has no mail product; SMTP is the standard (REUSE-04).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm direct e-mail for now, the recipients, and whether a status event for BP14 and the notification service is wanted in the next version.",
+  "affects": [
+   "api",
+   "events",
+   "tests"
+  ],
+  "refined_by": "D71",
+  "later_change": "E-mails go through an outbox (D71)"
+ },
+ {
+  "id": "D21",
+  "theme": "Templates and rules",
+  "topic": "Onboarding procedure templates",
+  "closes": [
+   "F-037",
+   "F-039",
+   "F-053",
+   "F-059"
+  ],
+  "decision": "At most one template per participant type; a second POST for the same type answers 409 duplicateResource. Delete is refused with 409 resourceInUse only when an onboarding request still references the template; its document templates, rules and identity attribute selection are deleted with it. Template CRUD failures: unknown id 404 (also on GET), invalid body 400, missing token 401. applicationInstructions: empty or whitespace-only is stored as absent; the request response then omits the onboardingTemplate.applicationInstructions field. Document template type on PUT: a document template that already exists (id given) and is sent with type null keeps its stored type; a new document template with type null answers 400 on PUT and becomes UPLOAD on POST (SIMPL-20532/AC2). At most one document template of type EIDAS per template (409 duplicateResource, SIMPL-20519). Removing a document template that a rule uses answers 409 resourceInUse.",
+  "options": [
+   "Only requests block deletion",
+   "Any related entity blocks deletion"
+  ],
+  "basis": "SIMPL-5114/AC3 deletes the template with its contents; SIMPL-5691/AC7 is a retired copy (D2). OpenAPI declares 409 on POST. Keeping stored types protects old clients (SIMPL-20532 retrocompatibility note).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm one template per participant type and that only requests block deletion.",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ],
+  "refined_by": "D57, D73",
+  "later_change": "Template response omits empty instructions too (D57); Codes checked at every write (D73)"
+ },
+ {
+  "id": "D22",
+  "theme": "Templates and rules",
+  "topic": "Content check rules and the external validation call",
+  "closes": [
+   "F-017"
+  ],
+  "decision": "validationUri must use https, must not contain user information, and its host must be on the allow list ONBOARDING_VALIDATION_ALLOWED_HOSTS (comma-separated host names; empty = no content check rule can be saved); otherwise create and update answer 400. The call: POST to validationUri with JSON {documentId, filename, mimeType, content (base64)}, no redirects followed, connect timeout 2 s, read timeout 10 s, no retry inside one evaluation. Answer 200 with JSON {outcome: SUCCESS or REJECTED, remarks: [{code, message}]} sets the execution outcome; any other answer, a timeout or an invalid body sets FAULT. No authentication to the service in this build.",
+  "options": [
+   "Allow list and https only",
+   "Any URI"
+  ],
+  "basis": "Engine rules OWA-API7, OWASP-11, MSV-06. The answer format is decided because the specs give none; FAULT on failure matches D8.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the payload and answer format of the external validation service and how the call is authenticated.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D60",
+  "later_change": "Validation stub on https, no host override (D60)"
+ },
+ {
+  "id": "D23",
+  "theme": "Templates and rules",
+  "topic": "Behaviour when a dependency is slow or down",
+  "closes": [
+   "F-018"
+  ],
+  "decision": "Keycloak admin API, Identity Provider, Security Attributes Provider, Users and Roles, Tier 1 authentication provider: connect timeout 2 s, read timeout 5 s, idempotent calls retried twice with 200 ms and 400 ms backoff, a circuit breaker per dependency (opens after 50 percent failures over 20 calls, half-open after 30 s). The caller sees 504 dependencyTimeout after a timeout and 503 dependencyUnavailable when the dependency is down or the breaker is open; nothing is left half done (D14, D17). The external validation service: D22. SMTP: D20. Operations that need no dependency keep working while one is down.",
+  "options": [
+   "Timeouts, retries and a breaker",
+   "No stated behaviour"
+  ],
+  "basis": "Engine rules MSV-06, MSV-07, ARCH-33, ARCH-34, ARCH-35, SOA-05; SIMPL-23296/AC3 (500 on unavailable backend) is refined into 503 or 504.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the timeouts and that 503 or 504 replaces 500 for dependency failures.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D55, D70",
+  "later_change": "Store outage answers 503 (D55); Compensation on a lost race and an idempotency key (D70)"
+ },
+ {
+  "id": "D24",
+  "theme": "Templates and rules",
+  "topic": "eIDAS rules, documents and attributes",
+  "closes": [
+   "F-057",
+   "F-058",
+   "F-060",
+   "D-008"
+  ],
+  "decision": "OpenAPI field names bind: eidasAttribute, eidasAttributeCondition, eidasAttributeValue, eidasPersonType, validSince, validTo. The document type value is EIDAS everywhere; 'eIDAS document' and 'User Upload' are only UI labels; EIDAS_REMOTE_FETCH is retired. When the eIDAS feature is disabled (ONBOARDING_EIDAS_ENABLED=false), POST and PUT of an EIDAS rule or of a document template of type EIDAS answer 403 featureDisabled (SIMPL-20251/AC6 extended to PUT). An unknown eidasAttribute id answers 400; validTo not after validSince answers 400. CONTAINS: case-sensitive substring match on the attribute's string value; for a multi-valued attribute any value may match. IS_PRESENT: the attribute exists with a non-empty value. A rule whose request has no fetched eIDAS document ends REJECTED with a remark, not FAULT. The eIDAS attribute catalogue is reference data shipped with the component (GET /eidasAttributes); MIME types are a managed list owned by this component. The term is 'eIDAS attribute'; 'eIDAS identity attribute' is retired.",
+  "options": [
+   "OpenAPI names, case-sensitive CONTAINS",
+   "Story names, case-insensitive CONTAINS"
+  ],
+  "basis": "OpenAPI DocumentType and OnboardingValidationRule; SIMPL-20623 example uses an exact country code, so case-sensitive matching is the narrow reading. Engine rules DDD-01, DDD-06.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm CONTAINS semantics and add MimeType and EidasAttribute as CDM classes.",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ],
+  "refined_by": "D53, D68, D69",
+  "later_change": "Problem type of eIDAS reads fixed (D53); UI config read at container start (D68); eIDAS document verified with EU DSS before evaluation (D69)"
+ },
+ {
+  "id": "D25",
+  "theme": "Security and operations",
+  "topic": "Comments and instructions are plain text",
+  "closes": [
+   "F-015"
+  ],
+  "decision": "Comments and application instructions are plain text: newlines allowed, control characters other than newline and tab refused with 400, no markup interpreted. They are stored as sent and returned as JSON strings; the UI shows them as text (never as HTML); e-mails HTML-escape every inserted value (organisation name, cause, names). eIDAS attribute values shown in pop-ups are shown as text. No rich text in this build.",
+  "options": [
+   "Plain text, encoded on output",
+   "HTML allow-list sanitised on input"
+  ],
+  "basis": "Engine rule OWT-A05, OWASP-04. Plain text promises least and removes the sanitiser; rich text (SIMPL-4637, SIMPL-4655) can be added later.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm plain text for comments and instructions.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ]
+ },
+ {
+  "id": "D26",
+  "theme": "Security and operations",
+  "topic": "Authentication, roles and exposed operations",
+  "closes": [
+   "F-022",
+   "P-006",
+   "P-007",
+   "P-008"
+  ],
+  "decision": "Every operation, including GET /participantTypes and GET /info/version, needs a valid Keycloak bearer token (signature from the realm JWKS, issuer, audience 'onboarding-be' or the realm's account audience as configured, expiry); without it 401. Only end-user tokens of the authorization code flow are accepted; client credentials and mTLS are not accepted in this build. Roles are read from the token claim realm_access.roles. Roles per operation are as published, with these changes: POST /mimeTypes T2IAA_M only; GET /onboardingStatus APPLICANT, NOTARY and T2IAA_M; GET /participantTypes and GET /info/version any authenticated user; PATCH /onboardingStatus/{onboardingStatusId} is not built (D28); GET /user/onboardingData is not built (deprecated by SIMPL-24271). CORS: allowed origins from ONBOARDING_CORS_ALLOWED_ORIGINS, default none. Every response carries X-Content-Type-Options: nosniff and Cache-Control: no-store. GET /info/version keeps its published body. The component also validates tokens itself behind the gateway (defence in depth).",
+  "options": [
+   "Authenticate everything except health",
+   "Keep the two public operations"
+  ],
+  "basis": "Engine rules OWA-API2, OWA-API5, OWA-API8, OWT-A02, OWT-A07; project rules SEC-05, SEC-07, SEC-12, ARCH-31. Requiring a token promises least; registration happens before the create page (D3), so the participant type list is read by a logged-in user.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm that GET /participantTypes and GET /info/version need a token, that NOTARY no longer creates mime types, and that no service-to-service caller exists.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ]
+ },
+ {
+  "id": "D27",
+  "theme": "Security and operations",
+  "topic": "Administration pages per role",
+  "closes": [
+   "F-031"
+  ],
+  "decision": "T2IAA_M reaches the onboarding procedure template pages (templates, document templates, rules, mime types, template identity attributes). NOTARY reaches the onboarding request management pages (list, detail, review actions). A user with both roles reaches both. A user with neither sees an 'Access denied' page. The UI decides from the token roles; the API enforces the same through D26.",
+  "options": [
+   "Pages split by role",
+   "One role for all pages"
+  ],
+  "basis": "SIMPL-246/AC3 footnote (T2IAA_M only procedure pages) and SIMPL-271/AC3 (NOTARY, access denied message). Engine rules OWA-API5, OWT-A01.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the page split and the access denied text.",
+  "affects": [
+   "ui",
+   "tests"
+  ],
+  "refined_by": "D67",
+  "later_change": "Landing route depends on the number of requests (D67)"
+ },
+ {
+  "id": "D28",
+  "theme": "Security and operations",
+  "topic": "Status labels are fixed",
+  "closes": [
+   "F-033",
+   "D-006",
+   "P-009"
+  ],
+  "decision": "The labels are fixed: IN_PROGRESS 'In progress', EVALUATING 'Evaluating', IN_REVIEW 'In review', APPROVED 'Approved', REJECTED 'Rejected'. GET /onboardingStatus returns the five statuses with these labels and stable ids; PATCH /onboardingStatus/{onboardingStatusId} (setLabel) is not built. The UI shows these labels everywhere ('accepted' is retired) and the status filter takes the five enum values. On the wire the request status keeps its published object shape {id, label, value}.",
+  "options": [
+   "Fixed labels, setLabel retired",
+   "Configurable labels"
+  ],
+  "basis": "CDM keeps the status as a value set; no story covers label changes (OWA-API9: undocumented operations are retired). Engine rules DDD-04, DDD-05.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm fixed labels and the retirement of setLabel.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ]
+ },
+ {
+  "id": "D29",
+  "theme": "Security and operations",
+  "topic": "Business and security logs",
+  "closes": [
+   "F-026",
+   "F-067"
+  ],
+  "decision": "The component writes one JSON log line per business or security event to stdout with logger name 'business': timestamp (ISO 8601 UTC), businessOperation, actorType (USER or SYSTEM), actorUsername (absent for SYSTEM), onboardingRequestId (when relevant), fromStatus and toStatus (status changes), traceId. businessOperation values, lower case: onboarding_request_created, onboarding_request_status_changed, onboarding_request_deleted, applicant_account_deleted, access_denied (every 401 and 403), template_changed, validation_rule_changed, mime_type_changed, identity_attributes_changed. Status changes are logged whatever the caller (UI or direct API call); jobs log with actorType SYSTEM. No token, password, document content, e-mail address or eIDAS value is logged. Tests read the container's stdout.",
+  "options": [
+   "Log deletions, status changes and security events",
+   "Only deletions and status changes"
+  ],
+  "basis": "SIMPL-31516, SIMPL-32181 (lower case note); engine rules OWT-A09, OWASP-10, CODE-31, CODE-32.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the field names, the lower case values and the extra security events.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D56, D58",
+  "later_change": "Formats fixed: Prometheus text, key logger_name (D56); applicant_account_deleted carries deletedUserId (D58)"
+ },
+ {
+  "id": "D30",
+  "theme": "Security and operations",
+  "topic": "Correlation id and health",
+  "closes": [
+   "P-011",
+   "P-012"
+  ],
+  "decision": "The component reads the W3C traceparent header, creates one when absent, passes it to every outgoing call and writes its trace id in every log line; it does not echo it in the response. Liveness and readiness are framework endpoints on the management port (E5) at /health/liveness and /health/readiness, outside the published contract; readiness fails when the database is unreachable.",
+  "options": [
+   "traceparent, created when absent",
+   "A Simpl correlation header echoed"
+  ],
+  "basis": "Project rule API-75 names traceparent; engine rules MSV-09, MACH-08, NFR-07, NFR-08; BLG-gen-header (describe once).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm traceparent and the health endpoints outside the contract.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "D31",
+  "theme": "Security and operations",
+  "topic": "Unknown and server-owned properties in request bodies",
+  "closes": [
+   "P-004"
+  ],
+  "decision": "A request body property that the operation's schema does not define answers 400 invalidInput. Properties the server owns are ignored when sent: every readOnly property, every id on create bodies (comment, mime type, template, document template on POST, request), creationTimestamp, updateTimestamp, comments of a request, and the create-request fields named in D14. Exceptions where a client id is meaningful, as published: UploadDocumentRequest.id (the slot), ids in PUT .../validationRules (with id = update, without = create) and document template ids on PUT of a template.",
+  "options": [
+   "Unknown rejected, server-owned ignored",
+   "Unknown ignored"
+  ],
+  "basis": "BLG-req-valid (refuse unknown input), BLG-oas-rdonly, engine rule OWA-API3. Ignoring readOnly fields lets clients send back what they read.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm, and mark the server-owned properties readOnly in the OpenAPI.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D59",
+  "later_change": "applicant.username and applicant.password now refused with 400 (D59)"
+ },
+ {
+  "id": "D32",
+  "theme": "Terms",
+  "topic": "Applicant, template and validation rule names",
+  "closes": [
+   "D-003",
+   "D-009"
+  ],
+  "decision": "'Applicant' is the person with the APPLICANT role who acts for an organisation (API, CDM, stories); the organisation is the 'applicant organisation'. The template is the 'onboarding procedure template'; 'onboarding template' and 'onboarding procedure' are retired in prose, while the published API names (OnboardingTemplate, onboardingTemplate, onboardingProcedureTemplateId) stay. Validation rule names follow the API (OnboardingValidationRule, required, forApproval, active, validSince, validTo, used); the glossary maps them to the CDM terms (Necessity, ApprovalMode, ValidityInterval).",
+  "options": [
+   "Applicant = person",
+   "Applicant = organisation"
+  ],
+  "basis": "Usage counts in the inventory (APPLICANT in 46 stories, 'onboarding procedure template' in 40); the API is the wire source (D1). Engine rules DDD-01, DDD-02, DDD-03.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the terms and update BP03A to 'applicant organisation' where it means the organisation.",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ]
+ },
+ {
+  "id": "D33",
+  "theme": "Terms",
+  "topic": "Participant type is a fixed set of four, one per request",
+  "closes": [
+   "D-007"
+  ],
+  "decision": "Values: CONSUMER, DATA_PROVIDER, INFRASTRUCTURE_PROVIDER, APPLICATION_PROVIDER, exactly one per request; no combination. GET /participantTypes returns these four objects {id, label, value} with stable seeded ids and labels 'Consumer', 'Data Provider', 'Infrastructure Provider', 'Application Provider'. Any other value answers 400. The API value stays a string; the build treats it as this enum.",
+  "options": [
+   "Fixed four, one per request",
+   "Configurable list",
+   "Several per request"
+  ],
+  "basis": "CDM value set and the stories' list of four; one per request matches every story and operation. Engine rule DDD-04.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm the four values and add the enum to the API; decide later whether a combination is wanted (BP 3A.1).",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ]
+ },
+ {
+  "id": "D34",
+  "theme": "Terms",
+  "topic": "Dates and e-mails shown in lists",
+  "closes": [
+   "D-010",
+   "D-011"
+  ],
+  "decision": "'Requester email' is the applicant's e-mail (applicant.email); the column is renamed 'Applicant email' and the filter field 'email' matches applicant.email, ignoring case, as a substring. The organisation contact email is shown on the detail page as 'Organisation contact email'. 'Request date' = creationTimestamp. 'Last update date' (and 'Last change date') = lastStatusUpdateTimestamp. updateTimestamp is any change, including comments and uploads, and is not shown in lists. The organisation filter matches organization ignoring case, as a substring; the status filter takes one of the five values exactly.",
+  "options": [
+   "Applicant e-mail; last status change",
+   "Contact e-mail; any change"
+  ],
+  "basis": "Dashboard stories predate contactEmail (SIMPL-31459), so 'requester' meant the applicant; expiry and sorting depend on status changes (D12). Engine rule DDD-05.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm both meanings and name the dates after business events in the CDM.",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ]
+ },
+ {
+  "id": "D35",
+  "theme": "Terms",
+  "topic": "Who decided a request is not shown",
+  "closes": [
+   "F-034"
+  ],
+  "decision": "The API has no field for the user who approved, rejected or manages a request, and none is added. The UI items 'name and role of the approving authority user', 'username that manages the request' and 'username who rejected' are dropped. The decision time is shown from lastStatusUpdateTimestamp.",
+  "options": [
+   "Drop the UI items",
+   "Add a decidedBy field"
+  ],
+  "basis": "The OpenAPI has no such field; dropping promises least and avoids exposing governance authority staff names to applicants (OWA-API3).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm, or add a decidedBy field and say who may see it.",
+  "affects": [
+   "ui",
+   "tests"
+  ]
+ },
+ {
+  "id": "D36",
+  "theme": "Contract changes",
+  "topic": "Every change to the published contract, and versions",
+  "closes": [
+   "P-014"
+  ],
+  "decision": "Versions: served are onboarding v1 (/v1, 1.7.2), tier1 v2 (/tier1/v2, 2.2.2) and applicationinfo v1; no tier1 v1 and no older majors are built. The decided behaviour differs from the published OpenAPI in these places (the writers build and test the decided behaviour; step 70 treats these as expected fuzzing differences). WIDER (new status codes): all operations: 406, and 401 where missing (getParticipantTypes, version); all operations with a body: 413, 415; all operations with a path id: 404 where missing (getValidationRules, updateValidationRules, createValidationRule, getValidationRule, updateValidationRule, deleteValidationRule, getOnboardingProcedureTemplateIdentityAttributes, updateOnboardingProcedureTemplateIdentityAttributes, deleteMimeType, getOnboardingRequestIdentityAttributes, updateOnboardingRequestIdentityAttributes, evaluateFaultRules, deleteDocument, submit, approve, reject, requestRevision) (D5); 409 on submit, approve, reject, requestRevision, evaluateFaultRules, requestAdditionalDocument, uploadDocument, deleteDocument, addComment, updateOnboardingRequest, updateOnboardingRequestIdentityAttributes, deleteValidationRule, deleteMimeType, updateOnboardingTemplate (D5, D7, D10, D12, D17, D18, D21); 400 on submit, approve, reject, requestRevision, getOnboardingTemplate, getValidationRules, getValidationRule, deleteMimeType, deleteDocument, getOnboardingProcedureTemplateIdentityAttributes, getOnboardingRequestIdentityAttributes (invalid id or preconditions, D5); 503 and 504 on createOnboardingRequest, approve, fetchEidasAttributes, updateOnboardingRequestIdentityAttributes, updateOnboardingProcedureTemplateIdentityAttributes, deleteApplicantUser (D23); 403 featureDisabled on updateValidationRule, updateValidationRules, updateOnboardingTemplate (D24). CHANGED codes: getOnboardingTemplate 204 becomes 404 (D5); createMimeType 422 becomes 400 (D5); deleteValidationRule in-use 400 becomes 409 (D5); deleteApplicantUser never answers 504 (D13). STRICTER: unknown body properties answer 400 on every operation (D31); createOnboardingRequest requires participantType.value from the four values and ignores applicant and onboardingProcedureTemplate (D14, D33); applicant has no password and all applicant fields are read-only (D14); page size maximum 100 on search and getAllMimeTypes (D16); maxItems and maxLength per D16; expirationTimeframe 1 to 1000 (D12); credentialId base58btc of 48 bytes and only on APPROVED (D18); reject requires rejectionCause 1 to 255 (D7); validationUri https and allow list (D22); composite rules 2 to 10 children, depth 3 (D8); document content at most 10 MiB with a signature check (D11); comments and instructions plain text (D25); ParticipantType.value limited to four values (D33); search returns only own requests for the APPLICANT (D6). ROLES and SECURITY: getParticipantTypes and version need a token (D26); createMimeType T2IAA_M only; getStatus adds T2IAA_M (D26); only bearer tokens from the authorization code flow, root-level mtls and client credentials schemes not accepted (D26). NOT BUILT: setLabel (PATCH /onboardingStatus/{onboardingStatusId}) (D28); getUserOnboardingData (GET /user/onboardingData) (D26); both answer 404 resourceNotFound. RELAXED or REINTERPRETED: requestAdditionalDocument with an unknown mime type id answers 400, not 404 (D11); fetchEidasAttributes for a non-EIDAS document answers 400 preconditionNotMet (D5); expirationTimeframe is a count of the unit, not milliseconds (D12); all errors are application/problem+json with type urn:problem-type:simpl:onboarding:<type> (D4).",
+  "options": [
+   "List every change in one place"
+  ],
+  "basis": "Brief step 8; engine rules MACH-05, MSV-11, SOA-06, SOA-08. Only behaviour that the decisions add or change is listed.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Update the three OpenAPI files with these changes in one minor or major release, and state how long each major stays.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D54, D62, D65",
+  "later_change": "uploadDocument unknown slot id is 400, listed as a contract difference (D54); 405 methodNotAllowed added (D62); Decided OpenAPI copy carries the D5 codes and constraints (D65)"
+ },
+ {
+  "id": "E1",
+  "theme": "Environment",
+  "topic": "Identity provider: Keycloak, one realm",
+  "closes": [],
+  "decision": "Reuse Keycloak (catalogue identity-provider, status in use) in a container, realm 'simpl', client 'onboarding-be' (confidential, service account with realm-management roles manage-users and view-users for role assignment, user lookup and deletion) and public client 'onboarding-fe' for the UI. Realm roles: APPLICANT, NOTARY, T2IAA_M, SD_PUBLISHER (an unrelated role for 403 tests). Test users (password = user name + '-pw', test realm only): applicant1 and applicant2 (APPLICANT), newuser1 and newuser2 (no role), notary1 (NOTARY), manager1 (T2IAA_M), both1 (NOTARY and T2IAA_M), other1 (SD_PUBLISHER), eidas1 (no role; tokens carry claim authProvider = EIDAS). Every other user's tokens carry authProvider = SIMPL_AUTH or no claim, read as SIMPL_AUTH. Token audience includes 'onboarding-be'.",
+  "options": [],
+  "basis": "Environment choice shared by both writers; reuse catalogue guidelines/reuse-catalogue.yaml (REUSE-03, REUSE-05).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm for the integration environment.",
+  "affects": [
+   "identity",
+   "tests"
+  ],
+  "refined_by": "D72",
+  "later_change": "Scoped rights instead of manage-users (D72)"
+ },
+ {
+  "id": "E2",
+  "theme": "Environment",
+  "topic": "Gateway and token validation",
+  "closes": [],
+  "decision": "In production the Tier 1 gateway (Spring Cloud Gateway, catalogue api-gateway-authorisation) sits in front. In the build and the tests no gateway runs; the component validates every token itself (D26) and the tests call it directly.",
+  "options": [],
+  "basis": "Environment choice shared by both writers; reuse catalogue guidelines/reuse-catalogue.yaml (REUSE-03, REUSE-05).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm for the integration environment.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "E3",
+  "theme": "Environment",
+  "topic": "Store: PostgreSQL",
+  "closes": [],
+  "decision": "Reuse PostgreSQL 16 (catalogue relational-store) for all component data, document content included (bytea). No object store: documents are small (D11) and MinIO is catalogued for connector files. The schema is the code writer's; tests never read the database.",
+  "options": [],
+  "basis": "Environment choice shared by both writers; reuse catalogue guidelines/reuse-catalogue.yaml (REUSE-03, REUSE-05).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm for the integration environment.",
+  "affects": [
+   "data",
+   "tests"
+  ]
+ },
+ {
+  "id": "E4",
+  "theme": "Environment",
+  "topic": "No broker in this build",
+  "closes": [],
+  "decision": "No Kafka: the component publishes and consumes no events (D20). The catalogue's messaging product (Kafka) is the one to use when events are added.",
+  "options": [],
+  "basis": "Environment choice shared by both writers; reuse catalogue guidelines/reuse-catalogue.yaml (REUSE-03, REUSE-05).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm for the integration environment.",
+  "affects": [
+   "events"
+  ]
+ },
+ {
+  "id": "E5",
+  "theme": "Environment",
+  "topic": "Ports and base paths",
+  "closes": [],
+  "decision": "One process. API on port 8080: /v1 (onboarding-v1 and applicationinfo /v1/info/version) and /tier1/v2. Management port 8081: /health/liveness, /health/readiness, /metrics. Keycloak 8180. PostgreSQL 5432. Mailpit SMTP 1025 and its read API 8025. WireMock 8090 for every other dependency (E6). TLS is terminated outside the component in the build.",
+  "options": [],
+  "basis": "Environment choice shared by both writers; reuse catalogue guidelines/reuse-catalogue.yaml (REUSE-03, REUSE-05).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm for the integration environment.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "E6",
+  "theme": "Environment",
+  "topic": "Stubs and test controls",
+  "closes": [],
+  "decision": "WireMock on 8090 with base paths: /idp (Identity Provider: POST /idp/participants with body {onboardingRequestId, organization, contactEmail, participantType} answers 201 {participantId}; DELETE /idp/participants/{participantId} answers 204), /sap (Security Attributes Provider: GET /sap/identityAttributes answers the catalogue of codes; PUT /sap/participants/{participantId}/identityAttributes answers 204), /usersroles (GET /usersroles/roleRequests?userId= answers [] by default), /t1auth (GET /t1auth/eidas/{userId} answers the eIDAS document), /validation (external validation service, D22; its host 'localhost' is on the allow list in the test environment). Mail: Mailpit. Configuration by environment variables, ISO 8601 durations: ONBOARDING_EXPIRY_HOUR_LENGTH (default PT1H; the length used for one HOUR, DAY = 24 and YEAR = 8760 of it; tests set PT1S), ONBOARDING_EXPIRY_JOB_INTERVAL (PT5M), ONBOARDING_EVALUATION_TIMEOUT (PT15M), ONBOARDING_STUCK_JOB_INTERVAL (PT5M), ONBOARDING_RETENTION_PERIOD (P30D), ONBOARDING_RETENTION_JOB_INTERVAL (PT1H), ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL (PT1M), ONBOARDING_MAX_REQUESTS_PER_APPLICANT (10), ONBOARDING_MAX_SUBMISSIONS_PER_REQUEST (20), ONBOARDING_MAX_DOCUMENT_BYTES (10485760), ONBOARDING_EIDAS_ENABLED (true), ONBOARDING_VALIDATION_ALLOWED_HOSTS (empty), ONBOARDING_CORS_ALLOWED_ORIGINS (empty). Tests may set short intervals (for example PT2S) to observe jobs.",
+  "options": [],
+  "basis": "Environment choice shared by both writers; reuse catalogue guidelines/reuse-catalogue.yaml (REUSE-03, REUSE-05).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm for the integration environment.",
+  "affects": [
+   "tests",
+   "api"
+  ],
+  "refined_by": "D60, D68, D76",
+  "later_change": "Validation stub on https, no host override (D60); UI config read at container start (D68); Load test seeds the store directly (D76)"
+ },
+ {
+  "id": "E7",
+  "theme": "Environment",
+  "topic": "Reuse choices for the remaining capabilities",
+  "closes": [],
+  "decision": "HTTP client for outgoing calls: simpl-http-client where it fits the Java stack (catalogue http-client), else the framework client with the same timeouts. UI: participant-fe-components (catalogue ui-components). Scheduler: the framework scheduler with a database lock so one replica runs each job run (REUSE-03; no separate product needed). Mail: plain SMTP client of the framework; no catalogue entry exists, so no product is built. Secrets (client secret, SMTP password) come from environment or OpenBao (catalogue secrets-and-keys), never from the image.",
+  "options": [],
+  "basis": "Environment choice shared by both writers; reuse catalogue guidelines/reuse-catalogue.yaml (REUSE-03, REUSE-05).",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm for the integration environment.",
+  "affects": [
+   "api",
+   "ui"
+  ]
+ },
+ {
+  "id": "Q1",
+  "theme": "Quality targets",
+  "topic": "Response time (performance efficiency)",
+  "closes": [],
+  "decision": "95th percentile response time per operation at the design load of Q5 on one replica (1 vCPU, 1 GiB) with 10,000 requests in the store and stubs answering in 100 ms: reads (GET one, list pages up to 50) at most 300 ms; writes without dependency calls at most 500 ms; create, approve and fetchEidasAttributes (dependency calls) at most 1,500 ms; upload of a 10 MiB document at most 3 s. Error rate below 0.1 percent. Measured with a load test (NFR-03), p50, p95, p99 per operation.",
+  "options": [],
+  "basis": "No project NFR gives a target for this component (none found in the input set), so the target is provisional and sized to the design load of Q5. Engine rules NFR-01, NFR-02 and the rule named in the topic.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm or replace the target with a programme NFR.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D76",
+  "later_change": "Load test seeds the store directly (D76)"
+ },
+ {
+  "id": "Q2",
+  "theme": "Quality targets",
+  "topic": "Throughput",
+  "closes": [],
+  "decision": "Sustains 20 requests per second for 10 minutes (80 percent reads, 20 percent writes, no uploads above 1 MiB) on one replica within Q1, and 40 requests per second on two replicas.",
+  "options": [],
+  "basis": "No project NFR gives a target for this component (none found in the input set), so the target is provisional and sized to the design load of Q5. Engine rules NFR-01, NFR-02 and the rule named in the topic.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm or replace the target with a programme NFR.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "Q3",
+  "theme": "Quality targets",
+  "topic": "Limits and bounded resources (NFR-04, NFR-05)",
+  "closes": [],
+  "decision": "Body at most 15 MiB, document at most 10 MiB (413 beyond); page size at most 100; array and text limits of D16; at most 10 requests per applicant and 20 submits per request (409); evaluation timeout 15 min; dependency timeouts of D22 and D23; database pool at most 20 connections; evaluation worker pool at most 8 threads with a queue of at most 1,000; container limits 1 vCPU and 1 GiB. Beyond a limit a defined error, never a crash or a timeout.",
+  "options": [],
+  "basis": "No project NFR gives a target for this component (none found in the input set), so the target is provisional and sized to the design load of Q5. Engine rules NFR-01, NFR-02 and the rule named in the topic.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm or replace the target with a programme NFR.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "Q4",
+  "theme": "Quality targets",
+  "topic": "Availability, recovery and backup (NFR-06)",
+  "closes": [],
+  "decision": "Availability 99.5 percent per month in working hours (Monday to Friday, 08:00 to 20:00 CET), excluding announced maintenance. Recovery time objective 4 hours. Recovery point objective 24 hours. Backup: a daily logical dump of the PostgreSQL database, kept 30 days, stored outside the database host. Restore is tested in step 70: dump, drop, restore, then the request count and one request's documents match. Keycloak data is backed up by its own deployment.",
+  "options": [],
+  "basis": "No project NFR gives a target for this component (none found in the input set), so the target is provisional and sized to the design load of Q5. Engine rules NFR-01, NFR-02 and the rule named in the topic.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm or replace the target with a programme NFR.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "Q5",
+  "theme": "Quality targets",
+  "topic": "Design load and scaling (NFR-12)",
+  "closes": [],
+  "decision": "Design load: 1,000 applicants per year, 5,000 requests per year, 50 concurrent users, 20 requests per second peak, 50 GB of documents. Stateless service (MACH-06): every replica serves any call; state lives in PostgreSQL and Keycloak. Scales horizontally; background jobs take a database lock so each run happens once.",
+  "options": [],
+  "basis": "No project NFR gives a target for this component (none found in the input set), so the target is provisional and sized to the design load of Q5. Engine rules NFR-01, NFR-02 and the rule named in the topic.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm or replace the target with a programme NFR.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "Q6",
+  "theme": "Quality targets",
+  "topic": "Maintainability (NFR-09)",
+  "closes": [],
+  "decision": "Own test line coverage at least 80 percent; mutation score at least 60 percent on the domain logic (state machine, evaluation, limits); static analysis without HIGH findings; cyclomatic complexity at most 10 per method and methods at most 50 lines.",
+  "options": [],
+  "basis": "No project NFR gives a target for this component (none found in the input set), so the target is provisional and sized to the design load of Q5. Engine rules NFR-01, NFR-02 and the rule named in the topic.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm or replace the target with a programme NFR.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "Q7",
+  "theme": "Quality targets",
+  "topic": "Recoverability of jobs and shutdown (NFR-07)",
+  "closes": [],
+  "decision": "Graceful shutdown within 20 s: in-flight calls finish or get 503; an evaluation cut off by a restart is recovered by the stuck job within evaluation timeout plus one job interval. No job run leaves a half-done change (SIMPL-12206/AC3).",
+  "options": [],
+  "basis": "No project NFR gives a target for this component (none found in the input set), so the target is provisional and sized to the design load of Q5. Engine rules NFR-01, NFR-02 and the rule named in the topic.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm or replace the target with a programme NFR.",
+  "affects": [
+   "api",
+   "tests"
+  ]
+ },
+ {
+  "id": "Q8",
+  "theme": "Quality targets",
+  "topic": "Observability (NFR-08)",
+  "closes": [],
+  "decision": "Structured JSON logs with trace id (D30); metrics per operation for request rate, errors and duration on the management port; job metrics for runs, items handled and failures.",
+  "options": [],
+  "basis": "No project NFR gives a target for this component (none found in the input set), so the target is provisional and sized to the design load of Q5. Engine rules NFR-01, NFR-02 and the rule named in the topic.",
+  "status": "provisional",
+  "approval": "not approved by an owner or by the operator (run rule O8)",
+  "owner_question": "Confirm or replace the target with a programme NFR.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "refined_by": "D56",
+  "later_change": "Formats fixed: Prometheus text, key logger_name (D56)"
+ },
+ {
+  "id": "D52",
+  "theme": "Feedback from run 1",
+  "topic": "Bulk PUT of validation rules replaces the list",
+  "closes": [
+   "R-001"
+  ],
+  "decision": "PUT .../validationRules replaces the template's whole rule list: rules with an id are updated, rules without an id are created, and every stored rule the body leaves out is deleted. If a rule that would be deleted has been run against by any request (a rule execution exists), the whole PUT answers 409 resourceInUse and nothing changes, as a single DELETE of that rule does. The change is one transaction.",
+  "options": [
+   "Replace, 409 when a left-out rule is in use",
+   "Replace always",
+   "Update and create only (build G2)"
+  ],
+  "basis": "SIMPL-24263/AC2 implies replacement; PUT replaces by HTTP semantics; the 409 keeps the bulk path in line with the single DELETE (G10, SR-05).",
+  "status": "provisional",
+  "owner_question": "Confirm replacement and the 409 when a left-out rule is in use.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D53",
+  "theme": "Feedback from run 1",
+  "topic": "Problem type for eIDAS attribute reads in the wrong state",
+  "closes": [
+   "R-002"
+  ],
+  "decision": "Reading eIDAS attributes before any fetch, or of a document that is not of type EIDAS, answers 400 with type preconditionNotMet.",
+  "options": [
+   "preconditionNotMet",
+   "invalidInput (build)"
+  ],
+  "basis": "D5 step 9: the request is well formed but the resource is not in the state the operation needs.",
+  "status": "provisional",
+  "owner_question": "Confirm preconditionNotMet.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D54",
+  "theme": "Feedback from run 1",
+  "topic": "Unknown slot id in the upload body",
+  "closes": [
+   "R-003"
+  ],
+  "decision": "An upload (PATCH .../documents) whose body id names no document slot of the request answers 400 invalidInput, as D5 step 6 says. The published 404 for uploadDocument is not used for this case; D36 lists the difference.",
+  "options": [
+   "400 invalidInput (D5)",
+   "404 (OpenAPI)"
+  ],
+  "basis": "The id is in the body, not the path; a path resource that does not exist is the only 404 (D5).",
+  "status": "provisional",
+  "owner_question": "Update the OpenAPI of uploadDocument: an unknown slot id is 400.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D55",
+  "theme": "Feedback from run 1",
+  "topic": "Database down",
+  "closes": [
+   "R-004"
+  ],
+  "decision": "When PostgreSQL is unreachable, every operation that needs it answers 503 dependencyUnavailable, never 500 internalError. Readiness fails at the same time (D30).",
+  "options": [
+   "503 dependencyUnavailable",
+   "500 internalError"
+  ],
+  "basis": "D23 treats an unreachable dependency as 503; the store is a dependency like the others.",
+  "status": "provisional",
+  "owner_question": "Confirm 503 for a store outage.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D56",
+  "theme": "Feedback from run 1",
+  "topic": "Metrics and log formats",
+  "closes": [
+   "R-005"
+  ],
+  "decision": "Metrics are served in Prometheus text format at /metrics on the management port (E5). Every JSON log line carries the logger name under the key logger_name (the Logstash JSON encoder default); business and security events have logger_name 'business'.",
+  "options": [
+   "Prometheus text, logger_name",
+   "Prometheus text, logger",
+   "JSON metrics"
+  ],
+  "basis": "Prometheus text is the usual format for Spring Boot services and their scrapers; logger_name is the encoder default, so no custom mapping.",
+  "status": "provisional",
+  "owner_question": "Confirm the formats for the Simpl monitoring stack.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D57",
+  "theme": "Feedback from run 1",
+  "topic": "Empty application instructions on the template response",
+  "closes": [
+   "R-006"
+  ],
+  "decision": "A template whose application instructions are empty or whitespace-only is stored as absent (D21), and the template response omits the applicationInstructions field, as the request response already does.",
+  "options": [
+   "Absent",
+   "null",
+   "Empty string"
+  ],
+  "basis": "Same rule as D21 for the request response; one rule for both.",
+  "status": "provisional",
+  "owner_question": "Confirm the field is omitted.",
+  "affects": [
+   "api",
+   "ui",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D58",
+  "theme": "Feedback from run 1",
+  "topic": "Identifying a deleted account in the log",
+  "closes": [
+   "R-007"
+  ],
+  "decision": "The applicant_account_deleted event (actorType SYSTEM) identifies the account only by internal ids: deletedUserId (the Keycloak user id, sub) and onboardingRequestId of the request that triggered it. No username, e-mail or name.",
+  "options": [
+   "Internal ids",
+   "Salted hash of the username",
+   "No identifier"
+  ],
+  "basis": "D29 forbids personal data in logs; the Keycloak id is traceable inside Simpl and meaningless outside it.",
+  "status": "provisional",
+  "owner_question": "Confirm the field name and that the Keycloak id is acceptable.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D59",
+  "theme": "Feedback from run 1",
+  "topic": "Applicant username and password in the create body",
+  "closes": [
+   "R-008"
+  ],
+  "decision": "applicant.username and applicant.password in the body of POST /tier1/v2/onboardingRequests answer 400 invalidInput naming the fields (D31). The other fields D14 names as ignored stay ignored.",
+  "options": [
+   "Refuse with 400",
+   "Ignore (D14)"
+  ],
+  "basis": "D31 refuses properties the schema does not define; a password that is silently ignored misleads clients and risks ending up in logs.",
+  "status": "provisional",
+  "owner_question": "Confirm the 400.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D60",
+  "theme": "Feedback from run 1",
+  "topic": "Reaching the validation stub over https",
+  "closes": [
+   "R-009"
+  ],
+  "decision": "No host override in the code. The validation stub serves https on port 8443 under the host name localhost with a certificate from a test CA; the component's trust store in the test environment holds that CA. validationUri in tests is https://localhost:8443/validation/... and ONBOARDING_VALIDATION_ALLOWED_HOSTS is 'localhost'. In the stack the component reaches the stub as localhost (shared network namespace or a host alias), so production code paths are the same.",
+  "options": [
+   "Stub on https with a test CA",
+   "Test-only host override (G5)"
+  ],
+  "basis": "D22's https and allow-list rules stay testable as written; a host override is a switch that could reach production.",
+  "status": "provisional",
+  "owner_question": "None: test environment only.",
+  "affects": [
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D61",
+  "theme": "Feedback from run 1",
+  "topic": "Concurrent additive writes",
+  "closes": [
+   "R-010"
+  ],
+  "decision": "Adding a comment, uploading a document and requesting an additional document only add to a request; they never fail on a concurrent write to the same request. They do not take the request's optimistic lock (or retry it internally until they succeed). 409 for these operations is only the status rule of D10. Status changes keep the optimistic lock.",
+  "options": [
+   "Both writes succeed",
+   "409 allowed"
+  ],
+  "basis": "Q1's error rate below 0.1 percent at 20 requests per second; additive writes have nothing to conflict on.",
+  "status": "provisional",
+  "owner_question": "None.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D62",
+  "theme": "Feedback from run 1",
+  "topic": "405 handling",
+  "closes": [
+   "R-011"
+  ],
+  "decision": "methodNotAllowed (405) is added to the D4 type list. A method the OpenAPI does not declare for a declared path answers 405 with an Allow header that lists the methods the OpenAPI declares for that path. On the two not-built paths (D26, D28) the declared method answers 404 and every other method 405 (build G6). D36 lists 405 as a wider code.",
+  "options": [
+   "Accept G1 and G6",
+   "404 for everything not built"
+  ],
+  "basis": "The build's choice (G1, G6) is consistent and standard HTTP.",
+  "status": "provisional",
+  "owner_question": "Confirm 405 and the Allow header.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D63",
+  "theme": "Feedback from run 1",
+  "topic": "Unique MIME type values",
+  "closes": [
+   "R-012"
+  ],
+  "decision": "MIME type values are unique, compared case-insensitively. Creating or updating a MIME type with a value that another one already has answers 409 duplicateResource.",
+  "options": [
+   "Unique",
+   "Repeats allowed (G3)"
+  ],
+  "basis": "A managed list with repeated values makes the document check of D11 ambiguous.",
+  "status": "provisional",
+  "owner_question": "Confirm uniqueness.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D64",
+  "theme": "Feedback from run 1",
+  "topic": "Pages past the last one",
+  "closes": [
+   "R-013"
+  ],
+  "decision": "A page number past the last page answers 200 with an empty content list and the real totals.",
+  "options": [
+   "Empty 200",
+   "400"
+  ],
+  "basis": "Usual paging behaviour; harmless for clients (build G8).",
+  "status": "provisional",
+  "owner_question": "None.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D65",
+  "theme": "Feedback from run 1",
+  "topic": "Our OpenAPI carries the decided contract",
+  "closes": [
+   "R-014"
+  ],
+  "decision": "The spec factory keeps a decided copy of the three OpenAPI files next to the published ones (specs/api/decided/). It carries every status code D5 gives each operation (400, 404, 409, 413, 415, 405 per D62) and the field constraints the decisions fix: expirationTimeframe minimum 1 and maximum 1000 (D12), page and size bounds (D16), the MIME value pattern (D11), non-blank name, non-null content, the D16 array and text limits and readOnly markers (D31). Writers and the fuzzer use the decided copy; the known-list of D36 shrinks to what the copy cannot express. The diff to the published files goes to the API owner as a proposal.",
+  "options": [
+   "Decided copy of the OpenAPI",
+   "Published OpenAPI plus a known-list"
+  ],
+  "basis": "Fuzzing and clients then see the real contract; run 1 lost results to expected differences.",
+  "status": "provisional",
+  "owner_question": "Take the proposed OpenAPI diff into the next release.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D66",
+  "theme": "Feedback from run 1",
+  "topic": "Public start page",
+  "closes": [
+   "R-015"
+  ],
+  "decision": "The UI has one public page at / for visitors without a session: the title, a short text on onboarding, and an 'Access the onboarding portal' button that starts the Keycloak login (and, from there, registration, D3). It has no other content. The SIMPL-256 info page stays retired (D2). SIMPL-246/AC1, SIMPL-255/AC1, SIMPL-22684/AC1 to AC3, SIMPL-23304/AC1 and SIMPL-22676/AC1, AC2 are live.",
+  "options": [
+   "Minimal public page with a login button",
+   "Straight to Keycloak, criteria retired"
+  ],
+  "basis": "The accepted criteria ask for it; one page with a button is cheap and testable.",
+  "status": "provisional",
+  "owner_question": "Confirm the page and the button text.",
+  "affects": [
+   "ui",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D67",
+  "theme": "Feedback from run 1",
+  "topic": "Landing route after login",
+  "closes": [
+   "R-016"
+  ],
+  "decision": "After login an APPLICANT lands on the request creation form when they have no request, on the request's detail when they have exactly one, and on the request list when they have more than one. NOTARY and T2IAA_M land as D27 says. SIMPL-21608/AC4, SIMPL-22684/AC5 to AC7, SIMPL-23302/AC1 and SIMPL-23304/AC3, AC4 are live.",
+  "options": [
+   "Form, detail or list by count",
+   "Always the list (build)"
+  ],
+  "basis": "Follows the criteria and stays sensible with D15's limit of 10 requests.",
+  "status": "provisional",
+  "owner_question": "Confirm the rule for more than one request.",
+  "affects": [
+   "ui",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D68",
+  "theme": "Feedback from run 1",
+  "topic": "eIDAS switch and Keycloak URL at container start",
+  "closes": [
+   "R-017"
+  ],
+  "decision": "The UI reads ONBOARDING_EIDAS_ENABLED and the Keycloak URL at container start (written to a runtime config file served with the UI), not at build time. One image serves every environment. The disabled case is tested on a second backend and a second UI started from the same images with ONBOARDING_EIDAS_ENABLED=false, next to the normal ones (ports api_eidas_off and ui_eidas_off in the build profile), with the eIDAS-off scenarios (SIMPL-20250/AC8, AC9, SIMPL-20516/AC4, AC5, SIMPL-20519/AC4 to AC6, SIMPL-20251/AC6, AC7, SIMPL-20637/AC4, AC5).",
+  "options": [
+   "Runtime config",
+   "Second build"
+  ],
+  "basis": "70c NFR-11: configuration outside the image.",
+  "status": "provisional",
+  "owner_question": "None.",
+  "affects": [
+   "ui",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D69",
+  "theme": "Feedback from run 1",
+  "topic": "eIDAS document signature check",
+  "closes": [
+   "R-018"
+  ],
+  "decision": "The Tier 1 eIDAS document is verified before rule evaluation may use it: its signature is checked with the EU DSS library (the Commission's Digital Signature Service) against the trust list configured for the environment. A document that fails verification is stored but marked unverified; rules evaluated on it give FAULT, so it never leads to automatic approval. The NOTARY sees the verification result. Tests use a test trust list and two signed test documents (valid and tampered).",
+  "options": [
+   "Verify with EU DSS",
+   "No auto-approval on eIDAS",
+   "No verification"
+  ],
+  "basis": "Automatic approval on an unverified document is an unchecked trust decision; EU DSS is the Commission's own open-source library.",
+  "status": "provisional",
+  "owner_question": "Confirm verification, the trust list to use and the behaviour on failure.",
+  "affects": [
+   "api",
+   "ui",
+   "tests",
+   "data"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D70",
+  "theme": "Feedback from run 1",
+  "topic": "Approval saga: compensation and idempotency",
+  "closes": [
+   "R-019"
+  ],
+  "decision": "If the final transaction of an approval fails (for example on an optimistic-lock race), the saga compensates the steps already done: it deletes the participant in the Identity Provider and resets the identity attributes, then answers 409 invalidState. POST /participants carries an Idempotency-Key header (the onboarding request id), so a retried call returns the same participant and never creates a second one.",
+  "options": [
+   "Compensate and idempotency key",
+   "No retry, manual repair"
+  ],
+  "basis": "D17 already asks that nothing is left half done; the key makes D23's retries safe.",
+  "status": "provisional",
+  "owner_question": "Ask the Identity Provider owner to honour Idempotency-Key on POST /participants.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D71",
+  "theme": "Feedback from run 1",
+  "topic": "Mail outbox",
+  "closes": [
+   "R-020"
+  ],
+  "decision": "E-mails are written to an outbox table in the same transaction as the status change and sent by a job (interval ONBOARDING_MAIL_JOB_INTERVAL, default PT10S, database lock as E7). A restart loses no mail. D20's 3 retries with backoff apply per outbox row; a row that still fails is kept, marked failed, and logged.",
+  "options": [
+   "Database outbox",
+   "Loss accepted"
+  ],
+  "basis": "Notifications are part of the process (BP03A); losing one leaves a notary or applicant waiting.",
+  "status": "provisional",
+  "owner_question": "None.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D72",
+  "theme": "Feedback from run 1",
+  "topic": "Keycloak rights of onboarding-be",
+  "closes": [
+   "R-021"
+  ],
+  "decision": "The onboarding-be service account gets realm-management view-users and query-users, plus Keycloak fine-grained admin permissions to create, update, assign roles to and delete users only in the group 'applicants' (every applicant account created or used by onboarding is put in that group). No realm-wide manage-users. The token audience includes the admin audience Keycloak 26.8 needs (G4).",
+  "options": [
+   "Fine-grained, scoped",
+   "Realm-wide manage-users"
+  ],
+  "basis": "Least privilege (70c ARCH-30); a compromised service account then cannot touch notaries or administrators.",
+  "status": "provisional",
+  "owner_question": "Confirm the group name and that the Identity Provider deployment allows fine-grained permissions.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D73",
+  "theme": "Feedback from run 1",
+  "topic": "Identity attribute codes checked at template creation",
+  "closes": [
+   "R-022"
+  ],
+  "decision": "Every write that sets a template's identity attribute codes, POST and PUT of the template and PUT .../identityAttributes, checks each code against the Security Attributes Provider catalogue; an unknown code answers 400 invalidInput. Approval checks again (D17).",
+  "options": [
+   "Also at POST",
+   "Only PUT and approval"
+  ],
+  "basis": "A bad code should never be stored; one rule for every write.",
+  "status": "provisional",
+  "owner_question": "None.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D74",
+  "theme": "Feedback from run 1",
+  "topic": "Retired criteria in the ids",
+  "closes": [
+   "R-023"
+  ],
+  "decision": "These criteria are retired: verification does not count them as live, and the writers build and test nothing for them. The list, with the decision that retires each, is in the field 'retires' of this decision (72 criteria): the 70 of run 1 report section 4 (D2, D3, D18), SIMPL-21608/AC5 (a second request redirects to the first, against D15) and SIMPL-24286/AC3 (create by template id, against D14). SIMPL-21608/AC3 stays live: its landing on the creation form agrees with D67, and its form fields are read as D14 decides (organisation name, contact e-mail and participant type; name and e-mail come from the token). No criterion that D66 or D67 names is retired.",
+  "options": [
+   "Retire them",
+   "Review first"
+  ],
+  "basis": "Verification counted retired criteria as live in run 1.",
+  "status": "provisional",
+  "owner_question": "Confirm the retired list.",
+  "affects": [
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner",
+  "retires": {
+   "SIMPL-1148/AC1": "D2",
+   "SIMPL-1148/AC2": "D2",
+   "SIMPL-1148/AC3": "D2",
+   "SIMPL-1152/AC1": "D2",
+   "SIMPL-1152/AC2": "D2",
+   "SIMPL-1152/AC3": "D2",
+   "SIMPL-15909/AC1": "D3",
+   "SIMPL-15909/AC2": "D3",
+   "SIMPL-15909/AC3": "D3",
+   "SIMPL-18603/AC1": "D3",
+   "SIMPL-18603/AC2": "D3",
+   "SIMPL-18603/AC3": "D3",
+   "SIMPL-18603/AC4": "D3",
+   "SIMPL-18603/AC5": "D3",
+   "SIMPL-18671/AC1": "D2",
+   "SIMPL-18671/AC2": "D2",
+   "SIMPL-18671/AC3": "D2",
+   "SIMPL-18671/AC4": "D2",
+   "SIMPL-20636/AC1": "D2",
+   "SIMPL-20636/AC2": "D2",
+   "SIMPL-20636/AC3": "D2",
+   "SIMPL-20636/AC4": "D2",
+   "SIMPL-20636/AC5": "D2",
+   "SIMPL-20636/AC6": "D2",
+   "SIMPL-21602/AC1": "D2",
+   "SIMPL-21602/AC2": "D2",
+   "SIMPL-21602/AC3": "D2",
+   "SIMPL-21602/AC4": "D2",
+   "SIMPL-21602/AC5": "D2",
+   "SIMPL-21608/AC1": "D2",
+   "SIMPL-21608/AC2": "D2",
+   "SIMPL-21608/AC5": "D15",
+   "SIMPL-21608/AC6": "D2",
+   "SIMPL-22686/AC3": "D2",
+   "SIMPL-24286/AC3": "D14",
+   "SIMPL-256/AC2": "D2",
+   "SIMPL-2815/AC1": "D3",
+   "SIMPL-2815/AC2": "D3",
+   "SIMPL-2815/AC3": "D3",
+   "SIMPL-2815/AC4": "D3",
+   "SIMPL-2815/AC5": "D3",
+   "SIMPL-3910/AC1": "D3",
+   "SIMPL-3910/AC2": "D3",
+   "SIMPL-3910/AC3": "D3",
+   "SIMPL-3910/AC4": "D3",
+   "SIMPL-3910/AC5": "D3",
+   "SIMPL-3910/AC6": "D3",
+   "SIMPL-4637/AC2": "D18",
+   "SIMPL-5123/AC1": "D2",
+   "SIMPL-5123/AC3": "D2",
+   "SIMPL-5236/AC2": "D2",
+   "SIMPL-5236/AC3": "D2",
+   "SIMPL-5691/AC1": "D2",
+   "SIMPL-5691/AC2": "D2",
+   "SIMPL-5691/AC3": "D2",
+   "SIMPL-5691/AC4": "D2",
+   "SIMPL-5691/AC5": "D2",
+   "SIMPL-5691/AC6": "D2",
+   "SIMPL-5691/AC7": "D2",
+   "SIMPL-5693/AC1": "D2",
+   "SIMPL-5693/AC2": "D2",
+   "SIMPL-5693/AC3": "D2",
+   "SIMPL-5693/AC4": "D2",
+   "SIMPL-5693/AC5": "D2",
+   "SIMPL-6275/AC1": "D2",
+   "SIMPL-6275/AC2": "D2",
+   "SIMPL-6275/AC3": "D2",
+   "SIMPL-6275/AC4": "D2",
+   "SIMPL-6275/AC5": "D2",
+   "SIMPL-6275/AC6": "D2",
+   "SIMPL-6275/AC7": "D2",
+   "SIMPL-6620/AC1": "D2"
+  }
+ },
+ {
+  "id": "D75",
+  "theme": "Feedback from run 1",
+  "topic": "Indicator for requested documents",
+  "closes": [
+   "R-024"
+  ],
+  "decision": "When a request has a mandatory document slot without content that the NOTARY requested, the applicant's list and detail show a badge with the text 'Additional documents requested' next to the unchanged status. It disappears when every requested slot has content.",
+  "options": [
+   "'Additional documents requested'",
+   "'Action required: upload documents'"
+  ],
+  "basis": "SIMPL-4649/AC4 asks for an indicator; D10 keeps the status unchanged.",
+  "status": "provisional",
+  "owner_question": "Confirm the text.",
+  "affects": [
+   "ui",
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ },
+ {
+  "id": "D76",
+  "theme": "Feedback from run 1",
+  "topic": "Seeding the store for the load test",
+  "closes": [
+   "R-025"
+  ],
+  "decision": "The load test seeds 10,000 onboarding requests straight into PostgreSQL before it starts (a SQL seed script that is part of the test suite, never of the image). The component's limits (D15) stay unchanged and there is no test-only switch in the code.",
+  "options": [
+   "Database seed",
+   "More test users",
+   "Test-only limit"
+  ],
+  "basis": "Q1 asks for 10,000 requests; D15 and 9 test users cannot reach that through the API.",
+  "status": "provisional",
+  "owner_question": "None.",
+  "affects": [
+   "tests"
+  ],
+  "approval": "decided by the operator on 3 Dec 2026 (run journal question log O9 to O33); not yet confirmed by an owner"
+ }
+]

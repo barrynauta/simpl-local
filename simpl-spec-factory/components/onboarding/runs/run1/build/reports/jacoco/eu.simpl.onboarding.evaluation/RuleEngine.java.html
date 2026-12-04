@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RuleEngine.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.evaluation</a> &gt; <span class="el_source">RuleEngine.java</span></div><h1>RuleEngine.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.evaluation;
+
+import eu.simpl.onboarding.api.Dtos.RemarkDto;
+import eu.simpl.onboarding.domain.CompositeStrategy;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.RuleDefinition;
+import eu.simpl.onboarding.domain.RuleExecutionStatus;
+import eu.simpl.onboarding.reference.EidasCatalogue;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Evaluates one rule tree against the documents of a request (decisions D8, D22, D24). Strategy pattern per rule type.
+ * Technical failures give FAULT; business failures give REJECTED.
+ */
+@Component
+public class RuleEngine {
+
+    /** A document of the request as the engine sees it. */
+<span class="fc" id="L25">    public record DocumentView(</span>
+            UUID id, UUID templateId, DocumentType type, String filename, String mimeType, byte[] content) {
+        boolean hasContent() {
+<span class="pc bpc" id="L28" title="2 of 4 branches missed.">            return content != null &amp;&amp; content.length &gt; 0;</span>
+        }
+    }
+
+    /** Outcome of one rule. */
+<span class="fc" id="L33">    public record Outcome(RuleExecutionStatus status, List&lt;RemarkDto&gt; remarks) {}</span>
+
+    private final ValidationServiceClient validationService;
+    private final EidasCatalogue catalogue;
+    private final JsonMapper mapper;
+
+<span class="fc" id="L39">    public RuleEngine(ValidationServiceClient validationService, EidasCatalogue catalogue, JsonMapper mapper) {</span>
+<span class="fc" id="L40">        this.validationService = validationService;</span>
+<span class="fc" id="L41">        this.catalogue = catalogue;</span>
+<span class="fc" id="L42">        this.mapper = mapper;</span>
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Evaluates a rule.
+     *
+     * @param rule the rule snapshot
+     * @param documents the documents of the request, by document template id
+     * @return the outcome
+     */
+    public Outcome evaluate(RuleDefinition rule, Map&lt;UUID, DocumentView&gt; documents) {
+        try {
+<span class="pc bpc" id="L54" title="1 of 4 branches missed.">            return switch (rule.ruleType()) {</span>
+<span class="fc" id="L55">                case DOCUMENT_PRESENCE_CHECK -&gt; presence(rule, documents);</span>
+<span class="fc" id="L56">                case DOCUMENT_CONTENT_CHECK -&gt; content(rule, documents);</span>
+<span class="nc" id="L57">                case EIDAS -&gt; eidas(rule, documents);</span>
+<span class="fc" id="L58">                case COMPOSITE -&gt; composite(rule, documents);</span>
+            };
+<span class="nc" id="L60">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L61">            return fault(rule, &quot;EVALUATION_ERROR&quot;, &quot;The rule could not be evaluated&quot;);</span>
+        }
+    }
+
+    private Outcome presence(RuleDefinition rule, Map&lt;UUID, DocumentView&gt; documents) {
+<span class="fc" id="L66">        DocumentView document = documents.get(rule.documentTemplateId());</span>
+<span class="pc bpc" id="L67" title="2 of 4 branches missed.">        if (document != null &amp;&amp; document.hasContent()) {</span>
+<span class="fc" id="L68">            return new Outcome(RuleExecutionStatus.SUCCESS, List.of());</span>
+        }
+<span class="nc" id="L70">        return rejected(rule, &quot;DOCUMENT_MISSING&quot;, &quot;The document has no content&quot;);</span>
+    }
+
+    private Outcome content(RuleDefinition rule, Map&lt;UUID, DocumentView&gt; documents) {
+<span class="fc" id="L74">        DocumentView document = documents.get(rule.documentTemplateId());</span>
+<span class="pc bpc" id="L75" title="2 of 4 branches missed.">        if (document == null || !document.hasContent()) {</span>
+<span class="nc" id="L76">            return rejected(rule, &quot;DOCUMENT_MISSING&quot;, &quot;The document has no content&quot;);</span>
+        }
+<span class="fc" id="L78">        ValidationServiceClient.Result result = validationService.validate(</span>
+<span class="fc" id="L79">                rule.validationUri(),</span>
+<span class="fc" id="L80">                rule.name(),</span>
+<span class="fc" id="L81">                document.id(),</span>
+<span class="fc" id="L82">                document.filename(),</span>
+<span class="fc" id="L83">                document.mimeType(),</span>
+<span class="fc" id="L84">                document.content());</span>
+<span class="fc" id="L85">        return new Outcome(result.status(), result.remarks());</span>
+    }
+
+    private Outcome eidas(RuleDefinition rule, Map&lt;UUID, DocumentView&gt; documents) {
+<span class="nc" id="L89">        Optional&lt;DocumentView&gt; source = eidasDocument(rule, documents);</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        if (source.isEmpty()) {</span>
+<span class="nc" id="L91">            return rejected(rule, &quot;EIDAS_DOCUMENT_MISSING&quot;, &quot;No eIDAS document has been fetched for this request&quot;);</span>
+        }
+<span class="nc" id="L93">        Optional&lt;EidasDocument&gt; document = EidasDocument.parse(source.get().content(), mapper, catalogue);</span>
+<span class="nc bnc" id="L94" title="All 2 branches missed.">        if (document.isEmpty()) {</span>
+<span class="nc" id="L95">            return fault(rule, &quot;EIDAS_DOCUMENT_INVALID&quot;, &quot;The stored eIDAS document cannot be read&quot;);</span>
+        }
+<span class="nc" id="L97">        List&lt;String&gt; values = document.get().valuesOf(rule.eidasAttributeId());</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">        if (rule.eidasAttributeCondition().test(values, rule.eidasAttributeValue())) {</span>
+<span class="nc" id="L99">            return new Outcome(RuleExecutionStatus.SUCCESS, List.of());</span>
+        }
+<span class="nc" id="L101">        String name = catalogue</span>
+<span class="nc" id="L102">                .byId(rule.eidasAttributeId())</span>
+<span class="nc" id="L103">                .map(a -&gt; a.friendlyName())</span>
+<span class="nc" id="L104">                .orElse(&quot;attribute&quot;);</span>
+<span class="nc" id="L105">        return rejected(</span>
+                rule,
+                &quot;EIDAS_CONDITION_NOT_MET&quot;,
+<span class="nc" id="L108">                &quot;The eIDAS attribute &quot; + name + &quot; does not meet the condition &quot; + rule.eidasAttributeCondition());</span>
+    }
+
+    private static Optional&lt;DocumentView&gt; eidasDocument(RuleDefinition rule, Map&lt;UUID, DocumentView&gt; documents) {
+<span class="nc" id="L112">        DocumentView linked = documents.get(rule.documentTemplateId());</span>
+<span class="nc bnc" id="L113" title="All 6 branches missed.">        if (linked != null &amp;&amp; linked.type() == DocumentType.EIDAS &amp;&amp; linked.hasContent()) {</span>
+<span class="nc" id="L114">            return Optional.of(linked);</span>
+        }
+<span class="nc" id="L116">        return documents.values().stream()</span>
+<span class="nc bnc" id="L117" title="All 4 branches missed.">                .filter(d -&gt; d.type() == DocumentType.EIDAS &amp;&amp; d.hasContent())</span>
+<span class="nc" id="L118">                .findFirst();</span>
+    }
+
+    private Outcome composite(RuleDefinition rule, Map&lt;UUID, DocumentView&gt; documents) {
+<span class="fc" id="L122">        List&lt;RuleExecutionStatus&gt; statuses = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L123">        List&lt;RemarkDto&gt; remarks = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        for (RuleDefinition child : rule.children()) {</span>
+<span class="fc" id="L125">            Outcome outcome = evaluate(child, documents);</span>
+<span class="fc" id="L126">            statuses.add(outcome.status());</span>
+<span class="fc" id="L127">            remarks.addAll(outcome.remarks());</span>
+<span class="fc" id="L128">        }</span>
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        CompositeStrategy strategy = rule.strategy() == null ? CompositeStrategy.ALL : rule.strategy();</span>
+<span class="fc" id="L130">        RuleExecutionStatus combined = strategy.combine(statuses);</span>
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">        return new Outcome(combined, combined == RuleExecutionStatus.SUCCESS ? List.of() : remarks);</span>
+    }
+
+    private static Outcome rejected(RuleDefinition rule, String code, String message) {
+<span class="nc" id="L135">        return new Outcome(RuleExecutionStatus.REJECTED, List.of(new RemarkDto(code, message, rule.name())));</span>
+    }
+
+    private static Outcome fault(RuleDefinition rule, String code, String message) {
+<span class="nc" id="L139">        return new Outcome(RuleExecutionStatus.FAULT, List.of(new RemarkDto(code, message, rule.name())));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

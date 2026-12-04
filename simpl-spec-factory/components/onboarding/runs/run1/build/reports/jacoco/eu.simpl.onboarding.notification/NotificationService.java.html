@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.notification</a> &gt; <span class="el_source">NotificationService.java</span></div><h1>NotificationService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.notification;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.OnboardingStatus;
+import eu.simpl.onboarding.integration.KeycloakAdminClient;
+import eu.simpl.onboarding.persistence.RequestEntity;
+import eu.simpl.onboarding.security.Roles;
+import jakarta.mail.internet.MimeMessage;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.util.HtmlUtils;
+
+/**
+ * E-mails on status changes (decision D20): sent after the status change is committed, retried 3 times with backoff,
+ * then logged; a failed send never undoes the change. NOTARY users get one e-mail on every move to IN_REVIEW; the
+ * applicant gets one on APPROVED, REJECTED (with the cause), revision requested and returned for correction. Inserted
+ * values are HTML-escaped. Pattern: transactional outbox light (after-commit hook) with retry.
+ */
+@Service
+public class NotificationService {
+
+<span class="fc" id="L35">    private static final Logger LOG = LoggerFactory.getLogger(NotificationService.class);</span>
+<span class="fc" id="L36">    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern(</span>
+                    &quot;d MMMM yyyy, HH:mm 'UTC'&quot;, Locale.ENGLISH)
+<span class="fc" id="L38">            .withZone(ZoneOffset.UTC);</span>
+    private static final int RETRIES = 3;
+
+    private final JavaMailSender mailSender;
+    private final KeycloakAdminClient keycloak;
+    private final Executor executor;
+    private final OnboardingProperties properties;
+    private final long backoffMillis;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public NotificationService(
+            JavaMailSender mailSender,
+            KeycloakAdminClient keycloak,
+            @Qualifier(&quot;mailExecutor&quot;) Executor executor,
+            OnboardingProperties properties) {
+<span class="fc" id="L53">        this(mailSender, keycloak, executor, properties, 1000);</span>
+<span class="fc" id="L54">    }</span>
+
+    NotificationService(
+            JavaMailSender mailSender,
+            KeycloakAdminClient keycloak,
+            Executor executor,
+            OnboardingProperties properties,
+<span class="fc" id="L61">            long backoffMillis) {</span>
+<span class="fc" id="L62">        this.mailSender = mailSender;</span>
+<span class="fc" id="L63">        this.keycloak = keycloak;</span>
+<span class="fc" id="L64">        this.executor = executor;</span>
+<span class="fc" id="L65">        this.properties = properties;</span>
+<span class="fc" id="L66">        this.backoffMillis = backoffMillis;</span>
+<span class="fc" id="L67">    }</span>
+
+    /** Facts of a request needed for the e-mails, copied while the transaction is open. */
+<span class="fc" id="L70">    public record RequestFacts(</span>
+            UUID id,
+            String organization,
+            String createdOn,
+            String applicantEmail,
+            String applicantFirstName,
+            OnboardingStatus status,
+            String rejectionCause) {
+
+        public static RequestFacts of(RequestEntity r) {
+<span class="fc" id="L80">            return new RequestFacts(</span>
+<span class="fc" id="L81">                    r.getId(),</span>
+<span class="fc" id="L82">                    r.getOrganization(),</span>
+<span class="fc" id="L83">                    DATE.format(r.getCreatedAt()),</span>
+<span class="fc" id="L84">                    r.getApplicantEmail(),</span>
+<span class="fc" id="L85">                    r.getApplicantFirstName(),</span>
+<span class="fc" id="L86">                    r.getStatus(),</span>
+<span class="fc" id="L87">                    r.getRejectionCause());</span>
+        }
+    }
+
+    /**
+     * Sends the e-mails of a status change once the surrounding transaction has committed.
+     *
+     * @param request the request after the change
+     */
+    public void statusChanged(RequestEntity request) {
+<span class="fc" id="L97">        RequestFacts facts = RequestFacts.of(request);</span>
+<span class="fc" id="L98">        Runnable send = () -&gt; executor.execute(() -&gt; deliver(facts));</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">        if (TransactionSynchronizationManager.isSynchronizationActive()) {</span>
+<span class="fc" id="L100">            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {</span>
+                @Override
+                public void afterCommit() {
+<span class="fc" id="L103">                    send.run();</span>
+<span class="fc" id="L104">                }</span>
+            });
+        } else {
+<span class="nc" id="L107">            send.run();</span>
+        }
+<span class="fc" id="L109">    }</span>
+
+    void deliver(RequestFacts facts) {
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (facts.status() == OnboardingStatus.IN_REVIEW) {</span>
+<span class="fc" id="L113">            MailMessage message = notaryMessage(facts, properties.uiBaseUrl());</span>
+<span class="fc" id="L114">            sendWithRetry(() -&gt; keycloak.emailsOfRole(Roles.NOTARY), message, facts.id());</span>
+        }
+<span class="fc bfc" id="L116" title="All 2 branches covered.">        if (facts.status() != OnboardingStatus.EVALUATING</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                &amp;&amp; facts.status() != OnboardingStatus.IN_REVIEW</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">                &amp;&amp; facts.applicantEmail() != null) {</span>
+<span class="fc" id="L119">            MailMessage message = applicantMessage(facts, properties.uiBaseUrl());</span>
+<span class="fc" id="L120">            sendWithRetry(() -&gt; List.of(facts.applicantEmail()), message, facts.id());</span>
+        }
+<span class="fc" id="L122">    }</span>
+
+    private void sendWithRetry(Supplier&lt;List&lt;String&gt;&gt; recipients, MailMessage message, UUID requestId) {
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">        for (int attempt = 0; attempt &lt;= RETRIES; attempt++) {</span>
+            try {
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                for (String to : recipients.get()) {</span>
+<span class="fc" id="L128">                    send(to, message);</span>
+<span class="fc" id="L129">                }</span>
+<span class="fc" id="L130">                return;</span>
+<span class="nc" id="L131">            } catch (RuntimeException e) {</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">                if (attempt == RETRIES) {</span>
+<span class="nc" id="L133">                    LOG.atError()</span>
+<span class="nc" id="L134">                            .addKeyValue(&quot;onboardingRequestId&quot;, requestId)</span>
+<span class="nc" id="L135">                            .setMessage(&quot;E-mail could not be sent after retries&quot;)</span>
+<span class="nc" id="L136">                            .setCause(e)</span>
+<span class="nc" id="L137">                            .log();</span>
+<span class="nc" id="L138">                    return;</span>
+                }
+<span class="nc" id="L140">                sleep(backoffMillis &lt;&lt; attempt);</span>
+            }
+        }
+<span class="nc" id="L143">    }</span>
+
+    private void send(String to, MailMessage message) {
+<span class="fc" id="L146">        MimeMessage mime = mailSender.createMimeMessage();</span>
+        try {
+<span class="fc" id="L148">            MimeMessageHelper helper = new MimeMessageHelper(mime, true, &quot;UTF-8&quot;);</span>
+<span class="fc" id="L149">            helper.setFrom(properties.mailFrom());</span>
+<span class="fc" id="L150">            helper.setTo(to);</span>
+<span class="fc" id="L151">            helper.setSubject(message.subject());</span>
+<span class="fc" id="L152">            helper.setText(message.text(), message.html());</span>
+<span class="nc" id="L153">        } catch (jakarta.mail.MessagingException e) {</span>
+<span class="nc" id="L154">            throw new IllegalStateException(&quot;The e-mail could not be built&quot;, e);</span>
+<span class="fc" id="L155">        }</span>
+<span class="fc" id="L156">        mailSender.send(mime);</span>
+<span class="fc" id="L157">    }</span>
+
+    private static void sleep(long millis) {
+        try {
+<span class="nc" id="L161">            Thread.sleep(millis);</span>
+<span class="nc" id="L162">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L163">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L164">        }</span>
+<span class="nc" id="L165">    }</span>
+
+    static MailMessage notaryMessage(RequestFacts f, String uiBaseUrl) {
+<span class="fc" id="L168">        String link = uiBaseUrl + &quot;/onboarding/administration/&quot; + f.id();</span>
+<span class="fc" id="L169">        String subject = f.organization() + &quot; - Onboarding Request Ready for Review&quot;;</span>
+<span class="fc" id="L170">        String text = &quot;Dear colleague,\n\nThe onboarding request for &quot; + f.organization() + &quot;, created on &quot;</span>
+<span class="fc" id="L171">                + f.createdOn() + &quot; is ready for review.\nNew status: &quot;</span>
+<span class="fc" id="L172">                + f.status().label()</span>
+                + &quot;\n\nTo review the request, open the following link: &quot; + link + &quot;\n\nThank you\n&quot;;
+<span class="fc" id="L174">        String html = &quot;&lt;p&gt;Dear colleague,&lt;/p&gt;&lt;p&gt;The onboarding request for &lt;b&gt;&quot; + esc(f.organization())</span>
+<span class="fc" id="L175">                + &quot;&lt;/b&gt;, created on &quot; + esc(f.createdOn()) + &quot; is ready for review.&lt;/p&gt;&lt;p&gt;New status: &quot;</span>
+<span class="fc" id="L176">                + esc(f.status().label()) + &quot;&lt;/p&gt;&lt;p&gt;To review the request, open the following link: &lt;a href=\&quot;&quot;</span>
+<span class="fc" id="L177">                + esc(link) + &quot;\&quot;&gt;&quot; + esc(link) + &quot;&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Thank you&lt;/p&gt;&quot;;</span>
+<span class="fc" id="L178">        return new MailMessage(subject, text, html);</span>
+    }
+
+    static MailMessage applicantMessage(RequestFacts f, String uiBaseUrl) {
+<span class="fc" id="L182">        String link = uiBaseUrl + &quot;/onboarding/application/onboarding-requests/&quot; + f.id();</span>
+<span class="fc" id="L183">        String label = f.status().label();</span>
+<span class="pc bpc" id="L184" title="1 of 2 branches missed.">        String name = f.applicantFirstName() == null ? &quot;applicant&quot; : f.applicantFirstName();</span>
+        String cause =
+<span class="pc bpc" id="L186" title="1 of 4 branches missed.">                f.status() == OnboardingStatus.REJECTED &amp;&amp; f.rejectionCause() != null ? f.rejectionCause() : null;</span>
+<span class="fc" id="L187">        String subject = f.organization() + &quot; - Onboarding Request &quot; + label;</span>
+<span class="fc" id="L188">        String text = &quot;Dear &quot; + name + &quot;,\n\nYour onboarding request for &quot; + f.organization() + &quot;, created on &quot;</span>
+<span class="fc" id="L189">                + f.createdOn() + &quot; has been updated to &quot; + label + &quot;.&quot;</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">                + (cause == null ? &quot;&quot; : &quot;\nRejection cause: &quot; + cause)</span>
+                + &quot;\n\nTo review the request, open the following link: &quot; + link + &quot;\n\nThank you\n&quot;;
+<span class="fc" id="L192">        String html = &quot;&lt;p&gt;Dear &quot; + esc(name) + &quot;,&lt;/p&gt;&lt;p&gt;Your onboarding request for &lt;b&gt;&quot; + esc(f.organization())</span>
+<span class="fc" id="L193">                + &quot;&lt;/b&gt;, created on &quot; + esc(f.createdOn()) + &quot; has been updated to &lt;b&gt;&quot; + esc(label) + &quot;&lt;/b&gt;.&lt;/p&gt;&quot;</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">                + (cause == null ? &quot;&quot; : &quot;&lt;p&gt;Rejection cause: &quot; + esc(cause) + &quot;&lt;/p&gt;&quot;)</span>
+<span class="fc" id="L195">                + &quot;&lt;p&gt;To review the request, open the following link: &lt;a href=\&quot;&quot; + esc(link) + &quot;\&quot;&gt;&quot; + esc(link)</span>
+                + &quot;&lt;/a&gt;&lt;/p&gt;&lt;p&gt;Thank you&lt;/p&gt;&quot;;
+<span class="fc" id="L197">        return new MailMessage(subject, text, html);</span>
+    }
+
+    private static String esc(String value) {
+<span class="pc bpc" id="L201" title="1 of 2 branches missed.">        return HtmlUtils.htmlEscape(value == null ? &quot;&quot; : value, &quot;UTF-8&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

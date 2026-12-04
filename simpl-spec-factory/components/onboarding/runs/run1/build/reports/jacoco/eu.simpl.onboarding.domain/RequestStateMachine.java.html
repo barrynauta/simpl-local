@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestStateMachine.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.domain</a> &gt; <span class="el_source">RequestStateMachine.java</span></div><h1>RequestStateMachine.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.domain;
+
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * The one definition of the onboarding request states and transitions (decision D7, glossary state tables, rule DDD-12).
+ * Every state-changing operation asks this class; anything not in the table is refused with 409 invalidState.
+ */
+public final class RequestStateMachine {
+
+    /** Status-changing actions. */
+<span class="fc" id="L15">    public enum Transition {</span>
+<span class="fc" id="L16">        SUBMIT_TO_EVALUATION,</span>
+<span class="fc" id="L17">        SUBMIT_TO_REVIEW,</span>
+<span class="fc" id="L18">        EVALUATION_RETURNED_FOR_CORRECTION,</span>
+<span class="fc" id="L19">        EVALUATION_TO_REVIEW,</span>
+<span class="fc" id="L20">        EVALUATION_APPROVED,</span>
+<span class="fc" id="L21">        STUCK_EVALUATION_TO_REVIEW,</span>
+<span class="fc" id="L22">        REQUEST_REVISION,</span>
+<span class="fc" id="L23">        APPROVE,</span>
+<span class="fc" id="L24">        REJECT,</span>
+<span class="fc" id="L25">        RETRY_FAULT_RULES,</span>
+<span class="fc" id="L26">        EXPIRE</span>
+    }
+
+    /** Actions that do not change the status but are only allowed in some states (decision D10, D12, D13, D17, D18). */
+<span class="fc" id="L30">    public enum Action {</span>
+<span class="fc" id="L31">        APPLICANT_COMMENT,</span>
+<span class="fc" id="L32">        NOTARY_COMMENT,</span>
+<span class="fc" id="L33">        APPLICANT_DOCUMENT_CHANGE,</span>
+<span class="fc" id="L34">        NOTARY_REQUEST_DOCUMENT,</span>
+<span class="fc" id="L35">        NOTARY_SET_IDENTITY_ATTRIBUTES,</span>
+<span class="fc" id="L36">        NOTARY_SET_EXPIRATION,</span>
+<span class="fc" id="L37">        SET_CREDENTIAL_ID,</span>
+<span class="fc" id="L38">        APPLICANT_DELETE,</span>
+<span class="fc" id="L39">        NOTARY_DELETE,</span>
+<span class="fc" id="L40">        RETENTION_DELETE</span>
+    }
+
+<span class="fc" id="L43">    private static final Map&lt;Transition, Edge&gt; EDGES = Map.ofEntries(</span>
+<span class="fc" id="L44">            Map.entry(Transition.SUBMIT_TO_EVALUATION, edge(OnboardingStatus.IN_PROGRESS, OnboardingStatus.EVALUATING)),</span>
+<span class="fc" id="L45">            Map.entry(Transition.SUBMIT_TO_REVIEW, edge(OnboardingStatus.IN_PROGRESS, OnboardingStatus.IN_REVIEW)),</span>
+<span class="fc" id="L46">            Map.entry(</span>
+                    Transition.EVALUATION_RETURNED_FOR_CORRECTION,
+<span class="fc" id="L48">                    edge(OnboardingStatus.EVALUATING, OnboardingStatus.IN_PROGRESS)),</span>
+<span class="fc" id="L49">            Map.entry(Transition.EVALUATION_TO_REVIEW, edge(OnboardingStatus.EVALUATING, OnboardingStatus.IN_REVIEW)),</span>
+<span class="fc" id="L50">            Map.entry(Transition.EVALUATION_APPROVED, edge(OnboardingStatus.EVALUATING, OnboardingStatus.APPROVED)),</span>
+<span class="fc" id="L51">            Map.entry(</span>
+                    Transition.STUCK_EVALUATION_TO_REVIEW,
+<span class="fc" id="L53">                    edge(OnboardingStatus.EVALUATING, OnboardingStatus.IN_REVIEW)),</span>
+<span class="fc" id="L54">            Map.entry(Transition.REQUEST_REVISION, edge(OnboardingStatus.IN_REVIEW, OnboardingStatus.IN_PROGRESS)),</span>
+<span class="fc" id="L55">            Map.entry(Transition.APPROVE, edge(OnboardingStatus.IN_REVIEW, OnboardingStatus.APPROVED)),</span>
+<span class="fc" id="L56">            Map.entry(Transition.REJECT, edge(OnboardingStatus.IN_REVIEW, OnboardingStatus.REJECTED)),</span>
+<span class="fc" id="L57">            Map.entry(Transition.RETRY_FAULT_RULES, edge(OnboardingStatus.IN_REVIEW, OnboardingStatus.EVALUATING)),</span>
+<span class="fc" id="L58">            Map.entry(Transition.EXPIRE, edge(OnboardingStatus.IN_PROGRESS, OnboardingStatus.REJECTED)));</span>
+
+<span class="fc" id="L60">    private static final Set&lt;OnboardingStatus&gt; OPEN =</span>
+<span class="fc" id="L61">            EnumSet.of(OnboardingStatus.IN_PROGRESS, OnboardingStatus.EVALUATING, OnboardingStatus.IN_REVIEW);</span>
+<span class="fc" id="L62">    private static final Set&lt;OnboardingStatus&gt; FINAL = EnumSet.of(OnboardingStatus.APPROVED, OnboardingStatus.REJECTED);</span>
+
+<span class="fc" id="L64">    private static final Map&lt;Action, Set&lt;OnboardingStatus&gt;&gt; ALLOWED = Map.of(</span>
+<span class="fc" id="L65">            Action.APPLICANT_COMMENT, EnumSet.of(OnboardingStatus.IN_PROGRESS),</span>
+<span class="fc" id="L66">            Action.NOTARY_COMMENT, EnumSet.of(OnboardingStatus.IN_REVIEW),</span>
+<span class="fc" id="L67">            Action.APPLICANT_DOCUMENT_CHANGE, EnumSet.of(OnboardingStatus.IN_PROGRESS),</span>
+<span class="fc" id="L68">            Action.NOTARY_REQUEST_DOCUMENT, EnumSet.of(OnboardingStatus.IN_REVIEW),</span>
+<span class="fc" id="L69">            Action.NOTARY_SET_IDENTITY_ATTRIBUTES, EnumSet.of(OnboardingStatus.IN_REVIEW),</span>
+            Action.NOTARY_SET_EXPIRATION, OPEN,
+<span class="fc" id="L71">            Action.SET_CREDENTIAL_ID, EnumSet.of(OnboardingStatus.APPROVED),</span>
+            Action.APPLICANT_DELETE, OPEN,
+            Action.NOTARY_DELETE, FINAL,
+<span class="fc" id="L74">            Action.RETENTION_DELETE, EnumSet.of(OnboardingStatus.REJECTED));</span>
+
+    private RequestStateMachine() {}
+
+    private static Edge edge(OnboardingStatus from, OnboardingStatus to) {
+<span class="fc" id="L79">        return new Edge(from, to);</span>
+    }
+
+    /**
+     * Returns the target state of a transition, or empty when the transition is not allowed from the current state.
+     *
+     * @param current the current status
+     * @param transition the requested transition
+     * @return the new status when allowed
+     */
+    public static Optional&lt;OnboardingStatus&gt; target(OnboardingStatus current, Transition transition) {
+<span class="fc" id="L90">        Edge edge = EDGES.get(transition);</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        return edge.from() == current ? Optional.of(edge.to()) : Optional.empty();</span>
+    }
+
+    /**
+     * Tells whether a non-transition action is allowed in the current state.
+     *
+     * @param current the current status
+     * @param action the action
+     * @return true when allowed
+     */
+    public static boolean allows(OnboardingStatus current, Action action) {
+<span class="fc" id="L102">        return ALLOWED.get(action).contains(current);</span>
+    }
+
+<span class="fc" id="L105">    private record Edge(OnboardingStatus from, OnboardingStatus to) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
