@@ -26,6 +26,8 @@ Note (step 5, U6, U11, U16): the Offboarding service renders the subject and the
 
 Note (validation, decision 6): the message is the plain published EmailNotification: channel email, to the applicantEmail, subject and message rendered, no cc; the attempt id is in the body. The AsyncAPI file is 02-architecture/asyncapi/offboarding-v1.yaml; the deviation from API-65 (no CloudEvents envelope) is recorded in AD-13. A FORCED attempt sends the same e-mail as a COMPLETED one.
 
-Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding
+Note (validation round 2, m10, m24, m25, m35): the governance authority's name is a configuration value of the Offboarding service, like the data space name and the contact address, so no call has to find the participant with isAuthority true (refines U6). Every placeholder is cleaned before rendering: control characters are removed and the value is cut to 255 characters (OWASP-04). SENT means the message was handed to Kafka; delivery to the mailbox is not visible to the Offboarding service. Once SENT, the recipient and body are deleted from the outbox entry. The organisation and participant id come from the participant read (getParticipant, I3).
+
+Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding, getParticipant
 
 Acceptance criteria: to be written in step 4.

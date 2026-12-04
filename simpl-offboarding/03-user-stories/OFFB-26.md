@@ -20,6 +20,8 @@ the forced off-boarding is always the decision of two people, never overrides a 
 
 Note: the same effects as a COMPLETED off-boarding, e-mail included (F4, proposed). An error after the Offboarding mark gives INTERRUPTED; the ordinary repeat (OFFB-9) finishes it with COMPLETED, and the forced attempt keeps the record of the override.
 
+Note (validation round 2, M5, m28): the forced attempt records the reason of the request as its reason (V1 proposed), and like every attempt it writes a start entry before the Offboarding mark (AD-24, V2 proposed); a repeat after an interrupted forced attempt skips the checks because the confirmed request is recorded.
+
 Traces to: OB-R05, OB-R13, OB-R16, BP-OB.09, BP-OB.05, AD-03, AD-20, AD-21, AD-23, I15, confirmForcedOffboardingRequest
 
 Acceptance criteria: to be written in step 4.

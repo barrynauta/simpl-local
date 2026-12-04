@@ -12,7 +12,7 @@ the Offboarding service
 
 **I want** to
 
-treat a check as NOT_POSSIBLE when its call times out, answers 5xx, fails the TLS handshake, hits an open circuit breaker, or when an agent of the participant cannot be reached, after a bounded retry for transient errors within the time limits (proposed in A22: 10 seconds per agent call, two retries, a circuit breaker per agent, at most 60 seconds for the whole off-boarding)
+treat a check as NOT_POSSIBLE when its call gets any answer other than 200 with a body that matches the schema (a timeout, a 4xx or 5xx answer, a malformed body, a TLS failure, an open circuit breaker), when an agent of the participant cannot be reached, or when an agent's host name, address or server certificate fails the checks of AD-25, after a bounded retry for transient errors within the time limits (A22, refined by M6: 10 seconds per call, two retries after waits of 1 and 2 seconds, a circuit breaker per agent, checks ended after 30 seconds, at most 60 seconds for the whole off-boarding)
 
 **So that**
 
@@ -22,7 +22,9 @@ Note (step 4, C5, C6, C7): any answer other than 200 with a valid body makes the
 
 Note (validation, decision 9): the Catalogue's 409 for a participant id it cannot translate to an issuer id is one more answer that makes the resource description check NOT_POSSIBLE.
 
-Traces to: OB-R08, BP-OB.02, BP-OB.03, BP-OB.04, AD-09, I8, I10, offboardParticipant
+Note (validation round 2, M6, M16, m12): the story text above was reworded to say what C5, C6, C7 and M6 decided (V3 proposed). The tier2Fqdn values come from participants' CSRs, so the host name is checked against the allowed suffixes, the resolved address must not be loopback, link-local, private or the governance authority's own, and the answering agent's server certificate must be one of the participant's own credentials; a failure is NOT_POSSIBLE and is not retried (AD-25, V4 proposed, OWASP-11). The Catalogue gets the same time limit and retries as an agent call (A22, M6).
+
+Traces to: OB-R08, BP-OB.02, BP-OB.03, BP-OB.04, AD-09, AD-25, I8, I10, offboardParticipant
 
 Acceptance Criteria:
 
@@ -56,7 +58,7 @@ Traces to: OB-R08, AD-09
 **Then** the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE
 
 **AC5** (corner)
-Traces to: OB-R08, AD-09, ARCH-34
+Traces to: OB-R08, AD-09, ARCH-34, C28
 # GIVEN the circuit breaker for an agent of participant P is open\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** the Offboarding service makes no call to that agent\
@@ -81,17 +83,18 @@ Traces to: A22, ARCH-33
 **Then** the attempt shows ACTIVE_CONTRACTS with outcome PASSED
 
 **AC9** (corner)
-Traces to: A22, ARCH-33, C7
+Traces to: A22, ARCH-33, C7, M6
 # GIVEN the Contract Manager of an agent of participant P keeps timing out, or keeps answering 502, 503 or 504\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
-**Then** the Offboarding service calls that agent at most three times in this attempt (one call and two retries)\
+**Then** the Offboarding service calls that agent at most three times in this attempt (one call and two retries), waiting 1 second before the first retry and 2 seconds before the second\
 **And** when the agent instead answers 500, 401, 403 or another 4xx, or the TLS handshake fails, it is called once and not retried
 
-**AC10** (corner)
-Traces to: A22, AD-09, C6
-# GIVEN participant P is an ACTIVE provider with two agents, and neither agent nor the Catalogue answers at all\
+**AC10** (main)
+Traces to: OB-R08, A22, AD-09, C6, M6, m30, V3
+# GIVEN participant P is an ACTIVE provider with two agents, and neither agent nor the Catalogue answers at all, so each call times out after 10 seconds and is retried after 1 and 2 seconds (33 seconds per target)\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
-**Then** the Offboarding service calls both agents and the Catalogue in parallel\
+**Then** 30 seconds after my call the checks end without waiting for the last retries\
+**And** each of the two agents and the Catalogue received its first call within 2 seconds of my call, so they are called in parallel\
 **And** I receive the answer within 60 seconds of my call\
 **And** ACTIVE_CONTRACTS and ACTIVE_RESOURCE_DESCRIPTIONS show outcome NOT_POSSIBLE, result is STOPPED and P stays ACTIVE
 
@@ -102,3 +105,23 @@ Traces to: OB-R03, OB-R08, AD-08, AD-09, I8, C5, decision 9
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** the attempt shows ACTIVE_RESOURCE_DESCRIPTIONS with outcome NOT_POSSIBLE, never PASSED\
 **And** result is STOPPED and P stays ACTIVE
+
+**AC12** (main)
+Traces to: OB-R02, OB-R08, AD-09, AD-25, I10, OWASP-11, M16, V4
+# GIVEN participant P is ACTIVE with agent agent-a.example, whose host name resolves to a loopback, link-local or private address, or to an address of the governance authority agent\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the Offboarding service makes no call to that address and does not retry\
+**And** the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE and result STOPPED
+
+**AC13** (main)
+Traces to: OB-R02, OB-R08, AD-25, I10, M16, V4
+# GIVEN participant P is ACTIVE with agent agent-a.example\
+**And** the agent that answers at agent-a.example presents a server certificate that is not one of the credentials of P (for example a valid certificate of participant Q)\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** its answer is not used: the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE, never PASSED, and result STOPPED
+
+**AC14** (corner)
+Traces to: OB-R08, AD-25, M16, V4
+# GIVEN participant P is ACTIVE with an agent whose tier2Fqdn is no longer under an allowed suffix of the data space (the list was changed after the CSR)\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** that agent is not called and the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE

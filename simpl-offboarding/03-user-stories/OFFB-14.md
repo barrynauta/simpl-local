@@ -20,6 +20,8 @@ the off-boarding can mark the participant, close it for good, and be repeated sa
 
 Note (step 4, C14): the last rule is reworded to match the OpenAPI: ParticipantStatusUpdate allows only OFFBOARDING and OFFBOARDED, so a body with ACTIVE is invalid input (D5), not a state conflict.
 
+Note (validation round 2, m14, m16, m19, m22): the operation also answers 406 and 413 in the D4 form; it refuses to set the governance authority itself (isAuthority true) to OFFBOARDING with 409 invalidState (defence in depth for AD-17); the scope participant:offboard is given to the offboarding-be client only; and the status change takes the same lock on the participant record as every operation that issues a credential (OFFB-15).
+
 Traces to: OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus
 
 Acceptance criteria: to be written in step 4.

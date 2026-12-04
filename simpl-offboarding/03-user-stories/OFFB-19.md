@@ -26,6 +26,8 @@ Note (step 5, U4, U7, U14, U17): the result also shows the e-mail state (NO_ADDR
 
 Note (validation, decision 3): a stopped result whose checks are only NOT_POSSIBLE (none FAILED) also offers "Request forced off-boarding"; the forced path itself is OFFB-27.
 
+Note (validation round 2, m20, m33, m35): the what-next text of a stopped result depends on the outcomes (FAILED: tell the participant what was found; NOT_POSSIBLE: wait and try again, see the help). The 409 invalidState text is chosen from the participant read again (U5). An error state whose re-read status is Offboarding also offers repeat off-boarding. The no-answer text asks to wait a minute, because the attempt may still run and its result cannot be read back (m20). The e-mail state SENT means handed over for sending (m35).
+
 Traces to: OB-R04, OB-R07, OB-R08, BP-OB.04, BP-OB.05, AD-10, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

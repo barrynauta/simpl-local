@@ -20,6 +20,8 @@ two attempts can never interleave their checks, status changes and revocations.
 
 Note (step 4, C19): the lock is kept in the shared store, so it holds across instances of the Offboarding service, and expires after 120 seconds (twice the overall time limit), so a lock left by a crashed instance is released.
 
+Note (validation round 2, M6, m18): the whole call ends 60 seconds after it started, the change steps included; a change step still running then ends the attempt INTERRUPTED (V3 proposed). The lock carries an owner token, and only its owner releases it. At most one COMPLETED or FORCED end entry and one e-mail exist per participant. The lock is taken after the participant is read, so 404 and 409 invalidState come before 409 resourceInUse (D5 order).
+
 Traces to: OB-R07, BP-OB.01, AD-16, I1, offboardParticipant
 
 Acceptance Criteria:
@@ -49,8 +51,8 @@ Traces to: AD-16, OB-R07, offboardParticipant
 **And** a new attempt runs
 
 **AC4** (corner)
-Traces to: AD-16, offboardParticipant, C19
-# GIVEN an earlier attempt for participant P ended with an error answer (500 or 503), or the instance running it crashed more than 120 seconds ago\
+Traces to: AD-16, offboardParticipant, C19, m30
+# GIVEN an earlier attempt for participant P ended with an error answer (500 or 503), or the instance running it crashed and more than 120 seconds have passed since that instance took the lock\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P again\
 **Then** the call is not refused with resourceInUse
 
@@ -59,3 +61,35 @@ Traces to: AD-16, offboardParticipant
 # GIVEN an off-boarding attempt for participant P is running\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for another participant Q\
 **Then** the attempt for Q runs and is not refused with resourceInUse
+
+**AC6** (corner)
+Traces to: AD-16, offboardParticipant, C19, m30
+# GIVEN the instance running an attempt for participant P crashed, and less than 120 seconds have passed since it took the lock\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** I receive a 409 Conflict response with problem type urn:problem-type:simpl:offboarding:resourceInUse
+
+**AC7** (corner)
+Traces to: OB-R07, AD-16, A22, offboardParticipant, M6, V3
+# GIVEN participant P passes its checks and is set to OFFBOARDING, and the Identity Provider holds the revocation of a credential of P without answering\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** I receive the answer within 60 seconds of my call, with result INTERRUPTED\
+**And** P stays OFFBOARDING, OFFBOARDED is not set, and the lock is released
+
+**AC8** (corner)
+Traces to: AD-16, offboardParticipant, M6
+# GIVEN attempt A for participant P outlived its lock, and attempt B now holds the lock for P\
+**When** attempt A ends\
+**Then** the lock of B is not released: a third call for P while B runs gets 409 resourceInUse
+
+**AC9** (corner)
+Traces to: OB-R12, AD-16, offboardParticipant, M6
+# GIVEN two attempts for participant P both reach the end of the change steps (one outlived its lock)\
+**When** both try to record the end of the attempt\
+**Then** at most one end entry with result COMPLETED or FORCED exists for P\
+**And** at most one EmailNotification is published for P
+
+**AC10** (corner)
+Traces to: OB-R15, AD-16, D5, offboardParticipant, m18
+# GIVEN participant P has status OFFBOARDED, and a lock for P is still held (for example left by a crashed instance)\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** I receive 409 with problem type urn:problem-type:simpl:offboarding:invalidState, not resourceInUse, because the participant is read before the lock is taken

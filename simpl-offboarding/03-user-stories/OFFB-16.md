@@ -22,6 +22,8 @@ Note: The CSR operation updateParticipantCSR is now in the step 2 changes file w
 
 Note (step 4, C4, C16): the CSR must carry exactly one dNSName that is a valid host name, else 400. There is one agent entry per Tier 2 FQDN, pointing to the latest credential; a renewal or a new credential for the same FQDN updates the entry instead of adding one.
 
-Traces to: OB-R02, OB-R08, BP-OB.02, AD-19, I3, I7, getParticipant, updateParticipantCSR
+Note (validation round 2, M4, M16, m9): the dNSName rule of C16 is refined (V5 proposed): with one dNSName that one is recorded; with several, the one equal to the subject's common name (CN); no dNSName, or several with none equal to the CN, gives 400. The host name must be under an allowed suffix of the data space, not an IP literal and not localhost (400), and not recorded for another participant (409 resourceInUse, V4 proposed, OWASP-11). The same rules apply to the Tier 2 operations storeCSRFromParticipant and requestCredentialsRenewalForParticipant. Host names are compared without regard to case (C27 proposed).
+
+Traces to: OB-R02, OB-R08, BP-OB.02, AD-19, AD-25, I3, I7, getParticipant, updateParticipantCSR, storeCSRFromParticipant
 
 Acceptance criteria: to be written in step 4.

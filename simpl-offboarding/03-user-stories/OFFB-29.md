@@ -12,7 +12,7 @@ the Offboarding service
 
 **I want** to
 
-call the user lookup and updateUserById of Users and Roles with my own service token carrying the new scope user:disable, which allows only reading a user and setting enabled to false, passing the operator's user id for the record
+call getUserById, searchUsers by email and updateUserById of Users and Roles with my own service token carrying the new scope user:disable, which allows only reading a user and setting enabled to false, passing the operator's user id for the record
 
 **So that**
 
@@ -20,6 +20,8 @@ operators can off-board with role IATTR_M alone, without the full user and role 
 
 Note: a change in the Users and Roles component (decision 2, AD-21, I13). Operators keep IATTR_M only. The name of the field that carries the operator's user id is to agree with the Users and Roles owners.
 
-Traces to: OB-R05, OB-R11, BP-OB.05, AD-21, I13, updateUserById, searchUsers
+Note (validation round 2, M1): updateUserById replaces the whole user (username, firstName, lastName, email and enabled are required), so the Offboarding service reads the user with getUserById and sends it back whole with enabled false and the roles unchanged; with scope user:disable, any other difference is refused with 403 (AC2).
+
+Traces to: OB-R05, OB-R11, BP-OB.05, AD-21, I13, getUserById, updateUserById, searchUsers
 
 Acceptance criteria: to be written in step 4.

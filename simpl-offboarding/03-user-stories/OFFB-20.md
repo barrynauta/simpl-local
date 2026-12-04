@@ -22,6 +22,8 @@ Note (step 4, C15): the filter uses the parameter statuses of listParticipants, 
 
 Note (step 5, U8, U13): the status is information, not an action, so every user who can read the list sees it (U13). The existing actions are disabled, not hidden, following the house pattern; the Identity Provider already refuses re-activation and renewal for a participant that is not Active (AD-06), and an Offboarded participant has no credential left to revoke or suspend (U8).
 
+Note (validation round 2, m11, m33, U20): the detail page status is shown to read-only roles too (m11); the repeat off-boarding action is for role IATTR_M only. The list's padlock (suspend or re-activate, as in the public user manual) follows the same disabled rule as the detail page (U20 proposed, CF19). The status filter lives in the page address (U9); a status in the address that is not known is dropped with a note, so a stale link does not fail (m33).
+
 Traces to: OB-R06, OB-R07, OB-R15, AD-02, AD-06, I3, getParticipant, listParticipants
 
 Acceptance criteria: to be written in step 4.

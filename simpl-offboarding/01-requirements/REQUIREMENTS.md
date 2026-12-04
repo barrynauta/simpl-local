@@ -1,6 +1,6 @@
 # Off-boarding a participant: requirements (step 1)
 
-Status: **approved** by Barry Nauta, 4 Dec 2026 (answers to Q1 to Q10 below; Q4 and Q7 changed). Approver for this experiment: Barry Nauta. Refined after the validation of steps 1 to 5 (decisions 3 and 4 of `validation/DECISIONS.md`, 4 Dec 2026): OB-R16 added (forced off-boarding with four eyes) and the known limit of Q5 restated; earlier answers are not rewritten.
+Status: **approved** by Barry Nauta, 4 Dec 2026 (answers to Q1 to Q10 below; Q4 and Q7 changed). Approver for this experiment: Barry Nauta. Refined after the validation of steps 1 to 5 (decisions 3 and 4 of `validation/DECISIONS.md`, 4 Dec 2026): OB-R16 added (forced off-boarding with four eyes) and the known limit of Q5 restated; and after round 2 of the validation (m28, m36 notes below); earlier answers are not rewritten.
 Scope: the agreed minimum. This is a new business process for Simpl-Open, written from scratch; it does not depend on any earlier proposal.
 
 Business process views (ArchiMate, overview and detailed): [business-process/README.md](business-process/README.md).
@@ -37,6 +37,10 @@ A governance authority can remove a participant from its data space for good, wi
 | OB-R16 | When an off-boarding stopped only because a check could not be performed (never when a check found something active), a GA operator may ask for a **forced off-boarding**, giving a reason; the reason is mandatory. A second GA operator, not the one who asked, must confirm it (four eyes). The off-boarding then goes on as in OB-R05 and is recorded as forced, with the reason and both operators. No new role (validation decision 3). |
 
 Known limit (Q5): a contract or publication could still appear between the checks and the Offboarding mark. The window is short and bounded: the mark of OB-R07 stops new credentials, and all valid credentials of the participant are suspended right after it, in one step. An interrupted off-boarding therefore does not leave the participant able to act while it waits for the repeat. The window is accepted in the minimum scope (refined by validation decision 4).
+
+Note (validation round 2, m28, V1 proposed in `02-architecture/QUESTIONS.md`, awaiting the approver): the confirmation of OB-R01 includes a mandatory reason or case reference given by the GA operator, and the record of OB-R13 keeps it. OB-R01 and OB-R13 themselves are not rewritten until the approver decides.
+
+Known limit (validation round 2, m36, O7): whether an offboarded organisation can be onboarded again as a new participant (OB-R06) depends on why the Identity Provider refuses a new participant today; open with the IAA owners.
 
 Known limit (validation, m17): by OB-R08 a participant that does not answer can block its own off-boarding. OB-R16 is the recorded way out. A participant left in Offboarding because a system keeps failing has no other exit than repeating the off-boarding.
 

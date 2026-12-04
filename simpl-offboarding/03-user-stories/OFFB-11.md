@@ -24,6 +24,8 @@ Note (step 4, C10, C18, C25): the record also holds how many Tier 1 accounts wer
 
 Note (validation, decisions 1, 3 and 8): the attempt also holds failedRevocations, disabledUserIds, failedAccounts and, for a forced attempt, forcedRequest (requester, confirmer, reason); the result can also be FORCED.
 
+Note (validation round 2, M5, m24, m27, m28): the attempt also holds the operator's mandatory reason (V1 proposed) and, when the recovery job closed it, recovered true. It is kept as a start entry and an end entry that are never changed (AD-24, V2 proposed); an attempt still running is not returned (404). The structured log line carries the full record, and the database role of the service cannot update or delete entries (m27). Attempt records follow the configured audit retention; once an e-mail is SENT, its recipient and body are deleted from the outbox entry (m24).
+
 Traces to: OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

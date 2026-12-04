@@ -10,7 +10,13 @@ info:
     step 5 questions U4 and U12, and the validation decisions 1, 3, 4 and 8 (4 Dec 2026): the attempt records
     the disabled Tier 1 user ids and exact counts, every Valid credential is suspended right after the
     Offboarding mark, and a forced off-boarding with four eyes (a second operator confirms) gives the result FORCED.
-    Decisions AD-xx are in ARCHITECTURE.md; F1 to F6 in QUESTIONS.md are proposed and await the approver.
+    Corrected in round 2 of the validation (4 Dec 2026): a mandatory reason on every off-boarding (m28, V1 proposed),
+    a start entry written before any change (M5, AD-24), one deadline for the whole call (M6), and the repeat on a
+    participant in Offboarding only after recorded passed checks (M5, m22).
+    Decisions AD-xx are in ARCHITECTURE.md; F1 to F6 in QUESTIONS.md are approved; V1 to V6 are proposed and await
+    the approver.
+    Servers: the path has no apiName segment (API-24 asks https://host/pathPrefix/apiName/v1); the gateway route adds
+    it, as for the Onboarding API. Recorded deviation (m14).
   contact:
     name: Simpl Programme
     url: https://simpl-programme.ec.europa.eu/
@@ -51,12 +57,35 @@ paths:
         requested (createForcedOffboardingRequest).
         After the participant is set to Offboarding, every error ends the attempt as INTERRUPTED and is
         recorded; OFFBOARDED is set only after the attempt record and outbox entry can be written (C9).
-        No request body. The confirmation asked by OB-R01 is given in the user interface.
-        The service answers within its overall limit of 60 seconds (A22); the Tier 1 gateway's time limit for
-        this operation is set above 60 seconds, and the user interface waits at most 75 seconds (U4).
+        The body carries the operator's reason or case reference, which is mandatory and kept with the attempt
+        (m28, V1 proposed). The confirmation asked by OB-R01 is given in the user interface.
+        Order (m18, D5): token (401), role (403), body (415, 413, 400), participant read (404; 409 invalidState when
+        Offboarded or the governance authority), lock (409 resourceInUse), checks, then the start entry (M5): before any
+        change the service writes a start entry and holds the e-mail outbox entry; if that cannot be written the answer
+        is 503 and nothing changes. The start entry is written once the checks have passed, with their outcomes; a STOPPED
+        attempt is written in one go. A lost answer on a status change is read back from the Identity Provider before
+        going on (M5).
+        A repeat on a participant in Offboarding skips the checks only when a recorded attempt of this participant
+        passed its checks, or a forced request was confirmed (AD-04, m22); otherwise the checks run as for an ACTIVE
+        participant, and a failed check gives STOPPED with the participant left in Offboarding.
+        Time (M6): the checks end at most 30 seconds after the call started (a check without an answer then is
+        NOT_POSSIBLE); the whole call ends at most 60 seconds after it started (A22): a change step still running then
+        is abandoned and the attempt ends INTERRUPTED. The lock expires after 120 seconds. The Tier 1 gateway's time
+        limit for this operation is 70 seconds, and the user interface waits at most 75 seconds (U4).
       operationId: offboardParticipant
       parameters:
       - $ref: "#/components/parameters/ParticipantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OffboardingCreate"
+            examples:
+              withCaseReference:
+                summary: Reason with a case reference
+                value:
+                  reason: Participant asked to leave the data space, letter of 1 December 2026, case GA-2026-114.
       responses:
         "201":
           description: The attempt has ended and is recorded. Read result to see the outcome.
@@ -81,6 +110,7 @@ paths:
                     requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                     requestedAt: 2026-12-04T10:15:30Z
                     finishedAt: 2026-12-04T10:15:34Z
+                    reason: Participant asked to leave the data space, letter of 1 December 2026, case GA-2026-114.
                     result: COMPLETED
                     checks:
                     - check: ACTIVE_CONTRACTS
@@ -104,6 +134,7 @@ paths:
                     requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                     requestedAt: 2026-12-04T09:02:11Z
                     finishedAt: 2026-12-04T09:02:19Z
+                    reason: Participant asked to leave the data space, letter of 1 December 2026, case GA-2026-114.
                     result: STOPPED
                     checks:
                     - check: ACTIVE_CONTRACTS
@@ -127,6 +158,7 @@ paths:
                     requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                     requestedAt: 2026-12-04T11:40:00Z
                     finishedAt: 2026-12-04T11:40:12Z
+                    reason: Agent of the participant no longer answers; membership ended on 30 November 2026, case GA-2026-117.
                     result: STOPPED
                     checks:
                     - check: ACTIVE_CONTRACTS
@@ -149,6 +181,7 @@ paths:
                     requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                     requestedAt: 2026-12-04T12:00:00Z
                     finishedAt: 2026-12-04T12:00:09Z
+                    reason: Participant asked to leave the data space, letter of 1 December 2026, case GA-2026-114.
                     result: INTERRUPTED
                     checks:
                     - check: ACTIVE_CONTRACTS
@@ -171,6 +204,7 @@ paths:
                     requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                     requestedAt: 2026-12-04T13:00:00Z
                     finishedAt: 2026-12-04T13:00:05Z
+                    reason: Membership ended on 30 November 2026, case GA-2026-118.
                     result: COMPLETED
                     checks:
                     - check: ACTIVE_CONTRACTS
@@ -195,6 +229,10 @@ paths:
           $ref: "#/components/responses/NotAcceptable"
         "409":
           $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
         "500":
           $ref: "#/components/responses/InternalServerError"
         "503":
@@ -203,7 +241,7 @@ paths:
       - oauth2AuthCode: []
       x-simpl-roles:
       - IATTR_M
-      x-decision: AD-03, AD-04, AD-10, AD-11, AD-16, AD-17
+      x-decision: AD-03, AD-04, AD-10, AD-11, AD-16, AD-17, AD-24
       x-requirements: OB-R01, OB-R02, OB-R03, OB-R04, OB-R05, OB-R07, OB-R08, OB-R11, OB-R13, OB-R14, OB-R15
   /participants/{participantId}/offboardings/{offboardingId}:
     get:
@@ -211,7 +249,8 @@ paths:
       - Offboardings
       summary: Read one recorded off-boarding attempt
       description: |
-        Returns the attempt as it was recorded when it ended. Records never change.
+        Returns the attempt as it was recorded when it ended. Records never change. An attempt still running (only
+        its start entry exists) is not returned (404) until it has ended or the recovery job has closed it (AD-24).
         An offboardingId that exists but belongs to another participant than participantId answers
         404 resourceNotFound (C18).
       operationId: getOffboarding
@@ -246,6 +285,7 @@ paths:
                     requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                     requestedAt: 2026-12-04T10:15:30Z
                     finishedAt: 2026-12-04T10:15:34Z
+                    reason: Participant asked to leave the data space, letter of 1 December 2026, case GA-2026-114.
                     result: COMPLETED
                     checks:
                     - check: ACTIVE_CONTRACTS
@@ -330,7 +370,7 @@ paths:
                     basedOnOffboardingId: 0193a6fa-41b0-7d02-a1c3-5e6f7a8b9c0d
                     requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                     requestedAt: 2026-12-04T11:45:00Z
-                    expiresAt: 2026-12-05T11:45:00Z
+                    expiresAt: 2026-12-09T11:45:00Z
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -400,7 +440,7 @@ paths:
                       basedOnOffboardingId: 0193a6fa-41b0-7d02-a1c3-5e6f7a8b9c0d
                       requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                       requestedAt: 2026-12-04T11:45:00Z
-                      expiresAt: 2026-12-05T11:45:00Z
+                      expiresAt: 2026-12-09T11:45:00Z
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -464,6 +504,7 @@ paths:
                     requestedBy: 4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b
                     requestedAt: 2026-12-04T14:10:00Z
                     finishedAt: 2026-12-04T14:10:21Z
+                    reason: The participant closed its business in 2025 and its agent is gone. Its contracts ended; confirmed by letter of 2 December 2026.
                     result: FORCED
                     checks:
                     - check: ACTIVE_CONTRACTS
@@ -534,7 +575,7 @@ paths:
                     basedOnOffboardingId: 0193a6fa-41b0-7d02-a1c3-5e6f7a8b9c0d
                     requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
                     requestedAt: 2026-12-04T11:45:00Z
-                    expiresAt: 2026-12-05T11:45:00Z
+                    expiresAt: 2026-12-09T11:45:00Z
                     cancelledBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -585,9 +626,26 @@ components:
           summary: Default example
           value: 0193a700-1111-7a22-8b33-4c4d5e6f7a8b
   schemas:
+    OffboardingCreate:
+      type: object
+      description: The operator's request to off-board (m28, V1 proposed). The reason is mandatory.
+      required:
+      - reason
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 20
+          maxLength: 2000
+          pattern: \S
+          description: Why the participant is off-boarded, or a case reference. Kept with the attempt. Not only spaces.
     Offboarding:
       type: object
-      description: One recorded off-boarding attempt (OB-R13). Written once when the attempt ends.
+      description: |
+        One recorded off-boarding attempt (OB-R13). Kept as two append-only entries (AD-24, M5): a start entry
+        written before any change (operator, time, reason, check outcomes) and an end entry written when the attempt
+        ends; neither is ever changed. An attempt whose end entry is missing after the lock expired is closed by the
+        recovery job (recovered true).
       required:
       - id
       - participant
@@ -595,6 +653,7 @@ components:
       - requestedAt
       - finishedAt
       - result
+      - reason
       - checks
       - revokedCredentials
       - failedRevocations
@@ -612,11 +671,16 @@ components:
           $ref: "#/components/schemas/ParticipantState"
         requestedBy:
           type: string
+          maxLength: 255
           description: The user id (token subject) of the GA operator who started the attempt
         requestedAt:
           type: string
           format: date-time
           description: When the operator started the attempt
+        reason:
+          type: string
+          maxLength: 2000
+          description: The operator's reason or case reference (m28); for a forced attempt the reason of the request
         finishedAt:
           type: string
           format: date-time
@@ -664,8 +728,16 @@ components:
           minimum: 0
           description: How many recorded accounts this attempt tried and could not disable; more than 0 means the result is INTERRUPTED (decision 8)
         notification:
-          $ref: "#/components/schemas/NotificationState"
+          allOf:
+          - $ref: "#/components/schemas/NotificationState"
           description: Read from the outbox entry of the attempt, not stored in the attempt record, which never changes (S4)
+        recovered:
+          type: boolean
+          description: |
+            Present and true only when the recovery job closed the attempt (AD-24, M5): the service stopped before the
+            end entry was written. The result then follows the participant's status read back from the Identity
+            Provider (OFFBOARDED gives COMPLETED or FORCED, anything else INTERRUPTED), and the counts are 0 because
+            they are not known; the credential list of the Identity Provider shows the real state.
         forcedRequest:
           $ref: "#/components/schemas/ForcedRequestSummary"
     ParticipantState:
@@ -699,9 +771,10 @@ components:
         FORCED: the participant is Offboarded through a forced request confirmed by a second operator; the checks
         recorded show what could not be performed (AD-20, OB-R16).
         STOPPED: a check failed or could not be performed; nothing changed (OB-R04, OB-R08).
-        INTERRUPTED: the checks passed and the participant is Offboarding, but not every credential could
-        be revoked or not every Tier 1 account of the participant could be disabled through Users and Roles
-        (AD-05, S1, U12); repeat the off-boarding (OB-R07).
+        INTERRUPTED: the checks passed and the participant is Offboarding, but the attempt did not reach Offboarded:
+        a credential could not be suspended or revoked, a Tier 1 account could not be disabled through Users and
+        Roles, the deadline of the call was reached, or any other error came after the Offboarding mark (AD-05, S1,
+        U12, C9, M6, m12); repeat the off-boarding (OB-R07).
       enum:
       - COMPLETED
       - FORCED
@@ -747,9 +820,10 @@ components:
       type: string
       description: |
         The e-mail of OB-R12, for COMPLETED and FORCED alike. NOT_APPLICABLE: the attempt did not complete. QUEUED: waiting to be sent.
-        SENT: handed to the Notification Service. NO_ADDRESS: the attempt completed, but the participant has no
+        SENT: handed to Kafka for the Notification Service; delivery to the mailbox is not visible here (m35). NO_ADDRESS: the attempt completed, but the participant has no
         registered contact address (applicantEmail), so no e-mail is written (C12). The value is the state when
-        the record was read. Delivery is at least once; the message carries the attempt id (C13).
+        the record was read. Delivery is at least once; the message carries the attempt id (C13). Once SENT, the
+        recipient and the body are deleted from the outbox entry; its state and the attempt id are kept (m24).
       enum:
       - NOT_APPLICABLE
       - QUEUED
@@ -892,11 +966,13 @@ components:
           - urn:problem-type:simpl:offboarding:invalidState
           - urn:problem-type:simpl:offboarding:resourceInUse
           - urn:problem-type:simpl:offboarding:sameOperator
+          - urn:problem-type:simpl:offboarding:payloadTooLarge
           - urn:problem-type:simpl:offboarding:unsupportedMediaType
           - urn:problem-type:simpl:offboarding:internalError
           - urn:problem-type:simpl:offboarding:dependencyUnavailable
         title:
           type: string
+          maxLength: 100
           description: A fixed English text per problem type
         status:
           type: integer
@@ -906,6 +982,7 @@ components:
           description: The HTTP status code of this answer
         detail:
           type: string
+          maxLength: 1000
           description: The occurrence message
         instance:
           type: string
@@ -914,7 +991,7 @@ components:
           pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
   responses:
     BadRequest:
-      description: A path id that is not a UUID, a states value that is not allowed, or a forced request without a valid reason (D5 step 6)
+      description: A path id that is not a UUID, a states value that is not allowed, or an off-boarding or forced request without a valid reason (D5 step 6)
       content:
         application/problem+json:
           schema:
@@ -1065,6 +1142,21 @@ components:
                 status: 409
                 detail: A second operator must confirm this request
                 instance: urn:uuid:0e1f2a3b-4c5d-4e6f-9a7b-8c9d0e1f2a3b
+    PayloadTooLarge:
+      description: The body is larger than the operation accepts (D5 step 3)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            payloadTooLarge:
+              summary: Payload too large
+              value:
+                type: urn:problem-type:simpl:offboarding:payloadTooLarge
+                title: Payload too large
+                status: 413
+                detail: The request body is too large
+                instance: urn:uuid:2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
     UnsupportedMediaType:
       description: The body is not sent as application/json (D5 step 4)
       content:
@@ -1082,9 +1174,9 @@ components:
                 instance: urn:uuid:1f2a3b4c-5d6e-4f7a-8b8c-9d0e1f2a3b4c
     InternalServerError:
       description: |
-        An unexpected error before the participant is set to Offboarding (D5 step 10). Nothing changed and no
-        attempt is recorded. After the Offboarding mark an unexpected error ends the attempt as INTERRUPTED,
-        answered with 201 (C9).
+        An unexpected error before the Offboarding mark (D5 step 10). Nothing changed and no attempt is recorded; a
+        start entry already written is closed as void, which is not an attempt and is not returned by getOffboarding
+        (AD-24, M5). After the mark an unexpected error ends the attempt INTERRUPTED, answered with 201 (C9).
       content:
         application/problem+json:
           schema:
@@ -1100,12 +1192,13 @@ components:
                 instance: urn:uuid:8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e
     ServiceUnavailable:
       description: |
-        The Offboarding service's own store, or the Identity Provider before any change, is unavailable.
-        A failure to set the participant to Offboarding counts as before any change (C8). Nothing changed.
-        Unavailable check targets do not give 503: they give a STOPPED attempt (OB-R08).
-        When the store is unavailable after the Offboarding mark, the participant is not set to Offboarded and
-        stays in Offboarding, so a repeated call finishes the job (C9).
-        Answers 400, 401, 403, 404, 406, 409, 415, 500 and 503 create no attempt and no forced request; they are written to the log only,
+        The Offboarding service's own store, or the Identity Provider before any change, is unavailable. 503 is
+        given only before any change: when the start entry cannot be written (M5, AD-24), or when the participant
+        cannot be read or set to Offboarding and reading the status back shows it is still ACTIVE (C8, refined by M5).
+        Nothing changed. Unavailable check targets do not give 503: they give a STOPPED attempt (OB-R08).
+        After the Offboarding mark no 503 is given: the start entry exists, so an error ends the attempt INTERRUPTED,
+        and if even the end entry cannot be written the recovery job closes the attempt (C9, refined by M5).
+        Answers 400, 401, 403, 404, 406, 409, 413, 415, 500 and 503 create no attempt and no forced request; they are written to the log only,
         with a correlation id (A19, S5, C25).
       content:
         application/problem+json:

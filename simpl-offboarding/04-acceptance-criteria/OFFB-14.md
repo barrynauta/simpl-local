@@ -20,6 +20,8 @@ the off-boarding can mark the participant, close it for good, and be repeated sa
 
 Note (step 4, C14): the last rule is reworded to match the OpenAPI: ParticipantStatusUpdate allows only OFFBOARDING and OFFBOARDED, so a body with ACTIVE is invalid input (D5), not a state conflict.
 
+Note (validation round 2, m14, m16, m19, m22): the operation also answers 406 and 413 in the D4 form; it refuses to set the governance authority itself (isAuthority true) to OFFBOARDING with 409 invalidState (defence in depth for AD-17); the scope participant:offboard is given to the offboarding-be client only; and the status change takes the same lock on the participant record as every operation that issues a credential (OFFB-15).
+
 Traces to: OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus
 
 Acceptance Criteria:
@@ -122,3 +124,28 @@ Traces to: updateParticipantStatus
 # GIVEN an unexpected error occurs in the Identity Provider\
 **When** the Offboarding service invokes PUT /tier1/v2/participants/{participantId}/status\
 **Then** it receives a 500 Internal Server Error response with problem type urn:problem-type:simpl:identityProvider:internalError
+
+**AC16** (corner)
+Traces to: OB-R01, AD-17, updateParticipantStatus, ARCH-31, m16
+# GIVEN participant G has isAuthority true and status ACTIVE\
+**When** a caller with scope participant:offboard invokes PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDING for G\
+**Then** it receives a 409 Conflict response with problem type urn:problem-type:simpl:identityProvider:invalidState\
+**And** G stays ACTIVE
+
+**AC17** (corner)
+Traces to: AD-15, D5, updateParticipantStatus, m14
+# GIVEN a caller with scope participant:offboard\
+**When** it invokes PUT /tier1/v2/participants/{participantId}/status with an Accept header that allows neither application/json nor application/problem+json\
+**Then** it receives a 406 Not Acceptable response with problem type urn:problem-type:simpl:identityProvider:notAcceptable and the status does not change
+
+**AC18** (corner)
+Traces to: AD-15, D5, updateParticipantStatus, m14
+# GIVEN a caller with scope participant:offboard\
+**When** it invokes PUT /tier1/v2/participants/{participantId}/status with a body larger than the operation accepts\
+**Then** it receives a 413 Payload Too Large response with problem type urn:problem-type:simpl:identityProvider:payloadTooLarge and the status does not change
+
+**AC19** (corner)
+Traces to: AD-15, D4, updateParticipantStatus, decision 7, m31
+# GIVEN any call to PUT /tier1/v2/participants/{participantId}/status that is refused with a 4xx or 5xx status\
+**When** I read the answer\
+**Then** its content type is application/problem+json and the body has exactly the members type, title, status, detail and instance, with a type starting urn:problem-type:simpl:identityProvider:

@@ -22,7 +22,9 @@ Note: The CSR operation updateParticipantCSR is now in the step 2 changes file w
 
 Note (step 4, C4, C16): the CSR must carry exactly one dNSName that is a valid host name, else 400. There is one agent entry per Tier 2 FQDN, pointing to the latest credential; a renewal or a new credential for the same FQDN updates the entry instead of adding one.
 
-Traces to: OB-R02, OB-R08, BP-OB.02, AD-19, I3, I7, getParticipant, updateParticipantCSR
+Note (validation round 2, M4, M16, m9): the dNSName rule of C16 is refined (V5 proposed): with one dNSName that one is recorded; with several, the one equal to the subject's common name (CN); no dNSName, or several with none equal to the CN, gives 400. The host name must be under an allowed suffix of the data space, not an IP literal and not localhost (400), and not recorded for another participant (409 resourceInUse, V4 proposed, OWASP-11). The same rules apply to the Tier 2 operations storeCSRFromParticipant and requestCredentialsRenewalForParticipant. Host names are compared without regard to case (C27 proposed).
+
+Traces to: OB-R02, OB-R08, BP-OB.02, AD-19, AD-25, I3, I7, getParticipant, updateParticipantCSR, storeCSRFromParticipant
 
 Acceptance Criteria:
 
@@ -33,9 +35,9 @@ Traces to: OB-R02, AD-19, updateParticipantCSR, getParticipant
 **Then** GET /tier1/v2/participants/{participantId} for P lists in agents an entry with credentialId C, tier2Fqdn agent-a.example and a registrationTimestamp
 
 **AC2** (main)
-Traces to: AD-19, updateParticipantCSR, C16
+Traces to: AD-19, updateParticipantCSR, C16, m9, V5
 # GIVEN participant P is ACTIVE\
-**When** a CSR without a subjectAltName of type dNSName (for example only an IP address or URI entry, or no subjectAltName at all), with more than one dNSName, or with a dNSName that is not a valid host name is uploaded through PUT /tier1/v2/participants/{participantId}/csr\
+**When** a CSR without a subjectAltName of type dNSName (for example only an IP address or URI entry, or no subjectAltName at all), with more than one dNSName none of which equals the subject's CN, or with a dNSName that is not a valid host name is uploaded through PUT /tier1/v2/participants/{participantId}/csr\
 **Then** the answer is 400 Bad Request with problem type urn:problem-type:simpl:identityProvider:invalidInput\
 **And** no credential is issued and no agent is recorded
 
@@ -57,3 +59,35 @@ Traces to: AD-19, C4
 **When** a new credential C2 is issued for a CSR with subjectAltName dNSName agent-a.example (a renewal or a replacement)\
 **Then** agents of P still lists one entry for agent-a.example, now with credentialId C2\
 **And** tier2Fqdn is exactly agent-a.example, unchanged from the CSR
+
+**AC6** (main)
+Traces to: AD-19, updateParticipantCSR, getParticipant, m9, V5
+# GIVEN participant P is ACTIVE\
+**When** a CSR with subject CN agent-a.example and the dNSNames agent-a.example and www.agent-a.example is uploaded and a credential is issued for it\
+**Then** agents of P lists one entry with tier2Fqdn agent-a.example, the dNSName equal to the CN
+
+**AC7** (main)
+Traces to: AD-19, AD-25, updateParticipantCSR, OWASP-11, M16, V4
+# GIVEN participant P is ACTIVE and the allowed suffixes of the data space are .example\
+**When** a CSR is uploaded whose dNSName is agent-a.other.test (outside the allowed suffixes), 10.0.0.5 written as a host name, or localhost\
+**Then** the answer is 400 Bad Request with problem type urn:problem-type:simpl:identityProvider:invalidInput\
+**And** no credential is issued and no agent is recorded
+
+**AC8** (main)
+Traces to: AD-19, AD-25, updateParticipantCSR, M16, V4
+# GIVEN participant Q has an agent entry for agent-q.example, and participant P is ACTIVE\
+**When** a CSR for P with dNSName agent-q.example is uploaded\
+**Then** the answer is 409 Conflict with problem type urn:problem-type:simpl:identityProvider:resourceInUse\
+**And** no credential is issued and the agent entry of Q is unchanged
+
+**AC9** (corner)
+Traces to: AD-19, I7, storeCSRFromParticipant, M4, M16
+# GIVEN participant P is ACTIVE\
+**When** the agent of P stores, over Tier 2 (PUT /csr, storeCSRFromParticipant), a CSR without a dNSName, or with one outside the allowed suffixes\
+**Then** the answer is 400 Bad Request with problem type urn:problem-type:simpl:identityProvider:invalidInput and no agent is recorded
+
+**AC10** (corner)
+Traces to: AD-19, C4, C27, m31
+# GIVEN participant P has an agent entry for agent-a.example\
+**When** a new credential is issued for a CSR whose dNSName is Agent-A.Example\
+**Then** agents of P still lists one entry, with tier2Fqdn agent-a.example, now pointing to the new credential

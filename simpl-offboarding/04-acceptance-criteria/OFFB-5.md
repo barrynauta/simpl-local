@@ -24,6 +24,8 @@ Note (step 4, C3, C4): only the agents whose latest credential is VALID or SUSPE
 
 Note (validation, decisions 3 and 5): a recorded agent that is not asked (its latest credential is REVOKED or EXPIRED), or a participant with a credential in any status and no agent left to ask, makes the check NOT_POSSIBLE; it never passes on the other agents alone. The way out is the forced off-boarding of OFFB-25 and OFFB-26. An agent whose latest credential is SUSPENDED is asked like a VALID one; that a suspended certificate passes mTLS is to be confirmed with the IAA owners (O1).
 
+Note (validation round 2, m15, M16): each agent in the participant read carries the status of its latest credential (credentialStatus), so the agents to ask are picked without a join. Before each call the host name and address are checked and the agent's server certificate must be one of the participant's own credentials (AD-25, V4 proposed); see OFFB-7.
+
 Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, AD-20, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary
 
 Acceptance Criteria:
@@ -82,7 +84,7 @@ Traces to: OB-R08, AD-09, AD-19
 **And** result is STOPPED
 
 **AC8** (corner)
-Traces to: AD-07, SEC-06, SEC-20, I10
+Traces to: AD-07, SEC-06, SEC-20, I10, OB-R02, m6
 # GIVEN participant P is ACTIVE with one agent\
 **When** the Offboarding service calls GET /v1/activeContractSummary on that agent\
 **Then** the call is authenticated with the governance authority's own Tier 2 credential (mTLS and ephemeral proof)\

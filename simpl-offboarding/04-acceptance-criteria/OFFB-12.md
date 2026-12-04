@@ -26,7 +26,9 @@ Note (step 5, U6, U11, U16): the Offboarding service renders the subject and the
 
 Note (validation, decision 6): the message is the plain published EmailNotification: channel email, to the applicantEmail, subject and message rendered, no cc; the attempt id is in the body. The AsyncAPI file is 02-architecture/asyncapi/offboarding-v1.yaml; the deviation from API-65 (no CloudEvents envelope) is recorded in AD-13. A FORCED attempt sends the same e-mail as a COMPLETED one.
 
-Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding
+Note (validation round 2, m10, m24, m25, m35): the governance authority's name is a configuration value of the Offboarding service, like the data space name and the contact address, so no call has to find the participant with isAuthority true (refines U6). Every placeholder is cleaned before rendering: control characters are removed and the value is cut to 255 characters (OWASP-04). SENT means the message was handed to Kafka; delivery to the mailbox is not visible to the Offboarding service. Once SENT, the recipient and body are deleted from the outbox entry. The organisation and participant id come from the participant read (getParticipant, I3).
+
+Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding, getParticipant
 
 Acceptance Criteria:
 
@@ -52,12 +54,12 @@ Traces to: OB-R12, BP-OB.06, AD-13, C12
 **And** a completed attempt stays COMPLETED and P stays OFFBOARDED
 
 **AC4** (main)
-Traces to: OB-R12, AD-13, A14
+Traces to: OB-R12, AD-13, A14, m30
 # GIVEN Kafka is unavailable when participant P is offboarded\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P and every check passes\
 **Then** I receive result COMPLETED and P is OFFBOARDED\
 **And** notification stays QUEUED while Kafka is unavailable\
-**And** once Kafka is available again the EmailNotification is published and notification becomes SENT
+**And** once Kafka is available again the EmailNotification is published and notification becomes SENT within 30 seconds
 
 **AC5** (corner)
 Traces to: OB-R12, AD-04, AD-13
@@ -65,7 +67,7 @@ Traces to: OB-R12, AD-04, AD-13
 **When** the outbox relay has run\
 **Then** exactly one EmailNotification for P exists, from A2
 
-**AC6** (corner)
+**AC6** (main)
 Traces to: AD-13, ARCH-27, C13
 # GIVEN the attempt record and the outbox entry of a COMPLETED attempt have been written\
 **And** the Offboarding service restarts before the relay has published the message, or after it published the message but before it marked the entry\
@@ -80,8 +82,8 @@ Traces to: OB-R15, AD-13
 **Then** no new EmailNotification for P is written
 
 **AC8** (corner)
-Traces to: AD-13, A23, API-62, decision 6
-# GIVEN the AsyncAPI file of the Offboarding service, 02-architecture/asyncapi/offboarding-v1.yaml\
+Traces to: AD-13, A23, API-62, decision 6, m30
+# GIVEN the AsyncAPI file of the Offboarding service, 02-architecture/asyncapi/offboarding-v1.yaml, checked in the build gate (a check of the artefact, not of behaviour)\
 **When** it is validated\
 **Then** it is a valid AsyncAPI 3.0 document that lists the channel notifications with the message EmailNotification and no other channel\
 **And** EmailNotification has exactly the published members channel, message, to, cc and subject\
@@ -94,3 +96,23 @@ Traces to: OB-R12, AD-13, I12, C13, U6, decision 6
 **Then** the message is the plain published EmailNotification, without a CloudEvents envelope\
 **And** channel is email, to is legal@acme.example, cc is not set, and subject is offb.email.subject rendered for P\
 **And** message is the rendered body, whose last paragraph is the reference line with the id of A
+
+**AC10** (main)
+Traces to: OB-R12, AD-13, I12, U6, U11, U16, m10, m31
+# GIVEN the Offboarding service is configured with data space name "Example Health Data Space", governance authority name "Example Governance Authority", contact address support@ga.example and the time zone Europe/Brussels\
+**And** participant P (organization ACME Corp, applicantEmail legal@acme.example) has been offboarded in attempt A with finishedAt 2026-12-04T23:30:00Z\
+**When** the outbox relay publishes the EmailNotification for P\
+**Then** subject and message are offb.email.subject and offb.email.body.* of the step 5 texts, rendered with these values, with no placeholder left unfilled\
+**And** the body names the date as "5 December 2026", in the time zone of the governance authority agent, not "4 December 2026"
+
+**AC11** (corner)
+Traces to: AD-13, U6, m10, m31
+# GIVEN the data space name, the governance authority name or the contact address is not configured\
+**When** the Offboarding service starts\
+**Then** it refuses to start and logs which configuration value is missing
+
+**AC12** (corner)
+Traces to: AD-13, OWASP-04, m25
+# GIVEN participant P has the organization "ACME Corp\r\nBcc: x@evil.example", or one longer than 255 characters, and is offboarded\
+**When** the outbox relay publishes the EmailNotification for P\
+**Then** subject and message hold no carriage return or line feed taken from the organization, and the organization appears cut to 255 characters

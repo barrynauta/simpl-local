@@ -40,20 +40,20 @@ Traces to: AD-07, AD-18, getActiveContractSummary, C23, decision 11
 **And** the answer holds no count
 
 **AC3** (main)
-Traces to: AD-07, getActiveContractSummary
-# GIVEN the caller presents no client certificate or no ephemeral proof\
+Traces to: AD-07, getActiveContractSummary, m30
+# GIVEN a component test that calls the Contract Manager directly, without the agent's Tier 2 gateway, with no client certificate or no ephemeral proof\
 **When** it invokes GET /v1/activeContractSummary on my agent\
-**Then** the call is refused: 401 Unauthorized with problem type urn:problem-type:simpl:contractManager:authenticationRequired when the request reaches the Contract Manager\
+**Then** the Contract Manager answers 401 Unauthorized with problem type urn:problem-type:simpl:contractManager:authenticationRequired\
 **And** no count is returned
 
 **AC4** (corner)
-Traces to: AD-07, SEC-17, getActiveContractSummary
+Traces to: AD-07, SEC-17, getActiveContractSummary, m30
 # GIVEN the caller's Tier 2 certificate is revoked\
-**When** it invokes GET /v1/activeContractSummary on my agent\
-**Then** the call is refused with 401 Unauthorized and no count is returned
+**When** it invokes GET /v1/activeContractSummary on my agent through its Tier 2 gateway\
+**Then** the TLS handshake fails at the gateway because the OCSP check reports the certificate as revoked, the Contract Manager is not reached and no count is returned
 
 **AC5** (corner)
-Traces to: AD-07, getActiveContractSummary
+Traces to: AD-07, getActiveContractSummary, m30
 # GIVEN the caller presents an ephemeral proof that is expired or not signed by the governance authority\
-**When** it invokes GET /v1/activeContractSummary on my agent\
-**Then** the call is refused with 401 Unauthorized and no count is returned
+**When** it invokes GET /v1/activeContractSummary on my agent through its Tier 2 gateway\
+**Then** the gateway refuses the call with 401 Unauthorized before the Contract Manager is reached, and no count is returned

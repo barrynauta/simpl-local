@@ -18,6 +18,7 @@ INK, MID, LIGHT, LINE, BG, WHITE = "#222", "#666", "#e6e6e6", "#999", "#f4f4f4",
 # Example data (fictional), as in the OpenAPI examples of step 2
 EX = {
     "userName": "A. Operator",
+    "role": "IATTR_M",
     "organization": "ACME Corp",
     "participantId": "26fa5d4f-ff89-490d-ba3e-fac0a33cb26f",
     "offboardingId": "0193a6f2-6c1e-7a51-9b0e-3f2d4c8a1b77",
@@ -27,8 +28,9 @@ EX = {
     "requestId": "0193a700-1111-7a22-8b33-4c4d5e6f7a8b",
     "requestedBy": "A. Operator",
     "confirmedBy": "B. Reviewer",
-    "requestedAt": "4 Dec 2026 11:45 CET",
-    "expiresAt": "5 Dec 2026 11:45 CET",
+    "requestedAt": "4 Dec 2026 12:45 CET",
+    "expiresAt": "9 Dec 2026 12:45 CET",
+    "opReason": "Participant asked to leave the data space, letter of 1 December 2026, case GA-2026-114.",
     "reason": "The participant closed its business in 2025 and its agent is gone. Its contracts ended; confirmed by letter of 2 December 2026.",
 }
 
@@ -112,10 +114,10 @@ OUT = []
 W, H = 1280, 760
 
 
-def header(s):
+def header(s, role="IATTR_M", user="A. Operator"):
     s.rect(0, 0, W, 52, "#ddd", "#ddd", 0, 0)
     s.text(24, 32, T("app.title"), 18, True)
-    s.text(W - 24, 32, T("app.user"), 13, False, MID, "end")
+    s.text(W - 24, 32, T("app.user", role=role, userName=user), 13, False, MID, "end")
 
 
 # ---------------------------------------------------------------- participant list
@@ -127,9 +129,9 @@ ROWS = [
     ("Initech Analytics", "7d1e8f9a-3c4b-4d5e-9f6a-81b2c3d4e5f6", "2025-04-15", "OFFBOARDED", ""),
     ("Umbrella Health", "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e", "2025-06-30", "ACTIVE", ""),
 ]
-COLS = [("participants.list.column.organisation", 40, 250), ("participants.list.column.id", 290, 320),
-        ("participants.list.column.created", 610, 120), ("participants.list.column.status", 730, 150),
-        ("participants.list.column.actions", 880, 360)]
+COLS = [("participants.list.column.organisation", 40, 240), ("participants.list.column.id", 280, 290),
+        ("participants.list.column.created", 570, 110), ("participants.list.column.status", 680, 150),
+        ("participants.list.column.actions", 830, 410)]
 
 
 def status_cell(s, x, y, st):
@@ -139,13 +141,19 @@ def status_cell(s, x, y, st):
 
 
 def row_actions(s, x, y, st, flag, can_offboard=True, show_disabled_tip=False):
+    if not can_offboard:
+        return  # read-only role: no credential action and no off-boarding action (A7, m13)
     if st == "OFFBOARDED":
         x += s.button(x, y, T("participants.action.revoke"), disabled=True) + 8
         s.button(x, y, T("participants.action.suspend"), disabled=True)
         return
     x += s.button(x, y, T("participants.action.revoke")) + 8
-    x += s.button(x, y, T("participants.action.suspend"), disabled=(st == "OFFBOARDING")) + 8
-    if not can_offboard or flag == "authority":
+    if st == "OFFBOARDING":
+        # after the mark the credentials are suspended (AD-23): the padlock shows Re-activate, disabled (U20)
+        x += s.button(x, y, T("participants.action.reactivate"), disabled=True) + 8
+    else:
+        x += s.button(x, y, T("participants.action.suspend")) + 8
+    if flag == "authority":
         return
     if st == "ACTIVE":
         s.button(x, y, T("participants.action.offboard"), "outline-danger")
@@ -153,8 +161,8 @@ def row_actions(s, x, y, st, flag, can_offboard=True, show_disabled_tip=False):
         s.button(x, y, T("participants.action.repeatOffboard"), "outline-danger")
 
 
-def list_frame(s, rows, filt=None, can_offboard=True, notes=(), body=None):
-    header(s)
+def list_frame(s, rows, filt=None, can_offboard=True, notes=(), body=None, role="IATTR_M", user="A. Operator"):
+    header(s, role, user)
     s.text(40, 98, T("participants.list.title"), 24, True)
     # filter
     s.text(40, 140, T("participants.filter.status.label"), 13, True)
@@ -162,7 +170,7 @@ def list_frame(s, rows, filt=None, can_offboard=True, notes=(), body=None):
     if filt:
         cx = 108
         for st in filt:
-            lbl = T(f"participants.status.{st}") + "  x"
+            lbl = T(f"participants.status.{st}") + "  x"  # x: remove button, named participants.filter.chip.remove.aria
             cw = int(width_of(lbl, 12, True) + 16)
             s.rect(cx, 127, cw, 20, LIGHT, "#888", 1, 10)
             s.text(cx + cw / 2, 141, lbl, 12, True, INK, "middle")
@@ -188,10 +196,10 @@ def list_frame(s, rows, filt=None, can_offboard=True, notes=(), body=None):
         rh = 60
         s.rect(40, y, 1200, rh, WHITE, LINE, 1, 0)
         s.text(52, y + 26, name, 13, True)
-        s.text(302, y + 26, pid, 12, False, MID)
-        s.text(622, y + 26, created, 13)
-        status_cell(s, 742, y + 10, st)
-        row_actions(s, 892, y + 13, st, flag, can_offboard)
+        s.text(292, y + 26, pid, 12, False, MID)
+        s.text(582, y + 26, created, 13)
+        status_cell(s, 692, y + 10, st)
+        row_actions(s, 842, y + 13, st, flag, can_offboard)
         y += rh
     ny = y + 20
     for n_ in notes:
@@ -201,25 +209,25 @@ def list_frame(s, rows, filt=None, can_offboard=True, notes=(), body=None):
 
 s = Svg(W, H)
 list_frame(s, ROWS, notes=[
-    "S1 Participant list, role IATTR_M (changed). New: Status column and filter, Off-board and Repeat off-boarding actions. Existing: columns, Revoke, Suspend.",
-    "Off-board is not offered for the governance authority (first row) nor for an Offboarded participant (C20). Offboarding is shown with 'Not finished' (OFFB-20 AC5).",
-    "Disabled buttons show their reason on hover and focus: participants.action.disabled.offboarded / .offboarding (U8, OFFB-20 AC8, AC9). Revoke and Suspend columns assumed (U1).",
+    "SC1 Participant list, role IATTR_M (changed). New: Status column and filter, Off-board and Repeat off-boarding actions. Existing: columns, Revoke, Suspend.",
+    "Off-board only when isAuthority is present and false: not for the governance authority (first row) nor an Offboarded participant (C20, m10). Offboarding shows 'Not finished' (OFFB-20 AC5).",
+    "Disabled buttons show their reason on hover, focus and tap: participants.action.disabled.offboarded / .offboarding (U8, OFFB-20 AC8, AC9). Padlock Suspend / Re-activate per row assumed (U1, U20).",
 ])
-s.save("S1-list-operator")
+s.save("SC1-list-operator")
 
 s = Svg(W, H)
 list_frame(s, [r for r in ROWS if r[3] == "OFFBOARDED"], filt=["OFFBOARDED"], notes=[
-    "S1 Participant list filtered on Offboarded (OFFB-20 AC4). The filter is a multi-select of the three statuses; chips can be removed one by one.",
+    "SC1 Participant list filtered on Offboarded (OFFB-20 AC4). The filter is a multi-select of the three statuses; chips can be removed one by one.",
     "Clear filter shows every status again (OFFB-20 AC6). Active and Offboarding together lists both and no Offboarded one (AC7).",
 ])
-s.save("S1-list-filtered")
+s.save("SC1-list-filtered")
 
 s = Svg(W, H)
-list_frame(s, ROWS, can_offboard=False, notes=[
-    "S1 Participant list, read-only role (for example NOTARY): status column and filter shown (OFFB-20 AC1, U13), no Off-board or Repeat off-boarding action (OFFB-18 AC6, C20).",
-    "Revoke and Suspend follow the existing rights of the list (unchanged, not drawn as decided here).",
+list_frame(s, ROWS, can_offboard=False, role="NOTARY", user="N. Reader", notes=[
+    "SC1 Participant list, read-only role (NOTARY): status column and filter shown (OFFB-20 AC1, U13), no Off-board or Repeat off-boarding action (OFFB-18 AC6, C20).",
+    "No credential action either: NOTARY may not revoke or suspend (A7, m13). How the existing frontend hides them is to be checked with U1.",
 ])
-s.save("S1-list-readonly")
+s.save("SC1-list-readonly")
 
 
 def empty_body(s, y):
@@ -229,9 +237,9 @@ def empty_body(s, y):
 
 s = Svg(W, 520)
 list_frame(s, [], filt=["OFFBOARDING"], body=empty_body, notes=[
-    "S1 empty state for a filter without matches. Loading: participants.list.loading. Error: participants.list.error with the button participants.list.retry.",
+    "SC1 empty state for a filter without matches. Loading: participants.list.loading. Error: participants.list.error with the button participants.list.retry.",
 ])
-s.save("S1-list-empty")
+s.save("SC1-list-empty")
 
 # ---------------------------------------------------------------- participant detail
 
@@ -280,29 +288,29 @@ def detail(name, st, since, note_lines, actions, status_note=None):
 
 
 s = detail("ACME Corp", "ACTIVE", "2026-01-15 09:00 CET",
-           ["S2 Participant detail, ACTIVE, role IATTR_M (changed). New: Status, Status since, the Off-board action next to Revoke and Suspend (OFFB-18 AC2, OFFB-20 AC2)."],
+           ["SC2 Participant detail, ACTIVE, role IATTR_M (changed). New: Status, Status since, the Off-board action next to Revoke and Suspend (OFFB-18 AC2, OFFB-20 AC2)."],
            [(T("participants.action.revoke"), "secondary", False), (T("participants.action.suspend"), "secondary", False),
             (T("participants.action.offboard"), "outline-danger", False)])
-s.save("S2-detail-active")
+s.save("SC2-detail-active")
 
 s = detail("ACME Corp", "OFFBOARDING", "2026-12-04 13:00 CET",
-           ["S2 Participant detail, OFFBOARDING: Repeat off-boarding instead of Off-board (OFFB-18 AC7); the status is explained as not final (OFFB-20 AC5).",
+           ["SC2 Participant detail, OFFBOARDING: Repeat off-boarding instead of Off-board (OFFB-18 AC7); the status is explained as not final (OFFB-20 AC5).",
             "Revoke stays; Suspend (and Re-activate, Renew in the credentials section) disabled with reason participants.action.disabled.offboarding (U8, OFFB-20 AC8)."],
            [(T("participants.action.revoke"), "secondary", False), (T("participants.action.suspend"), "secondary", True),
             (T("participants.action.repeatOffboard"), "outline-danger", False)])
-s.save("S2-detail-offboarding")
+s.save("SC2-detail-offboarding")
 
 s = detail("ACME Corp", "OFFBOARDED", "2026-12-04 11:15 CET",
-           ["S2 Participant detail, OFFBOARDED: no off-boarding action (OFFB-18 AC6). Revoke, Suspend (and Re-activate, Renew) disabled with reason participants.action.disabled.offboarded (U8, OFFB-20 AC9)."],
+           ["SC2 Participant detail, OFFBOARDED: no off-boarding action (OFFB-18 AC6). Revoke, Suspend (and Re-activate, Renew) disabled with reason participants.action.disabled.offboarded (U8, OFFB-20 AC9)."],
            [(T("participants.action.revoke"), "secondary", True), (T("participants.action.suspend"), "secondary", True)])
-s.save("S2-detail-offboarded")
+s.save("SC2-detail-offboarded")
 
 s = detail("ACME Corp", "ACTIVE", "2025-01-20 17:32 CET",
-           ["S2 Participant detail, ACTIVE with a pending forced off-boarding request (OFFB-27 AC3, P9): the status field says it waits for a second operator;",
+           ["SC2 Participant detail, ACTIVE with a pending forced off-boarding request (OFFB-27 AC3, P9): the status field says it waits for a second operator;",
             "Review forced off-boarding replaces Off-board and opens D2.3 (another operator) or D2.4 (the requester). Detail page only, not in the list (U18)."],
            [(T("participants.action.revoke"), "secondary", False), (T("participants.action.suspend"), "secondary", False),
             (T("participants.action.reviewForced"), "outline-danger", False)], status_note="participants.status.forcedPending")
-s.save("S2-detail-forced-pending")
+s.save("SC2-detail-forced-pending")
 
 # ---------------------------------------------------------------- dialog D1
 
@@ -324,10 +332,12 @@ def dialog(title, content, buttons, note_lines=(), dh=None, dw=640):
     s.line(x0, 92, x0 + dw, 92, LINE)
     content(s, x0 + 28, 108, dw - 56)
     bx = x0 + dw - 28
-    for label, kind in reversed(buttons):
+    for b in reversed(buttons):
+        label, kind = b[0], b[1]
+        dis = len(b) > 2 and b[2]
         w = int(width_of(label, 13, True) + 28)
         bx -= w
-        s.button(bx, 40 + h - 50, label, kind)
+        s.button(bx, 40 + h - 50, label, kind, dis)
         bx -= 10
     ny = max(40 + h + 16, 486)
     for n_ in note_lines:
@@ -336,19 +346,32 @@ def dialog(title, content, buttons, note_lines=(), dh=None, dw=640):
     return s
 
 
+def reason_field(s, x, y, w, text):
+    y = s.para(x, y + 6, w, T("offb.confirm.reason.label"), 13, True)
+    y = textarea(s, x, y + 2, w, text, 52)
+    return s.para(x, y, w, T("offb.confirm.reason.help"), 12, False, MID)
+
+
+def textarea(s, x, y, w, text, h=74):
+    s.rect(x, y, w, h, WHITE, INK, 1, 2)
+    s.para(x + 8, y + 2, w - 16, text, 13)
+    return y + h + 6
+
+
 def confirm_body(s, x, y, w):
     y = s.para(x, y, w, T("offb.confirm.intro"), 14, True)
     y = s.para(x, y + 6, w, T("offb.confirm.checks"))
     y = s.para(x, y + 6, w, T("offb.confirm.effects"))
     y = s.para(x, y + 6, w, T("offb.confirm.final"), 13, True)
     y = s.para(x, y + 6, w, T("offb.confirm.participantId"), 12, False, MID)
+    y = reason_field(s, x, y, w, EX["opReason"])
     return y + 10
 
 
 s = dialog(T("offb.confirm.title"), confirm_body,
            [(T("offb.confirm.cancel"), "secondary"), (T("offb.confirm.submit"), "danger")],
-           ["D1 Confirmation, first off-boarding (OFFB-18 AC3). Focus starts on Cancel; Escape and Cancel close it without any call (AC5).",
-            "Off-board sends one POST and is disabled from the first click (AC4)."])
+           ["D1.1 Confirmation (OFFB-18 AC3). Focus starts on Cancel; Escape and Cancel close it without a call (AC5). aria-describedby: intro and final sentence (m32).",
+            "Reason required (m28, V1 proposed): Off-board stays disabled until it holds 20 characters (AC9); then it sends one POST with the reason (AC4)."], dh=None)
 s.save("D1-confirm")
 
 
@@ -357,12 +380,14 @@ def confirm_repeat_body(s, x, y, w):
     y = s.para(x, y + 6, w, T("offb.confirmRepeat.effects"))
     y = s.para(x, y + 6, w, T("offb.confirm.final"), 13, True)
     y = s.para(x, y + 6, w, T("offb.confirm.participantId"), 12, False, MID)
+    y = reason_field(s, x, y, w, "")
     return y + 10
 
 
 s = dialog(T("offb.confirmRepeat.title"), confirm_repeat_body,
-           [(T("offb.confirm.cancel"), "secondary"), (T("offb.confirmRepeat.submit"), "danger")],
-           ["D1 Confirmation, repeat (OFFB-19 AC6, C20): asked again before every repeat; no call before Repeat off-boarding is chosen."])
+           [(T("offb.confirm.cancel"), "secondary"), (T("offb.confirmRepeat.submit"), "danger", True)],
+           ["D1.2 Confirmation, repeat (OFFB-19 AC6, C20): asked again before every repeat; no call before Repeat off-boarding is chosen.",
+            "The reason is asked again and is not pre-filled (U19 proposed); the button stays disabled until it is valid (OFFB-18 AC9)."])
 s.save("D1-confirm-repeat")
 
 
@@ -375,8 +400,8 @@ def running_body(s, x, y, w):
 
 
 s = dialog(T("offb.running.title"), running_body, [],
-           ["D1 Running (OFFB-18 AC8): indeterminate progress, no close button, Escape does nothing; a role=status region announces offb.running.aria.",
-            "Leaving the page asks first (offb.running.leaveWarning, browser dialog). Ends in the result or an error state."], dh=230)
+           ["D1.3 Running (OFFB-18 AC8, AC10): indeterminate progress, no close button, Escape does nothing; focus on the dialog container (M20); role=status announces offb.running.aria.",
+            "Reload asks with the browser's own text; in-app navigation asks with offb.running.leaveWarning (router guard, m32). A repeat shows offb.running.bodyRepeat."], dh=230)
 s.save("D1-running")
 
 # ---------------------------------------------------------------- result states
@@ -402,20 +427,27 @@ def checks_table(s, x, y, w, rows):
     return y + 8
 
 
+NOADDR = {"organization": "Initech Analytics", "participantId": "7d1e8f9a-3c4b-4d5e-9f6a-81b2c3d4e5f6",
+          "offboardingId": "0193a6fe-1a2b-7c3d-8e4f-5a6b7c8d9e0f"}
+
+
 def completed_body(s, x, y, w, repeat=False, notification="QUEUED"):
-    y = s.para(x, y, w, T("offb.result.completed.heading"), 16, True)
-    y = s.para(x, y + 2, w, T("offb.result.completed.body"))
+    kw = NOADDR if notification == "NO_ADDRESS" else {}
+    y = s.para(x, y, w, T("offb.result.completed.heading", **kw), 16, True)
+    y = s.para(x, y + 2, w, T("offb.result.completed.body", **kw))
     y = s.para(x, y + 2, w, T("offb.result.statusNow", status=T("participants.status.OFFBOARDED")), 13, True)
     if repeat:
         s.text(x, y + 14, T("offb.result.checks.heading"), 14, True)
         y = s.para(x, y + 22, w, T("offb.result.checks.notRun"), 13, False, MID)
+    elif notification == "NO_ADDRESS":
+        y = checks_table(s, x, y + 6, w, [("ACTIVE_CONTRACTS", "PASSED", 0), ("ACTIVE_RESOURCE_DESCRIPTIONS", "NOT_APPLICABLE", 0)])
     else:
         y = checks_table(s, x, y + 6, w, [("ACTIVE_CONTRACTS", "PASSED", 0), ("ACTIVE_RESOURCE_DESCRIPTIONS", "PASSED", 0)])
-    y = s.para(x, y + 4, w, T("offb.result.revokedCredentials", revokedCredentials=1 if repeat else 3))
-    y = s.para(x, y, w, T("offb.result.disabledAccounts", disabledAccounts=0 if repeat else 1))
+    y = s.para(x, y + 4, w, T("offb.result.revokedCredentials", revokedCredentials=1 if notification == "NO_ADDRESS" else 3))
+    y = s.para(x, y, w, T("offb.result.disabledAccounts", disabledAccounts=0 if notification == "NO_ADDRESS" else 1))
     y = s.para(x, y, w, T("offb.result.notification.label") + ": " + T(f"offb.result.notification.{notification}"),
                13, notification == "NO_ADDRESS")
-    y = s.para(x, y + 4, w, T("offb.result.reference"), 12, False, MID)
+    y = s.para(x, y + 4, w, T("offb.result.reference", **kw), 12, False, MID)
     return y + 8
 
 
@@ -423,32 +455,41 @@ s = dialog(T("offb.result.title"), completed_body, [(T("offb.result.close"), "pr
            ["D1 Result COMPLETED (OFFB-19 AC1). Close returns to the list or detail, re-read from the Identity Provider: status Offboarded (AC11)."])
 s.save("D1-result-completed")
 
-s = dialog(T("offb.result.title"), lambda s_, x, y, w: completed_body(s_, x, y, w, True, "NO_ADDRESS"),
+s = dialog(T("offb.result.title", **NOADDR), lambda s_, x, y, w: completed_body(s_, x, y, w, False, "NO_ADDRESS"),
            [(T("offb.result.close"), "primary")],
-           ["D1 Result COMPLETED after a repeat: checks not run again (AD-04), and no contact address (C12, notification NO_ADDRESS, OFFB-19 AC12, U7)."])
-s.save("D1-result-completed-repeat")
+           ["D1.4 Result COMPLETED without a contact address (C12, NO_ADDRESS, OFFB-19 AC12, U7): the completedNoAddress example of the OpenAPI (m13).",
+            "After a repeat the checks table is replaced by offb.result.checks.notRun (AD-04). Focus on the result heading (M20)."])
+s.save("D1-result-completed-no-address")
 
 
-def stopped_body(s, x, y, w, rows, forced_hint=False):
+def stopped_body(s, x, y, w, rows, forced_hint=False, kw=None):
+    kw = kw or {}
     y = s.para(x, y, w, T("offb.result.stopped.heading"), 16, True)
-    y = s.para(x, y + 2, w, T("offb.result.stopped.body"))
+    y = s.para(x, y + 2, w, T("offb.result.stopped.body", **kw))
     y = s.para(x, y + 2, w, T("offb.result.statusNow", status=T("participants.status.ACTIVE")), 13, True)
     y = checks_table(s, x, y + 6, w, rows)
-    y = s.para(x, y + 4, w, T("offb.result.stopped.next"))
+    outcomes = {r[1] for r in rows}
+    if "FAILED" in outcomes:
+        y = s.para(x, y + 4, w, T("offb.result.stopped.next.failed"))
+    if "NOT_POSSIBLE" in outcomes:
+        y = s.para(x, y + 4, w, T("offb.result.stopped.next.notPossible"))
     if forced_hint:
         y = s.para(x, y + 4, w, T("offb.result.stopped.forcedHint"), 13, True)
-    y = s.para(x, y + 4, w, T("offb.result.reference"), 12, False, MID)
+    y = s.para(x, y + 4, w, T("offb.result.reference", **kw), 12, False, MID)
     return y + 8
 
 
 s = dialog(T("offb.result.title"),
-           lambda s_, x, y, w: stopped_body(s_, x, y, w, [("ACTIVE_CONTRACTS", "FAILED", 2), ("ACTIVE_RESOURCE_DESCRIPTIONS", "FAILED", 3)]),
+           lambda s_, x, y, w: stopped_body(s_, x, y, w, [("ACTIVE_CONTRACTS", "FAILED", 2), ("ACTIVE_RESOURCE_DESCRIPTIONS", "FAILED", 3)],
+                                            kw={"offboardingId": "0193a6f9-4b1c-7d2e-9f30-4a5b6c7d8e9f"}),
            [(T("offb.result.close"), "primary")],
            ["D1 Result STOPPED, both checks FAILED with their counts at the same time (OFFB-19 AC2, AC4). Status stays Active."])
 s.save("D1-result-stopped-failed")
 
-s = dialog(T("offb.result.title"),
-           lambda s_, x, y, w: stopped_body(s_, x, y, w, [("ACTIVE_CONTRACTS", "NOT_POSSIBLE", 0), ("ACTIVE_RESOURCE_DESCRIPTIONS", "NOT_APPLICABLE", 0)], True),
+NPOSS = {"organization": "Globex Data BV", "participantId": "5c0e7d8a-2b3f-4a91-b6c4-71d2e3f4a5b6",
+         "offboardingId": "0193a6fa-41b0-7d02-a1c3-5e6f7a8b9c0d"}
+s = dialog(T("offb.result.title", **NPOSS),
+           lambda s_, x, y, w: stopped_body(s_, x, y, w, [("ACTIVE_CONTRACTS", "NOT_POSSIBLE", 0), ("ACTIVE_RESOURCE_DESCRIPTIONS", "NOT_APPLICABLE", 0)], True, NPOSS),
            [(T("offb.result.close"), "secondary"), (T("offb.result.requestForced"), "outline-danger")],
            ["D1 Result STOPPED, a consumer whose agents could not be asked: NOT_POSSIBLE is shown apart from FAILED (OFFB-19 AC3); NOT_APPLICABLE is",
             "neither (AC7). Only NOT_POSSIBLE, no FAILED: the forced hint and Request forced off-boarding are offered (OFFB-27 AC1, P9); with a FAILED check they are not."], dw=720)
@@ -463,7 +504,7 @@ def interrupted_body(s, x, y, w):
     y = s.para(x, y + 4, w, T("offb.result.revokedCredentials", revokedCredentials=2))
     y = s.para(x, y, w, T("offb.result.failedRevocations", failedRevocations=1), 13, True)
     y = s.para(x, y, w, T("offb.result.disabledAccounts", disabledAccounts=0))
-    y = s.para(x, y + 4, w, T("offb.result.reference"), 12, False, MID)
+    y = s.para(x, y + 4, w, T("offb.result.reference", offboardingId="0193a6fc-9e7d-7b3a-8f21-0c1d2e3f4a5b"), 12, False, MID)
     return y + 8
 
 
@@ -521,12 +562,6 @@ s.save("D1-result-forced")
 
 # ---------------------------------------------------------------- forced off-boarding dialog D2 (validation decision 3)
 
-
-
-def textarea(s, x, y, w, text, h=74):
-    s.rect(x, y, w, h, WHITE, INK, 1, 2)
-    s.para(x + 8, y + 2, w - 16, text, 13)
-    return y + h + 6
 
 
 def request_body(s, x, y, w):

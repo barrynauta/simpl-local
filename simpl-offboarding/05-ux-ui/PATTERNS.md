@@ -1,6 +1,6 @@
 # Off-boarding a participant: shared patterns (step 5)
 
-Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026, U1 open; P9 added after the validation (decision 3, U18 proposed). Each pattern is written once; screens in [SCREENS.md](SCREENS.md) and stories name it by its id instead of repeating it. Where a pattern bends for this process, the reason and the decision are named.
+Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026, U1 open; P9 added after the validation (decision 3, U18 accepted); refined in round 2 of the validation (M20, m28, m32, m33; U19 and U20 proposed). Each pattern is written once; screens in [SCREENS.md](SCREENS.md) and stories name it by its id instead of repeating it. Where a pattern bends for this process, the reason and the decision are named.
 
 ## P1 Confirmation of a destructive action
 
@@ -14,15 +14,19 @@ Used by: D1.1, D1.2, D2.1, D2.3 (OB-R01, OFFB-18 AC3 to AC5, OFFB-19 AC6, OFFB-2
 - The confirm button sends exactly one request and is disabled from its first activation until the dialog changes state, so a double click cannot send two calls (OFFB-18 AC4).
 - Every repeat of the action asks again (C20).
 - No typing of the name to confirm (U15).
+- An irreversible action that changes another party asks for a reason or case reference (m28, V1 of step 2 proposed): a required field with its rule shown next to it (20 to 2000 characters); the action button stays disabled until it holds. A repeat asks again, not pre-filled (U19 proposed).
+- The dialog's `aria-describedby` points to the paragraph that says what happens and to the sentence that says it is final, so a screen reader user hears both while focus is on Cancel (m32, WCAG 1.3.1).
+- Click outside the dialog does nothing in any state; Escape acts as Cancel in a confirmation and as Close in a result or error state (m32).
 
 ## P2 Actions the user cannot use: disabled with a reason, or not shown
 
-Used by: S1, S2.
+Used by: SC1, SC2.
 
-- House rule: an action that exists for the object but cannot be used now is shown **disabled**, and its reason is given in a tooltip that opens on hover and on keyboard focus (the button stays focusable, with `aria-disabled="true"` and `aria-describedby` pointing to the reason). Reasons are texts in the catalogue (`participants.action.disabled.*`).
+- House rule: an action that exists for the object but cannot be used now is shown **disabled**, and its reason is given in a tooltip that opens on hover and on keyboard focus (the button stays focusable, with `aria-disabled="true"` and `aria-describedby` pointing to the reason). Reasons are texts in the catalogue (`participants.action.disabled.*`). The tooltip can be dismissed with Escape without moving focus, stays open while the pointer is over it, and stays until dismissed or focus leaves (WCAG 1.4.13); on touch a tap on the disabled action opens it (m32).
 - Exception decided for this process (C20, OFFB-18 AC6): the Off-board action is **not shown** to users without role IATTR_M, for the governance authority itself, and for an Offboarded participant. The status column already explains the last two. U2 kept it hidden (accepted 4 Dec 2026): a read-only user cannot off-board at all.
 - Repeat off-boarding replaces Off-board for a participant in Offboarding; the two are never shown together.
-- The existing actions on a participant that is not Active follow the house rule (U8, accepted; step 2 AD-06, step 4 OFFB-20 AC8, AC9): Offboarding keeps Revoke and disables Suspend, Re-activate and Renew with `participants.action.disabled.offboarding`; Offboarded disables all four with `participants.action.disabled.offboarded`.
+- The existing actions on a participant that is not Active follow the house rule (U8, accepted; step 2 AD-06, step 4 OFFB-20 AC8, AC9): Offboarding keeps Revoke and disables Suspend, Re-activate and Renew with `participants.action.disabled.offboarding`; Offboarded disables all four with `participants.action.disabled.offboarded`. This holds wherever the actions appear, the padlock of the list included (U20, CF19).
+- The Off-board action is shown only when `isAuthority` is present and false; an answer without it shows no Off-board (m10).
 
 ## P3 Showing the result of checks
 
@@ -42,16 +46,16 @@ Used by: D1.4, D1.5, D1.6, D1.8 (OB-R04, OB-R08, OB-R14, OFFB-19 AC2 to AC4, AC7
 
 Used by: D1.3 (AD-10, A22, OFFB-18 AC8).
 
-- A synchronous call that can take more than a few seconds (here up to 60) moves its dialog to a running state at once.
+- A synchronous call that can take more than a few seconds (here up to 60) moves its dialog to a running state at once. The running text says what is done; a repeat has its own text, because its checks are not run (`offb.running.bodyRepeat`, m33).
 - The running state shows an indeterminate progress bar (no invented percentage), what is being done, and how long it can take.
 - The dialog cannot be closed while the call runs: no close button, Escape and a click outside do nothing (U3).
-- Leaving or reloading the page triggers the browser's leave confirmation (`offb.running.leaveWarning` where the browser allows a custom text).
-- The UI has its own time limit for the call, 75 seconds, above the service's 60 seconds; the Tier 1 gateway's limit is also above 60 seconds (step 2 AD-10). When the UI's limit passes, the dialog shows `offb.error.noAnswer` and the status is read again (U4, OFFB-19 AC15).
+- Reloading or closing the page triggers the browser's own leave confirmation; current browsers ignore a custom text there. In-app navigation (links, the Back button of the single-page app) does not fire that event, so a router guard holds it and asks with `offb.running.leaveWarning` (m32).
+- The UI has its own time limit for the call, 75 seconds, above the service's 60 seconds and the Tier 1 gateway's 70 seconds (step 2 AD-10, M6). When the UI's limit passes, the dialog shows `offb.error.noAnswer`, which asks to wait a minute before checking, and the status is read again (U4, OFFB-19 AC15, m20).
 - A `role="status"` live region announces `offb.running.aria` when the state starts, and the result heading when it ends.
 
 ## P5 Errors from the API
 
-Used by: D1.7, S1 load error (OFFB-19 AC8 to AC10).
+Used by: D1.7, SC1 load error (OFFB-19 AC8 to AC10).
 
 - Errors are RFC 9457 problem details (step 2 D4). The UI chooses its text from the problem `type` (the last part of the URN), never from `title` or `detail`, which are not written for operators and are English only.
 - One text key per problem type (`offb.error.<type>`). An unknown type or an answer without a problem body uses `offb.error.unknown`.
@@ -64,20 +68,20 @@ Used by: D1.7, S1 load error (OFFB-19 AC8 to AC10).
 
 Used by: D1.7, closing D1 (OFFB-19 AC8, AC10, AC11).
 
-- After any answer, success or error, the screen shows the state as read again from its owner (here the Identity Provider), not a state kept in the browser from before the action.
-- In an error state the status line is read with `getParticipant` before it is shown. When that read fails, `participants.status.unreadable` is shown instead.
+- A result state (201) shows the status from the answer itself (`participant.status`), never a status assumed in the browser (m33). An error state, and every screen after the dialog closes, shows the state as read again from its owner (here the Identity Provider), not a state kept in the browser from before the action.
+- In an error state the status line is read with `getParticipant` before it is shown; when it reads OFFBOARDING, Repeat off-boarding is offered in the error state too (m33). When that read fails, `participants.status.unreadable` is shown instead.
 - When the dialog closes, the list (with its filter) or the detail page is read again.
 
 ## P7 Life-cycle status
 
-Used by: S1, S2, D1 (OB-R07, OB-R15, OFFB-20).
+Used by: SC1, SC2, D1 (OB-R07, OB-R15, OFFB-20).
 
 - Status is a badge with its text (`participants.status.*`); the badge's look may differ per status, but the text always carries the meaning.
 - Offboarded is shown as final; Offboarding is never shown as final: in the list a second line `participants.status.OFFBOARDING.note`, on the detail page the explanation `participants.status.OFFBOARDING.detail`, and always the Repeat off-boarding action for role IATTR_M (OFFB-20 AC5).
 
 ## P9 Four eyes on an override
 
-Used by: D1.5, D1.8, D2, S2 (OB-R16, AD-20, decision 3, OFFB-27).
+Used by: D1.5, D1.8, D2, SC2 (OB-R16, AD-20, decision 3, OFFB-27).
 
 - An override of a safety check is never one person's act: one operator asks, a second one confirms. Both hold the same role; no new role.
 - The request needs a reason; the field is required, with its rule shown next to it (20 to 2000 characters), and the send button stays disabled until it holds.
@@ -91,10 +95,15 @@ Used by: D1.5, D1.8, D2, S2 (OB-R16, AD-20, decision 3, OFFB-27).
 
 Applies to every new and changed part.
 
-- **Dialog** (2.1.1, 2.1.2, 2.4.3): `role="dialog"`, `aria-modal="true"`, `aria-labelledby` on the title; focus moves into the dialog when it opens and is kept there; it returns to the action that opened it when the dialog closes (or to the row's status cell when that action is gone, for example after an off-boarding that completed).
-- **Keyboard** (2.1.1): every action, the filter and its chips can be used with the keyboard alone; Escape closes the confirmation, not the running state.
+- **Dialog** (2.1.1, 2.1.2, 2.4.3): `role="dialog"`, `aria-modal="true"`, `aria-labelledby` on the title, `aria-describedby` on the confirmation's body (P1); focus moves into the dialog when it opens and is kept there. Focus at every change of state (M20, refines the first wording):
+  - confirmation (D1.1, D1.2, D2.1): on Cancel;
+  - running (D1.3): on the dialog container itself (`tabindex="-1"`, named by the running title), since the state has no control;
+  - result or error (D1.4 to D1.8, D2.2, D2.5, D2 errors): on the result or error heading (`tabindex="-1"`), so it is read first; Tab then reaches the buttons;
+  - after Close, once the screen is read again (P6): on SC1 to the organisation link of the participant's row, which stays focusable whatever its status; on SC2 to the status field heading; when the row is gone (404) to the list heading (`tabindex="-1"`). Never to `body`.
+- **Keyboard** (2.1.1): every action, the filter and its chips can be used with the keyboard alone; Escape closes the confirmation and the result and error states, not the running state.
 - **Names** (4.1.2, 2.4.6): row actions have an accessible name that includes the organisation (`participants.action.offboard.aria`), because the visible text repeats on every row.
-- **Status messages** (4.1.3): the running state, the result heading and error texts are announced through a live region without moving focus away from the dialog.
+- **Status messages** (4.1.3): the running state, the result heading and error texts are announced through a live region; focus stays inside the dialog as above. The list's result count is a polite live region, so a change after filtering is announced (m32).
+- **Names of chips** (4.1.2): the remove button of a filter chip is named `participants.filter.chip.remove.aria`, for example "Remove filter Offboarded" (m32).
 - **Colour** (1.4.1, 1.4.3, 1.4.11): outcome and status never rely on colour alone (P3, P7); text contrast at least 4.5:1, badge and button borders at least 3:1 against their background.
 - **Disabled actions** (P2): focusable, with the reason as their description.
 - **Reflow and text size** (1.4.4, 1.4.10): the dialog fits 320 CSS pixels wide and 200 % text without loss; the check table stacks name above outcome on narrow screens.

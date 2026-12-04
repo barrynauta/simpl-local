@@ -20,18 +20,20 @@ the forced off-boarding is always the decision of two people, never overrides a 
 
 Note: the same effects as a COMPLETED off-boarding, e-mail included (F4, proposed). An error after the Offboarding mark gives INTERRUPTED; the ordinary repeat (OFFB-9) finishes it with COMPLETED, and the forced attempt keeps the record of the override.
 
+Note (validation round 2, M5, m28): the forced attempt records the reason of the request as its reason (V1 proposed), and like every attempt it writes a start entry before the Offboarding mark (AD-24, V2 proposed); a repeat after an interrupted forced attempt skips the checks because the confirmed request is recorded.
+
 Traces to: OB-R05, OB-R13, OB-R16, BP-OB.09, BP-OB.05, AD-03, AD-20, AD-21, AD-23, I15, confirmForcedOffboardingRequest
 
 Acceptance Criteria:
 
 **AC1** (main)
-Traces to: OB-R05, OB-R13, OB-R16, BP-OB.09, AD-20, confirmForcedOffboardingRequest, F1, F4, decision 3
+Traces to: OB-R05, OB-R13, OB-R16, BP-OB.09, AD-20, confirmForcedOffboardingRequest, F1, F4, decision 3, m28, V1
 # GIVEN operator O1 recorded forced request R for participant P, which is PENDING\
 **And** the contract check of P is still NOT_POSSIBLE (its only agent does not answer), P is a consumer only, and P holds one VALID credential and one recorded Tier 1 user id U1\
 **When** I, operator O2, another user with role IATTR_M, invoke POST /v1/participants/{participantId}/forcedOffboardingRequests/{requestId}/confirmation for R\
 **Then** I receive a 201 Created response with an Offboarding body with result FORCED and participant.status OFFBOARDED\
 **And** requestedBy is O2, checks shows ACTIVE_CONTRACTS NOT_POSSIBLE and ACTIVE_RESOURCE_DESCRIPTIONS NOT_APPLICABLE\
-**And** forcedRequest holds id R, requestedBy O1, confirmedBy O2 and the reason of R\
+**And** forcedRequest holds id R, requestedBy O1, confirmedBy O2 and the reason of R, and reason of the attempt equals the reason of R\
 **And** revokedCredentials is 1, disabledUserIds is [U1] and notification is QUEUED\
 **And** R has state CONFIRMED with confirmedBy O2 and offboardingId the id of this attempt
 

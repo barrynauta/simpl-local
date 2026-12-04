@@ -26,6 +26,8 @@ Note (step 5, U4, U7, U14, U17): the result also shows the e-mail state (NO_ADDR
 
 Note (validation, decision 3): a stopped result whose checks are only NOT_POSSIBLE (none FAILED) also offers "Request forced off-boarding"; the forced path itself is OFFB-27.
 
+Note (validation round 2, m20, m33, m35): the what-next text of a stopped result depends on the outcomes (FAILED: tell the participant what was found; NOT_POSSIBLE: wait and try again, see the help). The 409 invalidState text is chosen from the participant read again (U5). An error state whose re-read status is Offboarding also offers repeat off-boarding. The no-answer text asks to wait a minute, because the attempt may still run and its result cannot be read back (m20). The e-mail state SENT means handed over for sending (m35).
+
 Traces to: OB-R04, OB-R07, OB-R08, BP-OB.04, BP-OB.05, AD-10, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance Criteria:
@@ -130,9 +132,29 @@ Traces to: AD-10, U17, offboardParticipant, getParticipant
 **And** the UI does not send the call again by itself
 
 **AC15** (corner)
-Traces to: AD-10, A22, U4, U17, offboardParticipant, getParticipant
+Traces to: AD-10, A22, U4, U17, offboardParticipant, getParticipant, m20
 # GIVEN I have confirmed the off-boarding of participant P\
 **When** no answer arrives within 75 seconds, or the connection fails\
-**Then** I see the text that no answer was received and that the off-boarding may still have run\
+**Then** I see the text that no answer was received, that the off-boarding may still be running or may have run, and that I should wait a minute before checking the status\
 **And** P is shown with its status as read again from the Identity Provider\
 **And** the UI does not send the call again by itself
+
+**AC16** (corner)
+Traces to: OB-R15, AD-17, U5, m31, offboardParticipant, getParticipant
+# GIVEN I have confirmed the off-boarding of participant P\
+**When** the answer is 409 invalidState and reading P again gives status OFFBOARDED, or isAuthority true, or neither\
+**Then** I see the text that P is already offboarded, the text that P is the governance authority, or the general text that the off-boarding is not allowed in its current status, as matches what was read\
+**And** the text is never taken from the detail of the problem answer
+
+**AC17** (corner)
+Traces to: OB-R07, AD-04, m33, offboardParticipant, getParticipant
+# GIVEN I have confirmed the off-boarding of participant P\
+**When** the answer is an error and reading P again gives status OFFBOARDING\
+**Then** the error state shows P with status Offboarding and offers repeat off-boarding\
+**And** choosing it opens the repeat confirmation; no call is made before I confirm
+
+**AC18** (corner)
+Traces to: OB-R04, BP-OB.04, m33, offboardParticipant
+# GIVEN I have confirmed the off-boarding of participant P\
+**When** the answer is 201 STOPPED with only FAILED checks, with only NOT_POSSIBLE and NOT_APPLICABLE checks, or with one FAILED and one NOT_POSSIBLE check\
+**Then** I see only the text that tells me to inform the participant of what was found, only the text that tells me to wait and try again, or both texts, as matches the outcomes

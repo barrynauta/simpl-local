@@ -12,7 +12,7 @@ Governance Authority Representative with role IATTR_M
 
 **I want** to
 
-via API, see the status of a participant (ACTIVE, OFFBOARDING, OFFBOARDED) and when it last changed in the participant detail and in the participant list, filter the list on status, and let the Offboarding service and the Catalogue read a participant with a service token (scope participant:read); participants that exist today start as ACTIVE
+via API, see the status of a participant (ACTIVE, OFFBOARDING, OFFBOARDED) and when it last changed in the participant detail and in the participant list, filter the list on status, and let the Offboarding service read a participant with a service token (scope participant:read) and the Catalogue read only its status (getParticipantStatus, scope participantStatus:read, refined by m23); participants that exist today start as ACTIVE
 
 **So that**
 
@@ -22,7 +22,9 @@ Note (step 4, C15): the list is the published listParticipants, now in the step 
 
 Note (validation, decisions 7 and 10): participantRoles is derived from the participant's identity attributes in the Security Attributes Provider through the mapping table of step 2 (AD-22). The answers getParticipant already has (400, 401, 403, 404, 500) keep the published error form; only the answers this change adds use the D4 form (schema D4Problem).
 
-Traces to: OB-R06, OB-R15, AD-02, AD-22, I3, I9, getParticipant, listParticipants
+Note (validation round 2, m8, m14, m15, m23): participantRoles and agents are always present in the answer; an empty agents list means no agent is recorded, and each agent carries the status of its latest credential (credentialStatus). A user with role APPLICANT reads only the participant it onboarded; any other participant answers 403. The scope participant:read is given to the Offboarding service only; the Catalogue uses the new getParticipantStatus, which answers id and status only (V6 proposed). The answer keeps the published required members (tierOnePublicKey, and credential on list items). The list keeps its published 401, 403 and 500 answers.
+
+Traces to: OB-R06, OB-R15, AD-02, AD-22, I3, I9, getParticipant, listParticipants, getParticipantStatus
 
 Acceptance Criteria:
 
@@ -39,7 +41,7 @@ Traces to: OB-R15, Q10, AD-02, getParticipant
 **Then** I receive a 200 OK response with status OFFBOARDED, not a 404
 
 **AC3** (main)
-Traces to: OB-R15, AD-02, listParticipants
+Traces to: OB-R15, AD-02, listParticipants, C15, m6
 # GIVEN the data space has participants with status ACTIVE, OFFBOARDING and OFFBOARDED\
 **When** I invoke GET /tier1/v2/participants without a status filter\
 **Then** every participant is listed with its status, the OFFBOARDED ones included
@@ -60,8 +62,8 @@ Traces to: AD-02, C15
 **And** statusChangeTimestamp is the time of the migration
 
 **AC6** (main)
-Traces to: AD-02, I3, I9, getParticipant
-# GIVEN a caller with a service token with scope participant:read (the Offboarding service or the Catalogue)\
+Traces to: AD-02, I3, I9, getParticipant, m23
+# GIVEN a caller with a service token with scope participant:read (the Offboarding service)\
 **When** it invokes GET /tier1/v2/participants/{participantId}\
 **Then** it receives a 200 OK response with the status of the participant
 
@@ -102,3 +104,35 @@ Traces to: getParticipant, decision 7
 # GIVEN an unexpected error occurs in the Identity Provider\
 **When** I invoke GET /tier1/v2/participants/{participantId}\
 **Then** I receive a 500 Internal Server Error response (status only, decision 7)
+
+**AC13** (main)
+Traces to: OB-R10, AD-14, I9, getParticipantStatus, m23, V6
+# GIVEN a caller with a service token with scope participantStatus:read (the Catalogue), and participant P with status OFFBOARDED\
+**When** it invokes GET /tier1/v2/participants/{participantId}/status for P\
+**Then** it receives a 200 OK response whose body has exactly the members id and status, with status OFFBOARDED
+
+**AC14** (corner)
+Traces to: getParticipant, getParticipantStatus, m23, V6
+# GIVEN a caller with a service token with scope participantStatus:read only\
+**When** it invokes GET /tier1/v2/participants/{participantId}\
+**Then** it receives a 403 Forbidden response and no participant data
+
+**AC15** (corner)
+Traces to: getParticipant, OWASP-02, m23, V6
+# GIVEN I am an authenticated user with role APPLICANT who onboarded participant P, and Q is another participant\
+**When** I invoke GET /tier1/v2/participants/{participantId} for Q\
+**Then** I receive a 403 Forbidden response (published form, status only)\
+**And** reading P answers 200
+
+**AC16** (corner)
+Traces to: AD-19, getParticipant, m8, m15
+# GIVEN participant P has never held a credential, and participant Q has agent agent-a.example whose latest credential is SUSPENDED\
+**When** each is read through GET /tier1/v2/participants/{participantId} by the Offboarding service\
+**Then** the answer for P holds participantRoles and an empty agents list, never a missing agents member\
+**And** the answer for Q holds an agent with tier2Fqdn agent-a.example, credentialStatus SUSPENDED and a credentialId of the published form (a base58btc string of at most 64 characters, not a UUID)
+
+**AC17** (corner)
+Traces to: listParticipants, decision 7, m14
+# GIVEN a call to GET /tier1/v2/participants without a token, with a token without NOTARY or IATTR_M, or meeting an unexpected error\
+**When** the Identity Provider answers\
+**Then** the status is 401, 403 or 500 as published, in the published error form (status checked only)

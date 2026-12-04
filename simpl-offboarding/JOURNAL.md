@@ -8,12 +8,14 @@ Scope: the agreed minimum. It is a new business process for Simpl-Open, written 
 
 | Step | Who writes | Approver | Status |
 |---|---|---|---|
-| 1 Requirements | People (the agreed minimum), with an AI check | Barry | approved 4 Dec: Q1 to Q10 yes, Q4 drafts can no longer be activated (OB-R10), Q7 changed to an e-mail to the participant (OB-R12) |
-| 2 Architecture | AI, following Simpl patterns and API guidelines | Barry | draft 4 Dec: 18 decisions (AD-01 to AD-18), 24 questions (A1 to A24), 4 OpenAPI files; waiting for the approver |
-| 3 User stories | AI | Barry | not started |
-| 4 Acceptance criteria | People write the main criteria, AI adds the corner cases | Barry | not started |
-| 5 UX and UI | AI | Barry | not started |
+| 1 Requirements | People (the agreed minimum), with an AI check | Barry | approved 4 Dec: Q1 to Q10 yes, Q4 drafts can no longer be activated (OB-R10), Q7 changed to an e-mail to the participant (OB-R12); OB-R16 added by the validation decisions |
+| 2 Architecture | AI, following Simpl patterns and API guidelines | Barry | approved 4 Dec; 25 decisions (AD-01 to AD-25) after round 2 of the validation; V1 to V6 proposed, O1 to O7 open with other owners |
+| 3 User stories | AI | Barry | approved 4 Dec; 30 stories after round 2 |
+| 4 Acceptance criteria | People write the main criteria, AI adds the corner cases | Barry | accepted 4 Dec by the operator; 315 criteria after round 2 |
+| 5 UX and UI | AI | Barry | draft 4 Dec; 156 texts, 24 wireframes after round 2 |
 | 6 to 8 Code, tests, docs | Factory steps 10 to 70 | Gates | not started |
+
+Status table updated in round 2 of the validation (m6); the sections below keep their own state of the day. In the step 2 entry, "the other 15 accepted as proposed" should read 16 (A1 and A18 were answered separately, m6).
 
 ## Step 1 business process views (4 Dec 2026)
 
@@ -130,3 +132,30 @@ Counts after this round: 16 requirements (OB-R16 new) and 9 process steps (BP-OB
 Not carried, and why: the Security Attributes Provider's built-in attribute (decision 11) has no story until the IAA owners answer O2; how a participant whose agents were suspended before the off-boarding is checked under the alternative order of decision 5 is part of O1; the Onboarding OpenAPI for I14 is described (path, scope, answer shape) but not written, because it belongs to the Onboarding component.
 
 Approver, 4 Dec 2026: F1, F2, F4, F5, F6 and U18 accepted as proposed. F3 changed: a forced request stays pending for 3 working days (Monday to Friday), not 24 hours, because 24 hours is too short across a weekend. Carried into AD-20, the forced flow, offboarding-v1.yaml, OFFB-25 (story and criteria), PATTERNS, SCREENS, the texts and the wireframes, which were drawn again. Open with other owners: O1 to O3 (IAA owners for decisions 5 and 11, catalogue owners for decision 9).
+
+## Majors and minors fixed (4 Dec 2026)
+
+Round 2 of the validation fixed the clusters of `validation/VERIFIED.md` that the decisions round had not handled: 12 majors and 35 minors (m17 was already handled). Each was first checked against the current text; the status per cluster, with where it landed, is the new table "Fixed in round 2" at the end of `VERIFIED.md`. Earlier answers were not rewritten: A22 (step 2), S2, S6, S7, S8 (step 3), C6 to C9, C16, C19, C22, C25 (step 4) and U7, U10, U15 (step 5) carry "refined by Mn/mn". Design choices the findings do not settle are V1 to V6 in `02-architecture/QUESTIONS.md`, C27 and C28 in step 4 and U19, U20 in step 5, each with the most conservative proposal, awaiting the approver. Points that need other owners are O4 to O7.
+
+| Cluster | What changed | Where |
+|---|---|---|
+| M1 | Users and Roles: read the user, write it back whole with enabled false (updateUserById replaces the user) | step 2: §2, §4.1, I13, §6, AD-05; step 3/4: OFFB-10, OFFB-29 |
+| M2 | credentialId as published (base58btc, max 64), not a UUID | step 2: Tier 1 changes file; step 4 README convention |
+| M3 | Credential list per status, pageSize 100, every page; reason on every status change | step 2: §4.1, I5, I6, AD-05; step 4: OFFB-1, OFFB-9, OFFB-15 |
+| M4 | The real renewal paths; Tier 2 CSR, renewal request and credential change refuse a participant not Active | step 2: new `identityprovider-tier2-v2-offboarding-changes.yaml`, I7, AD-06, §4.8; step 3/4: OFFB-15, OFFB-16 |
+| M5 | Start entry and held outbox entry before the first change, end entry in one transaction, recovery job, status read back after a lost answer, repeat only after recorded passed checks (V2) | step 2: AD-24 new, AD-03, AD-04, AD-12, §3, §4.1, §6, offboarding-v1.yaml, dynamic view 3; step 4: OFFB-3, OFFB-9, OFFB-11 |
+| M6 | One deadline: checks 30 s, whole call 60 s, waits 1 and 2 s, gateway 70 s, lock with owner token, one COMPLETED and one e-mail per participant (V3) | step 2: AD-16, AD-09, §6; step 4: OFFB-4, OFFB-7 AC10 |
+| M10 | The refusal named in addSelfDescription and addResource; approval only if BP05B 5B.5.13 is built | step 2: catalogue OpenAPI, AD-14, §4.8, I9, dynamic views; step 4: OFFB-22 |
+| M14 | Negotiations through the EDC Connector Adapter, new work (O4) | step 2: §1, §2, I11, AD-07, contract manager OpenAPI, dynamic view 2; step 3/4: OFFB-23 |
+| M15 | Enabler story for the Contract Manager on every participant agent and a known limit (O5) | step 2: §2, §9, AD-07; step 3/4: OFFB-30 new |
+| M16 | Allowed suffixes, address checks, no FQDN of another participant, server certificate bound to the participant (V4) | step 2: AD-25 new, AD-19, §6, both changes files; step 4: OFFB-7, OFFB-16, OFFB-17 |
+| M19, m2, m3 | Junctions as AndJunction and OrJunction, parallel checks, model fixes; xmllint check built into the generators | step 1: views.py, README, figures 1 and 2; step 2: dynamic_views.py, dynamic views 1 to 5 |
+| M20, m7, m11, m13, m32, m33 | Focus per dialog state, screens renamed SC1 and SC2, read-only criteria, wireframe data, accessibility details, texts | step 5: PATTERNS, SCREENS, NAVIGATION, texts.json, TEXTS.md, wireframes; step 4: OFFB-18, OFFB-19, OFFB-20 |
+| m28 | Mandatory reason on every off-boarding (V1) | step 1 note; step 2: offboarding-v1.yaml, AD-11, I1; step 4: OFFB-1, OFFB-3, OFFB-11, OFFB-18; step 5: D1.1, D1.2, three texts |
+| m23 | APPLICANT reads only its own participant; status-only read for the Catalogue (V6) | step 2: getParticipantStatus new, I3, I9; step 4: OFFB-13, OFFB-22 |
+| m9 | dNSName rule relaxed (CN among several), version 2.1.0 with declared behaviour changes (V5) | step 2: both changes files, AD-19; step 4: OFFB-16 |
+| other minors | m1, m4 (O6), m5, m6, m8, m10, m12, m14 to m16, m18 to m22, m24 to m27, m29 to m31, m34, m35, m36 (O7) | see the table in `VERIFIED.md` |
+
+Counts after this round: 16 requirements and 9 process steps (unchanged); 25 decisions (AD-24, AD-25 new); 5 OpenAPI files (the Tier 2 changes file new) and one AsyncAPI file; 30 stories (OFFB-30 new); 315 acceptance criteria, 160 main and 155 corner (60 more than the 255 before); 156 texts; 24 wireframes, all drawn again. Figures drawn again: step 1 figures 1 and 2, dynamic views 1 to 5, all wireframes. Both ArchiMate XML files now validate against the Open Group 3.1 XSD (xmllint, no errors); the combined model has 99 elements and 176 relationships. All YAML and JSON parse, every local $ref resolves, and every OpenAPI example matches its schema (jsonschema).
+
+Not carried, and why: duplicate and compound criteria named by m30 were kept to avoid renumbering and are listed under "Not checked" in the step 4 README; re-onboarding of an offboarded organisation has no criterion until the IAA owners answer O7; the JOURNAL sections before this one still name the screens S1 and S2 as they were then.

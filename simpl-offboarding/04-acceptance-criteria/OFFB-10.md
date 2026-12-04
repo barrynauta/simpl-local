@@ -24,18 +24,20 @@ Note (step 4, C10, C11): searchUsers and updateUserById carry the operator's tok
 
 Note (validation, decisions 1, 2 and 8): replaces the search by organisation of S1 and C11. The Offboarding service reads the recorded Tier 1 user ids from Onboarding (I14, OFFB-28) and disables each one with updateUserById (enabled false) using its own token with scope user:disable and passing the operator's user id for the record (I13, OFFB-29). Each recorded id is tried; if any failed, the participant is not set to Offboarded and the attempt is INTERRUPTED with disabledAccounts, disabledUserIds and failedAccounts exact. The account step runs only when every revocation succeeded. Never match by organisation name (AD-21).
 
-Traces to: OB-R05, OB-R06, OB-R07, BP-OB.05, AD-05, AD-21, I13, I14, getParticipantTier1Users, updateUserById
+Note (validation round 2, M1, m26): updateUserById replaces the whole user, so for each recorded id the Offboarding service reads the user (getUserById) and writes it back with every member as read, roles included, and enabled false. A user that is already disabled counts as done and gets no PUT. With scope user:disable, Users and Roles refuses a PUT that changes anything else (OFFB-29). Disabling an account does not end its sessions: access tokens already issued stay valid until they expire (known limit, step 2 §9).
+
+Traces to: OB-R05, OB-R06, OB-R07, BP-OB.05, AD-05, AD-21, I13, I14, getParticipantTier1Users, getUserById, updateUserById
 
 Acceptance Criteria:
 
 **AC1** (main)
-Traces to: OB-R05, OB-R06, AD-05, AD-21, I13, I14, getParticipantTier1Users, updateUserById, C10, decisions 1 and 2
-# GIVEN participant P is ACTIVE with organization "ACME Corp", every applicable check passes\
+Traces to: OB-R05, OB-R06, AD-05, AD-21, I13, I14, getParticipantTier1Users, updateUserById, C10, decisions 1 and 2, getUserById, M1, m30
+# GIVEN participant P is ACTIVE with organization "ACME Corp", a consumer only, with agent agent-a.example whose Contract Manager reports 0 agreements and 0 negotiations, and P holds one VALID credential\
 **And** Onboarding has recorded the Tier 1 user ids U1 and U2 for P, both enabled in Users and Roles\
 **And** Users and Roles also holds an enabled account U3 with organisation "ACME Corp" that Onboarding did not record for P\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** the Offboarding service reads U1 and U2 with GET /v1/participants/{participantId}/tier1Users (service token, scope tier1Users:read)\
-**And** it calls updateUserById with enabled false for U1 and for U2, with its own token with scope user:disable, passing my user id for the record\
+**And** for U1 and for U2 it reads the user with getUserById and calls updateUserById with the user as read and enabled false, with its own token with scope user:disable, passing my user id for the record\
 **And** after the attempt U1 and U2 are disabled and U3 is still enabled\
 **And** the result is COMPLETED, disabledAccounts is 2, disabledUserIds is [U1, U2] and failedAccounts is 0
 
@@ -61,7 +63,7 @@ Traces to: OB-R07, AD-04, AD-05
 **Then** U2 is disabled\
 **And** I receive result COMPLETED, disabledUserIds is [U2] and P is OFFBOARDED
 
-**AC5** (corner)
+**AC5** (main)
 Traces to: OB-R07, AD-21, I14, getParticipantTier1Users
 # GIVEN the checks of participant P pass, every revocation succeeds, and Onboarding answers 503 to the read of the recorded user ids\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
@@ -83,10 +85,11 @@ Traces to: AD-21, I13, decision 1
 **And** the Offboarding service makes no searchUsers call: accounts are never matched by organisation name
 
 **AC8** (corner)
-Traces to: AD-04, AD-05
+Traces to: AD-04, AD-05, M1
 # GIVEN a recorded account of participant P is already disabled\
 **When** the off-boarding of P runs\
-**Then** that account stays disabled, is not listed in disabledUserIds, and this does not make the attempt INTERRUPTED
+**Then** the Offboarding service reads it, sends no updateUserById for it, and it stays disabled\
+**And** it is not listed in disabledUserIds, and this does not make the attempt INTERRUPTED
 
 **AC9** (corner)
 Traces to: AD-05, OB-R15
@@ -99,3 +102,9 @@ Traces to: AD-21, updateUserById
 # GIVEN Onboarding has recorded a user id U5 for participant P that Users and Roles no longer knows (it answers 404)\
 **When** the off-boarding of P runs\
 **Then** U5 counts as done: it is not listed in disabledUserIds, it is not counted in failedAccounts, and it does not make the attempt INTERRUPTED
+
+**AC11** (corner)
+Traces to: OB-R05, AD-21, I13, getUserById, updateUserById, M1
+# GIVEN Onboarding has recorded user id U1 for participant P, and in Users and Roles U1 is enabled with roles R1 and R2, first name, last name, user name and e-mail set\
+**When** the off-boarding of P completes\
+**Then** U1 has enabled false and still has roles R1 and R2 and the same first name, last name, user name and e-mail

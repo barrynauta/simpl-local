@@ -121,3 +121,70 @@ Recurring themes: the Tier 1 account step (A8, I13) is not buildable on the publ
 11. How the Contract Manager recognises the governance authority (M11). Options: (a) a built-in, non-assignable identity attribute for the authority; (b) check the caller's credential against the GA's known credential id. Recommendation: confirm with the IAA owners first; then (a).
 12. Contract Manager access and roll-out (M14, M15). Options: (a) read negotiations through the EDC Connector Adapter and add an enabler story for the Tier 2 route, ABAC rule and minimum version on every participant; (b) direct management API with a recorded reuse deviation. Recommendation: (a), plus a known limit until roll-out is complete.
 13. Version of the Identity Provider change (m9). Options: (a) 3.0.0; (b) 2.1.0 with the CSR rule and new 409s recorded as a deliberate behaviour change. Recommendation: (b) if the dNSName rule is relaxed as in m9, otherwise (a).
+
+## Fixed in round 2 (4 Dec 2026)
+
+Added after the verifier's tables, which are not changed. Round 2 fixed the remaining majors and minors in steps 1 to 5. "Decisions round" means the clusters already handled by `DECISIONS.md` and the journal section of 4 Dec 2026. V1 to V6 and O4 to O7 are in `02-architecture/QUESTIONS.md`; story-local questions are in the step's QUESTIONS.md.
+
+| Cluster | Status | Where |
+|---|---|---|
+| B1 | resolved by decisions round (decision 1) | |
+| B2 | resolved by decisions round (decision 2) | |
+| B3 | resolved by decisions round (decision 3) | |
+| M1 | fixed | ARCHITECTURE §2, §4.1, §5 I13, §6 Tier 1 accounts, AD-05; OFFB-10, OFFB-29 |
+| M2 | fixed | identityprovider Tier 1 changes file (updateCredential parameter, CredentialId, ParticipantAgent); credential ids in criteria |
+| M3 | fixed | §4.1, §5 I5 and I6, AD-05, identityprovider changes file (updateCredential); OFFB-1, OFFB-9, OFFB-15 |
+| M4 | fixed | new `openapi/identityprovider-tier2-v2-offboarding-changes.yaml`; Tier 1 updateCredential and createCredential; §4.8, §5 I7, §6, AD-06; OFFB-15, OFFB-16 |
+| M5 | fixed; design needs approver V2 | AD-24 (new), AD-03, AD-04, AD-12, §3, §4.1, §6 attempt record, §9; offboarding-v1.yaml (start entry, recovered, 503 and 500 texts); dynamic view 3; OFFB-3, OFFB-9, OFFB-11 |
+| M6 | fixed; values need approver V3 | AD-16, AD-09, §6 time limits and lock; offboarding-v1.yaml; OFFB-4, OFFB-7 AC10 |
+| M7 | resolved by decisions round (decision 4) | |
+| M8 | resolved by decisions round (decision 5), open with owner O1 | |
+| M9 | resolved by decisions round (decision 9), open with owner O3 | |
+| M10 | fixed | catalogue OpenAPI (addSelfDescription, addResource), §2, §4.8, §5 I9, §6 drafts, AD-14; dynamic views; OFFB-22 |
+| M11 | resolved by decisions round (decision 11), open with owner O2 | |
+| M12 | resolved by decisions round (decision 10) | |
+| M13 | resolved by decisions round (decision 6) | |
+| M14 | open with owner O4 (conservative design written: through the EDC Connector Adapter) | §1, §2, §5 I11, AD-07, contract manager OpenAPI; dynamic view 2; OFFB-23 |
+| M15 | open with owner O5 (enabler story OFFB-30 and known limit written) | §2, §5 I10, AD-07, §9, contract manager OpenAPI; OFFB-30 (new) |
+| M16 | fixed; design needs approver V4 | AD-25 (new), AD-19, §6 outbound calls, both identityprovider changes files; OFFB-7, OFFB-16, OFFB-17 |
+| M17 | resolved by decisions round (decision 7) | |
+| M18 | resolved by decisions round (decision 8) | |
+| M19 | fixed | `views.py`, `dynamic_views.py` (AndJunction, OrJunction, xsd_check); both XML files validate against the Open Group 3.1 XSD |
+| M20 | fixed | 05-ux-ui PATTERNS and SCREENS (focus per dialog state) |
+| m1 | fixed (Users and Roles rows partly added by the decisions round) | §1 table, §3 guard and diagram labels |
+| m2 | fixed | step 1 business process README and figures 1, 2 (parallel checks), dynamic view 2, OB-R14 at BP-OB.02 |
+| m3 | fixed | both generators and models (triggering, dv3 order, o-done from BP-OB.05, step 1 ids kept, access types, nestings, A2 note, layout) |
+| m4 | fixed; open with owner O6 (token exchange) | §5 I3, I10, §6 role and tokens, AD-15 |
+| m5 | fixed | §7 |
+| m6 | fixed | ARCHITECTURE status line and AD intro, AD-10, §10, QUESTIONS A-count line; step 4 README coverage and traces; journal status table |
+| m7 | fixed | step 5 screens renamed SC1, SC2 (files, wireframes, references) |
+| m8 | fixed | identityprovider changes file (agents and participantRoles required, maxItems justified); OFFB-13 |
+| m9 | needs approver V5 (decision 13 not taken; rule relaxed and version 2.1.0 with declared behaviour changes written) | both identityprovider changes files, AD-19; OFFB-16 |
+| m10 | fixed | AD-13, §6 e-mail (GA name as configuration), AD-17; step 5 Off-board visibility; OFFB-6, OFFB-12 traces |
+| m11 | fixed | OFFB-18, OFFB-20 criteria |
+| m12 | fixed | offboarding-v1.yaml OffboardingResult; OFFB-7, OFFB-9 bodies |
+| m13 | fixed | texts.json, wireframes |
+| m14 | fixed (apiName and naming kept as recorded deviations) | identityprovider changes file (allOf on the published schemas, security and roles, 406, 413, bounds), offboarding and catalogue files (servers note, bounds, allOf for notification) |
+| m15 | fixed | ParticipantAgent.credentialStatus |
+| m16 | fixed | updateParticipantStatus 409 for isAuthority, AD-17; OFFB-14 |
+| m17 | resolved by decisions round (decision 3, known limit) | |
+| m18 | fixed | §4.1, §4.3, offboarding-v1.yaml description, AD-03; OFFB-3, OFFB-4 |
+| m19 | fixed | identityprovider changes file item 11, §6 no new credentials; OFFB-15 |
+| m20 | fixed (known limit and texts) | §9; step 5 texts |
+| m21 | fixed | §6 drafts, AD-14, §9, catalogue OpenAPI; OFFB-22 |
+| m22 | fixed; needs approver V2 | AD-04, §3, updateParticipantStatus (scope bound to offboarding-be); OFFB-9 |
+| m23 | needs approver V6 | getParticipantStatus (new), getParticipant APPLICANT rule, §5 I3, I9; OFFB-13, OFFB-22 |
+| m24 | fixed | §6 attempt record, AD-12, NotificationState, §9; OFFB-11, OFFB-12 |
+| m25 | fixed | §6 e-mail, AD-13; step 5 e-mail texts; AsyncAPI example; OFFB-12 |
+| m26 | fixed (known limit) | §6 Tier 1 accounts, §9; OFFB-10 note |
+| m27 | fixed | §6 attempt record, AD-12; OFFB-11 |
+| m28 | needs approver V1 (mandatory reason written) | offboarding-v1.yaml (OffboardingCreate, reason), AD-11, I1, step 1 note; D1.1, D1.2, texts, wireframes; OFFB-1, OFFB-2, OFFB-11, OFFB-18 |
+| m29 | fixed | §6 role and tokens, AD-11; OFFB-2 |
+| m30 | fixed | criteria across step 4 (see the journal) |
+| m31 | fixed | criteria in OFFB-7, OFFB-12, OFFB-19 and others (see the journal) |
+| m32 | fixed | PATTERNS, SCREENS |
+| m33 | fixed | texts.json, SCREENS |
+| m34 | fixed | §9, §4.8 |
+| m35 | fixed | §1, §2, §5 I12, NotificationState; step 5 texts |
+| m36 | open with owner O7 | §9, step 1 known limit, step 4 "Not checked" |
+| CF5, SEC-6 (refuted findings) | refuted, skipped | kept only as m8 and m17 |

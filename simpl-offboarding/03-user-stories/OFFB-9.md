@@ -12,7 +12,7 @@ Governance Authority Representative with role IATTR_M
 
 **I want** to
 
-receive 201 with result INTERRUPTED and participant status OFFBOARDING, with the exact number of credentials revoked and not revoked, when not every credential could be revoked (every credential is tried, and the Tier 1 accounts and Offboarded are then skipped), and, when I repeat the off-boarding of a participant in Offboarding, have the Offboarding service skip the checks, revoke only the credentials still Valid or Suspended and set Offboarded; every step is idempotent
+receive 201 with result INTERRUPTED and participant status OFFBOARDING, with the exact number of credentials revoked and not revoked, when not every credential could be suspended or revoked, not every recorded Tier 1 account could be disabled, or any other error came after the Offboarding mark (every credential is tried, and after a failed revocation the Tier 1 accounts and Offboarded are skipped), and, when I repeat the off-boarding of a participant in Offboarding whose checks passed in a recorded attempt, have the Offboarding service skip the checks, revoke only the credentials still Valid or Suspended and set Offboarded; every step is idempotent
 
 **So that**
 
@@ -21,6 +21,8 @@ a participant in Offboarding can always reach Offboarded, and Offboarding is nev
 Note (step 4, C9): after the participant is set to Offboarding, every error, an unexpected one included, ends the attempt as INTERRUPTED and is recorded. OFFBOARDED is set only after the attempt record and the e-mail outbox entry can be written; when they cannot, the answer is 503 and the participant stays in Offboarding, so the repeat finishes the job.
 
 Note (validation, decisions 4 and 8): right after the Offboarding mark every Valid credential is suspended, so a participant left in Offboarding cannot act while it waits for the repeat (AD-23). Every credential is tried, also after a failure; when any revocation failed, the account step and OFFBOARDED are skipped and the attempt records revokedCredentials and failedRevocations exactly. A repeat first suspends what is still Valid.
+
+Note (validation round 2, M3, M5, m12, m22): the story text above was reworded to cover the Tier 1 accounts (S1, U12) and every error after the mark (C9). C9 is refined by M5: a start entry is written before the Offboarding mark, so after the mark no 503 is given; if the service stops before the end entry, a recovery job closes the attempt from the status read back, marked recovered (AD-24, V2 proposed). A repeat skips the checks only when the store holds a recorded attempt of this participant whose checks passed, or a confirmed forced request; otherwise the checks run (m22). The credential list is read per status with pageSize 100 until a page comes back short (M3).
 
 Traces to: OB-R05, OB-R07, BP-OB.05, AD-04, AD-05, AD-23, I1, I4, I5, I6, offboardParticipant, updateParticipantStatus
 

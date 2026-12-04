@@ -94,3 +94,9 @@ Traces to: OB-R03, OB-R08, AD-08, getActiveResourceDescriptionSummary, decision 
 **When** a caller with scope resourceDescription:read invokes GET /v1/participants/{participantId}/activeResourceDescriptionSummary for P\
 **Then** it receives a 409 Conflict response with problem type urn:problem-type:simpl:catalogue:invalidState and no count\
 **And** never a 200 response with active 0
+
+**AC12** (corner)
+Traces to: AD-15, D4, getActiveResourceDescriptionSummary, m31
+# GIVEN any call to GET /v1/participants/{participantId}/activeResourceDescriptionSummary that the service itself refuses with a 4xx or 5xx status\
+**When** I read the answer\
+**Then** its content type is application/problem+json and the body has exactly the members type, title, status, detail and instance, with a type starting urn:problem-type:simpl:catalogue:

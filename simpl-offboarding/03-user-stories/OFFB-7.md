@@ -12,7 +12,7 @@ the Offboarding service
 
 **I want** to
 
-treat a check as NOT_POSSIBLE when its call times out, answers 5xx, fails the TLS handshake, hits an open circuit breaker, or when an agent of the participant cannot be reached, after a bounded retry for transient errors within the time limits (proposed in A22: 10 seconds per agent call, two retries, a circuit breaker per agent, at most 60 seconds for the whole off-boarding)
+treat a check as NOT_POSSIBLE when its call gets any answer other than 200 with a body that matches the schema (a timeout, a 4xx or 5xx answer, a malformed body, a TLS failure, an open circuit breaker), when an agent of the participant cannot be reached, or when an agent's host name, address or server certificate fails the checks of AD-25, after a bounded retry for transient errors within the time limits (A22, refined by M6: 10 seconds per call, two retries after waits of 1 and 2 seconds, a circuit breaker per agent, checks ended after 30 seconds, at most 60 seconds for the whole off-boarding)
 
 **So that**
 
@@ -22,6 +22,8 @@ Note (step 4, C5, C6, C7): any answer other than 200 with a valid body makes the
 
 Note (validation, decision 9): the Catalogue's 409 for a participant id it cannot translate to an issuer id is one more answer that makes the resource description check NOT_POSSIBLE.
 
-Traces to: OB-R08, BP-OB.02, BP-OB.03, BP-OB.04, AD-09, I8, I10, offboardParticipant
+Note (validation round 2, M6, M16, m12): the story text above was reworded to say what C5, C6, C7 and M6 decided (V3 proposed). The tier2Fqdn values come from participants' CSRs, so the host name is checked against the allowed suffixes, the resolved address must not be loopback, link-local, private or the governance authority's own, and the answering agent's server certificate must be one of the participant's own credentials; a failure is NOT_POSSIBLE and is not retried (AD-25, V4 proposed, OWASP-11). The Catalogue gets the same time limit and retries as an agent call (A22, M6).
+
+Traces to: OB-R08, BP-OB.02, BP-OB.03, BP-OB.04, AD-09, AD-25, I8, I10, offboardParticipant
 
 Acceptance criteria: to be written in step 4.

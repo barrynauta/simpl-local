@@ -20,6 +20,8 @@ only the role that may revoke credentials can remove a participant from the data
 
 Note (validation, decision 2): operators keep role IATTR_M only; they do not need the Users and Roles role T1UAR_M, because the Offboarding service disables the Tier 1 accounts with its own narrow scope (AD-21).
 
+Note (validation round 2, m29): the Tier 1 gateway route for the Offboarding API requires role IATTR_M as well, and repeated 403 answers raise an alert (AD-11).
+
 Traces to: OB-R11, OB-R13, BP-OB.01, AD-11, I1, offboardParticipant
 
 Acceptance criteria: to be written in step 4.

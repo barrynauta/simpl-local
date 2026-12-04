@@ -23,7 +23,7 @@ Traces to: OB-R04, OB-R08, OB-R13, BP-OB.04, AD-03, AD-10, I1, offboardParticipa
 Acceptance Criteria:
 
 **AC1** (main)
-Traces to: OB-R04, BP-OB.04, AD-03, AD-10, A11, offboardParticipant
+Traces to: OB-R04, BP-OB.04, AD-03, AD-10, A11, offboardParticipant, C10, m6
 # GIVEN I am an authenticated user with role IATTR_M\
 **And** participant P is an ACTIVE provider whose Contract Manager reports active contracts and whose Catalogue count is 0\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
@@ -66,7 +66,7 @@ Traces to: OB-R13, BP-OB.04, AD-12, getOffboarding
 **When** I invoke GET on the URL in its Location header\
 **Then** I receive a 200 OK response with result STOPPED and the same outcome per check
 
-**AC7** (corner)
+**AC7** (main)
 Traces to: BP-OB.04, AD-03
 # GIVEN an earlier attempt for participant P ended with result STOPPED, and P has since ended its contracts and withdrawn its resource descriptions\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P again\
