@@ -1,6 +1,6 @@
 # Off-boarding a participant: requirements (step 1)
 
-Status: **approved** by Barry Nauta, 4 Dec 2026 (answers to Q1 to Q10 below; Q4 and Q7 changed). Approver for this experiment: Barry Nauta.
+Status: **approved** by Barry Nauta, 4 Dec 2026 (answers to Q1 to Q10 below; Q4 and Q7 changed). Approver for this experiment: Barry Nauta. Refined after the validation of steps 1 to 5 (decisions 3 and 4 of `validation/DECISIONS.md`, 4 Dec 2026): OB-R16 added (forced off-boarding with four eyes) and the known limit of Q5 restated; and after round 2 of the validation (m28, m36 notes below); earlier answers are not rewritten.
 Scope: the agreed minimum. This is a new business process for Simpl-Open, written from scratch; it does not depend on any earlier proposal.
 
 Business process views (ArchiMate, overview and detailed): [business-process/README.md](business-process/README.md).
@@ -34,8 +34,15 @@ A governance authority can remove a participant from its data space for good, wi
 | OB-R13 | Every attempt is recorded: who, when, which participant, the result and, when stopped, the failed checks (Q8). |
 | OB-R14 | A participant that is both provider and consumer gets both checks; a consumer gets only the contract check (Q9). |
 | OB-R15 | After off-boarding the participant stays in the participant list with status Offboarded; it is not deleted. Off-boarding it again is refused (Q10). |
+| OB-R16 | When an off-boarding stopped only because a check could not be performed (never when a check found something active), a GA operator may ask for a **forced off-boarding**, giving a reason; the reason is mandatory. A second GA operator, not the one who asked, must confirm it (four eyes). The off-boarding then goes on as in OB-R05 and is recorded as forced, with the reason and both operators. No new role (validation decision 3). |
 
-Known limit (Q5): a contract or publication could still appear between the checks and the revocation. The Offboarding mark of OB-R07 keeps this window small; it is accepted in the minimum scope.
+Known limit (Q5): a contract or publication could still appear between the checks and the Offboarding mark. The window is short and bounded: the mark of OB-R07 stops new credentials, and all valid credentials of the participant are suspended right after it, in one step. An interrupted off-boarding therefore does not leave the participant able to act while it waits for the repeat. The window is accepted in the minimum scope (refined by validation decision 4).
+
+Note (validation round 2, m28, V1 proposed in `02-architecture/QUESTIONS.md`, awaiting the approver): the confirmation of OB-R01 includes a mandatory reason or case reference given by the GA operator, and the record of OB-R13 keeps it. OB-R01 and OB-R13 themselves are not rewritten until the approver decides.
+
+Known limit (validation round 2, m36, O7): whether an offboarded organisation can be onboarded again as a new participant (OB-R06) depends on why the Identity Provider refuses a new participant today; open with the IAA owners.
+
+Known limit (validation, m17): by OB-R08 a participant that does not answer can block its own off-boarding. OB-R16 is the recorded way out. A participant left in Offboarding because a system keeps failing has no other exit than repeating the off-boarding.
 
 ## Out of scope
 
@@ -50,10 +57,10 @@ The AI check found these open points. The approver's answers are folded into OB-
 | # | Question | Proposed answer | Approver, 4 Dec 2026 |
 |---|---|---|---|
 | Q1 | Revocation and status change are two actions. What if one succeeds and the other fails? | The flow first marks the participant **Offboarding** (no new credentials from that moment), then revokes, then sets Offboarded. It can be repeated safely until it ends in Offboarded; Offboarding is never shown as a final state. | Yes |
-| Q2 | The participant's contract manager does not answer (offline, error). | The check counts as failed ("contract check not possible"); off-boarding stops. Fail closed. | Yes |
+| Q2 | The participant's contract manager does not answer (offline, error). | The check counts as failed ("contract check not possible"); off-boarding stops. Fail closed. | Yes. Refined by validation decision 3: fail closed stays; OB-R16 adds a recorded forced off-boarding with four eyes as the way out. |
 | Q3 | Which contracts count as active? | Every contract not in a final state: signed and running, and also negotiations still in progress. Terminated, expired and rejected ones do not count. | Yes |
 | Q4 | Which resource descriptions count as active? | Published and not withdrawn. Drafts that were never published do not count. | Yes, provided drafts can no longer be activated after off-boarding (OB-R10) |
-| Q5 | A new contract or publication could appear between the check and the revocation. | Accepted as a small window in the minimum scope; the Offboarding mark of Q1 stops new credentials, and it is noted as a known limit. | Yes |
+| Q5 | A new contract or publication could appear between the check and the revocation. | Accepted as a small window in the minimum scope; the Offboarding mark of Q1 stops new credentials, and it is noted as a known limit. | Yes. Refined by validation decision 4: valid credentials are suspended right after the mark, so the window stays bounded when an off-boarding is interrupted. |
 | Q6 | Which role may off-board? | The same governance authority role that may revoke credentials today. Every other role gets "not allowed". | Yes |
 | Q7 | Is the participant told? | Not in the minimum scope. The decision is recorded (Q8); a notice can be added later. | Changed: the participant receives an e-mail (OB-R12) |
 | Q8 | Is the off-boarding recorded? | Yes: one audit record per attempt, with who, when, which participant, the result and, if stopped, the failed checks. | Yes |

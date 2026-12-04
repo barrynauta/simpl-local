@@ -7,7 +7,11 @@ info:
     Served by the Contract Manager on every participant agent (provider and consumer mode), behind the
     agent's Tier 2 gateway. Only the governance authority of the data space may call it (AD-07).
     The answer holds counts only, no contract content, parties or ids (AD-18).
-    Draft of step 2 (architecture), not decided.
+    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C1 (open) and C23, and after the
+    validation decision 11 (4 Dec 2026): the governance authority is recognised by a built-in, non-assignable identity
+    attribute, to confirm with the IAA owners (O2). Round 2 of the validation (M14, M15): negotiations through the EDC
+    Connector Adapter (O4); the operation must run on every participant agent behind its Tier 2 gateway, an enabler
+    for every participant (OFFB-30, O5). Until a participant runs it, its contract check is NOT_POSSIBLE.
   contact:
     name: Simpl Programme
     url: https://simpl-programme.ec.europa.eu/
@@ -35,9 +39,14 @@ paths:
         agreements: contract agreements stored by this Contract Manager with a status other than TERMINATED
         (INITIATED, CREATED, FINALIZING, FINALIZED; FINALIZED is a signed, running contract);
         negotiations: contract negotiations of this agent's EDC connector in a state other than FINALIZED or
-        TERMINATED, read through the connector's management interface.
+        TERMINATED, read through the EDC Connector Adapter, as the reuse catalogue asks ("call it through the adapter,
+        not directly"). The Contract Manager has no such client today: reading negotiations through the adapter is new
+        work, and whether the adapter offers the query is open with the contract-billing owners (M14, O4).
         When the connector cannot be read, the answer is 503, never a partial count (fail closed, OB-R08).
-        The mapping of states to "final" is open in A5.
+        Final states as approved in A5. The full list of the connector's negotiation states, and whether each
+        counts as active, is still to be confirmed with the contract owners (S9, open as C1); until then the
+        acceptance criteria use only the rule of A5 ("not FINALIZED or TERMINATED"). Whether an expired agreement
+        is moved to TERMINATED is open as well (C2).
       operationId: getActiveContractSummary
       responses:
         "200":
@@ -73,7 +82,13 @@ paths:
           $ref: "#/components/responses/GatewayTimeout"
       security:
       - mtlsWithEphemeralProof: []
-      x-simpl-abac: the caller's Tier 2 identity attributes identify it as the governance authority of the data space
+      x-simpl-abac: |
+        Gateway configuration, stated here for the reader (not a published OpenAPI extension). The caller's Tier 2
+        credential and ephemeral proof carry the identity attribute GOVERNANCE_AUTHORITY; every other caller gets 403
+        (AD-07, C23, decision 11). GOVERNANCE_AUTHORITY is a built-in identity attribute of the Security Attributes
+        Provider: only the governance authority holds it and it cannot be assigned to anyone else. Non-assignable is
+        essential: otherwise anyone who hands out attributes could read the contract counts of every participant.
+        To confirm with the IAA owners before step 6 that the ephemeral proof carries it (O2).
       x-decision: AD-07, AD-09, AD-18
       x-requirements: OB-R02, OB-R08, OB-R09, OB-R14
 components:
@@ -153,7 +168,7 @@ components:
                 detail: A valid Tier 2 credential is required
                 instance: urn:uuid:11a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c
     Forbidden:
-      description: The caller is not the governance authority (ABAC)
+      description: The caller is not the governance authority, because its credential and ephemeral proof do not carry the identity attribute GOVERNANCE_AUTHORITY (ABAC, C23, refined by decision 11)
       content:
         application/problem+json:
           schema:
