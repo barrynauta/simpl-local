@@ -188,3 +188,5 @@ Added after the verifier's tables, which are not changed. Round 2 fixed the rema
 | m35 | fixed | §1, §2, §5 I12, NotificationState; step 5 texts |
 | m36 | open with owner O7 | §9, step 1 known limit, step 4 "Not checked" |
 | CF5, SEC-6 (refuted findings) | refuted, skipped | kept only as m8 and m17 |
+
+Approver, 4 Dec 2026: V1, V5 and V6 accepted as proposed, so m28, m9 and m23 are fixed. Open only with other owners: M14 (O4), M15 (O5), m36 (O7), and O1 to O3, O6.
