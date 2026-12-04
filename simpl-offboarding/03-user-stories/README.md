@@ -1,6 +1,6 @@
 # Off-boarding a participant: user stories (step 3)
 
-Status: **approved** by the product owner (4 Dec 2026), after S1 to S12 were answered and carried back into step 2. Written from the approved requirements and business process (`01-requirements/`) and the approved architecture (`02-architecture/`), in the story format of the Onboarding component. Acceptance criteria are step 4. Open points are in [QUESTIONS.md](QUESTIONS.md) (S1 to S12) with a proposed answer.
+Status: **approved** by the product owner (4 Dec 2026), after S1 to S12 were answered and carried back into step 2. Written from the approved requirements and business process (`01-requirements/`) and the approved architecture (`02-architecture/`), in the story format of the Onboarding component. Acceptance criteria are step 4. Open points are in [QUESTIONS.md](QUESTIONS.md) (S1 to S12) with a proposed answer. Writing the acceptance criteria raised C1 to C26 (`04-acceptance-criteria/QUESTIONS.md`); the accepted answers C3 to C26 are carried into the stories as notes marked "step 4", and OFFB-14 is reworded (C14). C1 and C2 stay open with the contract owners.
 
 Roles: the Governance Authority Representative with role IATTR_M (the GA operator of step 1, A7 of step 2), the Participant, and, for service to service behaviour, the calling system.
 
@@ -17,17 +17,17 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | [OFFB-7](OFFB-7.md) | API | A check that cannot be performed stops the off-boarding | Offboarding service (offboarding-be, new) | OB-R08, BP-OB.02, BP-OB.03, BP-OB.04, AD-09, I8, I10, offboardParticipant |
 | [OFFB-8](OFFB-8.md) | API | Off-boarding stops and reports every failed check without changing anything | Offboarding service (offboarding-be, new) | OB-R04, OB-R08, OB-R13, BP-OB.04, AD-03, AD-10, I1, offboardParticipant |
 | [OFFB-9](OFFB-9.md) | API | An interrupted off-boarding can be repeated until the participant is Offboarded | Offboarding service (offboarding-be, new) | OB-R05, OB-R07, BP-OB.05, AD-04, AD-05, I1, I4, I5, I6, offboardParticipant, updateParticipantStatus |
-| [OFFB-10](OFFB-10.md) | API | Offboarding service disables the participant's Tier 1 accounts on the governance authority agent | Offboarding service (offboarding-be, new) | OB-R05, OB-R06, BP-OB.05, AD-05 |
+| [OFFB-10](OFFB-10.md) | API | Offboarding service disables the participant's Tier 1 accounts on the governance authority agent | Offboarding service (offboarding-be, new) | OB-R05, OB-R06, OB-R07, BP-OB.05, AD-05, I13, searchUsers, updateUserById |
 | [OFFB-11](OFFB-11.md) | API | Every off-boarding attempt is recorded and can be read back | Offboarding service (offboarding-be, new) | OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding |
 | [OFFB-12](OFFB-12.md) | API | Offboarded participant is told by e-mail | Offboarding service (offboarding-be, new) | OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding |
-| [OFFB-13](OFFB-13.md) | API | Participant record carries a life-cycle status | Identity Provider (changed) | OB-R06, OB-R15, AD-02, I3, I9, getParticipant |
+| [OFFB-13](OFFB-13.md) | API | Participant record carries a life-cycle status | Identity Provider (changed) | OB-R06, OB-R15, AD-02, I3, I9, getParticipant, listParticipants |
 | [OFFB-14](OFFB-14.md) | API | Offboarding service changes the participant status | Identity Provider (changed) | OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus |
-| [OFFB-15](OFFB-15.md) | API | Identity Provider refuses new credentials for a participant that is not Active | Identity Provider (changed) | OB-R06, OB-R07, BP-OB.05, AD-06, I7, createCredential |
-| [OFFB-16](OFFB-16.md) | API | Identity Provider records each agent of a participant with its Tier 2 FQDN | Identity Provider (changed) | OB-R02, OB-R08, BP-OB.02, AD-19, I3, I7, getParticipant |
+| [OFFB-15](OFFB-15.md) | API | Identity Provider refuses new credentials for a participant that is not Active | Identity Provider (changed) | OB-R06, OB-R07, BP-OB.05, AD-06, I7, createCredential, updateParticipantCSR, updateCredential, createParticipantAutomaticRenewal, updateParticipantAutomaticRenewal |
+| [OFFB-16](OFFB-16.md) | API | Identity Provider records each agent of a participant with its Tier 2 FQDN | Identity Provider (changed) | OB-R02, OB-R08, BP-OB.02, AD-19, I3, I7, getParticipant, updateParticipantCSR |
 | [OFFB-17](OFFB-17.md) | API | Identity Provider fills in the agents of participants that already hold credentials | Identity Provider (changed) | OB-R02, OB-R08, BP-OB.02, AD-19, I3, getParticipant |
 | [OFFB-18](OFFB-18.md) | UI | Governance Authority starts the off-boarding of a participant from the participant list | Identity Provider frontend, participant list (changed) | OB-R01, OB-R11, OB-R15, BP-OB.01, AD-10, I1, offboardParticipant |
 | [OFFB-19](OFFB-19.md) | UI | Governance Authority sees the result of an off-boarding attempt | Identity Provider frontend, participant list (changed) | OB-R04, OB-R07, OB-R08, BP-OB.04, BP-OB.05, AD-10, I1, I2, offboardParticipant, getOffboarding |
-| [OFFB-20](OFFB-20.md) | UI | Participant list shows the status of each participant | Identity Provider frontend, participant list (changed) | OB-R07, OB-R15, AD-02, I3, getParticipant |
+| [OFFB-20](OFFB-20.md) | UI | Participant list shows the status of each participant | Identity Provider frontend, participant list (changed) | OB-R07, OB-R15, AD-02, I3, getParticipant, listParticipants |
 | [OFFB-21](OFFB-21.md) | API | Catalogue counts the active resource descriptions of a participant | Catalogue (changed) | OB-R03, OB-R09, BP-OB.03, AD-08, I8, getActiveResourceDescriptionSummary |
 | [OFFB-22](OFFB-22.md) | API | Catalogue refuses to publish or approve a resource description of a participant that is not Active | Catalogue (changed) | OB-R06, OB-R10, BP-OB.05, AD-14, I3, I9, getParticipant |
 | [OFFB-23](OFFB-23.md) | API | Contract Manager counts the active contracts of its agent | Contract Manager (changed) | OB-R02, OB-R08, OB-R09, BP-OB.02, AD-07, AD-09, AD-18, I10, I11, getActiveContractSummary |
@@ -54,7 +54,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | OB-R04 | OFFB-8, OFFB-19 |
 | OB-R05 | OFFB-1, OFFB-9, OFFB-10, OFFB-14 |
 | OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-22 |
-| OB-R07 | OFFB-4, OFFB-9, OFFB-14, OFFB-15, OFFB-19, OFFB-20 |
+| OB-R07 | OFFB-4, OFFB-9, OFFB-10, OFFB-14, OFFB-15, OFFB-19, OFFB-20 |
 | OB-R08 | OFFB-7, OFFB-8, OFFB-16, OFFB-17, OFFB-19, OFFB-23 |
 | OB-R09 | OFFB-5, OFFB-6, OFFB-21, OFFB-23 |
 | OB-R10 | OFFB-22 |
@@ -85,10 +85,22 @@ BP-OB.07 (the Participant receives the notice) has no system behaviour of its ow
 | offboardParticipant | offboarding-v1.yaml | `POST /v1/participants/{participantId}/offboardings` | OFFB-1, OFFB-2, OFFB-3, OFFB-4, OFFB-5, OFFB-6, OFFB-7, OFFB-8, OFFB-9, OFFB-11, OFFB-12, OFFB-18, OFFB-19 |
 | getOffboarding | offboarding-v1.yaml | `GET /v1/participants/{participantId}/offboardings/{offboardingId}` | OFFB-11, OFFB-12, OFFB-19 |
 | getParticipant | identityprovider-tier1-v2-offboarding-changes.yaml | `GET /tier1/v2/participants/{participantId}` | OFFB-1, OFFB-3, OFFB-5, OFFB-13, OFFB-16, OFFB-17, OFFB-20, OFFB-22 |
+| listParticipants | identityprovider-tier1-v2-offboarding-changes.yaml | `GET /tier1/v2/participants` (filter statuses, added after C15) | OFFB-13, OFFB-20 |
 | updateParticipantStatus | identityprovider-tier1-v2-offboarding-changes.yaml | `PUT /tier1/v2/participants/{participantId}/status` | OFFB-1, OFFB-9, OFFB-14 |
 | createCredential | identityprovider-tier1-v2-offboarding-changes.yaml | `POST /tier1/v2/participants/{participantId}/credentials` | OFFB-15 |
+| updateParticipantCSR | identityprovider-tier1-v2-offboarding-changes.yaml | `PUT /tier1/v2/participants/{participantId}/csr` | OFFB-15, OFFB-16 |
+| updateCredential | identityprovider-tier1-v2-offboarding-changes.yaml | `PATCH /tier1/v2/credentials/{credentialId}` | OFFB-15 |
+| createParticipantAutomaticRenewal | identityprovider-tier1-v2-offboarding-changes.yaml | `POST /tier1/v2/participants/{participantId}/automaticRenewal` | OFFB-15 |
+| updateParticipantAutomaticRenewal | identityprovider-tier1-v2-offboarding-changes.yaml | `PUT /tier1/v2/participants/{participantId}/automaticRenewal` | OFFB-15 |
 | getActiveResourceDescriptionSummary | catalogue-active-resource-descriptions-v1.yaml | `GET /v1/participants/{participantId}/activeResourceDescriptionSummary` | OFFB-6, OFFB-21 |
 | getActiveContractSummary | contractmanager-active-contracts-v1.yaml | `GET /v1/activeContractSummary` | OFFB-5, OFFB-23, OFFB-24 |
+
+Operations of published APIs outside the four step 2 files, used through interface I13:
+
+| operationId | File | Operation | Stories |
+|---|---|---|---|
+| searchUsers | published `usersroles-tier1-v2.yaml` (Users and Roles) | `GET /users?organization=...` | OFFB-10 |
+| updateUserById | published `usersroles-tier1-v2.yaml` (Users and Roles) | `PUT /users/{userId}` with `enabled: false` | OFFB-10 |
 
 For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
 
@@ -106,6 +118,7 @@ For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
 | I10 | OFFB-5, OFFB-7, OFFB-23, OFFB-24 |
 | I11 | OFFB-23 |
 | I12 | OFFB-12 |
+| I13 | OFFB-10 |
 
 ## Deliberately not covered
 
@@ -121,5 +134,5 @@ For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
 
 ## Coverage result
 
-Every requirement (15), every business process step (7), every OpenAPI operation of step 2 (7) and every interface (12) is covered by at least one story.
+Every requirement (15), every business process step (7), every OpenAPI operation of step 2 (12: the 7 first listed plus listParticipants, added after C15, and the four credential operations added after S6), the two Users and Roles operations of I13, and every interface (13) is covered by at least one story.
 Every story now rests on an interface or operation of step 2: the gaps found for OFFB-10 (S1) and OFFB-15 and OFFB-16 (S6) were closed in step 2.

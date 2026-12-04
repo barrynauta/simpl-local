@@ -20,6 +20,8 @@ the participant learns that it has been off-boarded from the data space.
 
 Note: The text of the e-mail is step 5. Deploying the Notification Service on the governance authority agent (A14) is not a story but an enabler task for the deployment team (S3).
 
+Note (step 4, C12, C13): a participant without applicantEmail is still offboarded; no EmailNotification is written and the attempt shows notification NO_ADDRESS. The relay publishes at least once, so after a crash of the relay the e-mail may arrive twice; the message carries the attempt id so a duplicate can be traced.
+
 Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

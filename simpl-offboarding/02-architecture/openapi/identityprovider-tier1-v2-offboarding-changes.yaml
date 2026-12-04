@@ -14,10 +14,15 @@ info:
        from SUSPENDED to VALID. Revoking stays allowed in every status.
     4. The participant record lists the agents of the participant with their Tier 2 FQDN (AD-19, A2), so that the
        governance authority can reach each agent for the contract check. The FQDN is taken from the subjectAltName
-       (dNSName) of the certificate signing request when a credential is issued; a CSR without one is refused with
-       400. Participants with credentials issued before this change get their agents filled from the issued
-       certificates (one-time migration).
-    Step 2 (architecture), approved 4 Dec 2026.
+       (dNSName) of the certificate signing request when a credential is issued; the CSR must carry exactly one
+       dNSName that is a valid host name, else 400 (C16). There is one agent entry per Tier 2 FQDN, pointing to the
+       latest credential issued for it (C4). Participants with credentials issued before this change get their
+       agents filled from the issued certificates (one-time migration): only VALID and SUSPENDED credentials are
+       read; a certificate without a dNSName gives no agent and is listed in a migration report (C17).
+    5. The list operation listParticipants returns the status of each participant and gains the filter statuses (C15).
+       Participants that existed before the change get status ACTIVE, with the time of the migration as
+       statusChangeTimestamp.
+    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C4, C14, C15, C16 and C17.
   contact:
     name: Simpl Programme
     url: https://simpl-programme.ec.europa.eu/
@@ -43,8 +48,8 @@ paths:
       - Participants
       summary: Retrieve participant data by ID (changed, adds status)
       description: |
-        As published, with the new property 'status' in the answer. The list operation GET /participants
-        returns the same property for each item and gains the optional filter 'statuses'.
+        As published, with the new property 'status' in the answer. The list operation (listParticipants, below)
+        returns the same property for each item and gains the optional filter 'statuses' (C15).
         Also called by the Offboarding service and by the Catalogue with a service token (scope participant:read).
       operationId: getParticipant
       parameters:
@@ -88,6 +93,69 @@ paths:
       - APPLICANT
       x-change: adds response property status and statusChangeTimestamp; adds service token access
       x-decision: AD-02
+  /participants:
+    get:
+      tags:
+      - Participants
+      summary: List all participants (changed, adds status and the filter statuses)
+      description: |
+        As published (query parameters page, pageSize, sort, organization, creationTimestampFrom and
+        creationTimestampTo unchanged), plus: each item carries the new properties status and
+        statusChangeTimestamp, and the optional filter statuses lists the statuses to return. Several values
+        are allowed; without the filter every participant is listed, the OFFBOARDED ones included (OB-R15).
+        A value that is not a ParticipantStatus answers 400 invalidInput (C15).
+      operationId: listParticipants
+      parameters:
+      - name: statuses
+        in: query
+        description: The statuses to list; several values allowed (C15)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ParticipantStatus"
+        examples:
+          offboarded:
+            summary: Only offboarded participants
+            value:
+            - OFFBOARDED
+          notFinal:
+            summary: Active and offboarding participants
+            value:
+            - ACTIVE
+            - OFFBOARDING
+      responses:
+        "200":
+          description: The participants, paged as published (ParticipantPagedResponse); each item now carries status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParticipantPagedResponse"
+              examples:
+                offboardedOnly:
+                  summary: Filtered on OFFBOARDED
+                  value:
+                    items:
+                    - id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                      organization: ACME Corp
+                      isAuthority: false
+                      status: OFFBOARDED
+                      statusChangeTimestamp: 2026-12-04T10:15:34Z
+                      creationTimestamp: 2025-01-20T17:32:28Z
+                      updateTimestamp: 2026-12-04T10:15:34Z
+        "400":
+          $ref: "#/components/responses/BadRequest"
+      security:
+      - oauth2AuthCode: []
+      x-simpl-roles:
+      - NOTARY
+      - IATTR_M
+      x-change: adds the query parameter statuses (an unknown value gives 400) and the item properties status and statusChangeTimestamp; other answers as published
+      x-decision: AD-02
+      x-requirements: OB-R15
   /participants/{participantId}/status:
     put:
       tags:
@@ -97,8 +165,10 @@ paths:
         Sets the status. Allowed transitions: ACTIVE to OFFBOARDING, OFFBOARDING to OFFBOARDED.
         Setting the status the participant already has answers 200 and changes nothing (idempotent, AD-04).
         OFFBOARDED is accepted only when no credential of the participant is VALID or SUSPENDED.
-        Any other transition answers 409 invalidState. Only the Offboarding service may call this
-        operation (service token with scope participant:offboard); no end user can.
+        Any other transition between the statuses the body allows (OFFBOARDED to OFFBOARDING, ACTIVE to
+        OFFBOARDED) answers 409 invalidState. A body with status ACTIVE fails the schema and answers
+        400 invalidInput (D5 order, C14). Only the Offboarding service may call this operation (service token
+        with scope participant:offboard); no end user can.
       operationId: updateParticipantStatus
       parameters:
       - $ref: "#/components/parameters/ParticipantId"
@@ -181,7 +251,9 @@ paths:
       summary: Upload the CSR of a participant agent (changed, adds 400 and 409)
       description: |
         As published, plus: 409 invalidState when the participant is not ACTIVE (OB-R06, OB-R07); 400 invalidInput
-        when the CSR has no subjectAltName of type dNSName, which is recorded as the agent's Tier 2 FQDN (AD-19).
+        when the CSR does not have exactly one subjectAltName of type dNSName, or when that dNSName is not a valid
+        host name (C16). The dNSName is recorded as the agent's Tier 2 FQDN (AD-19); a CSR for a FQDN that already
+        has an agent entry updates that entry to the new credential instead of adding one (C4).
       operationId: updateParticipantCSR
       parameters:
       - $ref: "#/components/parameters/ParticipantId"
@@ -190,7 +262,7 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "409":
           $ref: "#/components/responses/Conflict"
-      x-change: only the 400 for a CSR without dNSName and the 409 are new; request and other answers as published
+      x-change: only the 400 for a CSR without exactly one valid dNSName and the 409 are new; request and other answers as published
       x-decision: AD-06, AD-19
   /credentials/{credentialId}:
     patch:
@@ -258,7 +330,7 @@ components:
       description: |
         The life-cycle status of a participant. ACTIVE: may act. OFFBOARDING: no new credentials, off-boarding
         running or interrupted, never final. OFFBOARDED: final, every credential revoked. Existing participants
-        start as ACTIVE.
+        start as ACTIVE, with the time of the migration as statusChangeTimestamp (C15).
       enum:
       - ACTIVE
       - OFFBOARDING
@@ -305,7 +377,7 @@ components:
         statusChangeTimestamp:
           type: string
           format: date-time
-          description: when the status last changed (new)
+          description: when the status last changed (new); for participants that existed before the change, the time of the migration (C15)
         participantRoles:
           type: array
           description: The roles the participant plays, from the participant type set at onboarding (new, S2). A participant type that is not known gives both.
@@ -319,7 +391,10 @@ components:
             - CONSUMER
         agents:
           type: array
-          description: The agents of the participant, one per role it plays, as recorded at credential issuance (new, AD-19)
+          description: |
+            The agents of the participant, one per role it plays, as recorded at credential issuance (new, AD-19).
+            One entry per tier2Fqdn, pointing to the latest credential issued for it (C4). The contract check asks
+            only the agents whose latest credential is VALID or SUSPENDED.
           maxItems: 10
           items:
             $ref: "#/components/schemas/ParticipantAgent"
@@ -331,6 +406,19 @@ components:
           type: string
           format: date-time
           description: participant last update timestamp
+    ParticipantPagedResponse:
+      type: object
+      description: |
+        The published paged list of participants. Only the items are shown here; the paging members (for example
+        self and the page links) stay as published. Each item is a ParticipantResponse with the new status.
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/ParticipantResponse"
     ParticipantAgent:
       type: object
       description: An agent of a participant, recorded when a credential is issued for it (AD-19)
@@ -343,7 +431,7 @@ components:
         credentialId:
           type: string
           format: uuid
-          description: the credential issued for this agent
+          description: the latest credential issued for this agent (C4)
         tier2Fqdn:
           type: string
           format: hostname
@@ -393,7 +481,7 @@ components:
           pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
   responses:
     BadRequest:
-      description: A path id that is not a UUID, or a body that fails the schema (D5 step 6)
+      description: A path id that is not a UUID, a body that fails the schema (for example status ACTIVE, C14), a query value that is not allowed (C15), or a CSR without exactly one valid dNSName (C16) (D5 step 6)
       content:
         application/problem+json:
           schema:

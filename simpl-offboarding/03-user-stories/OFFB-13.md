@@ -18,6 +18,8 @@ via API, see the status of a participant (ACTIVE, OFFBOARDING, OFFBOARDED) and w
 
 every component can tell whether a participant may still act, and an offboarded participant stays visible in the list instead of being deleted.
 
-Traces to: OB-R06, OB-R15, AD-02, I3, I9, getParticipant
+Note (step 4, C15): the list is the published listParticipants, now in the step 2 changes file with the filter statuses (several values allowed, an unknown value gives 400). Participants that existed before the change get the time of the migration as statusChangeTimestamp.
+
+Traces to: OB-R06, OB-R15, AD-02, I3, I9, getParticipant, listParticipants
 
 Acceptance criteria: to be written in step 4.

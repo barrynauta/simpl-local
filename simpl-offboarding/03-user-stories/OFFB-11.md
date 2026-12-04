@@ -20,6 +20,8 @@ the governance authority can always show who off-boarded whom, when, and why an 
 
 Note: Refused calls (401, 403, 404, 409) go to the log only, as answered in A19; step 2 now says the same everywhere (S5).
 
+Note (step 4, C10, C18, C25): the record also holds how many Tier 1 accounts were disabled (disabledAccounts); refused calls answered 400 or 406 go to the log only as well; reading an attempt under the id of another participant answers 404.
+
 Traces to: OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

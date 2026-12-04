@@ -19,7 +19,7 @@ The Governance Authority Representative (role IATTR_M) selects the participant i
 
 **Step 2: verify & report (BP-OB.02 to BP-OB.04)**
 
-The Offboarding Service runs the checks. It asks the Contract Manager on each agent of the participant, over Tier 2 mutual TLS, how many contracts are still active; the Contract Manager counts its agreements not in a final state and asks its own EDC Connector for negotiations still in progress. For a provider, it then asks the Catalogue how many of the participant's resource descriptions are still published. If a check fails, or cannot be performed, the Offboarding Service records the attempt and answers with the stopped result, naming the failed checks.
+The Offboarding Service runs the checks. It asks the Contract Manager on each agent of the participant whose latest credential is valid or suspended (C4), over Tier 2 mutual TLS, how many contracts are still active; the Contract Manager counts its agreements not in a final state and asks its own EDC Connector for negotiations still in progress. For a provider, it also asks the Catalogue how many of the participant's resource descriptions are still published; the agents and the Catalogue are called in parallel (C6). If a check fails, or cannot be performed (any answer other than a valid one, C5), the Offboarding Service records the attempt and answers with the stopped result, naming the failed checks.
 
 > Note: the Governance Authority reaches each agent at the Tier 2 FQDN that the Identity Provider recorded when it issued the agent's credential (AD-19, question A2, approved 4 Dec 2026). Today no Governance Authority component stores these addresses; recording them is a change to the Identity Provider.
 
@@ -35,7 +35,7 @@ When all checks pass, the Offboarding Service sets the participant's status to O
 
 **Step 4: notify participant (BP-OB.06, BP-OB.07)**
 
-The Offboarding Service relays the queued message to the existing Notification Service (Kafka topic `notifications`), which sends the e-mail to the participant's registered contact address.
+The Offboarding Service relays the queued message to the existing Notification Service (Kafka topic `notifications`), which sends the e-mail to the participant's registered contact address. A participant without a registered contact address is still offboarded; no message is queued and the attempt shows that there was no address (C12).
 
 ![BP-OB dynamic view 4](./media/bp-ob-dv-4.png)
 *Figure: the participant is told that it has been off-boarded.*

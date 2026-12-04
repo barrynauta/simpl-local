@@ -18,6 +18,8 @@ have a one-time migration in the Identity Provider record the agents, with their
 
 participants onboarded before this change can be off-boarded too, instead of stopping on a contract check that has no agent to ask.
 
+Note (step 4, C17): the migration reads VALID and SUSPENDED credentials only; a certificate without a dNSName gives no agent and is listed in a migration report, so the participant can be asked to install a new credential before it is off-boarded.
+
 Traces to: OB-R02, OB-R08, BP-OB.02, AD-19, I3, getParticipant
 
 Acceptance criteria: to be written in step 4.

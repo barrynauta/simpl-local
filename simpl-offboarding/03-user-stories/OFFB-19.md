@@ -20,6 +20,8 @@ I know whether the participant is gone, what it still has to end before I try ag
 
 Note: Whether an earlier attempt can be found again after leaving the page is out of the minimum scope: only the attempt just made is shown (S7).
 
+Note (step 4, C20): repeat off-boarding asks for confirmation again, as the first off-boarding does.
+
 Traces to: OB-R04, OB-R07, OB-R08, BP-OB.04, BP-OB.05, AD-10, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

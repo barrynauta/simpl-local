@@ -20,6 +20,8 @@ an offboarded participant can no longer log in to the governance authority's scr
 
 Note: Interface I13 of step 2 (added after S1): the accounts are found with searchUsers by the participant's organisation and disabled with updateUserById (enabled false). A failure makes the attempt Interrupted, and the off-boarding is repeated.
 
+Note (step 4, C10, C11): searchUsers and updateUserById carry the operator's token, as the revocation does, and the organisation match is exact and case-sensitive. The attempt records how many accounts were disabled (disabledAccounts).
+
 Traces to: OB-R05, OB-R06, OB-R07, BP-OB.05, AD-05, I13, searchUsers, updateUserById
 
 Acceptance criteria: to be written in step 4.

@@ -18,6 +18,8 @@ via UI, see a status column (Active, Offboarding, Offboarded) in the participant
 
 I can see at a glance who is still active, whose off-boarding is unfinished and who has left the data space.
 
-Traces to: OB-R07, OB-R15, AD-02, I3, getParticipant
+Note (step 4, C15): the filter uses the parameter statuses of listParticipants, which allows several values.
+
+Traces to: OB-R07, OB-R15, AD-02, I3, getParticipant, listParticipants
 
 Acceptance criteria: to be written in step 4.

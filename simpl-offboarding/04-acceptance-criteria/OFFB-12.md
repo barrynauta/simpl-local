@@ -1,0 +1,82 @@
+# OFFB-12: [API] Offboarded participant is told by e-mail
+- Status: Draft
+- Type: Story
+- Created: 2026-12-04
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
+
+## Description and acceptance criteria
+
+**As**
+
+the Offboarding service
+
+**I want** to
+
+after the participant is set to Offboarded, write an EmailNotification for its registered contact address (applicantEmail in the Identity Provider) to my outbox in the same transaction as the attempt record, relay it to the Kafka topic notifications for the Notification Service, retry it when sending fails without undoing the off-boarding, show its state (QUEUED, SENT) on the attempt, and describe the message in an AsyncAPI file
+
+**So that**
+
+the participant learns that it has been off-boarded from the data space.
+
+Note: The text of the e-mail is step 5. Deploying the Notification Service on the governance authority agent (A14) is not a story but an enabler task for the deployment team (S3).
+
+Note (step 4, C12, C13): a participant without applicantEmail is still offboarded; no EmailNotification is written and the attempt shows notification NO_ADDRESS. The relay publishes at least once, so after a crash of the relay the e-mail may arrive twice; the message carries the attempt id so a duplicate can be traced.
+
+Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding
+
+Acceptance Criteria:
+
+**AC1** (main)
+Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, A13, I12, C13
+# GIVEN participant P with applicantEmail legal@acme.example has been offboarded with result COMPLETED\
+**When** the outbox relay of the Offboarding service runs without a crash\
+**Then** exactly one EmailNotification addressed to legal@acme.example, carrying the id of the attempt, is published on the Kafka topic notifications\
+**And** the Notification Service sends it
+
+**AC2** (main)
+Traces to: OB-R12, AD-13, S4, offboardParticipant, getOffboarding
+# GIVEN the off-boarding of participant P has answered 201 with result COMPLETED and notification QUEUED\
+**When** the EmailNotification has been handed to the topic notifications and I read the attempt again\
+**Then** notification is SENT
+
+**AC3** (main)
+Traces to: OB-R12, BP-OB.06, AD-13, C12
+# GIVEN an off-boarding attempt for participant P ends with result STOPPED or INTERRUPTED, or ends with result COMPLETED while P has no applicantEmail\
+**When** I read the attempt\
+**Then** notification is NOT_APPLICABLE, or NO_ADDRESS for the completed attempt without an address\
+**And** no EmailNotification for P is written\
+**And** a completed attempt stays COMPLETED and P stays OFFBOARDED
+
+**AC4** (main)
+Traces to: OB-R12, AD-13, A14
+# GIVEN Kafka is unavailable when participant P is offboarded\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P and every check passes\
+**Then** I receive result COMPLETED and P is OFFBOARDED\
+**And** notification stays QUEUED while Kafka is unavailable\
+**And** once Kafka is available again the EmailNotification is published and notification becomes SENT
+
+**AC5** (corner)
+Traces to: OB-R12, AD-04, AD-13
+# GIVEN attempt A1 for participant P ended INTERRUPTED and the repeated attempt A2 ends COMPLETED\
+**When** the outbox relay has run\
+**Then** exactly one EmailNotification for P exists, from A2
+
+**AC6** (corner)
+Traces to: AD-13, ARCH-27, C13
+# GIVEN the attempt record and the outbox entry of a COMPLETED attempt have been written\
+**And** the Offboarding service restarts before the relay has published the message, or after it published the message but before it marked the entry\
+**When** the Offboarding service is running again\
+**Then** the EmailNotification is published, in the second case possibly a second time\
+**And** every copy carries the same attempt id
+
+**AC7** (corner)
+Traces to: OB-R15, AD-13
+# GIVEN participant P is OFFBOARDED\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P again and receive 409 invalidState\
+**Then** no new EmailNotification for P is written
+
+**AC8** (corner)
+Traces to: AD-13, A23, API-62
+# GIVEN the AsyncAPI file of the Offboarding service\
+**When** it is validated\
+**Then** it is a valid AsyncAPI document that lists the channel notifications with the message EmailNotification and no other channel

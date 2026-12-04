@@ -20,6 +20,8 @@ I can remove a participant from the data space where I already manage it, and no
 
 Note: Screens, texts and navigation are step 5 (A24).
 
+Note (step 4, C20): the Off-board action is also not offered to users without role IATTR_M (for example NOTARY, who can read the list) nor for the governance authority itself (isAuthority).
+
 Traces to: OB-R01, OB-R11, OB-R15, BP-OB.01, AD-10, I1, offboardParticipant
 
 Acceptance criteria: to be written in step 4.

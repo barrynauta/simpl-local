@@ -18,6 +18,8 @@ have my Contract Manager answer the active contract check only to the governance
 
 other participants cannot learn how many contracts I have.
 
+Note (step 4, C23): the governance authority is recognised by the participant type GOVERNANCE_AUTHORITY that its own Tier 2 credential carries (step 2 AD-07).
+
 Traces to: OB-R02, BP-OB.02, AD-07, AD-18, I10, getActiveContractSummary
 
 Acceptance criteria: to be written in step 4.

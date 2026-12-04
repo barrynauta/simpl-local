@@ -18,6 +18,8 @@ via a service-to-service API (GET /v1/participants/{participantId}/activeResourc
 
 I can verify that a provider has no published resource description left before it is off-boarded.
 
+Note (step 4, C21): a participant whose id cannot be translated to an issuer id (no credential subject, never held a credential) gets 0. Descriptions submitted and waiting for approval are not counted, because they are not published; OFFB-22 stops them from being approved afterwards.
+
 Traces to: OB-R03, OB-R09, BP-OB.03, AD-08, I8, getActiveResourceDescriptionSummary
 
 Acceptance criteria: to be written in step 4.

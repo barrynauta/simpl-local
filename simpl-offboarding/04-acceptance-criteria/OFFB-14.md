@@ -1,0 +1,124 @@
+# OFFB-14: [API] Offboarding service changes the participant status
+- Status: Draft
+- Type: Story
+- Created: 2026-12-04
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
+
+## Description and acceptance criteria
+
+**As**
+
+the Offboarding service
+
+**I want** to
+
+via a service-to-service API (PUT /tier1/v2/participants/{participantId}/status, scope participant:offboard, no end user), move a participant from ACTIVE to OFFBOARDING and from OFFBOARDING to OFFBOARDED; setting the status it already has answers 200 and changes nothing; OFFBOARDED is accepted only when no credential is Valid or Suspended; every other transition between the statuses the body allows (OFFBOARDED to OFFBOARDING, ACTIVE to OFFBOARDED) answers 409 invalidState, and a body with status ACTIVE, which the operation does not accept, answers 400 invalidInput
+
+**So that**
+
+the off-boarding can mark the participant, close it for good, and be repeated safely.
+
+Note (step 4, C14): the last rule is reworded to match the OpenAPI: ParticipantStatusUpdate allows only OFFBOARDING and OFFBOARDED, so a body with ACTIVE is invalid input (D5), not a state conflict.
+
+Traces to: OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus
+
+Acceptance Criteria:
+
+**AC1** (main)
+Traces to: OB-R07, BP-OB.05, AD-02, updateParticipantStatus
+# GIVEN the Offboarding service holds a service token with scope participant:offboard\
+**And** participant P has status ACTIVE\
+**When** it invokes PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDING\
+**Then** it receives a 200 OK response with status OFFBOARDING\
+**And** statusChangeTimestamp is the time of this change
+
+**AC2** (main)
+Traces to: OB-R05, OB-R06, AD-02, updateParticipantStatus
+# GIVEN participant P has status OFFBOARDING and no credential of P is VALID or SUSPENDED\
+**When** the Offboarding service invokes PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDED\
+**Then** it receives a 200 OK response with status OFFBOARDED
+
+**AC3** (main)
+Traces to: OB-R05, AD-02, updateParticipantStatus
+# GIVEN participant P has status OFFBOARDING and one credential of P is VALID or SUSPENDED\
+**When** the Offboarding service invokes PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDED\
+**Then** it receives a 409 Conflict response with problem type urn:problem-type:simpl:identityProvider:invalidState\
+**And** P stays OFFBOARDING
+
+**AC4** (main)
+Traces to: OB-R06, OB-R15, AD-02, updateParticipantStatus
+# GIVEN participant P has status OFFBOARDED\
+**When** the Offboarding service invokes PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDING\
+**Then** it receives a 409 Conflict response with problem type urn:problem-type:simpl:identityProvider:invalidState\
+**And** P stays OFFBOARDED
+
+**AC5** (main)
+Traces to: OB-R07, AD-03, updateParticipantStatus
+# GIVEN participant P has status ACTIVE\
+**When** the Offboarding service invokes PUT /tier1/v2/participants/{participantId}/status with status OFFBOARDED\
+**Then** it receives a 409 Conflict response with problem type urn:problem-type:simpl:identityProvider:invalidState\
+**And** P stays ACTIVE
+
+**AC6** (main)
+Traces to: OB-R07, AD-04, updateParticipantStatus
+# GIVEN participant P has status OFFBOARDING (or OFFBOARDED)\
+**When** the Offboarding service invokes PUT /tier1/v2/participants/{participantId}/status with that same status\
+**Then** it receives a 200 OK response\
+**And** neither the status nor statusChangeTimestamp changes
+
+**AC7** (main)
+Traces to: AD-02, OB-R11, updateParticipantStatus
+# GIVEN an end user with any role, IATTR_M included, holds a valid Tier 1 token\
+**When** the user invokes PUT /tier1/v2/participants/{participantId}/status\
+**Then** the user receives a 403 Forbidden response with problem type urn:problem-type:simpl:identityProvider:accessDenied\
+**And** the status does not change
+
+**AC8** (corner)
+Traces to: AD-02, updateParticipantStatus
+# GIVEN a caller with a service token that has scope participant:read but not participant:offboard\
+**When** it invokes PUT /tier1/v2/participants/{participantId}/status\
+**Then** it receives a 403 Forbidden response with problem type urn:problem-type:simpl:identityProvider:accessDenied
+
+**AC9** (corner)
+Traces to: updateParticipantStatus
+# GIVEN no token\
+**When** PUT /tier1/v2/participants/{participantId}/status is invoked\
+**Then** the answer is 401 Unauthorized with problem type urn:problem-type:simpl:identityProvider:authenticationRequired
+
+**AC10** (corner)
+Traces to: updateParticipantStatus, C14
+# GIVEN the Offboarding service holds a service token with scope participant:offboard\
+**When** it invokes PUT /tier1/v2/participants/{participantId}/status with a body without status, with status ACTIVE or another value that is not OFFBOARDING or OFFBOARDED, with an extra member, or with a participantId that is not a UUID\
+**Then** it receives a 400 Bad Request response with problem type urn:problem-type:simpl:identityProvider:invalidInput\
+**And** the status does not change
+
+**AC11** (corner)
+Traces to: updateParticipantStatus
+# GIVEN the Offboarding service holds a service token with scope participant:offboard\
+**When** it invokes PUT /tier1/v2/participants/{participantId}/status with a body that is not sent as application/json\
+**Then** it receives a 415 Unsupported Media Type response with problem type urn:problem-type:simpl:identityProvider:unsupportedMediaType
+
+**AC12** (corner)
+Traces to: updateParticipantStatus
+# GIVEN the Offboarding service holds a service token with scope participant:offboard\
+**When** it invokes PUT /tier1/v2/participants/{participantId}/status for a participantId that does not exist\
+**Then** it receives a 404 Not Found response with problem type urn:problem-type:simpl:identityProvider:resourceNotFound
+
+**AC13** (corner)
+Traces to: AD-05, updateParticipantStatus
+# GIVEN participant P has status OFFBOARDING and its only credentials are EXPIRED or REVOKED\
+**When** the Offboarding service sets status OFFBOARDED\
+**Then** it receives 200 OK, because EXPIRED and REVOKED credentials do not block the change
+
+**AC14** (corner)
+Traces to: updateParticipantStatus
+# GIVEN the store of the Identity Provider is unavailable\
+**When** the Offboarding service invokes PUT /tier1/v2/participants/{participantId}/status\
+**Then** it receives a 503 Service Unavailable response with problem type urn:problem-type:simpl:identityProvider:dependencyUnavailable\
+**And** the status does not change
+
+**AC15** (corner)
+Traces to: updateParticipantStatus
+# GIVEN an unexpected error occurs in the Identity Provider\
+**When** the Offboarding service invokes PUT /tier1/v2/participants/{participantId}/status\
+**Then** it receives a 500 Internal Server Error response with problem type urn:problem-type:simpl:identityProvider:internalError

@@ -20,6 +20,8 @@ the governance authority verifies itself, and not on the participant's word, tha
 
 Note: The NOT_APPLICABLE case is the approved assumption A18 of step 2; "never held a credential" means no recorded agent and no credential in any status (step 2 AD-09, added after S10).
 
+Note (step 4, C3, C4): only the agents whose latest credential is VALID or SUSPENDED are asked; an agent with only REVOKED or EXPIRED credentials cannot act over Tier 2 and is not asked. When one agent reports active contracts and another cannot be asked, the check is NOT_POSSIBLE without a count, because the count would be incomplete.
+
 Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary
 
 Acceptance criteria: to be written in step 4.

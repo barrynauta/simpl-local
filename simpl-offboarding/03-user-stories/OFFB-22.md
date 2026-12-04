@@ -20,6 +20,8 @@ drafts of an offboarded participant can never be published or activated.
 
 Note: The Catalogue finds the Identity Provider id of an issuer through the issuer's credential subject, the reverse of the A3 mapping (step 2 I9, added after S8).
 
+Note (step 4, C22): fail closed. The Catalogue refuses with 503 dependencyUnavailable when the issuer's status cannot be read from the Identity Provider, and with 409 invalidState when the issuer maps to no participant.
+
 Traces to: OB-R06, OB-R10, BP-OB.05, AD-14, I3, I9, getParticipant
 
 Acceptance criteria: to be written in step 4.

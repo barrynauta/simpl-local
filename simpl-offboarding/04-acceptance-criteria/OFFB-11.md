@@ -1,0 +1,115 @@
+# OFFB-11: [API] Every off-boarding attempt is recorded and can be read back
+- Status: Draft
+- Type: Story
+- Created: 2026-12-04
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
+
+## Description and acceptance criteria
+
+**As a**
+
+Governance Authority Representative with role IATTR_M
+
+**I want** to
+
+have every attempt that ran recorded once, append only, with who (user id from the token), when (requested and finished), which participant, the result, the outcome of each check and how many credentials were revoked, plus a structured log line with a correlation id for every call including refused ones, and read a recorded attempt back via API (GET /v1/participants/{participantId}/offboardings/{offboardingId})
+
+**So that**
+
+the governance authority can always show who off-boarded whom, when, and why an attempt stopped.
+
+Note: Refused calls (401, 403, 404, 409) go to the log only, as answered in A19; step 2 now says the same everywhere (S5).
+
+Note (step 4, C10, C18, C25): the record also holds how many Tier 1 accounts were disabled (disabledAccounts); refused calls answered 400 or 406 go to the log only as well; reading an attempt under the id of another participant answers 404.
+
+Traces to: OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding
+
+Acceptance Criteria:
+
+**AC1** (main)
+Traces to: OB-R13, AD-12, I2, getOffboarding, C10
+# GIVEN I am an authenticated user with role IATTR_M\
+**And** attempt A for participant P has ended with result COMPLETED\
+**When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId} for A\
+**Then** I receive a 200 OK response\
+**And** the body holds id, participant (id and status), requestedBy, requestedAt, finishedAt, result, checks, revokedCredentials, disabledAccounts and notification\
+**And** requestedBy equals the subject of the token of the operator who started A
+
+**AC2** (main)
+Traces to: OB-R13, OB-R04, AD-12, getOffboarding
+# GIVEN attempt A for participant P has ended with result STOPPED\
+**When** I read A through GET /v1/participants/{participantId}/offboardings/{offboardingId}\
+**Then** I see every check with its outcome, and activeCount for each FAILED check
+
+**AC3** (main)
+Traces to: OB-R13, AD-12, getOffboarding
+# GIVEN attempt A for participant P has ended with result INTERRUPTED\
+**When** I read A through GET /v1/participants/{participantId}/offboardings/{offboardingId}\
+**Then** I receive a 200 OK response with result INTERRUPTED, participant.status OFFBOARDING and revokedCredentials as answered when A ended
+
+**AC4** (main)
+Traces to: OB-R13, A19, S5, AD-12, C25
+# GIVEN a call to POST /v1/participants/{participantId}/offboardings is refused with 400, 401, 403, 404, 406 or 409\
+**When** I look for its record\
+**Then** no attempt record exists for that call\
+**And** one structured log line exists with a correlation id, the participantId, the answer status and, when the token was valid, the caller's user id
+
+**AC5** (main)
+Traces to: OB-R11, A19, getOffboarding
+# GIVEN I am an authenticated user without role IATTR_M\
+**When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId}\
+**Then** I receive a 403 Forbidden response with problem type urn:problem-type:simpl:offboarding:accessDenied
+
+**AC6** (main)
+Traces to: getOffboarding, C18
+# GIVEN I am an authenticated user with role IATTR_M\
+**When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId} with an offboardingId that does not exist, or with the id of an attempt that belongs to another participant than participantId\
+**Then** I receive a 404 Not Found response with problem type urn:problem-type:simpl:offboarding:resourceNotFound
+
+**AC7** (corner)
+Traces to: getOffboarding
+# GIVEN I am not authenticated\
+**When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId}\
+**Then** I receive a 401 Unauthorized response with problem type urn:problem-type:simpl:offboarding:authenticationRequired
+
+**AC8** (corner)
+Traces to: getOffboarding
+# GIVEN I am an authenticated user with role IATTR_M\
+**When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId} with an offboardingId or participantId that is not a UUID\
+**Then** I receive a 400 Bad Request response with problem type urn:problem-type:simpl:offboarding:invalidInput
+
+**AC9** (corner)
+Traces to: getOffboarding
+# GIVEN I am an authenticated user with role IATTR_M\
+**When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId} with an Accept header that allows neither application/json nor application/problem+json\
+**Then** I receive a 406 Not Acceptable response with problem type urn:problem-type:simpl:offboarding:notAcceptable
+
+**AC10** (corner)
+Traces to: getOffboarding
+# GIVEN the store of the Offboarding service is unavailable\
+**When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId}\
+**Then** I receive a 503 Service Unavailable response with problem type urn:problem-type:simpl:offboarding:dependencyUnavailable
+
+**AC11** (corner)
+Traces to: getOffboarding
+# GIVEN an unexpected error occurs while the Offboarding service reads an attempt\
+**When** I invoke GET /v1/participants/{participantId}/offboardings/{offboardingId}\
+**Then** I receive a 500 Internal Server Error response with problem type urn:problem-type:simpl:offboarding:internalError and no stack trace
+
+**AC12** (corner)
+Traces to: AD-12, S4, getOffboarding
+# GIVEN attempt A has been read once\
+**When** I read A again later, also after later attempts for the same participant\
+**Then** every member except notification has the same value as before
+
+**AC13** (corner)
+Traces to: AD-12
+# GIVEN any recorded attempt\
+**When** I compare its times\
+**Then** requestedAt is not later than finishedAt
+
+**AC14** (corner)
+Traces to: AD-12, CODE-32
+# GIVEN any off-boarding call, accepted or refused\
+**When** I read its log line and its attempt record\
+**Then** neither holds the participant's e-mail address, a bearer token or any personal data other than the operator's user id

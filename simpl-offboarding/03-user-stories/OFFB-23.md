@@ -18,7 +18,7 @@ via a Tier 2 API on each participant agent (GET /v1/activeContractSummary), get 
 
 I can verify, without relying on the participant's statement, that the participant has no running contract or open negotiation, and no contract data leaves the agent.
 
-Note: The connector's state names still have to be confirmed with the contract owners (A5): still open (S9); it must be done before step 4 writes the criteria of this story.
+Note: The connector's state names still have to be confirmed with the contract owners (A5, S9). This stays open as C1 of step 4, with the contract owners; the criteria use only what A5 decided (agreements not TERMINATED, negotiations not FINALIZED or TERMINATED). Expired agreements (C2) are open as well and not checked.
 
 Traces to: OB-R02, OB-R08, OB-R09, BP-OB.02, AD-07, AD-09, AD-18, I10, I11, getActiveContractSummary
 
