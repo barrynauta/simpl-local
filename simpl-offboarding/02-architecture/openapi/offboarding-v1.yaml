@@ -1,0 +1,553 @@
+openapi: 3.0.3
+info:
+  title: Offboarding
+  description: |
+    Lets the governance authority remove a participant from its data space for good.
+    The operation checks that the participant has no active contracts and, for a provider,
+    no active resource descriptions; when every check passes it revokes all credentials of the
+    participant and sets its status to Offboarded. Every attempt is recorded and can be read back.
+    Draft of step 2 (architecture), not decided. Decisions AD-xx are in ARCHITECTURE.md.
+  contact:
+    name: Simpl Programme
+    url: https://simpl-programme.ec.europa.eu/
+    email: cnect-simpl@ec.europa.eu
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  version: 1.0.0-draft
+servers:
+- url: https://localhost:8090/v1
+  description: offboarding
+security:
+- oauth2AuthCode: []
+tags:
+- name: Offboardings
+  description: Off-boarding attempts of a participant
+paths:
+  /participants/{participantId}/offboardings:
+    post:
+      tags:
+      - Offboardings
+      summary: Off-board a participant
+      description: |
+        Starts an off-boarding attempt for the participant and answers when it has ended.
+        The answer is the recorded attempt. Its result is COMPLETED (status Offboarded),
+        STOPPED (a check failed or could not be performed; nothing changed) or INTERRUPTED
+        (checks passed, status Offboarding, not every credential could be revoked; repeat the call).
+        A repeated call on a participant in status Offboarding does not run the checks again (AD-04).
+        No request body. The confirmation asked by OB-R01 is given in the user interface.
+      operationId: offboardParticipant
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "201":
+          description: The attempt has ended and is recorded. Read result to see the outcome.
+          headers:
+            Location:
+              description: URL of the recorded attempt
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offboarding"
+              examples:
+                completed:
+                  summary: Provider and consumer, both checks passed, three credentials revoked
+                  value:
+                    id: 0193a6f2-6c1e-7a51-9b0e-3f2d4c8a1b77
+                    participant:
+                      id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                      status: OFFBOARDED
+                    requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
+                    requestedAt: 2026-12-04T10:15:30Z
+                    finishedAt: 2026-12-04T10:15:34Z
+                    result: COMPLETED
+                    checks:
+                    - check: ACTIVE_CONTRACTS
+                      outcome: PASSED
+                    - check: ACTIVE_RESOURCE_DESCRIPTIONS
+                      outcome: PASSED
+                    revokedCredentials: 3
+                    notification: QUEUED
+                stopped:
+                  summary: Active contracts found and the catalogue could not be reached
+                  value:
+                    id: 0193a6f8-0d2a-7c44-8e19-6b5a4f3e2d10
+                    participant:
+                      id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                      status: ACTIVE
+                    requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
+                    requestedAt: 2026-12-04T09:02:11Z
+                    finishedAt: 2026-12-04T09:02:19Z
+                    result: STOPPED
+                    checks:
+                    - check: ACTIVE_CONTRACTS
+                      outcome: FAILED
+                      activeCount: 3
+                    - check: ACTIVE_RESOURCE_DESCRIPTIONS
+                      outcome: NOT_POSSIBLE
+                    revokedCredentials: 0
+                    notification: NOT_APPLICABLE
+                consumerContractCheckNotPossible:
+                  summary: Consumer whose contract manager did not answer
+                  value:
+                    id: 0193a6fa-41b0-7d02-a1c3-5e6f7a8b9c0d
+                    participant:
+                      id: 5c0e7d8a-2b3f-4a91-b6c4-71d2e3f4a5b6
+                      status: ACTIVE
+                    requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
+                    requestedAt: 2026-12-04T11:40:00Z
+                    finishedAt: 2026-12-04T11:40:12Z
+                    result: STOPPED
+                    checks:
+                    - check: ACTIVE_CONTRACTS
+                      outcome: NOT_POSSIBLE
+                    - check: ACTIVE_RESOURCE_DESCRIPTIONS
+                      outcome: NOT_APPLICABLE
+                    revokedCredentials: 0
+                    notification: NOT_APPLICABLE
+                interrupted:
+                  summary: Checks passed, revocation interrupted, participant left in Offboarding
+                  value:
+                    id: 0193a6fc-9e7d-7b3a-8f21-0c1d2e3f4a5b
+                    participant:
+                      id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                      status: OFFBOARDING
+                    requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
+                    requestedAt: 2026-12-04T12:00:00Z
+                    finishedAt: 2026-12-04T12:00:09Z
+                    result: INTERRUPTED
+                    checks:
+                    - check: ACTIVE_CONTRACTS
+                      outcome: PASSED
+                    - check: ACTIVE_RESOURCE_DESCRIPTIONS
+                      outcome: PASSED
+                    revokedCredentials: 1
+                    notification: NOT_APPLICABLE
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+      - oauth2AuthCode: []
+      x-simpl-roles:
+      - IATTR_M
+      x-decision: AD-03, AD-04, AD-10, AD-11, AD-16, AD-17
+      x-requirements: OB-R01, OB-R02, OB-R03, OB-R04, OB-R05, OB-R07, OB-R08, OB-R11, OB-R13, OB-R14, OB-R15
+  /participants/{participantId}/offboardings/{offboardingId}:
+    get:
+      tags:
+      - Offboardings
+      summary: Read one recorded off-boarding attempt
+      description: Returns the attempt as it was recorded when it ended. Records never change.
+      operationId: getOffboarding
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      - name: offboardingId
+        in: path
+        description: The id of the recorded attempt
+        required: true
+        schema:
+          type: string
+          format: uuid
+        examples:
+          default:
+            summary: Default example
+            value: 0193a6f2-6c1e-7a51-9b0e-3f2d4c8a1b77
+      responses:
+        "200":
+          description: The recorded attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Offboarding"
+              examples:
+                completed:
+                  summary: A completed attempt
+                  value:
+                    id: 0193a6f2-6c1e-7a51-9b0e-3f2d4c8a1b77
+                    participant:
+                      id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                      status: OFFBOARDED
+                    requestedBy: 9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d
+                    requestedAt: 2026-12-04T10:15:30Z
+                    finishedAt: 2026-12-04T10:15:34Z
+                    result: COMPLETED
+                    checks:
+                    - check: ACTIVE_CONTRACTS
+                      outcome: PASSED
+                    - check: ACTIVE_RESOURCE_DESCRIPTIONS
+                      outcome: PASSED
+                    revokedCredentials: 3
+                    notification: SENT
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+      - oauth2AuthCode: []
+      x-simpl-roles:
+      - IATTR_M
+      x-decision: AD-12
+      x-requirements: OB-R13
+components:
+  parameters:
+    ParticipantId:
+      name: participantId
+      in: path
+      description: The id of the participant, as in the participant list of the Identity Provider
+      required: true
+      schema:
+        type: string
+        format: uuid
+      examples:
+        default:
+          summary: Default example
+          value: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+  schemas:
+    Offboarding:
+      type: object
+      description: One recorded off-boarding attempt (OB-R13). Written once when the attempt ends.
+      required:
+      - id
+      - participant
+      - requestedBy
+      - requestedAt
+      - finishedAt
+      - result
+      - checks
+      - revokedCredentials
+      - notification
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id of the attempt
+        participant:
+          $ref: "#/components/schemas/ParticipantState"
+        requestedBy:
+          type: string
+          description: The user id (token subject) of the GA operator who started the attempt
+        requestedAt:
+          type: string
+          format: date-time
+          description: When the operator started the attempt
+        finishedAt:
+          type: string
+          format: date-time
+          description: When the attempt ended
+        result:
+          $ref: "#/components/schemas/OffboardingResult"
+        checks:
+          type: array
+          description: |
+            The outcome of each check. Empty for a repeated attempt on a participant in Offboarding,
+            because the checks are not run again (AD-04).
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/CheckOutcome"
+        revokedCredentials:
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many credentials this attempt revoked
+        notification:
+          $ref: "#/components/schemas/NotificationState"
+    ParticipantState:
+      type: object
+      description: The participant and its status when the attempt ended
+      required:
+      - id
+      - status
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id of the participant
+        status:
+          $ref: "#/components/schemas/ParticipantStatus"
+    ParticipantStatus:
+      type: string
+      description: |
+        The life-cycle status of a participant (AD-02).
+        ACTIVE: onboarded, may act. OFFBOARDING: checks passed, no new credentials, revocation running
+        or interrupted; never final. OFFBOARDED: every credential revoked; final.
+      enum:
+      - ACTIVE
+      - OFFBOARDING
+      - OFFBOARDED
+    OffboardingResult:
+      type: string
+      description: |
+        COMPLETED: the participant is Offboarded.
+        STOPPED: a check failed or could not be performed; nothing changed (OB-R04, OB-R08).
+        INTERRUPTED: the checks passed and the participant is Offboarding, but not every credential could
+        be revoked; repeat the off-boarding (OB-R07).
+      enum:
+      - COMPLETED
+      - STOPPED
+      - INTERRUPTED
+    CheckOutcome:
+      type: object
+      required:
+      - check
+      - outcome
+      additionalProperties: false
+      properties:
+        check:
+          type: string
+          description: |
+            ACTIVE_CONTRACTS: contracts not in a final state, including negotiations in progress (OB-R02, OB-R09).
+            ACTIVE_RESOURCE_DESCRIPTIONS: resource descriptions published and not withdrawn (OB-R03, OB-R09).
+          enum:
+          - ACTIVE_CONTRACTS
+          - ACTIVE_RESOURCE_DESCRIPTIONS
+        outcome:
+          type: string
+          description: |
+            PASSED: nothing active found. FAILED: something active found.
+            NOT_POSSIBLE: the check could not be performed; counts as failed (OB-R08).
+            NOT_APPLICABLE: the check does not apply, for example the resource description check for a consumer (OB-R14).
+          enum:
+          - PASSED
+          - FAILED
+          - NOT_POSSIBLE
+          - NOT_APPLICABLE
+        activeCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: How many active items were found; present only when outcome is FAILED
+    NotificationState:
+      type: string
+      description: |
+        The e-mail of OB-R12. NOT_APPLICABLE: the attempt did not complete. QUEUED: waiting to be sent.
+        SENT: handed to the Notification Service. The value is the state when the record was read.
+      enum:
+      - NOT_APPLICABLE
+      - QUEUED
+      - SENT
+    Problem:
+      type: object
+      description: |
+        A Problem Details object (RFC 9457) with exactly the members of decision D4 of the Onboarding API.
+        type is 'urn:problem-type:simpl:offboarding:' plus one of the listed types.
+        title is a fixed English text per type. detail carries the occurrence message.
+        instance is 'urn:uuid:' plus a new random UUID.
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri
+          description: The problem type URN
+          enum:
+          - urn:problem-type:simpl:offboarding:invalidInput
+          - urn:problem-type:simpl:offboarding:authenticationRequired
+          - urn:problem-type:simpl:offboarding:accessDenied
+          - urn:problem-type:simpl:offboarding:resourceNotFound
+          - urn:problem-type:simpl:offboarding:notAcceptable
+          - urn:problem-type:simpl:offboarding:invalidState
+          - urn:problem-type:simpl:offboarding:resourceInUse
+          - urn:problem-type:simpl:offboarding:internalError
+          - urn:problem-type:simpl:offboarding:dependencyUnavailable
+        title:
+          type: string
+          description: A fixed English text per problem type
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+          description: The HTTP status code of this answer
+        detail:
+          type: string
+          description: The occurrence message
+        instance:
+          type: string
+          format: uri
+          description: "'urn:uuid:' plus a new random UUID"
+          pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+  responses:
+    BadRequest:
+      description: A path id that is not a UUID (D5 step 6)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            invalidInput:
+              summary: Invalid input
+              value:
+                type: urn:problem-type:simpl:offboarding:invalidInput
+                title: Invalid input
+                status: 400
+                detail: Path parameter 'participantId' must be a UUID
+                instance: urn:uuid:3f1e2d4c-5b6a-4789-8a0b-1c2d3e4f5a6b
+    Unauthorized:
+      description: No token, or a token that fails signature, issuer, audience or expiry (D5 step 1, D26)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            authenticationRequired:
+              summary: Authentication required
+              value:
+                type: urn:problem-type:simpl:offboarding:authenticationRequired
+                title: Authentication required
+                status: 401
+                detail: A valid bearer token is required
+                instance: urn:uuid:7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d
+    Forbidden:
+      description: The caller does not have role IATTR_M (D5 step 2, OB-R11). The refusal is recorded.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            accessDenied:
+              summary: Access denied
+              value:
+                type: urn:problem-type:simpl:offboarding:accessDenied
+                title: Access denied
+                status: 403
+                detail: Operation not permitted
+                instance: urn:uuid:0d1e2f3a-4b5c-4d6e-8f7a-9b0c1d2e3f4a
+    NotFound:
+      description: The participant, or the attempt, does not exist (D5 step 7)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            resourceNotFound:
+              summary: Resource not found
+              value:
+                type: urn:problem-type:simpl:offboarding:resourceNotFound
+                title: Resource not found
+                status: 404
+                detail: The participant does not exist
+                instance: urn:uuid:5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9
+    NotAcceptable:
+      description: The Accept header allows neither application/json nor application/problem+json (D5 step 5)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            notAcceptable:
+              summary: Not acceptable
+              value:
+                type: urn:problem-type:simpl:offboarding:notAcceptable
+                title: Not acceptable
+                status: 406
+                detail: The Accept header allows no supported media type
+                instance: urn:uuid:9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f
+    Conflict:
+      description: |
+        The current state forbids the off-boarding (D5 step 8): the participant is already Offboarded (OB-R15)
+        or is the governance authority itself (AD-17), or another attempt for this participant is running (AD-16).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            alreadyOffboarded:
+              summary: Already offboarded
+              value:
+                type: urn:problem-type:simpl:offboarding:invalidState
+                title: Invalid state
+                status: 409
+                detail: The participant is already offboarded
+                instance: urn:uuid:2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+            authority:
+              summary: The governance authority cannot be offboarded
+              value:
+                type: urn:problem-type:simpl:offboarding:invalidState
+                title: Invalid state
+                status: 409
+                detail: The governance authority cannot be offboarded
+                instance: urn:uuid:4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a
+            attemptRunning:
+              summary: Another attempt is running
+              value:
+                type: urn:problem-type:simpl:offboarding:resourceInUse
+                title: Resource in use
+                status: 409
+                detail: An off-boarding of this participant is already running
+                instance: urn:uuid:6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c
+    InternalServerError:
+      description: An unexpected error (D5 step 10)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            internalError:
+              summary: Internal error
+              value:
+                type: urn:problem-type:simpl:offboarding:internalError
+                title: Internal error
+                status: 500
+                detail: An unexpected error occurred
+                instance: urn:uuid:8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e
+    ServiceUnavailable:
+      description: |
+        The Offboarding service's own store, or the Identity Provider before any change, is unavailable.
+        Nothing changed. Unavailable check targets do not give 503: they give a STOPPED attempt (OB-R08).
+        Answers 401, 403, 404, 409 and 503 are recorded in the attempt log with result REFUSED (OB-R13, AD-12),
+        when the store is up; they are not readable through this API (A19).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            dependencyUnavailable:
+              summary: Dependency unavailable
+              value:
+                type: urn:problem-type:simpl:offboarding:dependencyUnavailable
+                title: Dependency unavailable
+                status: 503
+                detail: A dependency is unavailable
+                instance: urn:uuid:1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+  securitySchemes:
+    oauth2AuthCode:
+      type: oauth2
+      description: Simpl Tier 1 end users authentication process (Keycloak, D26)
+      flows:
+        authorizationCode:
+          authorizationUrl: https://tier1.example.com/auth/realms/authority/protocol/openid-connect/auth
+          tokenUrl: https://tier1.example.com/auth/realms/authority/protocol/openid-connect/token
+          scopes: {}
