@@ -9,7 +9,7 @@ A new Simpl-Open business process, off-boarding a participant, written from scra
 | 3 Stories and criteria | AI drafted both, marked main and corner | 30 stories, 322 criteria (162 main, 160 corner) | Approved; main criteria reviewed as if written by people |
 | 4 UX and UI | AI | 156 texts, 24 wireframes, screens, navigation, patterns | Draft accepted with its questions |
 | 5 Code | AI (spec factory) | Offboarding backend and UI; neighbours stubbed | Gates only |
-| 6 Testing | AI (spec factory), test writer kept apart from the code | 306 scenarios: 275 pass (90%), API 222 of 225 | Harness fixes recorded as an addendum |
+| 6 Testing | AI (spec factory), test writer kept apart from the code | 306 scenarios: 275 pass (90%); API 212 passed, 3 failed, 10 not run of 225 | Harness fixes recorded as an addendum |
 | 7 Documentation | AI (factory step 80) | README, user, operator and API guides, checked against the build | Review pending |
 
 Before code, an eight-lens validation found 3 blockers and 20 majors in steps 1 to 5; all were decided or fixed before the build. The build then raised 26 more questions (A25 to A41, O8, O9, C29 to C32, U21 to U23), almost all below the business process level.
