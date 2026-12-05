@@ -20,6 +20,12 @@ import org.eclipse.edc.spi.result.Result;
 import org.eclipse.edc.spi.system.ServiceExtension;
 import org.eclipse.edc.spi.system.ServiceExtensionContext;
 import org.eclipse.edc.spi.types.TypeManager;
+import org.eclipse.edc.validator.spi.JsonObjectValidatorRegistry;
+import org.eclipse.edc.validator.spi.ValidationResult;
+import org.eclipse.edc.validator.spi.Validator;
+import org.eclipse.edc.validator.spi.Violation;
+import jakarta.json.JsonObject;
+import java.util.Map;
 
 @Provides(IdentityService.class)
 @Extension(value = IamExtension.EXTENSION_NAME)
@@ -33,6 +39,14 @@ public class IamExtension implements ServiceExtension {
 
     @Inject
     private OkHttpClient client;
+
+    @Inject
+    private JsonObjectValidatorRegistry validatorRegistry;
+
+    private MembershipGuard membershipGuard;
+    private Monitor monitor;
+
+    private static final String EDC_NS = "https://w3id.org/edc/v0.0.1/ns/";
 
     @Override
     public String name() {
@@ -50,7 +64,8 @@ public class IamExtension implements ServiceExtension {
                 .authenticationProviderUrl(context.getSetting("client.authenticationprovider.url", ""))
                 .build();
 
-        final var membershipGuard = new MembershipGuard(
+        monitor = context.getMonitor();
+        membershipGuard = new MembershipGuard(
                 context.getSetting("simpl.membership.status.url", ""),
                 Long.parseLong(context.getSetting("simpl.membership.cache.seconds", "300")),
                 Long.parseLong(context.getSetting("simpl.membership.timeout.millis", "2000")),
@@ -62,6 +77,56 @@ public class IamExtension implements ServiceExtension {
 
         context.registerService(IdentityService.class,
                 new SimplIdentityService(typeManager, client, iamExtensionContext, membershipGuard));
+    }
+
+    /**
+     * OFFB-31 (AD-26 b): a transfer or negotiation started through the management API toward a counterparty that is not
+     * Active is refused at once (400, a validation violation), instead of being created and then retried until EDC gives up.
+     * EDC 0.10 keeps one validator per type and register() replaces it, so the existing validator is read and wrapped.
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public void start() {
+        if (membershipGuard == null || !membershipGuard.enabled()) {
+            return;
+        }
+        try {
+            final var field = validatorRegistry.getClass().getDeclaredField("validators");
+            field.setAccessible(true);
+            final var validators = (Map<String, Validator<JsonObject>>) field.get(validatorRegistry);
+            for (final var type : new String[] {EDC_NS + "TransferRequest", EDC_NS + "ContractRequest"}) {
+                final Validator<JsonObject> original = validators.get(type);
+                validatorRegistry.register(type, input -> {
+                    final var refusal = refuseIfNotActive(input);
+                    if (refusal != null) {
+                        return refusal;
+                    }
+                    return original == null ? ValidationResult.success() : original.validate(input);
+                });
+            }
+            monitor.info("OFFB-31 start-time check registered for TransferRequest and ContractRequest");
+        } catch (Exception e) {
+            monitor.warning("OFFB-31 start-time check not registered: " + e.getMessage());
+        }
+    }
+
+    private ValidationResult refuseIfNotActive(final JsonObject input) {
+        final var values = input.getJsonArray(EDC_NS + "counterPartyAddress");
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        final var address = values.getJsonObject(0).getString("@value", null);
+        final var counterparty = membershipGuard.participantForAddress(address);
+        if (counterparty == null) {
+            return null;
+        }
+        final var verdict = membershipGuard.check(counterparty);
+        if (verdict.allowed()) {
+            return null;
+        }
+        monitor.info("OFFB-31: start of a transfer or negotiation with " + address + " refused: " + verdict.reason());
+        return ValidationResult.failure(Violation.violation(
+                "Counterparty is not an active participant: " + verdict.reason(), "counterPartyAddress", address));
     }
 
     @Provider

@@ -484,8 +484,7 @@ def act4(rec):
         ("cmd", "$ POST contract-consumption /v1/contracts   (a new negotiation)"),
         ("ok" if st2 != "FINALIZED" else "bad", ("  refused: HTTP 502 from the connector adapter, no negotiation started" if not n2 else "  negotiation %s   state: %s   agreement: %s" % (short(n2, 13), st2, ag2 or "none"))),
         ("cmd", "$ POST contract-consumption /v1/transfers   (a transfer on the agreement made BEFORE the off-boarding)"),
-        ("ok" if ts4 != "COMPLETED" else "bad", "  transfer %s   state: %s   nothing reaches the provider" % (short(t4, 13), ts4 or "none")),
-        ("dim", "  The connector refuses to send and keeps retrying, so the transfer waits in REQUESTING instead of ending."),
+        ("ok" if ts4 != "COMPLETED" else "bad", ("  refused at once: %s, no transfer created" % ts4[:8]) if not t4 else "  transfer %s   state: %s" % (short(t4, 13), ts4 or "none")),
     ], "The consumer's connector refuses to deal with the off-boarded provider, also on the old agreement.", 13)
     term(rec, "The off-boarded provider asks the consumer (real output)", [
         ("cmd", "$ POST provider-edc /management/v3/catalog/request   counterPartyAddress = consumer"),
@@ -502,7 +501,6 @@ def act4(rec):
         ("", ""),
         ("sub", "Still open with the owners:"),
         ("", "O10 (IAA): does connector traffic pass the certificate check? O11 (connector): the real status read."),
-        ("", "A refused transfer waits in REQUESTING until the connector gives up: OB-R17 wants a defined end."),
         ("", "Running transfers are not stopped. The demo cache is 10 seconds; the specification allows 5 minutes."),
     ], "Act 4 result. Off-boarding now reaches the connector. Open points are listed for the owners.", 15)
     rec.stop()
