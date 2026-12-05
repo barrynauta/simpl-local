@@ -1,0 +1,1002 @@
+openapi: 3.0.3
+info:
+  title: Identity Provider Tier 1, changes for off-boarding
+  description: |
+    The changes that off-boarding makes to the existing Tier 1 API of the Identity Provider
+    (published identityprovider-tier1-v2.yaml, version 2.0.x). Only changed or new parts are listed;
+    every other operation stays as published. The Tier 2 operations that off-boarding changes are in
+    identityprovider-tier2-v2-offboarding-changes.yaml (M4).
+    Version 2.1.0, with declared behaviour changes (m9, V5 proposed): the new properties of the participant are
+    required in the answer (status, statusChangeTimestamp, participantRoles, agents); two new operations
+    (updateParticipantStatus, getParticipantStatus); existing operations that issue or renew credentials gain 409
+    when the participant is not ACTIVE; the CSR gains a 400 when it carries no dNSName that can be recorded, and a
+    409 when its dNSName is already recorded for another participant (M16). A CSR accepted today can therefore be
+    refused: migration note for agents and tools that upload CSRs: put the agent's Tier 2 host name in a dNSName,
+    under an allowed suffix (C16, M16). Existing answers keep their published form (decision 7).
+    1. The participant gets a life-cycle status (AD-02), shown in the participant list and detail (OB-R15).
+    2. A new service-to-service operation changes that status; only the Offboarding service may call it.
+    3. Operations that give a participant a new credential answer 409 invalidState when the participant is
+       not ACTIVE (AD-06, OB-R06, OB-R07): POST /participants/{participantId}/credentials (also the manual renewal
+       behind the Renew action), PUT /participants/{participantId}/csr, the automatic renewal operations, and
+       PATCH /credentials/{credentialId} from SUSPENDED to VALID; on Tier 2 the participant's own CSR, renewal request
+       and credential change (separate file, M4). Suspending and revoking stay allowed in every status.
+    4. The participant record lists the agents of the participant with their Tier 2 FQDN (AD-19, A2), so that the
+       governance authority can reach each agent for the contract check. The FQDN is taken from the subjectAltName
+       (dNSName) of the certificate signing request when a credential is issued; the CSR must carry a dNSName that
+       can be recorded, else 400 (C16, refined by m9 and M16, see updateParticipantCSR). There is one agent entry per Tier 2 FQDN, pointing to the
+       latest credential issued for it (C4). Participants with credentials issued before this change get their
+       agents filled from the issued certificates (one-time migration): only VALID and SUSPENDED credentials are
+       read; a certificate without a dNSName gives no agent and is listed in a migration report (C17).
+    5. The list operation listParticipants returns the status of each participant and gains the filter statuses (C15).
+       Participants that existed before the change get status ACTIVE, with the time of the migration as
+       statusChangeTimestamp.
+    6. participantRoles is derived from the participant's identity attributes in the Security Attributes Provider,
+       through a mapping table (AD-22, decision 10): DATA_PROVIDER, SERVICE_PROVIDER, APPLICATION_PROVIDER and
+       INFRASTRUCTURE_PROVIDER give PROVIDER; DATA_CONSUMER gives CONSUMER; an attribute not in the table, or no
+       attribute, gives both. The table is configuration of the Identity Provider.
+    7. Error forms (decision 7): only the answers this change adds use the D4 form, under the schema name D4Problem so
+       it does not clash with the published Problem: every answer of the new updateParticipantStatus, the new 409
+       answers, and the new 400 answers of C15 (statuses) and C16 (CSR). Every answer that exists today keeps the
+       published Problem form; the responses BadRequest, Unauthorized, Forbidden, NotFound and InternalServerError
+       below stand for those published answers.
+    8. Each agent carries the status of its latest credential (credentialStatus, m15), so the Offboarding service can
+       pick the agents to ask without a join.
+    9. The Tier 2 FQDN is validated (M16, OWASP-11): a host name under one of the allowed suffixes of the data space
+       (configuration), not an IP literal, not localhost, and not already recorded for another participant.
+    10. getParticipant: an APPLICANT reads only its own participant (403 otherwise, m23); the Catalogue reads only the
+        status, through the new getParticipantStatus with scope participantStatus:read (m23).
+    11. Issuance and the status change are serialised (m19): updateParticipantStatus and every operation that issues,
+        renews or reactivates a credential take the same lock on the participant record and read the status inside
+        it, so no credential is issued after OFFBOARDING is set.
+    12. updateParticipantStatus refuses the governance authority itself (isAuthority true) with 409 (m16, AD-17).
+    13. Re-onboarding (O7, m36; assumed 5 Dec 2026, to be checked with the IAA owners before go-live): the 409 of
+        the published createParticipant is taken to come from a unique organisation name. An OFFBOARDED participant
+        no longer counts: a new participant with the organization of an OFFBOARDED one is created (201); a participant
+        in any other status still blocks the name (409, published form). Names are compared by the existing rule.
+        The old participant and its records do not change (OB-R06, OB-R15). The operation is not repeated below.
+    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 3 questions S2 and S6, the step 4 questions
+    C4, C14, C15, C16 and C17, the validation decisions 7 and 10 (4 Dec 2026), and round 2 of the validation (M2, M4,
+    M16, m8, m9, m14, m15, m16, m19, m23; 4 Dec 2026), and the assumed answers of the IAA owners to O1 and O7
+    (5 Dec 2026).
+  contact:
+    name: Simpl Programme
+    url: https://simpl-programme.ec.europa.eu/
+    email: cnect-simpl@ec.europa.eu
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  version: 2.1.0-draft
+servers:
+- url: https://t1.identity-provider.dev.simpl.eu/tier1/v2
+  description: Tier1 Identity Provider
+security:
+- oauth2ClientCredentials: []
+tags:
+- name: Participants
+  description: Participant records and their life-cycle status
+- name: Credentials
+  description: Participant credentials
+paths:
+  /participants/{participantId}:
+    get:
+      tags:
+      - Participants
+      summary: Retrieve participant data by ID (changed, adds status)
+      description: |
+        As published, with the new properties status, statusChangeTimestamp, participantRoles and agents in the
+        answer. The list operation (listParticipants, below) returns the same properties for each item and gains the
+        optional filter 'statuses' (C15).
+        Also called by the Offboarding service with a service token (scope participant:read, given only to the
+        Offboarding service client). The Catalogue does not call it: it reads only the status, through
+        getParticipantStatus (m23). A user with role APPLICANT may read only the participant it onboarded; any other
+        participant answers 403 (m23, as published for getActiveCredential).
+      operationId: getParticipant
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "200":
+          description: The participant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParticipantResponse"
+              examples:
+                offboarded:
+                  summary: An offboarded participant
+                  value:
+                    id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                    organization: ACME Corp
+                    tierOnePublicKey: |-
+                      -----BEGIN PUBLIC KEY-----
+                      MFUwEwYHKoZIzj0CAQYIKoZIzj0DAQQDPgAEb2Rysur9oTJVtptNNoGsHOMXW30hGAm9FiybDpmsXsdrW1zsxSu+bBCBM8wUpemGx5H2Eb2p247dxam1
+                      -----END PUBLIC KEY-----
+                    applicantEmail: legal@acme.example
+                    isAuthority: false
+                    status: OFFBOARDED
+                    statusChangeTimestamp: 2026-12-04T10:15:34Z
+                    participantRoles:
+                    - PROVIDER
+                    - CONSUMER
+                    agents:
+                    - credentialId: zPPJ4TbEd8xNJPkdmePpAsamcKEQf8nxAMa7vw58Fc7eEtAzMrRDLA4oWNETGzrp
+                      credentialStatus: REVOKED
+                      tier2Fqdn: agent-a.acme.example
+                      registrationTimestamp: 2025-01-21T14:00:00Z
+                    creationTimestamp: 2025-01-20T17:32:28Z
+                    updateTimestamp: 2026-12-04T10:15:34Z
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+      security:
+      - oauth2AuthCode: []
+      - oauth2ClientCredentials:
+        - participant:read
+      x-simpl-roles:
+      - NOTARY
+      - IATTR_M
+      - APPLICANT
+      x-change: adds the response properties status, statusChangeTimestamp, participantRoles and agents; adds service token access for the Offboarding service; APPLICANT limited to its own participant (m23)
+      x-decision: AD-02, AD-19, AD-22
+  /participants:
+    get:
+      tags:
+      - Participants
+      summary: List all participants (changed, adds status and the filter statuses)
+      description: |
+        As published (query parameters page, pageSize, sort, organization, creationTimestampFrom and
+        creationTimestampTo unchanged), plus: each item carries the new properties status and
+        statusChangeTimestamp, and the optional filter statuses lists the statuses to return. Several values
+        are allowed; without the filter every participant is listed, the OFFBOARDED ones included (OB-R15).
+        A value that is not a ParticipantStatus answers 400 invalidInput (C15).
+      operationId: listParticipants
+      parameters:
+      - name: statuses
+        in: query
+        description: The statuses to list; several values allowed (C15)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: array
+          uniqueItems: true
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/ParticipantStatus"
+        examples:
+          offboarded:
+            summary: Only offboarded participants
+            value:
+            - OFFBOARDED
+          notFinal:
+            summary: Active and offboarding participants
+            value:
+            - ACTIVE
+            - OFFBOARDING
+      responses:
+        "200":
+          description: The participants, paged as published (ParticipantPagedResponse, items ParticipantDetailResponse); each item now carries the new properties
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParticipantPagedResponse"
+              examples:
+                offboardedOnly:
+                  summary: Filtered on OFFBOARDED
+                  value:
+                    page: 0
+                    pageSize: 10
+                    total: 1
+                    items:
+                    - id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                      organization: ACME Corp
+                      tierOnePublicKey: |-
+                        -----BEGIN PUBLIC KEY-----
+                        MFUwEwYHKoZIzj0CAQYIKoZIzj0DAQQDPgAEb2Rysur9oTJVtptNNoGsHOMXW30hGAm9FiybDpmsXsdrW1zsxSu+bBCBM8wUpemGx5H2Eb2p247dxam1
+                        -----END PUBLIC KEY-----
+                      isAuthority: false
+                      status: OFFBOARDED
+                      statusChangeTimestamp: 2026-12-04T10:15:34Z
+                      participantRoles:
+                      - PROVIDER
+                      - CONSUMER
+                      agents:
+                      - credentialId: zPPJ4TbEd8xNJPkdmePpAsamcKEQf8nxAMa7vw58Fc7eEtAzMrRDLA4oWNETGzrp
+                        credentialStatus: REVOKED
+                        tier2Fqdn: agent-a.acme.example
+                        registrationTimestamp: 2025-01-21T14:00:00Z
+                      credential:
+                        credentialId: zPPJ4TbEd8xNJPkdmePpAsamcKEQf8nxAMa7vw58Fc7eEtAzMrRDLA4oWNETGzrp
+                        status: REVOKED
+                      creationTimestamp: 2025-01-20T17:32:28Z
+                      updateTimestamp: 2026-12-04T10:15:34Z
+        "400":
+          $ref: "#/components/responses/BadRequestD4"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+      security:
+      - oauth2AuthCode: []
+      x-simpl-roles:
+      - NOTARY
+      - IATTR_M
+      x-change: adds the query parameter statuses (an unknown value gives 400 in the D4 form) and the new item properties; 401, 403 and 500 stay as published (decision 7). The parameter is named statuses, not status as API-53 asks, because it takes several values; recorded deviation (m14)
+      x-decision: AD-02
+      x-requirements: OB-R15
+  /participants/{participantId}/status:
+    get:
+      tags:
+      - Participants
+      summary: Read only the life-cycle status of a participant (new)
+      description: |
+        Gives the id and status of a participant, nothing else, so that a component that needs only the status (the
+        Catalogue, I9) gets no personal data or agent host names (m23, ARCH-20, OWASP-02). Service token with scope
+        participantStatus:read.
+      operationId: getParticipantStatus
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "200":
+          description: The status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParticipantStatusResponse"
+              examples:
+                offboarded:
+                  summary: An offboarded participant
+                  value:
+                    id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                    status: OFFBOARDED
+        "400":
+          $ref: "#/components/responses/BadRequestD4"
+        "401":
+          $ref: "#/components/responses/UnauthorizedD4"
+        "403":
+          $ref: "#/components/responses/ForbiddenD4"
+        "404":
+          $ref: "#/components/responses/NotFoundD4"
+        "406":
+          $ref: "#/components/responses/NotAcceptableD4"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorD4"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+      - oauth2ClientCredentials:
+        - participantStatus:read
+      x-decision: AD-14
+      x-requirements: OB-R10
+    put:
+      tags:
+      - Participants
+      summary: Change the life-cycle status of a participant (new)
+      description: |
+        Sets the status. Allowed transitions: ACTIVE to OFFBOARDING, OFFBOARDING to OFFBOARDED.
+        Setting the status the participant already has answers 200 and changes nothing (idempotent, AD-04).
+        OFFBOARDED is accepted only when no credential of the participant is VALID or SUSPENDED.
+        Any other transition between the statuses the body allows (OFFBOARDED to OFFBOARDING, ACTIVE to
+        OFFBOARDED) answers 409 invalidState. A body with status ACTIVE fails the schema and answers
+        400 invalidInput (D5 order, C14). The governance authority itself (isAuthority true) cannot be set to
+        OFFBOARDING: 409 invalidState (m16, AD-17, defence in depth).
+        Only the Offboarding service may call this operation (service token with scope participant:offboard); the
+        scope is given to the offboarding-be client only, and no end user can (m22).
+        The status change takes the same lock on the participant record as every operation that issues, renews or
+        reactivates a credential, and those read the status inside that lock (m19): once OFFBOARDING is set, no
+        credential is issued.
+      operationId: updateParticipantStatus
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParticipantStatusUpdate"
+            examples:
+              toOffboarding:
+                summary: Mark the participant as Offboarding
+                value:
+                  status: OFFBOARDING
+              toOffboarded:
+                summary: Mark the participant as Offboarded
+                value:
+                  status: OFFBOARDED
+      responses:
+        "200":
+          description: The status is set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParticipantResponse"
+              examples:
+                offboarding:
+                  summary: Participant now Offboarding
+                  value:
+                    id: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                    organization: ACME Corp
+                    tierOnePublicKey: |-
+                      -----BEGIN PUBLIC KEY-----
+                      MFUwEwYHKoZIzj0CAQYIKoZIzj0DAQQDPgAEb2Rysur9oTJVtptNNoGsHOMXW30hGAm9FiybDpmsXsdrW1zsxSu+bBCBM8wUpemGx5H2Eb2p247dxam1
+                      -----END PUBLIC KEY-----
+                    applicantEmail: legal@acme.example
+                    isAuthority: false
+                    status: OFFBOARDING
+                    statusChangeTimestamp: 2026-12-04T10:15:31Z
+                    participantRoles:
+                    - PROVIDER
+                    - CONSUMER
+                    agents:
+                    - credentialId: zPPJ4TbEd8xNJPkdmePpAsamcKEQf8nxAMa7vw58Fc7eEtAzMrRDLA4oWNETGzrp
+                      credentialStatus: VALID
+                      tier2Fqdn: agent-a.acme.example
+                      registrationTimestamp: 2025-01-21T14:00:00Z
+                    creationTimestamp: 2025-01-20T17:32:28Z
+                    updateTimestamp: 2026-12-04T10:15:31Z
+        "400":
+          $ref: "#/components/responses/BadRequestD4"
+        "401":
+          $ref: "#/components/responses/UnauthorizedD4"
+        "403":
+          $ref: "#/components/responses/ForbiddenD4"
+        "404":
+          $ref: "#/components/responses/NotFoundD4"
+        "406":
+          $ref: "#/components/responses/NotAcceptableD4"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalServerErrorD4"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+      - oauth2ClientCredentials:
+        - participant:offboard
+      x-decision: AD-02, AD-06
+      x-requirements: OB-R05, OB-R07, OB-R15
+  /participants/{participantId}/credentials:
+    post:
+      tags:
+      - Credentials
+      summary: Create a credential for the given participant (changed, adds 409)
+      description: As published, plus 409 invalidState when the participant is not ACTIVE (OB-R06, OB-R07).
+      operationId: createCredential
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - oauth2AuthCode: []
+      x-change: only the 409 answer is new; request and other answers as published. Also refused when the participant has a pending renewal request but is not ACTIVE (this is the manual renewal behind the Renew action, M4)
+      x-simpl-roles:
+      - IATTR_M
+      - APPLICANT
+      x-decision: AD-06
+  /participants/{participantId}/csr:
+    put:
+      tags:
+      - Credentials
+      summary: Upload the CSR of a participant agent (changed, adds 400 and 409)
+      description: |
+        As published, plus: 409 invalidState when the participant is not ACTIVE (OB-R06, OB-R07).
+        The Tier 2 FQDN (AD-19) is taken from the subjectAltName entries of type dNSName (C16, refined by m9, V5
+        proposed): with one dNSName, that one; with several, the one equal to the subject's common name (CN). 400
+        invalidInput when there is no dNSName, when several are given and none equals the CN, or when the chosen
+        dNSName is not a valid host name under one of the allowed suffixes of the data space, is an IP literal or is
+        localhost (M16, OWASP-11). 409 resourceInUse when that FQDN is already recorded for another participant (M16).
+        A CSR for a FQDN that already has an agent entry of the same participant updates that entry to the new
+        credential instead of adding one (C4). A CSR that would give a participant more than 100 agents answers 400.
+        The same rules apply to the Tier 2 storeCSRFromParticipant and requestCredentialsRenewalForParticipant
+        (identityprovider-tier2-v2-offboarding-changes.yaml, M4).
+      operationId: updateParticipantCSR
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequestD4"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - oauth2AuthCode: []
+      x-simpl-roles:
+      - APPLICANT
+      - NOTARY
+      - IATTR_M
+      x-change: only the 400 for a CSR without a dNSName that can be recorded, and the 409 answers, are new; request and other answers as published. Behaviour change declared (m9)
+      x-decision: AD-06, AD-19
+  /credentials/{credentialId}:
+    patch:
+      tags:
+      - Credentials
+      summary: Change the status of a credential (changed, adds 409)
+      description: |
+        As published, plus 409 invalidState for a change from SUSPENDED to VALID (reactivation) when the participant is
+        not ACTIVE. This operation renews nothing: the body has only status and reason (M4); renewal runs through
+        createCredential (Tier 1) and requestCredentialsRenewalForParticipant (Tier 2). Suspending and revoking stay
+        allowed in every status. As published, reason is required (M3): the Offboarding service sends
+        "Off-boarding attempt {offboardingId}: suspended after the Offboarding mark" or "Off-boarding attempt
+        {offboardingId}: revoked".
+      operationId: updateCredential
+      parameters:
+      - name: credentialId
+        in: path
+        required: true
+        schema:
+          type: string
+          description: multiformat-base58btc of a credentialId
+        examples:
+          published:
+            summary: A credential id as in the published API
+            value: zPPJ4TbEd8xNJPkdmePpAsamcKEQf8nxAMa7vw58Fc7eEtAzMrRDLA4oWNETGzrp
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - oauth2AuthCode: []
+      x-simpl-roles:
+      - IATTR_M
+      x-change: only the 409 answer is new; the path parameter is as published (M2)
+      x-decision: AD-06
+  /participants/{participantId}/automaticRenewal:
+    post:
+      tags:
+      - Credentials
+      summary: Create the automatic renewal of a participant (changed, adds 409)
+      description: As published, plus 409 invalidState when the participant is not ACTIVE. An automatic renewal already configured does not run for a participant that is not ACTIVE.
+      operationId: createParticipantAutomaticRenewal
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - oauth2AuthCode: []
+      x-simpl-roles:
+      - IATTR_M
+      x-change: only the 409 answer is new
+      x-decision: AD-06
+    put:
+      tags:
+      - Credentials
+      summary: Update the automatic renewal of a participant (changed, adds 409)
+      description: As published, plus 409 invalidState when the participant is not ACTIVE.
+      operationId: updateParticipantAutomaticRenewal
+      parameters:
+      - $ref: "#/components/parameters/ParticipantId"
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - oauth2AuthCode: []
+      x-simpl-roles:
+      - IATTR_M
+      x-change: only the 409 answer is new
+      x-decision: AD-06
+components:
+  parameters:
+    ParticipantId:
+      name: participantId
+      in: path
+      description: The id of the participant
+      required: true
+      schema:
+        type: string
+        format: uuid
+      examples:
+        default:
+          summary: Default example
+          value: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+  schemas:
+    ParticipantStatus:
+      type: string
+      description: |
+        The life-cycle status of a participant. ACTIVE: may act. OFFBOARDING: no new credentials, off-boarding
+        running or interrupted, never final. OFFBOARDED: final, every credential revoked. Existing participants
+        start as ACTIVE, with the time of the migration as statusChangeTimestamp (C15).
+      enum:
+      - ACTIVE
+      - OFFBOARDING
+      - OFFBOARDED
+    ParticipantStatusUpdate:
+      type: object
+      required:
+      - status
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          description: The new status. ACTIVE cannot be set through this operation.
+          enum:
+          - OFFBOARDING
+          - OFFBOARDED
+    PublishedParticipantResponse:
+      type: object
+      description: |
+        The published ParticipantResponse (Participant plus its required members), repeated here only so the delta
+        below can build on it (m14). Unchanged.
+      required:
+      - creationTimestamp
+      - id
+      - organization
+      - tierOnePublicKey
+      - updateTimestamp
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: participant unique identifier in the dataspace
+        organization:
+          type: string
+          maxLength: 255
+          description: the organization represented by the participant
+        tierOnePublicKey:
+          type: string
+          description: the tier 1 public key of the participant
+        applicantEmail:
+          type: string
+          format: email
+          maxLength: 255
+          description: the e-mail address given at onboarding (published, deprecated there in favour of applicantId)
+        isAuthority:
+          type: boolean
+          description: whether the participant is an authority in the dataspace
+        creationTimestamp:
+          type: string
+          format: date-time
+          description: participant creation timestamp
+        updateTimestamp:
+          type: string
+          format: date-time
+          description: participant last update timestamp
+    ParticipantOffboardingDelta:
+      type: object
+      description: The four properties off-boarding adds to the published participant (AD-02, AD-19, AD-22, C15)
+      required:
+      - status
+      - statusChangeTimestamp
+      - participantRoles
+      - agents
+      properties:
+        status:
+          $ref: "#/components/schemas/ParticipantStatus"
+        statusChangeTimestamp:
+          type: string
+          format: date-time
+          description: when the status last changed (new); for participants that existed before the change, the time of the migration (C15)
+        participantRoles:
+          type: array
+          description: |
+            The roles the participant plays (new, S2), derived from its identity attributes in the Security Attributes
+            Provider through the mapping table (AD-22, decision 10): DATA_PROVIDER, SERVICE_PROVIDER, APPLICATION_PROVIDER,
+            INFRASTRUCTURE_PROVIDER give PROVIDER; DATA_CONSUMER gives CONSUMER. An attribute not in the table, or no
+            attribute at all, gives both PROVIDER and CONSUMER, so both checks run. Always present (m8). The name
+            participantRoles repeats the enclosing object, against API-20; kept so it is not mistaken for the user
+            roles of the published API (recorded deviation, m14).
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - PROVIDER
+            - CONSUMER
+        agents:
+          type: array
+          description: |
+            The agents of the participant, as recorded at credential issuance (new, AD-19). One entry per tier2Fqdn,
+            pointing to the latest credential issued for it (C4). Always present; an empty list means no agent is
+            recorded (m8). The contract check asks only the agents whose credentialStatus is VALID (a suspended
+            certificate is assumed not to pass mTLS, O1, 5 Dec 2026).
+            maxItems 100 is a safety bound for validation, not a business rule: a CSR that would record a 101st agent is
+            refused (m8).
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ParticipantAgent"
+    ParticipantResponse:
+      description: The published ParticipantResponse plus the four new properties (m14)
+      allOf:
+      - $ref: "#/components/schemas/PublishedParticipantResponse"
+      - $ref: "#/components/schemas/ParticipantOffboardingDelta"
+    ParticipantDetailResponse:
+      description: |
+        The published list item (ParticipantResponse plus its required credential, the credential in use), with the
+        four new properties. Only the members of credential that the examples use are repeated here.
+      allOf:
+      - $ref: "#/components/schemas/ParticipantResponse"
+      - type: object
+        required:
+        - credential
+        properties:
+          credential:
+            type: object
+            description: As published (the participant's credential in use); unchanged
+            properties:
+              credentialId:
+                $ref: "#/components/schemas/CredentialId"
+              status:
+                $ref: "#/components/schemas/CredentialStatus"
+    ParticipantPagedResponse:
+      type: object
+      description: |
+        The published paged list of participants (PageResponse members plus items). Each item is a
+        ParticipantDetailResponse with the new properties. maxItems follows the published maximum pageSize of 100.
+      required:
+      - items
+      properties:
+        self:
+          type: string
+          format: uri
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/ParticipantDetailResponse"
+    ParticipantStatusResponse:
+      type: object
+      description: The id and status of a participant, nothing else (getParticipantStatus, m23)
+      required:
+      - id
+      - status
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/ParticipantStatus"
+    CredentialId:
+      type: string
+      maxLength: 64
+      description: public key hash (sha384) bound to the credential, as published (M2); multiformat-base58btc, not a UUID
+    CredentialStatus:
+      type: string
+      description: As published
+      enum:
+      - VALID
+      - EXPIRED
+      - REVOKED
+      - SUSPENDED
+    ParticipantAgent:
+      type: object
+      description: An agent of a participant, recorded when a credential is issued for it (AD-19)
+      required:
+      - credentialId
+      - credentialStatus
+      - tier2Fqdn
+      - registrationTimestamp
+      additionalProperties: false
+      properties:
+        credentialId:
+          allOf:
+          - $ref: "#/components/schemas/CredentialId"
+          description: the latest credential issued for this agent (C4); the published credential id (M2)
+        credentialStatus:
+          allOf:
+          - $ref: "#/components/schemas/CredentialStatus"
+          description: the status of that credential (m15), so the agents to ask can be picked without a join
+        tier2Fqdn:
+          type: string
+          format: hostname
+          maxLength: 253
+          description: |
+            the host name of the agent's Tier 2 gateway, from the subjectAltName (dNSName) of the CSR; under an allowed
+            suffix of the data space and not recorded for any other participant (M16)
+        registrationTimestamp:
+          type: string
+          format: date-time
+          description: when the agent was recorded
+    Problem:
+      type: object
+      description: |
+        The published Problem of identityprovider-tier1-v2.yaml, unchanged; repeated here only so the references
+        resolve. Additional properties specific to the problem type may be present. Used by every answer that exists
+        today (decision 7).
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+    D4Problem:
+      type: object
+      description: |
+        RFC 9457 problem details with exactly the members of D4, used only by the answers off-boarding adds (decision 7).
+        type is 'urn:problem-type:simpl:identityProvider:' plus one of the listed types. Named D4Problem so it does not
+        clash with the published Problem. Aligning the rest of the Identity Provider API to this form is outside
+        off-boarding (A1); the Simpl-wide gap in problem types stays a guideline issue.
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri
+          enum:
+          - urn:problem-type:simpl:identityProvider:invalidInput
+          - urn:problem-type:simpl:identityProvider:authenticationRequired
+          - urn:problem-type:simpl:identityProvider:accessDenied
+          - urn:problem-type:simpl:identityProvider:resourceNotFound
+          - urn:problem-type:simpl:identityProvider:notAcceptable
+          - urn:problem-type:simpl:identityProvider:invalidState
+          - urn:problem-type:simpl:identityProvider:resourceInUse
+          - urn:problem-type:simpl:identityProvider:payloadTooLarge
+          - urn:problem-type:simpl:identityProvider:unsupportedMediaType
+          - urn:problem-type:simpl:identityProvider:internalError
+          - urn:problem-type:simpl:identityProvider:dependencyUnavailable
+        title:
+          type: string
+          maxLength: 100
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          maxLength: 1000
+        instance:
+          type: string
+          format: uri
+          pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+  responses:
+    BadRequest:
+      description: As published (existing answer, published Problem form, decision 7); for getParticipant a path id that is not a UUID
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unauthorized:
+      description: As published (existing answer, published Problem form, decision 7)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: As published (existing answer, published Problem form, decision 7); also a service token without scope participant:read, and an APPLICANT reading a participant it did not onboard (m23)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: As published (existing answer, published Problem form, decision 7)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalServerError:
+      description: As published (existing answer, published Problem form, decision 7)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    BadRequestD4:
+      description: New answers only (D4, decision 7), for updateParticipantStatus and getParticipantStatus a path id that is not a UUID, or a body that fails the schema (for example status ACTIVE, C14); a statuses value that is not allowed (C15); a CSR without a dNSName that can be recorded, or one outside the allowed suffixes (C16, m9, M16) (D5 step 6)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            invalidInput:
+              summary: Invalid input
+              value:
+                type: urn:problem-type:simpl:identityProvider:invalidInput
+                title: Invalid input
+                status: 400
+                detail: Field 'status' must be OFFBOARDING or OFFBOARDED
+                instance: urn:uuid:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+    UnauthorizedD4:
+      description: No token, or an invalid token (D5 step 1)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            authenticationRequired:
+              summary: Authentication required
+              value:
+                type: urn:problem-type:simpl:identityProvider:authenticationRequired
+                title: Authentication required
+                status: 401
+                detail: A valid bearer token is required
+                instance: urn:uuid:b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e
+    ForbiddenD4:
+      description: The caller has none of the operation's roles or scopes (D5 step 2)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            accessDenied:
+              summary: Access denied
+              value:
+                type: urn:problem-type:simpl:identityProvider:accessDenied
+                title: Access denied
+                status: 403
+                detail: Operation not permitted
+                instance: urn:uuid:c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f
+    NotFoundD4:
+      description: The participant does not exist (D5 step 7)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            resourceNotFound:
+              summary: Resource not found
+              value:
+                type: urn:problem-type:simpl:identityProvider:resourceNotFound
+                title: Resource not found
+                status: 404
+                detail: The participant does not exist
+                instance: urn:uuid:d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a
+    NotAcceptableD4:
+      description: The Accept header allows neither application/json nor application/problem+json (D5 step 5)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            notAcceptable:
+              summary: Not acceptable
+              value:
+                type: urn:problem-type:simpl:identityProvider:notAcceptable
+                title: Not acceptable
+                status: 406
+                detail: The Accept header allows no supported media type
+                instance: urn:uuid:e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b
+    PayloadTooLarge:
+      description: The body is larger than the operation accepts (D5 step 3)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            payloadTooLarge:
+              summary: Payload too large
+              value:
+                type: urn:problem-type:simpl:identityProvider:payloadTooLarge
+                title: Payload too large
+                status: 413
+                detail: The request body is too large
+                instance: urn:uuid:f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c
+    Conflict:
+      description: The participant status forbids the action, or the Tier 2 FQDN of a CSR is already recorded for another participant (D5 step 8)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            notActive:
+              summary: No new credentials for a participant that is not active
+              value:
+                type: urn:problem-type:simpl:identityProvider:invalidState
+                title: Invalid state
+                status: 409
+                detail: The participant is not active
+                instance: urn:uuid:e5f6a7b8-c9d0-4e1f-a2b3-c4d5e6f7a8b9
+            credentialsLeft:
+              summary: Offboarded refused while credentials are not revoked
+              value:
+                type: urn:problem-type:simpl:identityProvider:invalidState
+                title: Invalid state
+                status: 409
+                detail: The participant still has credentials that are not revoked
+                instance: urn:uuid:f6a7b8c9-d0e1-4f2a-8b3c-4d5e6f7a8b9c
+            transition:
+              summary: Transition not allowed
+              value:
+                type: urn:problem-type:simpl:identityProvider:invalidState
+                title: Invalid state
+                status: 409
+                detail: Status OFFBOARDED cannot change
+                instance: urn:uuid:a7b8c9d0-e1f2-4a3b-9c4d-5e6f7a8b9c0d
+            authority:
+              summary: The governance authority cannot be set to OFFBOARDING (m16)
+              value:
+                type: urn:problem-type:simpl:identityProvider:invalidState
+                title: Invalid state
+                status: 409
+                detail: The governance authority cannot be offboarded
+                instance: urn:uuid:a3b4c5d6-e7f8-4a9b-8c0d-1e2f3a4b5c6d
+            fqdnInUse:
+              summary: The Tier 2 FQDN of the CSR belongs to another participant (M16)
+              value:
+                type: urn:problem-type:simpl:identityProvider:resourceInUse
+                title: Resource in use
+                status: 409
+                detail: The host name in the CSR is recorded for another participant
+                instance: urn:uuid:b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e
+    UnsupportedMediaType:
+      description: The body is not sent as application/json (D5 step 4)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            unsupportedMediaType:
+              summary: Unsupported media type
+              value:
+                type: urn:problem-type:simpl:identityProvider:unsupportedMediaType
+                title: Unsupported media type
+                status: 415
+                detail: The request body must be application/json
+                instance: urn:uuid:b8c9d0e1-f2a3-4b4c-8d5e-6f7a8b9c0d1e
+    InternalServerErrorD4:
+      description: An unexpected error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            internalError:
+              summary: Internal error
+              value:
+                type: urn:problem-type:simpl:identityProvider:internalError
+                title: Internal error
+                status: 500
+                detail: An unexpected error occurred
+                instance: urn:uuid:c9d0e1f2-a3b4-4c5d-9e6f-7a8b9c0d1e2f
+    ServiceUnavailable:
+      description: The store is unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            dependencyUnavailable:
+              summary: Dependency unavailable
+              value:
+                type: urn:problem-type:simpl:identityProvider:dependencyUnavailable
+                title: Dependency unavailable
+                status: 503
+                detail: A dependency is unavailable
+                instance: urn:uuid:d0e1f2a3-b4c5-4d6e-8f7a-8b9c0d1e2f3a
+  securitySchemes:
+    oauth2AuthCode:
+      type: oauth2
+      description: Simpl Tier 1 end users authentication process
+      flows:
+        authorizationCode:
+          authorizationUrl: https://tier1.example.com/auth/realms/authority/protocol/openid-connect/auth
+          tokenUrl: https://tier1.example.com/auth/realms/authority/protocol/openid-connect/token
+          scopes: {}
+    oauth2ClientCredentials:
+      type: oauth2
+      description: Simpl internal service-to-service authentication (client credentials with scopes)
+      flows:
+        clientCredentials:
+          tokenUrl: https://tier1.example.com/auth/realms/authority/protocol/openid-connect/token
+          scopes:
+            participant:read: Read participant records with their status, roles and agents (Offboarding service only)
+            participantStatus:read: Read only the status of a participant (Catalogue, m23)
+            participant:offboard: Change the life-cycle status of a participant (Offboarding service only)

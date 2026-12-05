@@ -1,0 +1,138 @@
+# Offboarding: spec factory run, journal
+
+Started 5 Dec 2026. Operator: Barry Nauta. Engine: ~/src/spec-factory at 8217225 with four local, uncommitted changes (below); project.yaml pins 68e5ac2. Input: the approved steps 1 to 5 of the off-boarding experiment, commit e9fc2ce7 (branch `offboarding`).
+
+Purpose: step 6 (code) of the off-boarding experiment. The specs were written in the experiment and validated by eight reviewers, so this run is the first factory run on a component that was born spec-first: the question is how much of steps 10 to 30 is left to do when the specs are already validated, and how the build goes.
+
+Rule for this preparation (asked by the operator on 5 Dec 2026): be easy on compute. No headless agent steps (12b, 20b to 23b, 30a) and no sub-agents; the script parts run as usual, and the agent parts are done in the main session, short, citing the validation of steps 1 to 5 instead of repeating it. Stop when the gate passes and the dry run prints; the build run (40 to 70) is not started.
+
+## Metrics recorded per step
+
+As in the Onboarding journal: life-cycle step, input, information class, AI role, model, cost, human time, output, generic or specific, noise.
+
+## Question log
+
+| # | Date | Step | Question | Why asked | Answer |
+|---|---|---|---|---|---|
+| Q1 | 5 Dec | all | Agent steps or main session for 12b to 30a? | Cost; steps 1 to 5 already validated | Main session, scripts only; no `claude -p`, no sub-agents (operator, 5 Dec) |
+| Q2 | 5 Dec | 40 to 70 | Cheaper models for the build run? | Cost | sonnet for write_tests (also fix_45b and ui_60), review_45a, design_70c and report_70b; write_code on the default model; at most 10 USD per agent call (build.yaml agents) |
+
+## Step 10: collect
+
+| Metric | Value |
+|---|---|
+| Life-cycle step | 3 and 4 (collection), input of 1, 2 and 5 |
+| Input | 30 story files with 322 criteria, 5 OpenAPI files, 1 AsyncAPI file, the business process, requirements, architecture, UX (24 wireframes, 156 texts), answered questions; 3 published reference files |
+| Information class | Public: the experiment's own specs and public GitLab files; nothing left the machine |
+| AI role | None (git show and a small conversion script) |
+| Cost | 0 calls |
+| Output | `specs/`, 122 files, `SOURCES.json` with sha256 per file |
+
+Notes:
+- The specs are local files, so `collect_specs.py` (GitLab and Jira) could not fetch them. They were copied with `git show e9fc2ce7:<path>`; `sources.yaml` names each source path, and `collect_specs.py --verify` does not apply.
+- Story keys: project.yaml had `story_key: SIMPL`, and the scripts match only that prefix. No component-level setting exists, so the least invasive change was in the engine: `story_key` may now be a list (`[SIMPL, OFFB]`). The other components are unaffected: their stories are all SIMPL.
+- Criteria markup: the step 4 files write each criterion as `**AC1** (main)`, then `# GIVEN ...\`. The parser read every criterion twice (644 criteria, 694 issues): once from the heading, once from the `# GIVEN` line, which it takes as a Jira numbered item. The input set converts only the markup (`**AC1 (main)**`, `**Given** ...`, no line-end backslashes); the words are unchanged. Generic finding: the format the authoring briefs write is not the format the parser reads; one of the two should change.
+- Published contracts the specs reuse unchanged (Identity Provider credential list and change, Users and Roles, the Notification Service message) were not in the experiment's input. They were added for the stubs from public iaa-common (simpl-api-iaa) at 0139dc2, under `specs/reference/published/`, outside `api/` so they are not counted as operations.
+
+## Step 11: rules
+
+Not rerun: the project rules apply as they are. 0 calls.
+
+## Step 12a: inventory (script)
+
+| Metric | Value |
+|---|---|
+| Output | 30 stories, 322 live criteria, 0 incomplete, 0 without criteria; 5 APIs, 22 operations; 1 process, 9 steps (BP-OB.01 to BP-OB.09); 50 issues, all real |
+| Cost | 0 calls, seconds |
+| Compared with Onboarding | Onboarding: 132 stories, 567 criteria, 192 incomplete, 307 issues. Off-boarding: every criterion has Given, When and Then |
+
+Engine change: the business process parser read only numbered ids (`BP02B.01`); BP-OB has a provisional id with letters (`BP-OB.01`). `extract_inventory.py` and `check_bp.py` now also accept `BP-<LETTERS>.<n>`.
+
+## Step 12b: inventory review (main session)
+
+Not run as an agent (Q1). The links were read from the `Traces to:` line each criterion carries, by a small script in the session scratchpad, plus the method and path a criterion names: 709 links, 304 named, 405 inferred (a criterion without a process step of its own gets its story's steps). Every operation and every process step has a criterion. Spot check of 10 stories by script, word for word: all OK. Output `inventory/links.json`, `inventory/inventory-review.md`. Cost: no agent; main session only.
+
+## Steps 20a to 23a: scripted checks
+
+| Step | Output |
+|---|---|
+| 20a criteria | 19 pointers on 19 criteria, 1 info (Onboarding: 541 on 309) |
+| 21a API | 12 findings in 30 places |
+| 22a business process | 9 of 9 steps covered and reaching an operation; 2 findings (BP-03) |
+| 23a domain | 4 findings (DDD-06: no CDM) |
+
+0 calls, seconds each.
+
+## Steps 20b to 23b: reviews (main session)
+
+Not run as agents (Q1). One question per step: what does a one-component factory build still need that the validated specs do not say? Findings the validation already settled are cited (VERIFIED.md, DECISIONS.md), not re-decided.
+
+| Step | Findings (blocker / major / minor) | Main points |
+|---|---|---|
+| 20b criteria | 14 (1 / 9 / 4) | scope of the build (F-001), observing stubs, real-time durations, fault injection, the alert, the six open owner points |
+| 21b API | 5 (1 / 2 / 2) | credentialId function for the certificate binding (P-001), Onboarding tier1Users shape, realm and token exchange |
+| 22b business process | 3 (0 / 1 / 2) | time zone and holidays of the 3 working days |
+| 23b domain | 2 (0 / 1 / 1) | no CDM, the conceptual model holds the names |
+
+Glossary draft: 15 terms, 12 agreed, 3 proposed, 0 open. Compared with Onboarding (146 findings, 22 blockers): 24 findings, 2 blockers. Both blockers are about the factory build, not about the off-boarding design: which stories one build implements, and a function the published Identity Provider never wrote down.
+
+## Step 29: spec feedback (script)
+
+24 findings (2 blocker, 14 major, 8 minor) in `validation/spec-feedback.md`. 0 calls.
+
+## Step 30: decisions (main session) and gate
+
+| Metric | Value |
+|---|---|
+| AI role | Written in the main session from the findings; no 30a agent (Q1) |
+| Output | 33 decisions: D101 to D115 (behaviour and method), E101 to E110 (environment), Q101 to Q108 (quality targets); glossary with every term chosen |
+| Status | 4 follow the specs, 29 provisional, 0 accepted risk |
+| Gate (30b, script) | **Passed**: blockers open 0, terms undecided 0, majors without a default 0, error formats seen 0, findings with several decisions 0, levels valid |
+
+- The decisions of steps 1 to 5 (AD-01 to AD-25, F1 to F6, V1 to V6, C3 to C28, U2 to U20, S1 to S12, the 11 validation decisions, the assumed O1, O2, O6, O7) are referenced in D101, not restated.
+- The open owner points take the design's stated default as provisional decisions: O3 (D106), O4 (D107), O5 (D108), C1 (D109), C2 (D110), U1 (D111). All but U1 touch only stubbed neighbours.
+- Ids start at 101 because E1, Q1 to Q10 and D4, D5, D26 already mean other things in the specs, and verify.py only reads tags D, E and Q with a number.
+- Scope (D102): 123 criteria leave the build's live count through the field `retires` (the 12 stubbed stories and OFFB-1/AC4); 199 stay live.
+- Not run: 30c (no earlier run to compare with).
+
+## Build profile (build.yaml)
+
+Same stack as Onboarding. Host ports 8480, 8481, 8483 to 8487, 8489 and 4733, all free on 5 Dec 2026 (checked with lsof) and clear of the Onboarding ports 8390 to 8399, 4633 and 4634 (the Onboarding run 3 stack is running on those). Compose project `offb-factory-run1`. The lessons of Onboarding runs 1 and 2 are carried over, rewritten for this component where needed (the load data comes from pattern stub mappings, not a database seed). smoke.sh: operator1 off-boards a fresh smoke participant whose stubs say no contracts and no resources, result COMPLETED; other1 gets 403; no token gets 401.
+
+Engine change: `run.py` now merges an `agents` section of build.yaml over project.yaml, so one run can use cheaper models (Q2).
+
+## Dry run
+
+`./factory run offboarding run1 --dry-run` prints the plan: prepare, write (write_tests on sonnet, write_code on the default model), review (45a and 45b on sonnet), stack, suite, ui (sonnet), store_down, scans, fuzz, load, verify, design (sonnet), report (sonnet), export into `components/offboarding/runs/run1`. The run folder is `~/src/spec-factory-runs/simpl-open-offboarding-run1`, next to the Onboarding runs. Schemathesis: Onboarding run 2 stopped on a missing Schemathesis path and needed `SCHEMATHESIS=~/src/spec-factory-runs/_tools/schemathesis/.venv/bin/schemathesis`; since engine fd9546a `fuzz_api.py` finds that copy by itself, and it exists, so the variable is no longer needed (it still wins when set).
+
+## Steps that can be skipped to save cost
+
+| Step | Saves | What is lost |
+|---|---|---|
+| design (70c) | one agent call | the independent design review against the MUST rules |
+| store_down | a second backend and a suite run; no agent | the resilience scenarios with the store down |
+| load | about 10 minutes of stack time; no agent | the check of the Q101 and Q102 targets |
+| fuzz | about 5 minutes; no agent | Schemathesis robustness findings |
+
+Skip with `--only`, for example `./factory run offboarding run1 --only prepare,write,review,stack,suite,ui,scans,verify,report,export`. The agent cost sits in write, review, ui, design and report; store_down, load and fuzz cost time, not tokens.
+
+## Cost of this preparation
+
+| Phase | Agent calls | Notional USD |
+|---|---|---|
+| 10 to 30 | 0 headless agents, 0 sub-agents; main session only | not measured separately (main session) |
+
+## Engine changes (local, not committed)
+
+| File | Change |
+|---|---|
+| `pipeline/project.py` | `story_key` may be a list; one prefix keeps the old behaviour |
+| `pipeline/extract_inventory.py` | process and step ids `BP-<LETTERS>` and `BP-<LETTERS>.<n>` |
+| `pipeline/check_bp.py` | the same id form when mapping links to steps |
+| `pipeline/run.py` | an `agents` section in build.yaml overrides project.yaml per key, models per step merged |
+
+## Open before the build run
+
+- The engine changes above are needed by `./factory` for this component; commit them (and pin the new commit in project.yaml) or keep the working tree as it is.
+- The worktree lives in a session scratchpad under /private/tmp; the export of the run lands in it. Commit or move it before a reboot.
+- The owner questions in `decisions/decisions.md`, above all the credentialId function (D104).

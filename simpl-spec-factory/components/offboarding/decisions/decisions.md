@@ -1,0 +1,139 @@
+# Decisions: Offboarding (step 30)
+
+Written on 5 Dec 2026 in the main session, not by a 30a agent (RUN-JOURNAL.md, step 30). The off-boarding specs already carry their own approved decisions; this file **references them and does not restate them** (D101). It adds only what a one-component factory build needs: the scope (D102), how tests observe stubs (D103), the gaps the steps 20 to 23 found for the build, provisional defaults for the six open owner points, the environment (E) and the quality targets (Q). Full text of each decision in `decisions.json`; the tables give the topic and status. Terms: `glossary.md`.
+
+Ids start at 101 (D101, E101, Q101) so they cannot be read as ids the specs already use: E1 is the e-mail screen of step 5, Q1 to Q10 are the step 1 questions, and D4, D5 and D26 are decisions of the Onboarding API that AD-15 cites. The verification script needs the letters D, E and Q.
+
+## Source hierarchy (D101)
+
+1. These decisions.
+2. The approved decisions in the specs, referenced, not restated:
+
+| Set | Where in `specs/` | Status |
+|---|---|---|
+| AD-01 to AD-25 | architecture/ARCHITECTURE.md section 8 | approved 4 Dec 2026 (AD-24, AD-25 with V1 to V6) |
+| F1 to F6, V1 to V6 | architecture/QUESTIONS.md | approved 4 Dec 2026 (F3 changed to 3 working days) |
+| O1, O2, O6, O7 | architecture/QUESTIONS.md, 'Assumed answers of the IAA owners' | assumed 5 Dec 2026, to be checked with the IAA owners before go-live |
+| Validation decisions 1 to 11, majors M and minors m | questions/validation-DECISIONS.md, questions/validation-VERIFIED.md | taken 4 Dec 2026 |
+| S1 to S12 | questions/step3-QUESTIONS.md | answered 4 Dec 2026 |
+| C3 to C28 | questions/step4-QUESTIONS.md | accepted 4 Dec 2026 |
+| U2 to U20 | ux/QUESTIONS.md | accepted 4 Dec 2026 |
+| A1 to A23 | cited in ARCHITECTURE.md | approved with step 2 |
+
+3. The acceptance criteria (`stories/`) for behaviour.
+4. `api/offboarding-be/offboarding-v1.yaml`, the four changes files and `asyncapi/offboarding-v1.yaml` for the wire format. They are already the decided contract: no decision here makes them stricter or wider, so there is no contract change list and the fuzz known-list starts empty.
+5. ARCHITECTURE.md sections 3 and 6 for states and mechanisms.
+6. `ux/` for the UI; `texts.json` keys are the wording.
+7. The business process for the order of steps.
+
+Findings already settled in the validation of steps 1 to 5 are cited in the findings, not decided again.
+
+## Sources and scope
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D101 | Source hierarchy; the decisions of steps 1 to 5 stand as written | follows the specs | F-010 |
+| D102 | Scope of the build: what is built, what is a stub | provisional | F-001, P-003 |
+| D103 | A neighbour's state is observed through the stub's request journal | provisional | F-002 |
+
+## Outbound calls to participant agents
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D104 | credentialId of an agent's server certificate | provisional | P-001 |
+
+## Neighbour contracts
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D105 | Onboarding getParticipantTier1Users: the answer the stub gives | follows the specs | P-002 |
+
+## Open owner points (provisional)
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D106 | O3: the Catalogue counts by issuer | provisional | F-012 |
+| D107 | O4: negotiations are read through the EDC Connector Adapter | provisional | F-013 |
+| D108 | O5: an agent without the active contract check | provisional | F-014 |
+| D109 | C1: an active negotiation is any state other than FINALIZED or TERMINATED | provisional | F-007 |
+| D110 | C2: an expired agreement is not counted | provisional | F-011 |
+| D111 | U1: participant list layout as the design assumes | provisional | F-006 |
+
+## Forced off-boarding
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D112 | 3 working days: Monday to Friday in the time zone of the governance authority agent | provisional | B-001 |
+
+## Security and monitoring
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D113 | Refused calls are counted for the alert | provisional | F-005 |
+
+## Data model
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D114 | The conceptual model of section 7 holds the domain names | follows the specs | D-001 |
+| D115 | Glossary terms for the build | follows the specs | D-002 |
+
+## Environment
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| E101 | Identity provider: Keycloak, realm simpl, with token exchange | provisional | P-005 |
+| E102 | Stubs of the governance authority side: WireMock | provisional |  |
+| E103 | Participant agents: network, host names, certificates | provisional |  |
+| E104 | Store: PostgreSQL | provisional |  |
+| E105 | Messaging: Kafka; the Notification Service is not run | provisional |  |
+| E106 | Ports and base paths | provisional |  |
+| E107 | Configuration and test durations | provisional | F-003 |
+| E108 | Fault injection and test controls | provisional | F-004 |
+| E109 | UI: a standalone app in place of the Identity Provider frontend | provisional |  |
+| E110 | Reuse choices for the remaining capabilities | provisional |  |
+
+## Quality targets
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| Q101 | Response time (performance efficiency) | provisional |  |
+| Q102 | Throughput | provisional |  |
+| Q103 | Limits and bounded resources (NFR-04, NFR-05) | provisional |  |
+| Q104 | Availability, recovery and backup (NFR-06) | provisional |  |
+| Q105 | Design load and scaling (NFR-12) | provisional |  |
+| Q106 | Maintainability (NFR-09) | provisional |  |
+| Q107 | Recoverability of jobs and shutdown (NFR-07) | provisional |  |
+| Q108 | Observability (NFR-08) | provisional |  |
+
+## Open owner points taken as provisional decisions
+
+| Owner point | Decision | Default taken | Who confirms |
+|---|---|---|---|
+| O3 | D106 | Catalogue counts by issuer; unmapped id gives 409 | Catalogue owners |
+| O4 | D107 | Negotiations read through the EDC Connector Adapter | Contract-billing owners |
+| O5 | D108 | Agent without the check: NOT_POSSIBLE (stub answers 404) | Contract-billing owners, agent chart teams |
+| C1 | D109 | Active negotiation = not FINALIZED or TERMINATED; no state list invented | Contract owners |
+| C2 | D110 | Expired agreement ends as TERMINATED, not counted | Contract owners |
+| U1 | D111 | List layout as the design assumes; 'existing (assumed)' texts used | Identity Provider frontend owners |
+
+All six touch only neighbours that run as stubs, except U1 (the UI layout). None changes the Offboarding service's own behaviour.
+
+## Stories built and stubbed (D102)
+
+| Built (live criteria) | Stubbed (criteria retired from this build's count by D102) |
+|---|---|
+| OFFB-1 to OFFB-12, OFFB-25, OFFB-26 (Offboarding service); OFFB-18, OFFB-19, OFFB-20, OFFB-27 (UI). OFFB-1/AC4 retired: it is the GA Tier 2 gateway. | OFFB-13 to OFFB-17 (Identity Provider), OFFB-21, OFFB-22 (Catalogue), OFFB-23, OFFB-24, OFFB-30 (Contract Manager), OFFB-28 (Onboarding), OFFB-29 (Users and Roles) |
+
+Live criteria for verification: 322 less 123 = 199.
+
+## Questions for the owners, by impact
+
+1. Identity Provider owners: the exact function from public key to credentialId and its maximum length (D104). The build's binding check rests on it.
+2. IAA owners: the assumed answers O1, O2, O6 and O7, before go-live (specs).
+3. Contract owners and contract-billing owners: C1, C2, O4, O5 (D107 to D110).
+4. Catalogue owners: O3 (D106).
+5. Onboarding owners: write getParticipantTier1Users into the Onboarding OpenAPI (D105).
+6. Governance authority: public holidays in the 3 working days (D112).
+7. Identity Provider frontend owners: U1 (D111).
+8. API owner: the body limit behind 413 (Q103).

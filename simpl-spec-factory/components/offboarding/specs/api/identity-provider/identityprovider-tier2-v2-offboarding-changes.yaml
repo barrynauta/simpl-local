@@ -1,0 +1,174 @@
+openapi: 3.0.3
+info:
+  title: Identity Provider Tier 2, changes for off-boarding
+  description: |
+    The changes that off-boarding makes to the existing Tier 2 API of the Identity Provider (published
+    identityprovider-tier2-v2.yaml), added in round 2 of the validation (M4). Participants reach these operations from
+    their own agent over Tier 2 (mTLS with the ephemeral proof); they are the channel participants use for CSRs and
+    renewals, so the refusal of AD-06 must hold here as well as on Tier 1.
+    1. storeCSRFromParticipant (PUT /csr), requestCredentialsRenewalForParticipant (POST /credentials/renew) and
+       updateCredentialFromParticipant (PATCH /credentials, the credential in use) answer 409 invalidState when the
+       participant is not ACTIVE (OB-R06, OB-R07, AD-06).
+    2. The CSR of storeCSRFromParticipant and the CSR inside a renewal request follow the same Tier 2 FQDN rules as
+       the Tier 1 updateParticipantCSR (C16, refined by m9 and M16): a dNSName that can be recorded, under an allowed
+       suffix, not an IP literal or localhost (400 invalidInput), and not recorded for another participant (409
+       resourceInUse).
+    3. Error forms (decision 7): only these new answers use the D4 form (D4Problem); every answer that exists today
+       keeps the published form.
+    Only changed parts are listed; request bodies and other answers stay as published. Version 2.1.0 with declared
+    behaviour changes, as the Tier 1 changes file (m9).
+    Step 2 (architecture), round 2 of the validation, 4 Dec 2026.
+  contact:
+    name: Simpl Programme
+    url: https://simpl-programme.ec.europa.eu/
+    email: cnect-simpl@ec.europa.eu
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  version: 2.1.0-draft
+servers:
+- url: https://t2.identity-provider.example/tier2/v2
+  description: Tier 2 Identity Provider of the governance authority agent
+security:
+- mtlsWithEphemeralProof: []
+tags:
+- name: Credentials
+  description: Credentials requested by the participant's own agent
+paths:
+  /csr:
+    put:
+      tags:
+      - Credentials
+      summary: Store a CSR for the calling participant (changed, adds 400 and 409)
+      description: |
+        As published, plus: 409 invalidState when the participant is not ACTIVE (AD-06); 400 invalidInput when the CSR
+        has no dNSName that can be recorded or the chosen one is outside the allowed suffixes, an IP literal or
+        localhost; 409 resourceInUse when the chosen FQDN is recorded for another participant (C16, m9, M16).
+      operationId: storeCSRFromParticipant
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequestD4"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - mtlsWithEphemeralProof: []
+      x-change: only the 400 for the dNSName rules and the 409 answers are new; request and other answers as published
+      x-decision: AD-06, AD-19
+      x-requirements: OB-R06, OB-R07
+  /credentials/renew:
+    post:
+      tags:
+      - Credentials
+      summary: Store a credential renewal request of the calling participant (changed, adds 400 and 409)
+      description: |
+        As published, plus: 409 invalidState when the participant is not ACTIVE (AD-06); the CSR inside the request
+        follows the rules of storeCSRFromParticipant (400, 409 resourceInUse).
+      operationId: requestCredentialsRenewalForParticipant
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequestD4"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - mtlsWithEphemeralProof: []
+      x-change: only the 400 for the dNSName rules and the 409 answers are new
+      x-decision: AD-06, AD-19
+      x-requirements: OB-R06, OB-R07
+  /credentials:
+    patch:
+      tags:
+      - Credentials
+      summary: Set the credential in use of the calling participant (changed, adds 409)
+      description: As published, plus 409 invalidState when the participant is not ACTIVE (AD-06).
+      operationId: updateCredentialFromParticipant
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+      security:
+      - mtls: []
+      x-change: only the 409 answer is new
+      x-decision: AD-06
+      x-requirements: OB-R06, OB-R07
+components:
+  schemas:
+    D4Problem:
+      type: object
+      description: RFC 9457 problem details with exactly the members of D4, used only by the answers off-boarding adds (decision 7)
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri
+          enum:
+          - urn:problem-type:simpl:identityProvider:invalidInput
+          - urn:problem-type:simpl:identityProvider:invalidState
+          - urn:problem-type:simpl:identityProvider:resourceInUse
+        title:
+          type: string
+          maxLength: 100
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          maxLength: 1000
+        instance:
+          type: string
+          format: uri
+          pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+  responses:
+    BadRequestD4:
+      description: The CSR has no dNSName that can be recorded, or the chosen one is outside the allowed suffixes, an IP literal or localhost (D5 step 6)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            invalidInput:
+              summary: Invalid input
+              value:
+                type: urn:problem-type:simpl:identityProvider:invalidInput
+                title: Invalid input
+                status: 400
+                detail: The CSR has no dNSName under an allowed suffix
+                instance: urn:uuid:c5d6e7f8-a9b0-4c1d-8e2f-3a4b5c6d7e8f
+    Conflict:
+      description: The participant is not ACTIVE, or the FQDN is recorded for another participant (D5 step 8)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/D4Problem"
+          examples:
+            notActive:
+              summary: No new credentials for a participant that is not active
+              value:
+                type: urn:problem-type:simpl:identityProvider:invalidState
+                title: Invalid state
+                status: 409
+                detail: The participant is not active
+                instance: urn:uuid:d6e7f8a9-b0c1-4d2e-9f3a-4b5c6d7e8f9a
+            fqdnInUse:
+              summary: The Tier 2 FQDN belongs to another participant
+              value:
+                type: urn:problem-type:simpl:identityProvider:resourceInUse
+                title: Resource in use
+                status: 409
+                detail: The host name in the CSR is recorded for another participant
+                instance: urn:uuid:e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b
+  securitySchemes:
+    mtls:
+      type: http
+      description: Simpl Tier 2 mTLS authentication process (as published)
+      scheme: mutual
+    mtlsWithEphemeralProof:
+      type: http
+      description: Simpl Tier 2 mTLS authentication process with Ephemeral Proof exchange (as published)
+      scheme: mutual
