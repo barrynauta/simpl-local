@@ -367,11 +367,10 @@ def act3(rec):
     PP = S["pp"]
     n_ag, n_active, n_neg, n_sd = program_counts_real(PP, "attempt 1")
     S["counts1"] = [n_ag, n_active, n_neg, n_sd]
-    pg = rec.start("30-offboarding", "Act 3  Off-boarding")
+    pg = rec.start("30-offboarding", "Act 3  Off-boarding", scale=1.3)  # the UI is small at 1920 wide: zoom for the video
     rec.caption("Act 3. The provider asks to leave. The operator of the data space uses the Off-boarding UI.", 4.5)
     login(rec, "operator1", OF_UI, "/identity-provider/participants")
     pg.wait_for_selector("tr[data-participant-id]", timeout=40000)
-    pg.evaluate("document.documentElement.style.zoom = 1.3")  # the UI is small at 1920 wide: zoom for the video
     rec.hl(pg.locator("tr[data-participant-id='%s']" % PP), 1)
     rec.caption("The list shows every participant and its status. The provider is Active.", 4)
     reason = "Provider asked to leave the data space, case GA-2026-12-05."

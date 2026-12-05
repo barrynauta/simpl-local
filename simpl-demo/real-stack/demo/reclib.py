@@ -32,8 +32,12 @@ OVERLAY_JS = r"""
     if (!st) { st = document.createElement('style'); st.id = '__recstyle'; st.textContent = css; document.documentElement.appendChild(st); }
     const el = (id) => { let e = document.getElementById(id); if (!e) { e = document.createElement('div'); e.id = id; document.documentElement.appendChild(e); } return e; };
     const cap = el('__cap'); document.documentElement.appendChild(cap); cap.textContent = s.caption || ''; cap.style.display = s.caption ? 'block' : 'none';
+    const z = String(s.ovz || 1);
+    if (s.cappos === 'top') { cap.style.top = '0'; cap.style.bottom = 'auto'; cap.style.borderTop = 'none'; cap.style.borderBottom = '6px solid #ffb703'; }
+    else { cap.style.top = 'auto'; cap.style.bottom = '0'; cap.style.borderBottom = 'none'; cap.style.borderTop = '6px solid #ffb703'; }
     const act = el('__act'); act.textContent = s.act || ''; act.style.display = s.act ? 'block' : 'none';
     const card = el('__card');
+    for (const e of [cap, act, card]) e.style.zoom = z;
     if (s.card) {
       card.className = s.card.kind; card.style.display = 'flex'; card.textContent = '';
       if (s.card.title) { const h = document.createElement('h1'); h.textContent = s.card.title; card.appendChild(h); }
@@ -53,7 +57,8 @@ class Rec:
         os.makedirs(outdir, exist_ok=True)
         self.pw = sync_playwright().start()
         self.browser = self.pw.chromium.launch(args=["--force-device-scale-factor=1", "--hide-scrollbars"])
-        self.state = {"caption": "", "act": "", "card": None}
+        self.state = {"caption": "", "act": "", "card": None, "cappos": "bottom", "ovz": 1}
+        self.scale = 1.0
         self.ctx = None
         self.page = None
         self.name = None
@@ -61,15 +66,19 @@ class Rec:
         self.log = []
 
     # ------------------------------------------------------------ clips
-    def start(self, name, act=""):
+    def start(self, name, act="", scale=1.0):
+        """scale > 1 zooms the page for the video: a smaller viewport, recorded at its own size; record.sh scales every clip to 1920x1080 when it joins them.
+        The overlay is zoomed back by 1/scale so captions keep the same size in every clip."""
         vdir = os.path.join(self.out, "_v_" + name)
         shutil.rmtree(vdir, ignore_errors=True)
-        self.ctx = self.browser.new_context(viewport={"width": W, "height": H}, record_video_dir=vdir, record_video_size={"width": W, "height": H}, device_scale_factor=1)
+        self.scale = scale
+        vw, vh = round(W / scale), round(H / scale)
+        self.ctx = self.browser.new_context(viewport={"width": vw, "height": vh}, record_video_dir=vdir, record_video_size={"width": vw, "height": vh}, device_scale_factor=1)
         self.ctx.expose_binding("__recState", lambda src: self.state)
         self.ctx.add_init_script(OVERLAY_JS)
         self.page = self.ctx.new_page()
         self.name = name
-        self.state.update(caption="", act=act, card=None)
+        self.state.update(caption="", act=act, card=None, cappos="bottom", ovz=round(1 / scale, 4))
         self.t0 = time.time()
         return self.page
 
@@ -115,6 +124,7 @@ class Rec:
         """kind text or term. lines: list of (class, text); class one of cmd ok bad dim hd sub row or empty."""
         self.state["card"] = {"kind": kind, "title": title, "lines": lines}
         self.state["caption"] = caption
+        pos, self.state["cappos"] = self.state["cappos"], "bottom"  # a card has its own space for the caption at the bottom
         self.draw()
         if secs is None:
             words = len(" ".join(t for _, t in lines).split()) * (0.18 if kind == "term" else 0.3) + len(caption.split()) * 0.25
@@ -122,12 +132,26 @@ class Rec:
         self.page.wait_for_timeout(int(secs * 1000))
         self.state["card"] = None
         self.state["caption"] = ""
+        self.state["cappos"] = pos
         self.draw()
 
     # ------------------------------------------------------------ actions
+    def place_caption(self, locator):
+        """Move the caption to the top while the element acted on sits in the bottom band the caption would cover, back down otherwise."""
+        try:
+            box = locator.bounding_box()
+            vh = H / self.scale
+            pos = "top" if box and box["y"] + box["height"] > vh - 200 / self.scale else "bottom"
+            if pos != self.state["cappos"]:
+                self.state["cappos"] = pos
+                self.draw()
+        except Exception:
+            pass
+
     def hl(self, locator, secs=0.7):
         try:
             locator.scroll_into_view_if_needed(timeout=5000)
+            self.place_caption(locator)
             locator.evaluate("e => { e.dataset._o = e.style.outline; e.style.outline = '6px solid #ffb703'; e.style.outlineOffset = '3px'; }")
             self.page.wait_for_timeout(int(secs * 1000))
             locator.evaluate("e => { e.style.outline = e.dataset._o || ''; }")
