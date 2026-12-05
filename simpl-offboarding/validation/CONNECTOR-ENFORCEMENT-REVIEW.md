@@ -95,3 +95,38 @@ Verdict: the 16 original findings are fixed except CE8 (partly), but the B1 choi
 | CN7 | The status changes in the call that sets it (AD-02); the only delay is the 5-minute cache (§6). |
 | CN8 | AC11 has a number (3 seconds, from a 2-second time limit); AC9 has observables (200 and the negotiation state). |
 | CN9 | Story note: the criteria test the second lock only; the revocation lock waits for O10. |
+
+## Re-check (round 3)
+
+Scope: commit 4247e7e3 against round 2. OFFB-31 now has AC1 to AC9 main and AC10 to AC12 corner (12). The criteria table sums to 171 main, 163 corner, 334, and the README row (9, 3, 12) is right. No em or en dash is in the added text of the commit.
+
+| id | status | evidence |
+|---|---|---|
+| CE8 | fixed | Contract Manager part dropped from AD-26 and §2; AC5 and AC6 observe only the 403 and the absence of a transfer process; O12 is a suggestion, §9 states the known limit. |
+| CN1 | fixed | B1 rejected in ADR-001 §4; B2 reads status via I9, attributes untouched, so AD-22 and OB-R14 are not affected. |
+| CN2 | fixed | AD-26 (b) and AC10 serve an Active participant without attributes; no attribute-based refusal remains. |
+| CN3 | fixed | Dependency on the Identity Provider is in §2, §5 I9 (connector caller added), §6 and ADR-001 §6.4 and 6.5, with owner question O11. |
+| CN4 | fixed | No new interface is needed: I9 is reused and the refusal is a DSP error; the new caller is in the I9 row. OFFB-31 is listed under I9 in README 03 and OB-R17 traces to I9. |
+| CN5 | partly | Counts and coverage rows are right (171, 163, 334; OB-R06, OB-R07, OB-R16, OB-R17, I9). Stale text remains: README 03 and 04 still say "30 stories" while the table has 31, and the README 04 "Coverage result" line still says 315 criteria. Minor. |
+| CN6 | fixed | AC6 names provider C, consumer P, and P's connector as sender; the derived-end THEN is gone with the Contract Manager change. |
+| CN7 | fixed | AD-26 and ADR-001 state that the status changes in the same call that sets it (AD-02), so the only delay is the 5-minute cache; AC12 starts at T1. |
+| CN8 | fixed | AC11 has 3 seconds (2 second limit plus margin); AC9 has observables (200, negotiation state REQUESTED or later, not TERMINATED). |
+| CN9 | fixed | Story note: the criteria test the second lock only, the revocation lock is O10. |
+
+New findings from the commit:
+
+| id | severity | finding | proposed fix |
+|---|---|---|---|
+| CR1 | major (borderline) | OFFB-31 AC10 cannot be failed on its own words: "200 or the refusal of its own access policies, never 403 for membership". A refusal of C's own access policies is also a 403 in the DSP error, so a tester cannot tell a membership 403 from a policy 403. | Name the observable: the problem detail or reason of the membership refusal (for example a fixed type or text in AD-26), or say AC10 expects 200 for a catalogue request when C's policies allow it. |
+| CR2 | minor | README 03 and 04 still say "30 stories" and README 04 "Coverage result" still ends at 315 criteria (see CN5). | Update to 31 stories and 334 criteria. |
+
+Leftovers checked: B1 appears only in ADR-001's rejected option and in the JOURNAL history; endReason appears only in O12 and this review; "attribute source" appears only in the ADR rejected text and the JOURNAL. No contradiction found with AD-02, AD-09, AD-19, AD-20, AD-22, OB-R07, OB-R14, OB-R16 or §9.
+
+Verdict: CE8 and CN1 to CN4, CN6 to CN9 fixed, CN5 partly, no blocker; one borderline major (CR1, untestable AC10) to fix before validation.
+
+## How round 3 was handled (5 Dec 2026)
+
+| id | Handled |
+|---|---|
+| CR1 | AC10 now gives C an offering whose access policy allows every participant and expects 200 with it, so a membership refusal can no longer pass. |
+| CR2, CN5 | "30 stories" and "315 criteria" updated to 31 stories and 334 criteria (171 main, 163 corner). |

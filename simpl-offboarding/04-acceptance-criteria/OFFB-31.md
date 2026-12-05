@@ -87,9 +87,9 @@ Traces to: OB-R17, AD-26
 
 **AC10** (corner)
 Traces to: OB-R17, AD-22, AD-26 (demo finding of 5 Dec 2026)
-# GIVEN participant X is Active and has no identity attributes, and participant C is Active and runs the connector release that includes this enabler\
+# GIVEN participant X is Active and has no identity attributes, participant C is Active and runs the connector release that includes this enabler, and C publishes an offering whose access policy allows every participant\
 **When** the connector of X sends a catalogue request to the connector of C\
-**Then** the connector of C answers within its request time limit with 200 or with the refusal of its own access policies, never with 403 for membership and never with a server error\
+**Then** the connector of C answers 200 with that offering within its request time limit\
 **And** a catalogue request of participant D right after it still gets 200
 
 **AC11** (corner)
