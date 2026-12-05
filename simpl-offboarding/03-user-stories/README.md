@@ -155,7 +155,7 @@ For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
 | Notification Service | Reused unchanged (I12). Deploying it on the governance authority agent (A14) is deployment work, not a story: see S3. |
 | Tier 1 and Tier 2 gateways, Keycloak | Reused unchanged; their use is part of OFFB-2 and OFFB-24. |
 | Full CDM (A20) | An architecture deliverable with the decided OpenAPI, not team behaviour. |
-| Security Attributes Provider: the built-in, non-assignable identity attribute GOVERNANCE_AUTHORITY (validation decision 11) | Confirm first with the IAA owners (O2) whether the ephemeral proof carries it; a story follows their answer. The Contract Manager side is OFFB-24. The mapping of identity attributes to participant roles (decision 10) is Identity Provider behaviour, in OFFB-13. |
+| Security Attributes Provider: the built-in, non-assignable identity attribute GOVERNANCE_AUTHORITY (validation decision 11) | Assumed (O2, 5 Dec 2026): the ephemeral proof carries it, and the built-in attribute is configuration of the Security Attributes Provider, so it gets no story of its own; to be checked with the IAA owners before go-live. The Contract Manager side is OFFB-24. The mapping of identity attributes to participant roles (decision 10) is Identity Provider behaviour, in OFFB-13. |
 | Screens, texts and navigation | Step 5 (UX and UI). The UI stories OFFB-18 to OFFB-20 name the behaviour only. |
 | Everything step 1 puts out of scope | Ending contracts, withdrawing resource descriptions, de-provisioning, logs retention, configurable checks, clean-up after off-boarding, a "participant offboarded" event (A23). |
 

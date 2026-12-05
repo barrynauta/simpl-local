@@ -135,7 +135,7 @@ Kind: **new** text, or **existing** text of the Identity Provider frontend, show
 | `offb.result.outcome.PASSED` | Passed: none found | new | D1.5 |
 | `offb.result.outcome.FAILED` | Failed: {activeCount} still active | new | D1.5 |
 | `offb.result.outcome.NOT_POSSIBLE` | Could not be performed | new | D1.5, D2.1 |
-| `offb.result.outcome.NOT_POSSIBLE.help.ACTIVE_CONTRACTS` | An agent of the participant did not answer, gave no valid answer in time, or could not be trusted; an agent is recorded whose credentials are revoked or expired; or the participant holds a credential for which no agent is recorded. This counts as failed. If no agent is recorded for a credential, ask the participant to install a new credential. If it stays so, you can request a forced off-boarding. | new | D1.5 |
+| `offb.result.outcome.NOT_POSSIBLE.help.ACTIVE_CONTRACTS` | An agent of the participant did not answer, gave no valid answer in time, or could not be trusted; an agent is recorded whose latest credential is suspended, revoked or expired; or the participant holds a credential for which no agent is recorded. This counts as failed. If no agent is recorded for a credential, ask the participant to install a new credential. If it stays so, you can request a forced off-boarding. | new | D1.5 |
 | `offb.result.outcome.NOT_POSSIBLE.help.ACTIVE_RESOURCE_DESCRIPTIONS` | The catalogue could not be asked, did not give a valid answer in time, or cannot link the participant to its resource descriptions. This counts as failed. | new | D1.5 |
 | `offb.result.outcome.NOT_APPLICABLE` | Not applicable | new | D1.5 |
 | `offb.result.outcome.NOT_APPLICABLE.help.ACTIVE_CONTRACTS` | The participant never held a credential, so it cannot have contracts. | new | D1.5 |

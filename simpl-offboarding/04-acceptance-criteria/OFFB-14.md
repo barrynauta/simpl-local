@@ -22,7 +22,9 @@ Note (step 4, C14): the last rule is reworded to match the OpenAPI: ParticipantS
 
 Note (validation round 2, m14, m16, m19, m22): the operation also answers 406 and 413 in the D4 form; it refuses to set the governance authority itself (isAuthority true) to OFFBOARDING with 409 invalidState (defence in depth for AD-17); the scope participant:offboard is given to the offboarding-be client only; and the status change takes the same lock on the participant record as every operation that issues a credential (OFFB-15).
 
-Traces to: OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus
+Note (IAA assumptions, 5 Dec 2026, O7, m36): the published createParticipant answers 409 for an organisation name that another participant holds; that this is the cause of its 409 is assumed. An OFFBOARDED participant no longer counts, so the organisation can be onboarded again as a new participant (OB-R06), and the old participant and its records stay as they are. A participant in any other status still blocks the name. Names are compared by the existing rule of createParticipant. This is an assumed answer, not an answer of the IAA owners; it is to be checked with them before go-live.
+
+Traces to: OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus, createParticipant, O7
 
 Acceptance Criteria:
 
@@ -149,3 +151,47 @@ Traces to: AD-15, D4, updateParticipantStatus, decision 7, m31
 # GIVEN any call to PUT /tier1/v2/participants/{participantId}/status that is refused with a 4xx or 5xx status\
 **When** I read the answer\
 **Then** its content type is application/problem+json and the body has exactly the members type, title, status, detail and instance, with a type starting urn:problem-type:simpl:identityProvider:
+
+**AC20** (main)
+Traces to: OB-R06, OB-R15, createParticipant, O7, m36
+# GIVEN participant P with organization ACME Corp has status OFFBOARDED\
+**When** a new participant is created through createParticipant (POST /tier1/v2/participants, as published) with organization ACME Corp\
+**Then** the answer is 201 Created with a new participant Q, whose id is not the id of P and whose status is ACTIVE\
+**And** P keeps its id, status OFFBOARDED, statusChangeTimestamp, revoked credentials and recorded agents unchanged\
+**And** Q holds none of the credentials or agents of P
+
+**AC21** (main)
+Traces to: OB-R06, createParticipant, O7, m36
+# GIVEN participant P with organization ACME Corp has status ACTIVE\
+**When** createParticipant is invoked with organization ACME Corp\
+**Then** the answer is 409 Conflict, in the published form\
+**And** no participant is created and P is unchanged
+
+**AC22** (corner)
+Traces to: OB-R06, createParticipant, O7
+# GIVEN participant P with organization ACME Corp has status OFFBOARDED\
+**When** createParticipant is invoked with an organization that the existing rule of createParticipant takes as the same name as ACME Corp\
+**Then** the answer is 201 Created with a new participant, as in AC20\
+**And** the names are compared by the existing rule of createParticipant; off-boarding adds no rule of its own (for example on case or spaces)
+
+**AC23** (corner)
+Traces to: OB-R06, OB-R15, createParticipant, O7
+# GIVEN participants P1 and P2 both have organization ACME Corp and status OFFBOARDED (the organisation was onboarded again and off-boarded again)\
+**When** createParticipant is invoked with organization ACME Corp\
+**Then** the answer is 201 Created with a new participant P3\
+**And** P1 and P2 are unchanged and stay in the participant list with status OFFBOARDED
+
+**AC24** (corner)
+Traces to: OB-R06, OB-R07, createParticipant, O7
+# GIVEN participant P with organization ACME Corp has status OFFBOARDING (an interrupted off-boarding not yet repeated)\
+**When** createParticipant is invoked with organization ACME Corp\
+**Then** the answer is 409 Conflict, in the published form, and no participant is created\
+**And** once a repeated off-boarding has set P to OFFBOARDED, the same call answers 201 Created, as in AC20
+
+**AC25** (corner)
+Traces to: OB-R06, createParticipant, O7
+# GIVEN participant P with organization ACME Corp has status OFFBOARDED\
+**And** participant Q with organization ACME Corp, onboarded again after P, has status ACTIVE\
+**When** createParticipant is invoked with organization ACME Corp\
+**Then** the answer is 409 Conflict, in the published form, because Q holds the name\
+**And** no participant is created and P and Q are unchanged

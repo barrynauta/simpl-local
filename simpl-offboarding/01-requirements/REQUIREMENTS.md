@@ -40,7 +40,7 @@ Known limit (Q5): a contract or publication could still appear between the check
 
 Note (validation round 2, m28, V1 in `02-architecture/QUESTIONS.md`, accepted 4 Dec 2026): the confirmation of OB-R01 includes a mandatory reason or case reference given by the GA operator, and the record of OB-R13 keeps it. OB-R01 and OB-R13 themselves are not rewritten until the approver decides.
 
-Known limit (validation round 2, m36, O7): whether an offboarded organisation can be onboarded again as a new participant (OB-R06) depends on why the Identity Provider refuses a new participant today; open with the IAA owners.
+Note (validation round 2, m36; O7 assumed 5 Dec 2026, until then a known limit): an offboarded organisation can be onboarded again as a new participant (OB-R06). The Identity Provider's createParticipant no longer counts an Offboarded participant when it checks the organisation name (step 2 §9, OFFB-14). This is an assumed answer of the IAA owners, not their answer; it is to be checked with them before go-live.
 
 Known limit (validation, m17): by OB-R08 a participant that does not answer can block its own off-boarding. OB-R16 is the recorded way out. A participant left in Offboarding because a system keeps failing has no other exit than repeating the off-boarding.
 

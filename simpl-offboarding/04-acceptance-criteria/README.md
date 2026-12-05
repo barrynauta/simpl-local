@@ -1,6 +1,6 @@
 # Off-boarding a participant: acceptance criteria (step 4)
 
-Status: **accepted by the operator** (Barry asked to proceed; to be checked in the validation) (4 Dec 2026). Written from the approved requirements and business process (`01-requirements/`), the approved architecture (`02-architecture/`, with its OpenAPI files and answered questions) and the approved user stories (`03-user-stories/`, OFFB-1 to OFFB-24, S1 to S12 answered), in the criteria format of the Onboarding component (SIMPL-31515, SIMPL-8228). Open points are in [QUESTIONS.md](QUESTIONS.md) (C1 to C26) with a proposed answer. C3 to C26 were accepted as proposed on 4 Dec 2026 and carried into steps 2, 3 and 4; the criteria below follow them, and each criterion that depends on an answer names it in its Traces line. C1 and C2 stay open with the contract owners. Designing the screens (step 5) raised U1 to U17 (`05-ux-ui/QUESTIONS.md`); U2 to U17 were accepted as proposed on 4 Dec 2026. They reworded OFFB-19 AC10 (U14), retraced OFFB-20 AC1 and AC3 to listParticipants (U13), and added six criteria: OFFB-19 AC12 (NO_ADDRESS and the counts, U7), AC13 to AC15 (401, then 400, 406 and an unknown answer, then no answer, U17 and U4), and OFFB-20 AC8 and AC9 (the existing actions of a participant that is not Active, U8). U1 stays open. The validation of steps 1 to 5 ended in 11 decisions (`validation/DECISIONS.md`, 4 Dec 2026). They rewrote criteria in OFFB-1, OFFB-5, OFFB-6, OFFB-9, OFFB-10, OFFB-11, OFFB-12, OFFB-13, OFFB-21 and OFFB-24 (exact counts, named identity attributes, recorded user ids, status only for existing Identity Provider answers), added nine criteria to existing stories (OFFB-5 AC10, AC11; OFFB-6 AC7; OFFB-7 AC11; OFFB-9 AC8, AC9; OFFB-10 AC10; OFFB-12 AC9; OFFB-21 AC11) and 36 criteria for the five new stories OFFB-25 to OFFB-29. Criteria that follow a design choice the decisions leave open name it (F1 to F6, approved 4 Dec 2026); OFFB-5 AC10 depends on the IAA owners (O1). Round 2 of the validation (the remaining majors and minors, 4 Dec 2026) changed criteria in OFFB-1 to OFFB-5, OFFB-7 to OFFB-17, OFFB-22 to OFFB-24, OFFB-26 and OFFB-29, relabelled twelve criteria as main or corner (AC11 of the review: OFFB-3 AC6, AC7; OFFB-7 AC10; OFFB-8 AC7; OFFB-9 AC4, AC5; OFFB-10 AC5; OFFB-12 AC6; OFFB-22 AC5 to main; OFFB-11 AC5, AC6 to corner), split OFFB-3 AC6 (AC12 of the review), added criteria to existing stories and four for the new enabler story OFFB-30 (M15). Criteria that rest on a design choice of round 2 name it (V1 to V6 in step 2 QUESTIONS.md, C27 and C28 in [QUESTIONS.md](QUESTIONS.md), all accepted as proposed on 4 Dec 2026). The UI stories OFFB-18 to OFFB-20 and OFFB-27 are carried with step 5.
+Status: **accepted by the operator** (Barry asked to proceed; to be checked in the validation) (4 Dec 2026). Written from the approved requirements and business process (`01-requirements/`), the approved architecture (`02-architecture/`, with its OpenAPI files and answered questions) and the approved user stories (`03-user-stories/`, OFFB-1 to OFFB-24, S1 to S12 answered), in the criteria format of the Onboarding component (SIMPL-31515, SIMPL-8228). Open points are in [QUESTIONS.md](QUESTIONS.md) (C1 to C26) with a proposed answer. C3 to C26 were accepted as proposed on 4 Dec 2026 and carried into steps 2, 3 and 4; the criteria below follow them, and each criterion that depends on an answer names it in its Traces line. C1 and C2 stay open with the contract owners. Designing the screens (step 5) raised U1 to U17 (`05-ux-ui/QUESTIONS.md`); U2 to U17 were accepted as proposed on 4 Dec 2026. They reworded OFFB-19 AC10 (U14), retraced OFFB-20 AC1 and AC3 to listParticipants (U13), and added six criteria: OFFB-19 AC12 (NO_ADDRESS and the counts, U7), AC13 to AC15 (401, then 400, 406 and an unknown answer, then no answer, U17 and U4), and OFFB-20 AC8 and AC9 (the existing actions of a participant that is not Active, U8). U1 stays open. The validation of steps 1 to 5 ended in 11 decisions (`validation/DECISIONS.md`, 4 Dec 2026). They rewrote criteria in OFFB-1, OFFB-5, OFFB-6, OFFB-9, OFFB-10, OFFB-11, OFFB-12, OFFB-13, OFFB-21 and OFFB-24 (exact counts, named identity attributes, recorded user ids, status only for existing Identity Provider answers), added nine criteria to existing stories (OFFB-5 AC10, AC11; OFFB-6 AC7; OFFB-7 AC11; OFFB-9 AC8, AC9; OFFB-10 AC10; OFFB-12 AC9; OFFB-21 AC11) and 36 criteria for the five new stories OFFB-25 to OFFB-29. Criteria that follow a design choice the decisions leave open name it (F1 to F6, approved 4 Dec 2026); OFFB-5 AC10 depends on the IAA owners (O1; since 5 Dec 2026 on the assumed answer). Round 2 of the validation (the remaining majors and minors, 4 Dec 2026) changed criteria in OFFB-1 to OFFB-5, OFFB-7 to OFFB-17, OFFB-22 to OFFB-24, OFFB-26 and OFFB-29, relabelled twelve criteria as main or corner (AC11 of the review: OFFB-3 AC6, AC7; OFFB-7 AC10; OFFB-8 AC7; OFFB-9 AC4, AC5; OFFB-10 AC5; OFFB-12 AC6; OFFB-22 AC5 to main; OFFB-11 AC5, AC6 to corner), split OFFB-3 AC6 (AC12 of the review), added criteria to existing stories and four for the new enabler story OFFB-30 (M15). Criteria that rest on a design choice of round 2 name it (V1 to V6 in step 2 QUESTIONS.md, C27 and C28 in [QUESTIONS.md](QUESTIONS.md), all accepted as proposed on 4 Dec 2026). The UI stories OFFB-18 to OFFB-20 and OFFB-27 are carried with step 5. The assumed answers of the IAA owners to O1, O2, O6 and O7 (5 Dec 2026, step 2 QUESTIONS.md, asked by the approver) rewrote OFFB-5 AC4 and AC10 and added OFFB-5 AC12 and OFFB-14 AC20 to AC25; they are not answers of the owners and are to be checked with them before go-live.
 
 Each story file keeps the step 3 text unchanged (including the notes marked "step 4" and the rewording of OFFB-14 that the answers C3 to C26 brought into step 3, and the notes marked "step 5" and the rewording of OFFB-20 that U6 to U17 brought into step 3); only the line "Acceptance criteria: to be written in step 4." is replaced by the criteria. In this run the approver asked AI to draft both kinds:
 
@@ -25,7 +25,7 @@ Conventions used in the criteria:
 | [OFFB-2](OFFB-2.md) | Only the Governance Authority role IATTR_M may off-board a participant | 3 | 5 | 8 |
 | [OFFB-3](OFFB-3.md) | Off-boarding is refused for an unknown participant, an offboarded participant or the governance authority | 6 | 8 | 14 |
 | [OFFB-4](OFFB-4.md) | Only one off-boarding attempt per participant runs at a time | 1 | 9 | 10 |
-| [OFFB-5](OFFB-5.md) | Offboarding service checks every agent of the participant for active contracts | 9 | 2 | 11 |
+| [OFFB-5](OFFB-5.md) | Offboarding service checks every agent of the participant for active contracts | 9 | 3 | 12 |
 | [OFFB-6](OFFB-6.md) | Offboarding service checks a provider for active resource descriptions | 4 | 3 | 7 |
 | [OFFB-7](OFFB-7.md) | A check that cannot be performed stops the off-boarding | 7 | 7 | 14 |
 | [OFFB-8](OFFB-8.md) | Off-boarding stops and reports every failed check without changing anything | 7 | 2 | 9 |
@@ -34,7 +34,7 @@ Conventions used in the criteria:
 | [OFFB-11](OFFB-11.md) | Every off-boarding attempt is recorded and can be read back | 4 | 13 | 17 |
 | [OFFB-12](OFFB-12.md) | Offboarded participant is told by e-mail | 7 | 5 | 12 |
 | [OFFB-13](OFFB-13.md) | Participant record carries a life-cycle status | 8 | 9 | 17 |
-| [OFFB-14](OFFB-14.md) | Offboarding service changes the participant status | 7 | 12 | 19 |
+| [OFFB-14](OFFB-14.md) | Offboarding service changes the participant status | 9 | 16 | 25 |
 | [OFFB-15](OFFB-15.md) | Identity Provider refuses new credentials for a participant that is not Active | 9 | 4 | 13 |
 | [OFFB-16](OFFB-16.md) | Identity Provider records each agent of a participant with its Tier 2 FQDN | 7 | 3 | 10 |
 | [OFFB-17](OFFB-17.md) | Identity Provider fills in the agents of participants that already hold credentials | 3 | 4 | 7 |
@@ -51,7 +51,7 @@ Conventions used in the criteria:
 | [OFFB-28](OFFB-28.md) | Onboarding records the Tier 1 user ids it creates for a participant | 3 | 3 | 6 |
 | [OFFB-29](OFFB-29.md) | Users and Roles lets the Offboarding service disable accounts with a narrow scope | 3 | 2 | 5 |
 | [OFFB-30](OFFB-30.md) | Every participant agent serves the active contract check behind its Tier 2 gateway | 3 | 1 | 4 |
-| **Total** | | **160** | **155** | **315** |
+| **Total** | | **162** | **160** | **322** |
 
 ## Coverage: requirements
 
@@ -60,13 +60,13 @@ Criteria are written as OFFB-n ACm.
 | Requirement | Checked by |
 |---|---|
 | OB-R01 | OFFB-1 AC1; OFFB-3 AC1, AC3; OFFB-18 AC1 to AC5; OFFB-19 AC6 |
-| OB-R02 | OFFB-5 AC1, AC2, AC4, AC8, AC10, AC11; OFFB-26 AC3; OFFB-16 AC1; OFFB-17 AC1, AC3; OFFB-23 AC1 to AC3; OFFB-24 AC1; round 2: OFFB-7 AC12, AC13; OFFB-30 AC1, AC2 |
+| OB-R02 | OFFB-5 AC1, AC2, AC4, AC8, AC10, AC11, AC12; OFFB-26 AC3; OFFB-16 AC1; OFFB-17 AC1, AC3; OFFB-23 AC1 to AC3; OFFB-24 AC1; round 2: OFFB-7 AC12, AC13; OFFB-30 AC1, AC2 |
 | OB-R03 | OFFB-6 AC1, AC2; OFFB-7 AC11; OFFB-21 AC1 to AC3, AC11 |
 | OB-R04 | OFFB-3 AC6; OFFB-8 AC1 to AC5, AC8; OFFB-11 AC2; OFFB-19 AC2 to AC4 |
 | OB-R05 | OFFB-1 AC1 to AC3, AC5, AC6; OFFB-9 AC8; OFFB-26 AC1, AC5; OFFB-28 AC1; OFFB-29 AC1; OFFB-9 AC3; OFFB-10 AC1, AC2; OFFB-14 AC2, AC3; OFFB-15 AC7; OFFB-19 AC1, AC12 |
-| OB-R06 | OFFB-1 AC4; OFFB-3 AC2; OFFB-10 AC1; OFFB-14 AC2, AC4; OFFB-15 AC1 to AC6; OFFB-18 AC6; OFFB-20 AC9; OFFB-22 AC1 to AC3 (via OB-R10); round 2: OFFB-15 AC10, AC12; OFFB-22 AC1 to AC3 (traced since round 2) |
+| OB-R06 | OFFB-1 AC4; OFFB-3 AC2; OFFB-10 AC1; OFFB-14 AC2, AC4; OFFB-15 AC1 to AC6; OFFB-18 AC6; OFFB-20 AC9; OFFB-22 AC1 to AC3 (via OB-R10); round 2: OFFB-15 AC10, AC12; OFFB-22 AC1 to AC3 (traced since round 2); IAA assumptions (O7, 5 Dec 2026): OFFB-14 AC20 to AC25 |
 | OB-R07 | OFFB-1 AC3; OFFB-3 AC7; OFFB-4 AC1, AC3; OFFB-9 AC1 to AC5; OFFB-10 AC3 to AC5; OFFB-14 AC1, AC5, AC6; OFFB-15 AC1, AC2, AC6; OFFB-18 AC7; OFFB-19 AC5, AC6; OFFB-20 AC5, AC8; OFFB-22 AC3; round 2: OFFB-3 AC7, AC11; OFFB-4 AC7; OFFB-9 AC11, AC12; OFFB-15 AC13 |
-| OB-R08 | OFFB-5 AC4, AC6, AC7, AC11; OFFB-7 AC11; OFFB-21 AC11; OFFB-25 AC1 (the way out); OFFB-7 AC1 to AC7; OFFB-8 AC5; OFFB-17 AC1; OFFB-19 AC3; OFFB-21 AC8; OFFB-23 AC4 to AC6; round 2: OFFB-7 AC14; OFFB-30 AC3 |
+| OB-R08 | OFFB-5 AC4, AC6, AC7, AC10, AC11; OFFB-7 AC11; OFFB-21 AC11; OFFB-25 AC1 (the way out); OFFB-7 AC1 to AC7; OFFB-8 AC5; OFFB-17 AC1; OFFB-19 AC3; OFFB-21 AC8; OFFB-23 AC4 to AC6; round 2: OFFB-7 AC14; OFFB-30 AC3 |
 | OB-R09 | OFFB-5 AC2, AC3; OFFB-6 AC2; OFFB-21 AC1; OFFB-23 AC1, AC2 (expired contracts: not checked, C2) |
 | OB-R10 | OFFB-22 AC1 to AC3; round 2: OFFB-13 AC13; OFFB-22 AC5, AC6 |
 | OB-R11 | OFFB-2 AC1 to AC3; OFFB-25 AC8; OFFB-26 AC9; OFFB-29 AC4; OFFB-11 AC5; OFFB-14 AC7; OFFB-18 AC6; OFFB-19 AC10, AC13; round 2: OFFB-2 AC8 |
@@ -93,7 +93,8 @@ Every requirement, OB-R16 included, is checked by at least one main criterion.
 | BP-OB.02 | no active contracts (passes) | OFFB-5 AC1; OFFB-23 AC3 |
 | BP-OB.02 | active contracts found | OFFB-5 AC2 to AC4; OFFB-23 AC1, AC2 |
 | BP-OB.02 | recorded agent not asked, or no agent left to ask (decision 3) | OFFB-5 AC4, AC11 |
-| BP-OB.02 | agent whose latest credential is SUSPENDED (decision 5, depends on O1) | OFFB-5 AC10 |
+| BP-OB.02 | agent whose latest credential is SUSPENDED is not asked, check NOT_POSSIBLE (decision 5, O1 assumed 5 Dec 2026) | OFFB-5 AC4, AC10 |
+| BP-OB.02 | the checks run before the off-boarding suspends anything (AD-03, AD-23, O1) | OFFB-5 AC12 |
 | BP-OB.02 | check cannot be performed | OFFB-5 AC7; OFFB-7 AC1, AC3 to AC7, AC10; OFFB-23 AC4, AC5 |
 | BP-OB.02 | one agent reports active contracts, another cannot be asked (C3) | OFFB-7 AC3 |
 | BP-OB.02 | agent with only revoked or expired credentials is not asked (C4) | OFFB-5 AC4 |
@@ -203,6 +204,8 @@ Every requirement, OB-R16 included, is checked by at least one main criterion.
 | updateCredential | 409 invalidState (new) | OFFB-15 AC3, AC8; revocation stays allowed: OFFB-15 AC7 |
 | createParticipantAutomaticRenewal | 409 invalidState (new) | OFFB-15 AC5 |
 | updateParticipantAutomaticRenewal | 409 invalidState (new) | OFFB-15 AC5 |
+| createParticipant | 201 with the organisation name of an OFFBOARDED participant (changed, O7 assumed) | OFFB-14 AC20, AC22, AC23 |
+| createParticipant | 409 as published, name held by a participant not OFFBOARDED (O7 assumed) | OFFB-14 AC21, AC24, AC25 |
 | getActiveResourceDescriptionSummary | 200 | OFFB-21 AC1 to AC3, AC10; OFFB-6 AC1, AC2 |
 | getActiveResourceDescriptionSummary | 400 invalidInput | OFFB-21 AC6 |
 | getActiveResourceDescriptionSummary | 401 authenticationRequired | OFFB-21 AC5 |
@@ -251,8 +254,8 @@ Operations outside the four step 2 files, used by the stories: updateUserById an
 | Screens for the migration report of C17 | Not a screen of this process; OFFB-17 AC6 checks the report's content only. |
 | Delay before other agents see a revocation (A15) | Accepted known limit (step 2 §9); OFFB-1 AC4 checks the governance authority's gateway only. |
 | Window between the checks and the Offboarding mark (Q5) | Accepted known limit (step 1), bounded by the suspension right after the mark (decision 4); the suspension itself is checked in OFFB-1 AC3 and OFFB-9 AC8. |
-| Whether a suspended certificate passes mTLS (decision 5) | Open with the IAA owners (O1). OFFB-5 AC10 assumes it does and is rewritten if they answer no. |
-| Whether the ephemeral proof carries GOVERNANCE_AUTHORITY, and that the Security Attributes Provider refuses to assign it (decision 11) | Open with the IAA owners (O2). OFFB-24 AC1 and AC2 assume it; the non-assignable attribute is a change in the Security Attributes Provider, without a story until they answer. |
+| Whether a suspended certificate passes mTLS (decision 5) | Assumed not (O1, 5 Dec 2026): OFFB-5 AC4 and AC10 check that an agent whose latest credential is SUSPENDED is not asked and the check is NOT_POSSIBLE. To be checked with the IAA owners before go-live; AC10 is rewritten if they answer otherwise. |
+| Whether the ephemeral proof carries GOVERNANCE_AUTHORITY, and that the Security Attributes Provider refuses to assign it (decision 11) | Assumed (O2, 5 Dec 2026). OFFB-24 AC1 and AC2 rest on it; the non-assignable attribute is configuration of the Security Attributes Provider, without a story of its own. To be checked with the IAA owners before go-live. |
 | Counting by issuer or by the participant id claim (decision 9) | Open with the catalogue owners (O3). OFFB-21 AC3 tests the issuer mapping; the 409 rule of OFFB-21 AC11 holds either way. |
 | Design choices F1 to F6 | Approved in step 2 QUESTIONS.md (4 Dec 2026). The criteria that follow them name them (OFFB-6 AC7, OFFB-25, OFFB-26, OFFB-28). |
 | A tampered agent answering falsely, Tier 1 accounts created outside Onboarding | Accepted known limits (step 2 §9). |
@@ -261,13 +264,15 @@ Operations outside the four step 2 files, used by the stories: updateUserById an
 | Full CDM (A20) | Architecture deliverable, not team behaviour. |
 | Whether the EDC Connector Adapter offers a query for negotiations (O4) | Open with the contract-billing owners; OFFB-23 and OFFB-30 AC4 assume it does. |
 | Who rolls out the Contract Manager on every participant agent (O5) | Open; OFFB-30 checks the deployed agent, not who deploys it. |
-| Token exchange in the Keycloak realm (O6) | Open with the IAA owners; OFFB-1 AC7 assumes token exchange and is rewritten if they answer no. |
-| Re-onboarding an offboarded organisation (O7, m36) | Open with the IAA owners; a criterion follows their answer. |
+| Token exchange in the Keycloak realm (O6) | Assumed (O6, 5 Dec 2026); OFFB-1 AC7 checks token exchange and is rewritten if the IAA owners answer otherwise. To be checked with them before go-live. |
+| Re-onboarding an offboarded organisation (O7, m36) | Assumed (O7, 5 Dec 2026): the 409 of createParticipant comes from a unique organisation name and an OFFBOARDED participant does not count; OFFB-14 AC20 to AC25 check it. How names are compared (case, spaces) is the existing rule of createParticipant and is not checked here. To be checked with the IAA owners before go-live. |
 | Design choices V1 to V6 (step 2), C27 and C28 | Accepted as proposed on 4 Dec 2026; the criteria that follow them name them. |
 | Duplicate pairs named in AC21 of the validation (OFFB-2 AC1 and OFFB-1 AC1, OFFB-8 AC6 and OFFB-11 AC2, OFFB-14 AC2 and AC13, OFFB-12 AC7 and OFFB-3 AC2) | Kept, so that no criterion is renumbered; OFFB-2 AC1 now checks the gateway route rule instead (m29). To be merged when the criteria are next renumbered. |
 | Compound criteria named in AC12 of the validation, other than OFFB-3 AC6 | Kept as scenario outlines; OFFB-3 AC6 was split into AC6, AC9 and AC10. |
 
 ## Coverage result
+
+After the assumed answers of the IAA owners (O1, O2, O6, O7; 5 Dec 2026): 322 criteria (162 main, 160 corner). OFFB-5 AC4 and AC10 were rewritten in place (only VALID agents are asked, a SUSPENDED agent makes the check NOT_POSSIBLE), OFFB-5 AC12 (corner) and OFFB-14 AC20, AC21 (main) and AC22 to AC25 (corner) were added; createParticipant is checked for its changed 201 and its 409. The paragraphs below are the earlier states.
 
 After round 2 of the validation: 16 requirements and 9 process steps, each checked by at least one main criterion; every response code of the step 2 OpenAPI files is checked, the round 2 operations included (getParticipantStatus, the three Tier 2 operations, addSelfDescription and addResource); 30 stories; 315 criteria (160 main, 155 corner); two new questions (C27, C28). The paragraph below is the state before the validation.
 
