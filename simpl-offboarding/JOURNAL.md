@@ -176,3 +176,37 @@ The IAA owners have not answered O1, O2, O6 and O7. To go on to step 6, the appr
 Counts after this round: 16 requirements and 9 process steps (unchanged); 25 decisions (unchanged, AD-23 rewritten); 30 stories (unchanged, notes added); 322 acceptance criteria, 162 main and 160 corner (seven more than the 315 before: OFFB-5 AC12, OFFB-14 AC20 to AC25; OFFB-5 AC4 and AC10 rewritten); 156 texts (one changed); 24 wireframes (two changed). Figures drawn again: the dynamic view model (`dynamic_views.py`, only the documentation of "Check Active Contracts" changed, so the view SVGs are the same and their PNGs were not rendered again) and the wireframes (`wireframes.py --png`; only the two wireframes whose SVG changed were kept, the other PNGs differ only by rendering). The XSD check of the model was skipped (ARCHIMATE_XSD_DIR not set); the change is one documentation string. All YAML and JSON parse.
 
 Not carried, and why: createParticipant is not written out as an operation in the Tier 1 changes file, which only names it in point 13 of its info, because the published request and answers stay as they are; the published createParticipant does not document how it compares organisation names (case, spaces), so OFFB-14 AC22 names "the existing rule" instead of inventing one; the help text of the contract check does not tell a suspended agent apart from the other causes, as U10 decided for the minimum scope.
+
+## Factory run 1 (5 Dec 2026)
+
+First run of the spec factory (steps 20 to 70) on these specs. Report: `../simpl-spec-factory/components/offboarding/runs/run1/report/REPORT.md` (the API-only pass before the harness fix is `REPORT-api-before-harness-fix.md` in the same folder). The decisions the factory took for the build are in `../simpl-spec-factory/components/offboarding/decisions/decisions.md` (D101 to D115, E101 to E110, Q101 to Q108; all provisional or "follows the specs"). This round only adds questions, notes and journal entries. No requirement, decision, story or criterion was changed.
+
+**What was built.** The Offboarding service `offboarding-be` (Java 21, Spring Boot 4.1.3, PostgreSQL 16, Kafka, Keycloak 26.8.2) for stories OFFB-1 to OFFB-12, OFFB-25 and OFFB-26, and its UI (Vue 3, PrimeVue unstyled, Tailwind, nginx) for OFFB-18, OFFB-19, OFFB-20 and OFFB-27 (D102, E109, D111). The neighbours (Identity Provider, Catalogue, Onboarding, Users and Roles, the Contract Managers of the agents) are WireMock stubs. 123 of the 322 criteria were retired from the count by D102, so 199 criteria are live.
+
+**Score.** 275 of 306 scenarios passed (90%): 21 failed, 10 not run (7 `@wip`, 3 `@store-down`). API: 3 of 225 scenarios failed (212 passed, 10 not run), so 222 of 225 had no failure. UI: 63 of 81 passed, 18 failed. 179 of 199 live criteria have every scenario passing (90%); 14 of 33 decisions have every scenario passing. Before the harness fix the same build scored 136 of 301 (45%); the backend code did not change between the two passes. Not measured: load (Q101, Q102), fuzz, the design review of step 70c, mutation score, the restore drill (Q104). Own line coverage is 75.6% against the 80% of Q106. Third-party images hold open HIGH and CRITICAL findings (Kafka 4.1.1 is the largest); the component's own images and dependencies are clean.
+
+**Cost.** 43.01 USD recorded in the run, of which the UI pass was 15.35 USD. The UI test writer's spend is not recorded, so the real figure is higher.
+
+**Harness fixes** (not spec questions): T1 the journal window of the stub requests kept calls from before the start mark (0.5 s slack plus a throwaway request in the Background step); T2 checks that could not tell one participant from another (shared credential id, calls without a participant id); T3 steps that read the `notifications` topic failed on the Kafka reader option; T4 the realm's access-token lifespan made the expiry scenario unrunnable (also asked as O9); T5 a setup mapping of the stub (503 for PATCH REVOKED) stayed active on the repeat of OFFB-9 AC9. The fixes changed no feature file and no expected value.
+
+**Build bugs** (not spec questions; for the build owner):
+1. The UI reads the problem type from the last part after `/` or `#`, but the contract uses URNs with colons (`urn:problem-type:simpl:offboarding:invalidState`), so every 409 shows the unknown-answer text. One fix should clear 9 scenarios (OFFB-19 AC8, AC9, AC16, OFFB-27 AC7).
+2. The review dialog of OFFB-27 does not read the attempt behind `basedOnOffboardingId`, so it cannot list the checks that could not be performed (OFFB-27 AC4).
+3. The attempt record is logged as one escaped JSON string, not as fields (OFFB-11 AC15, Q108). The shape is settled by A26.
+4. The list has no paging control (OFFB-20 AC10, three scenarios). This rests on a spec gap (A32, U22).
+5. Keyboard focus does not reach the Off-board button in the list dialog flow (OFFB-18 AC11, NFR-10). Probable build bug, cause not confirmed.
+6. Small items from the build's own list: coverage below target, no mutation or static analysis, the three local images tagged by version and not by digest, test secrets in `work/.env`, the 405 answer uses a type the contract does not list (A31).
+
+**Questions added** (section "From factory run 1 (5 Dec 2026)" in each file, Approver column empty):
+- Step 2 (`02-architecture/QUESTIONS.md`): A25 to A41 and O8, O9. They cover R-001 (A25), R-003 (A26), R-007 (A27), R-008 (A28), R-009 (A29), R-010 (A30), R-011 (A31), R-006 paging parameters (A32), R-012 (A33), R-013 (A34), R-014 (A35), R-016 (A36), R-017 (A37), R-018 (A38), and from the earlier report the second attempt after a lock expiry (A39), the A18 read (A40) and the participant id in contract calls (A41); D104 (O8); R-002 (O9).
+- Step 3: none. No gap of the run is a story-level gap.
+- Step 4 (`04-acceptance-criteria/QUESTIONS.md`): C29 (R-005, OFFB-19 AC14), C30 (R-015), C31 (the 17 response codes of the forced off-boarding operations and getParticipantStatus without a criterion), C32 (R-020, stub state).
+- Step 5 (`05-ux-ui/QUESTIONS.md`): U21 (R-004, the two aria texts fail WCAG 2.5.3; the other aria texts were checked and pass), U22 (R-006, the pager), U23 (R-019, who sees the read-only list).
+
+**Not placed as a question:** the expired-token scenario's missing evidence (test setup, O9), the retired criteria of stubbed stories (D102, they stay in the specs and are built by their own owners), the Q101 and Q102 measurements (a run 2 task, not a spec gap).
+
+**What the approver must decide before a run 2:**
+1. A25 to A41, O8, O9 (step 2), C29 to C32 (step 4), U21 to U23 (step 5), each yes, changed or no. Those whose answer changes a text of an earlier step are A25, A29, A30, A31, A32, A36, A38, C29, C31, U21, U22. Each is then carried into steps 2 to 5 in order, as in the earlier rounds.
+2. Which of A34, A35 and the criteria they name are recorded as not verifiable black box (OFFB-7 AC4, AC12, AC14; OFFB-4 AC8, AC9; OFFB-3 AC10; OFFB-11 AC11; OFFB-12 AC11), so that run 2 does not count them as failed.
+3. O8 and O9 and the six provisional owner points of the decisions file (D106 to D111) need their owners; the run can continue on the provisional answers.
+4. Whether run 2 includes the neighbours' stories (OFFB-13 to OFFB-17, OFFB-21 to OFFB-24, OFFB-28 to OFFB-30), which D102 left out, and a load, fuzz and design review pass.
