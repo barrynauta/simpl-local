@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CheckRunner.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.service</a> &gt; <span class="el_source">CheckRunner.java</span></div><h1>CheckRunner.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.service;
+
+import eu.simpl.offboarding.client.AgentClient;
+import eu.simpl.offboarding.client.AgentClient.Answer;
+import eu.simpl.offboarding.client.AgentClient.Kind;
+import eu.simpl.offboarding.client.Http;
+import eu.simpl.offboarding.client.Neighbours;
+import eu.simpl.offboarding.config.OffboardingProperties;
+import eu.simpl.offboarding.domain.Domain.Check;
+import eu.simpl.offboarding.domain.Domain.CheckOutcome;
+import eu.simpl.offboarding.domain.Domain.CredentialStatus;
+import eu.simpl.offboarding.domain.Domain.Outcome;
+import eu.simpl.offboarding.domain.Domain.Participant;
+import eu.simpl.offboarding.domain.Domain.ParticipantAgent;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import java.net.InetAddress;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import org.springframework.stereotype.Component;
+
+/**
+ * Runs the applicable checks in parallel within the checks deadline (AD-07, AD-08, AD-09, C3 to C7, M6).
+ * Transient failures (timeout, connection failure, 502, 503, 504) are retried after the configured waits; anything
+ * else is not. Per-agent circuit breaker (C28).
+ */
+@Component
+public class CheckRunner {
+    private final AgentClient agents;
+    private final Neighbours neighbours;
+    private final OffboardingProperties p;
+    private final CircuitBreakerRegistry breakers;
+<span class="fc" id="L45">    private final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor();</span>
+
+<span class="fc" id="L47">    public CheckRunner(AgentClient agents, Neighbours neighbours, OffboardingProperties p) {</span>
+<span class="fc" id="L48">        this.agents = agents;</span>
+<span class="fc" id="L49">        this.neighbours = neighbours;</span>
+<span class="fc" id="L50">        this.p = p;</span>
+<span class="fc" id="L51">        this.breakers = CircuitBreakerRegistry.of(CircuitBreakerConfig.custom()</span>
+<span class="fc" id="L52">                .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)</span>
+<span class="fc" id="L53">                .slidingWindowSize(p.breakerFailures()).minimumNumberOfCalls(p.breakerFailures())</span>
+<span class="fc" id="L54">                .failureRateThreshold(100f).waitDurationInOpenState(p.breakerOpen())</span>
+<span class="fc" id="L55">                .permittedNumberOfCallsInHalfOpenState(1).build());</span>
+<span class="fc" id="L56">    }</span>
+
+    /**
+     * @param neverHeldCredential the participant has no agent and no credential in any status (A18), or null when
+     *                            that could not be read (then the contract check is NOT_POSSIBLE)
+     */
+    public List&lt;CheckOutcome&gt; run(Participant participant, Boolean neverHeldCredential, Instant deadline) {
+<span class="fc" id="L63">        CompletableFuture&lt;CheckOutcome&gt; contracts = async(() -&gt; contractCheck(participant, neverHeldCredential,</span>
+                deadline));
+<span class="fc" id="L65">        CompletableFuture&lt;CheckOutcome&gt; catalogue = async(() -&gt; catalogueCheck(participant, neverHeldCredential,</span>
+                deadline));
+<span class="fc" id="L67">        return List.of(await(contracts, Check.ACTIVE_CONTRACTS, deadline),</span>
+<span class="fc" id="L68">                await(catalogue, Check.ACTIVE_RESOURCE_DESCRIPTIONS, deadline));</span>
+    }
+
+    CheckOutcome contractCheck(Participant participant, Boolean neverHeld, Instant deadline) {
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        List&lt;ParticipantAgent&gt; all = participant.agents() == null ? List.of() : participant.agents();</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (all.isEmpty()) {</span>
+<span class="fc" id="L74">            return CheckOutcome.of(Check.ACTIVE_CONTRACTS,</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">                    Boolean.TRUE.equals(neverHeld) ? Outcome.NOT_APPLICABLE : Outcome.NOT_POSSIBLE);</span>
+        }
+<span class="fc" id="L77">        Set&lt;String&gt; trusted = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L78">        all.stream().map(ParticipantAgent::credentialId).filter(Objects::nonNull).forEach(trusted::add);</span>
+<span class="fc" id="L79">        Set&lt;String&gt; asked = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L80">        boolean notAsked = false;</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        for (ParticipantAgent a : all) {</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            if (a.credentialStatus() == CredentialStatus.VALID) {</span>
+<span class="fc" id="L83">                asked.add(a.tier2Fqdn());</span>
+            } else {
+<span class="fc" id="L85">                notAsked = true;</span>
+            }
+<span class="fc" id="L87">        }</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (asked.isEmpty()) {</span>
+<span class="fc" id="L89">            return CheckOutcome.of(Check.ACTIVE_CONTRACTS, Outcome.NOT_POSSIBLE);</span>
+        }
+<span class="fc" id="L91">        List&lt;CompletableFuture&lt;Answer&gt;&gt; calls = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (String host : asked.stream().limit(20).toList()) {</span>
+<span class="fc" id="L93">            calls.add(async(() -&gt; askAgent(host, trusted, deadline)));</span>
+<span class="fc" id="L94">        }</span>
+<span class="pc bpc" id="L95" title="1 of 4 branches missed.">        boolean incomplete = notAsked || asked.size() &gt; 20;</span>
+<span class="fc" id="L96">        int total = 0;</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        for (CompletableFuture&lt;Answer&gt; f : calls) {</span>
+<span class="fc" id="L98">            Answer a = awaitAnswer(f, deadline);</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">            if (a.kind() != Kind.OK) {</span>
+<span class="fc" id="L100">                incomplete = true;</span>
+            } else {
+<span class="fc" id="L102">                total += a.agreements() + a.negotiations();</span>
+            }
+<span class="fc" id="L104">        }</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (incomplete) {</span>
+<span class="fc" id="L106">            return CheckOutcome.of(Check.ACTIVE_CONTRACTS, Outcome.NOT_POSSIBLE);</span>
+        }
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">        return total &gt; 0 ? CheckOutcome.failed(Check.ACTIVE_CONTRACTS, total)</span>
+<span class="nc" id="L109">                : CheckOutcome.of(Check.ACTIVE_CONTRACTS, Outcome.PASSED);</span>
+    }
+
+    Answer askAgent(String host, Set&lt;String&gt; trusted, Instant deadline) {
+<span class="fc" id="L113">        InetAddress address = agents.checkedAddress(host);</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (address == null) {</span>
+<span class="fc" id="L115">            return new Answer(Kind.REFUSED_ADDRESS, 0, 0);</span>
+        }
+<span class="fc" id="L117">        CircuitBreaker breaker = breakers.circuitBreaker(host);</span>
+<span class="fc" id="L118">        return withRetry(() -&gt; {</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">            if (!breaker.tryAcquirePermission()) {</span>
+<span class="fc" id="L120">                return new Answer(Kind.FAILED, 0, 0);</span>
+            }
+<span class="fc" id="L122">            long start = System.nanoTime();</span>
+<span class="fc" id="L123">            Answer a = agents.call(host, address, trusted, callTimeout(deadline).toMillis());</span>
+<span class="fc" id="L124">            long took = System.nanoTime() - start;</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">            if (a.kind() == Kind.OK) {</span>
+<span class="fc" id="L126">                breaker.onSuccess(took, TimeUnit.NANOSECONDS);</span>
+            } else {
+<span class="fc" id="L128">                breaker.onError(took, TimeUnit.NANOSECONDS, new IllegalStateException(a.kind().name()));</span>
+            }
+<span class="fc" id="L130">            return a;</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        }, a -&gt; a.kind() == Kind.TRANSIENT, deadline);</span>
+    }
+
+    CheckOutcome catalogueCheck(Participant participant, Boolean neverHeld, Instant deadline) {
+<span class="fc bfc" id="L135" title="All 4 branches covered.">        if (!participant.isProvider() || Boolean.TRUE.equals(neverHeld)) {</span>
+<span class="fc" id="L136">            return CheckOutcome.of(Check.ACTIVE_RESOURCE_DESCRIPTIONS, Outcome.NOT_APPLICABLE);</span>
+        }
+<span class="fc" id="L138">        Http.Resp r = withRetry(() -&gt; neighbours.catalogueSummary(participant.id(), callTimeout(deadline)),</span>
+                Http.Resp::transientFailure, deadline);
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        Optional&lt;Integer&gt; active = r.status() == 200 ? catalogueCount(r, participant) : Optional.empty();</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (active.isEmpty()) {</span>
+<span class="fc" id="L142">            return CheckOutcome.of(Check.ACTIVE_RESOURCE_DESCRIPTIONS, Outcome.NOT_POSSIBLE);</span>
+        }
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">        return active.get() &gt; 0 ? CheckOutcome.failed(Check.ACTIVE_RESOURCE_DESCRIPTIONS, active.get())</span>
+<span class="nc" id="L145">                : CheckOutcome.of(Check.ACTIVE_RESOURCE_DESCRIPTIONS, Outcome.PASSED);</span>
+    }
+
+    static Optional&lt;Integer&gt; catalogueCount(Http.Resp r, Participant participant) {
+<span class="fc" id="L149">        var b = r.body();</span>
+<span class="pc bpc" id="L150" title="4 of 10 branches missed.">        if (b == null || !b.isObject() || b.size() != 3 || !b.path(&quot;active&quot;).isInt() || b.path(&quot;active&quot;).asInt() &lt; 0</span>
+<span class="pc bpc" id="L151" title="1 of 2 branches missed.">                || !b.path(&quot;countedAt&quot;).isString()</span>
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">                || !participant.id().toString().equalsIgnoreCase(b.path(&quot;participantId&quot;).asString(&quot;&quot;))) {</span>
+<span class="fc" id="L153">            return Optional.empty();</span>
+        }
+        try {
+<span class="fc" id="L156">            java.time.OffsetDateTime.parse(b.path(&quot;countedAt&quot;).asString());</span>
+<span class="nc" id="L157">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L158">            return Optional.empty();</span>
+<span class="fc" id="L159">        }</span>
+<span class="fc" id="L160">        return Optional.of(b.path(&quot;active&quot;).asInt());</span>
+    }
+
+    /** One call and up to the configured retries after the configured waits, never past the deadline. */
+    &lt;T&gt; T withRetry(Supplier&lt;T&gt; call, java.util.function.Predicate&lt;T&gt; retryable, Instant deadline) {
+<span class="fc" id="L165">        T result = call.get();</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        for (Duration wait : p.retryWaits()) {</span>
+<span class="pc bpc" id="L167" title="1 of 4 branches missed.">            if (!retryable.test(result) || Instant.now().plus(wait).isAfter(deadline)) {</span>
+<span class="fc" id="L168">                return result;</span>
+            }
+            try {
+<span class="fc" id="L171">                Thread.sleep(wait);</span>
+<span class="nc" id="L172">            } catch (InterruptedException e) {</span>
+<span class="nc" id="L173">                Thread.currentThread().interrupt();</span>
+<span class="nc" id="L174">                return result;</span>
+<span class="fc" id="L175">            }</span>
+<span class="fc" id="L176">            result = call.get();</span>
+<span class="fc" id="L177">        }</span>
+<span class="fc" id="L178">        return result;</span>
+    }
+
+    Duration callTimeout(Instant deadline) {
+<span class="fc" id="L182">        Duration left = Duration.between(Instant.now(), deadline);</span>
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">        Duration t = left.compareTo(p.callTimeout()) &lt; 0 ? left : p.callTimeout();</span>
+<span class="pc bpc" id="L184" title="2 of 4 branches missed.">        return t.isNegative() || t.isZero() ? Duration.ofMillis(1) : t;</span>
+    }
+
+    private &lt;T&gt; CompletableFuture&lt;T&gt; async(Supplier&lt;T&gt; s) {
+<span class="fc" id="L188">        return CompletableFuture.supplyAsync(s, pool);</span>
+    }
+
+    private static CheckOutcome await(CompletableFuture&lt;CheckOutcome&gt; f, Check check, Instant deadline) {
+        try {
+<span class="fc" id="L193">            long ms = Math.max(1, Duration.between(Instant.now(), deadline).toMillis());</span>
+<span class="fc" id="L194">            return f.get(ms, TimeUnit.MILLISECONDS);</span>
+<span class="nc" id="L195">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L196">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L197">            f.cancel(true);</span>
+<span class="nc" id="L198">            return CheckOutcome.of(check, Outcome.NOT_POSSIBLE);</span>
+<span class="nc" id="L199">        } catch (Exception e) {</span>
+<span class="nc" id="L200">            f.cancel(true);</span>
+<span class="nc" id="L201">            return CheckOutcome.of(check, Outcome.NOT_POSSIBLE);</span>
+        }
+    }
+
+    private static Answer awaitAnswer(CompletableFuture&lt;Answer&gt; f, Instant deadline) {
+        try {
+<span class="fc" id="L207">            long ms = Math.max(1, Duration.between(Instant.now(), deadline).toMillis());</span>
+<span class="fc" id="L208">            return f.get(ms, TimeUnit.MILLISECONDS);</span>
+<span class="nc" id="L209">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L210">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L211">            return new Answer(Kind.FAILED, 0, 0);</span>
+<span class="nc" id="L212">        } catch (Exception e) {</span>
+<span class="nc" id="L213">            f.cancel(true);</span>
+<span class="nc" id="L214">            return new Answer(Kind.FAILED, 0, 0);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Store.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.store</a> &gt; <span class="el_source">Store.java</span></div><h1>Store.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.store;
+
+import eu.simpl.offboarding.domain.Domain.ForcedOffboardingRequest;
+import eu.simpl.offboarding.domain.Domain.NotificationState;
+import eu.simpl.offboarding.domain.Domain.Offboarding;
+import eu.simpl.offboarding.domain.Domain.RequestState;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+
+/** PostgreSQL store: append-only attempt entries, per-participant lock, e-mail outbox, forced requests (E104). */
+@Repository
+public class Store {
+    private final JdbcClient db;
+    private final ObjectMapper json;
+    private final TransactionTemplate tx;
+
+<span class="fc" id="L27">    public Store(JdbcClient db, ObjectMapper json, TransactionTemplate tx) {</span>
+<span class="fc" id="L28">        this.db = db;</span>
+<span class="fc" id="L29">        this.json = json;</span>
+<span class="fc" id="L30">        this.tx = tx;</span>
+<span class="fc" id="L31">    }</span>
+
+    public TransactionTemplate tx() {
+<span class="fc" id="L34">        return tx;</span>
+    }
+
+    // ---- lock (AD-16) ----
+
+    /** Takes the lock when free or expired; returns false when another attempt holds it. */
+    public boolean takeLock(UUID participantId, UUID token, Duration ttl) {
+<span class="fc" id="L41">        Timestamp expires = Timestamp.from(Instant.now().plus(ttl));</span>
+<span class="fc" id="L42">        return db.sql(&quot;&quot;&quot;</span>
+                INSERT INTO participant_lock (participant_id, owner_token, expires_at) VALUES (?, ?, ?)
+                ON CONFLICT (participant_id) DO UPDATE SET owner_token = EXCLUDED.owner_token,
+                       expires_at = EXCLUDED.expires_at
+                WHERE participant_lock.expires_at &lt; now()
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">                &quot;&quot;&quot;).params(participantId, token, expires).update() == 1;</span>
+    }
+
+    public boolean lockHeld(UUID participantId) {
+<span class="fc" id="L51">        return db.sql(&quot;SELECT count(*) FROM participant_lock WHERE participant_id = ? AND expires_at &gt;= now()&quot;)</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">                .param(participantId).query(Long.class).single() &gt; 0;</span>
+    }
+
+    /** Only the owner releases its lock (M6). */
+    public void releaseLock(UUID participantId, UUID token) {
+<span class="fc" id="L57">        db.sql(&quot;DELETE FROM participant_lock WHERE participant_id = ? AND owner_token = ?&quot;)</span>
+<span class="fc" id="L58">                .params(participantId, token).update();</span>
+<span class="fc" id="L59">    }</span>
+
+    // ---- attempt entries (AD-12, AD-24) ----
+
+    public void insertEntry(UUID offboardingId, UUID participantId, String kind, String result, UUID lockToken,
+                            Object record) {
+<span class="fc" id="L65">        db.sql(&quot;&quot;&quot;</span>
+                INSERT INTO offboarding_entry (offboarding_id, participant_id, kind, result, lock_token, record)
+                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb))
+<span class="fc" id="L68">                &quot;&quot;&quot;).params(offboardingId, participantId, kind, result, lockToken, json.writeValueAsString(record))</span>
+<span class="fc" id="L69">                .update();</span>
+<span class="fc" id="L70">    }</span>
+
+    public Optional&lt;Offboarding&gt; findEnded(UUID participantId, UUID offboardingId) {
+<span class="fc" id="L73">        return db.sql(&quot;SELECT record::text FROM offboarding_entry WHERE offboarding_id = ? AND participant_id = ? &quot;</span>
+                        + &quot;AND kind = 'END'&quot;)
+<span class="fc" id="L75">                .params(offboardingId, participantId).query(String.class).optional()</span>
+<span class="fc" id="L76">                .map(s -&gt; json.readValue(s, Offboarding.class))</span>
+<span class="fc" id="L77">                .map(o -&gt; o.withNotification(notificationOf(o)));</span>
+    }
+
+    /** The latest ended attempt of a participant. */
+    public Optional&lt;Offboarding&gt; latestEnded(UUID participantId) {
+<span class="fc" id="L82">        return db.sql(&quot;SELECT record::text FROM offboarding_entry WHERE participant_id = ? AND kind = 'END' &quot;</span>
+                        + &quot;ORDER BY seq DESC LIMIT 1&quot;)
+<span class="fc" id="L84">                .param(participantId).query(String.class).optional().map(s -&gt; json.readValue(s, Offboarding.class));</span>
+    }
+
+    /** A recorded attempt that passed its checks (or was forced) exists: a repeat may skip the checks (AD-04). */
+    public boolean hasPassedAttempt(UUID participantId) {
+<span class="fc" id="L89">        Long n = db.sql(&quot;&quot;&quot;</span>
+                SELECT count(*) FROM offboarding_entry e WHERE e.participant_id = ?
+                  AND ((e.kind = 'END' AND e.result IN ('COMPLETED', 'FORCED', 'INTERRUPTED'))
+                    OR (e.kind = 'START' AND NOT EXISTS (SELECT 1 FROM offboarding_entry v
+                         WHERE v.offboarding_id = e.offboarding_id AND v.kind = 'VOID')))
+<span class="fc" id="L94">                &quot;&quot;&quot;).param(participantId).query(Long.class).single();</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">        return n &gt; 0;</span>
+    }
+
+<span class="nc" id="L98">    public record OpenStart(UUID offboardingId, UUID participantId, String record) {</span>
+    }
+
+    /** Start entries without end or void entry whose lock is gone or expired (AD-24). */
+    public List&lt;OpenStart&gt; openStartsWithoutLock(int limit) {
+<span class="fc" id="L103">        return db.sql(&quot;&quot;&quot;</span>
+                SELECT s.offboarding_id, s.participant_id, s.record::text FROM offboarding_entry s
+                WHERE s.kind = 'START'
+                  AND NOT EXISTS (SELECT 1 FROM offboarding_entry x WHERE x.offboarding_id = s.offboarding_id
+                                  AND x.kind IN ('END', 'VOID'))
+                  AND NOT EXISTS (SELECT 1 FROM participant_lock l WHERE l.participant_id = s.participant_id
+                                  AND l.owner_token = s.lock_token AND l.expires_at &gt;= now())
+                ORDER BY s.seq LIMIT ?
+<span class="fc" id="L111">                &quot;&quot;&quot;).param(limit)</span>
+<span class="pc" id="L112">                .query((rs, i) -&gt; new OpenStart(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),</span>
+<span class="pc" id="L113">                        rs.getString(3))).list();</span>
+    }
+
+    public &lt;T&gt; T readRecord(String record, Class&lt;T&gt; type) {
+<span class="nc" id="L117">        return json.readValue(record, type);</span>
+    }
+
+    // ---- outbox (AD-13) ----
+
+    public void holdEmail(UUID offboardingId, UUID participantId, String recipient, String organization) {
+<span class="fc" id="L123">        db.sql(&quot;INSERT INTO email_outbox (offboarding_id, participant_id, state, recipient, organization) &quot;</span>
+                        + &quot;VALUES (?, ?, 'HELD', ?, ?)&quot;)
+<span class="fc" id="L125">                .params(offboardingId, participantId, recipient, organization).update();</span>
+<span class="fc" id="L126">    }</span>
+
+<span class="nc" id="L128">    public record HeldEmail(String recipient, String organization) {</span>
+    }
+
+    public Optional&lt;HeldEmail&gt; heldEmail(UUID offboardingId) {
+<span class="nc" id="L132">        return db.sql(&quot;SELECT recipient, organization FROM email_outbox WHERE offboarding_id = ? AND state = 'HELD'&quot;)</span>
+<span class="nc" id="L133">                .param(offboardingId).query((rs, i) -&gt; new HeldEmail(rs.getString(1), rs.getString(2))).optional();</span>
+    }
+
+    public void releaseEmail(UUID offboardingId, String subject, String body) {
+<span class="fc" id="L137">        db.sql(&quot;UPDATE email_outbox SET state = 'QUEUED', subject = ?, body = ?, updated_at = now() &quot;</span>
+<span class="fc" id="L138">                + &quot;WHERE offboarding_id = ? AND state = 'HELD'&quot;).params(subject, body, offboardingId).update();</span>
+<span class="fc" id="L139">    }</span>
+
+    public void dropEmail(UUID offboardingId) {
+<span class="fc" id="L142">        db.sql(&quot;DELETE FROM email_outbox WHERE offboarding_id = ? AND state = 'HELD'&quot;).param(offboardingId).update();</span>
+<span class="fc" id="L143">    }</span>
+
+<span class="fc" id="L145">    public record QueuedEmail(UUID offboardingId, UUID participantId, String recipient, String subject,</span>
+                              String body) {
+    }
+
+    public List&lt;QueuedEmail&gt; queuedEmails(int limit) {
+<span class="fc" id="L150">        return db.sql(&quot;SELECT offboarding_id, participant_id, recipient, subject, body FROM email_outbox &quot;</span>
+<span class="fc" id="L151">                        + &quot;WHERE state = 'QUEUED' ORDER BY created_at LIMIT ?&quot;).param(limit)</span>
+<span class="fc" id="L152">                .query((rs, i) -&gt; new QueuedEmail(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),</span>
+<span class="fc" id="L153">                        rs.getString(3), rs.getString(4), rs.getString(5))).list();</span>
+    }
+
+    /** SENT: recipient and body are dropped, only the attempt id and the state stay (m24). */
+    public void markSent(UUID offboardingId) {
+<span class="fc" id="L158">        db.sql(&quot;UPDATE email_outbox SET state = 'SENT', recipient = NULL, organization = NULL, subject = NULL, &quot;</span>
+<span class="fc" id="L159">                + &quot;body = NULL, updated_at = now() WHERE offboarding_id = ?&quot;).param(offboardingId).update();</span>
+<span class="fc" id="L160">    }</span>
+
+    NotificationState notificationOf(Offboarding o) {
+<span class="pc bpc" id="L163" title="1 of 2 branches missed.">        if (o.notification() != NotificationState.QUEUED) {</span>
+<span class="nc" id="L164">            return o.notification();</span>
+        }
+<span class="fc" id="L166">        return db.sql(&quot;SELECT state FROM email_outbox WHERE offboarding_id = ?&quot;).param(o.id()).query(String.class)</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">                .optional().map(s -&gt; &quot;SENT&quot;.equals(s) ? NotificationState.SENT : NotificationState.QUEUED)</span>
+<span class="fc" id="L168">                .orElse(NotificationState.QUEUED);</span>
+    }
+
+    // ---- forced requests (AD-20) ----
+
+    public void insertRequest(ForcedOffboardingRequest r) {
+<span class="fc" id="L174">        db.sql(&quot;&quot;&quot;</span>
+                INSERT INTO forced_request (id, participant_id, state, reason, based_on_offboarding_id, requested_by,
+                    requested_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+<span class="fc" id="L177">                &quot;&quot;&quot;).params(r.id(), r.participantId(), r.state().name(), r.reason(), r.basedOnOffboardingId(),</span>
+<span class="fc" id="L178">                r.requestedBy(), Timestamp.from(r.requestedAt()), Timestamp.from(r.expiresAt())).update();</span>
+<span class="fc" id="L179">    }</span>
+
+    public Optional&lt;ForcedOffboardingRequest&gt; findRequest(UUID participantId, UUID requestId) {
+<span class="fc" id="L182">        return db.sql(&quot;SELECT * FROM forced_request WHERE id = ? AND participant_id = ?&quot;)</span>
+<span class="fc" id="L183">                .params(requestId, participantId).query(Store::mapRequest).optional();</span>
+    }
+
+    public List&lt;ForcedOffboardingRequest&gt; listRequests(UUID participantId) {
+<span class="fc" id="L187">        return db.sql(&quot;SELECT * FROM forced_request WHERE participant_id = ? ORDER BY requested_at DESC LIMIT 100&quot;)</span>
+<span class="fc" id="L188">                .param(participantId).query(Store::mapRequest).list();</span>
+    }
+
+    public boolean hasPending(UUID participantId) {
+<span class="fc" id="L192">        return db.sql(&quot;SELECT count(*) FROM forced_request WHERE participant_id = ? AND state = 'PENDING'&quot;)</span>
+<span class="fc bfc" id="L193" title="All 2 branches covered.">                .param(participantId).query(Long.class).single() &gt; 0;</span>
+    }
+
+    /** Sets PENDING requests past expiresAt to EXPIRED (D112); returns how many. */
+    public int expireRequests(UUID participantIdOrNull) {
+<span class="fc bfc" id="L198" title="All 2 branches covered.">        if (participantIdOrNull == null) {</span>
+<span class="fc" id="L199">            return db.sql(&quot;UPDATE forced_request SET state = 'EXPIRED' WHERE state = 'PENDING' &quot;</span>
+<span class="fc" id="L200">                    + &quot;AND expires_at &lt;= now()&quot;).update();</span>
+        }
+<span class="fc" id="L202">        return db.sql(&quot;UPDATE forced_request SET state = 'EXPIRED' WHERE state = 'PENDING' AND expires_at &lt;= now() &quot;</span>
+<span class="fc" id="L203">                + &quot;AND participant_id = ?&quot;).param(participantIdOrNull).update();</span>
+    }
+
+    /** Moves a PENDING request on; false when it was no longer PENDING. */
+    public boolean updateRequestState(UUID requestId, RequestState to, String confirmedBy, UUID offboardingId,
+                                      String cancelledBy) {
+<span class="fc" id="L209">        return db.sql(&quot;UPDATE forced_request SET state = ?, confirmed_by = COALESCE(?, confirmed_by), &quot;</span>
+                        + &quot;offboarding_id = COALESCE(?, offboarding_id), cancelled_by = COALESCE(?, cancelled_by) &quot;
+                        + &quot;WHERE id = ? AND state = 'PENDING' AND (? &lt;&gt; 'CONFIRMED' OR expires_at &gt; now())&quot;)
+<span class="pc bpc" id="L212" title="1 of 2 branches missed.">                .params(to.name(), confirmedBy, offboardingId, cancelledBy, requestId, to.name()).update() == 1;</span>
+    }
+
+    private static ForcedOffboardingRequest mapRequest(ResultSet rs, int i) throws SQLException {
+<span class="fc" id="L216">        return new ForcedOffboardingRequest(rs.getObject(&quot;id&quot;, UUID.class), rs.getObject(&quot;participant_id&quot;, UUID.class),</span>
+<span class="fc" id="L217">                RequestState.valueOf(rs.getString(&quot;state&quot;)), rs.getString(&quot;reason&quot;),</span>
+<span class="fc" id="L218">                rs.getObject(&quot;based_on_offboarding_id&quot;, UUID.class), rs.getString(&quot;requested_by&quot;),</span>
+<span class="fc" id="L219">                rs.getTimestamp(&quot;requested_at&quot;).toInstant(), rs.getTimestamp(&quot;expires_at&quot;).toInstant(),</span>
+<span class="fc" id="L220">                rs.getString(&quot;confirmed_by&quot;), rs.getObject(&quot;offboarding_id&quot;, UUID.class),</span>
+<span class="fc" id="L221">                rs.getString(&quot;cancelled_by&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

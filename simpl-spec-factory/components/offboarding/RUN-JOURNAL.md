@@ -136,3 +136,12 @@ Skip with `--only`, for example `./factory run offboarding run1 --only prepare,w
 - The engine changes above are needed by `./factory` for this component; commit them (and pin the new commit in project.yaml) or keep the working tree as it is.
 - The worktree lives in a session scratchpad under /private/tmp; the export of the run lands in it. Commit or move it before a reboot.
 - The owner questions in `decisions/decisions.md`, above all the credentialId function (D104).
+
+## Run 1, API only (5 December 2026)
+
+Steps run: prepare, write, review, stack, suite, scans, verify, report, export (UI, store-down, fuzz, load and design review skipped to save cost; the user chose API only).
+
+- **Agent cost:** 27.57 USD notional: write_tests 5.99 (Sonnet), write_code 8.55 (default model, stopped at the 10 USD cap per call), review_45a 3.88, fix_45b 8.10, report_70b 1.05 (all Sonnet).
+- **Orchestrator harness fix during the suite:** the first suite pass ran an hour with every scenario failing in its setup. The agent stub's answer lacked `countedAt`, which the Contract Manager contract requires (`additionalProperties: false`), so every contract check ended NOT_POSSIBLE and each scenario waited out the 61 second breaker. Fixed in `tests/work/lib/stubs.py` (one constant added to every answer), suite restarted. Lesson for step 40: the test writer must validate its stub answers against the contracts before handing over.
+- **Result:** 136 of 301 scenarios passed (45%); 90 of 199 live criteria fully passing. 60 of 66 failures are two test defects in the journal checks (T1 timing window, T2 attribution), 13 errors are the harness failing to read Kafka (T3); one build bug (B1, OFFB-11/AC15 log record format), one spec gap (S1, OFFB-9/AC6); owner questions R-001 to R-012 in the report.
+- **UI not built:** the code writer spent its 10 USD cap on the backend, stack and tests. Next: the same code writer session resumed for the UI only (cap 15 USD), then the UI step and a suite rerun with T1 to T3 fixed, reported as an addendum.
