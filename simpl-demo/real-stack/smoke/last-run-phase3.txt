@@ -1,0 +1,128 @@
+--- waiting for the stack (schema file synced, ontology loaded, adapters up), at most 4 minutes
+--- phase 1: authority chain
+PASS federated catalogue health
+PASS catalogue adapter health
+PASS schema manager health
+PASS fuseki ping
+PASS schema manager accepts schema (409)
+PASS schema manager lists it
+INFO neo4j off: federated catalogue /query (Cypher) skipped, expected 500 without a graph store
+PASS adapter forwards quick search to catalogue
+PASS adapter forwards advanced search
+--- phase 2a: provider side
+PASS stubs (quality scoring, auth provider, vc issuer) health
+PASS edc-connector-adapter (provider) liveness
+PASS sd-tooling liveness
+PASS validation liveness
+PASS schema-sync-adapter (provider) liveness
+PASS simpl-files
+PASS EDC provider management API (api key)
+INFO neo4j not running (profile neo4j off), graph checks skipped
+PASS federated catalogue holds the SIMPL ontology
+--- schema flow: schema manager -> schema-sync-adapter (provider)
+PASS schema-sync-adapter serves ApplicationOffering v1 (synced from schema manager)
+PASS schema file present in the provider schema repository volume
+PASS sd-tooling lists ApplicationOffering
+--- self-description: create, validate, publish, search
+INFO demo offering already published, skipping create (every create registers a new EDC asset)
+PASS validation-be: conforming SD gives no violations
+PASS validation-be: broken SD gives a violation report
+PASS catalogue adapter quick search finds the published offering (identity attribute CONSUMER)
+PASS same search with only DATA_PROVIDER_PUBLISHER finds nothing (access policy is enforced)
+PASS advanced search (empty filter) lists it
+--- EDC provider: asset, policies, contract definition, catalogue offer
+PASS EDC holds an asset registered by the adapter (c83a51f7-8145-4ccd-94a1-7208544d9106)
+PASS EDC holds 1 contract definition(s)
+PASS edc-connector-adapter reports the configured participant
+PASS EDC catalogue (DSP catalog request against its own protocol endpoint) lists an offer
+PASS the offer's dataset id is the asset id
+--- phase 2b: consumer side (router :38100 stands in for tier1-gateway and adds identity attribute + bearer)
+PASS edc-connector-adapter (consumer) liveness
+PASS contract-consumption liveness
+PASS catalogue-client-be liveness
+PASS EDC consumer management API
+PASS catalogue UI served through the router
+PASS (a) catalogue-client-be quick search through the router finds the offering
+PASS (a) catalogue-client-be ADVANCED search with a property filter finds the offering
+PASS (b) catalogue UI in a browser: quick search shows the offering, screenshot smoke/ui-search.png
+PASS (c) contract-consumption lists the provider's offer through consumer adapter and consumer EDC (DSP catalog request)
+INFO negotiation id (consumer side) ef149061-5adf-4ba6-ba1f-9c978ab6fb74
+PASS (c) consumer-side negotiation state FINALIZED, agreement dd90fc16-2a12-4962-8eac-3fc039eb1db1
+PASS (c) provider EDC holds the same agreement, negotiation 3aec8a63-8166-47b8-bde9-5c1317483700 FINALIZED PROVIDER
+PASS (c) agreement dd90fc16-2a12-4962-8eac-3fc039eb1db1 exists on consumer and provider EDC for asset c83a51f7-8145-4ccd-94a1-7208544d9106
+INFO transfer process id 61438f55-fb0a-4307-95b7-9d50ab5c5ce8
+PASS (c) transfer COMPLETED (consumer transfer 61438f55-fb0a-4307-95b7-9d50ab5c5ce8)
+--- phase 3: participant story (onboarding build, real stack, off-boarding build), see demo/run-story.py
+PASS Onboarding API answers
+PASS Off-boarding stubs answers
+PASS real stack router answers
+PASS provider EDC answers
+PASS federated catalogue answers
+PASS agent credential id read from the Off-boarding agents fixture
+PASS manager1 creates the APPLICATION_PROVIDER onboarding template
+PASS manager1 creates the CONSUMER onboarding template
+PASS Provider Org 202097: applicant (applicant1) creates the onboarding request
+PASS Provider Org 202097: statute uploaded
+PASS Provider Org 202097: request submitted
+PASS Provider Org 202097: request reaches IN_REVIEW
+PASS Provider Org 202097: notary1 assigns identity attributes ['APPLICATION_PROVIDER', 'CONSUMER']
+PASS Provider Org 202097: notary1 approves
+PASS Consumer Org 202097: applicant (applicant2) creates the onboarding request
+PASS Consumer Org 202097: statute uploaded
+PASS Consumer Org 202097: request submitted
+PASS Consumer Org 202097: request reaches IN_REVIEW
+PASS Consumer Org 202097: notary1 assigns identity attributes ['CONSUMER']
+PASS Consumer Org 202097: notary1 approves
+PASS Onboarding called the Identity Provider stub to create the provider participant (Idempotency-Key = participant id)
+PASS Onboarding gave the provider identity attributes to the Security Attributes Provider stub: ['[{"code":"APPLICATION_PROVIDER"},{"code":"CONSUMER"}]']
+PASS Onboarding called the Identity Provider stub to create the consumer participant (Idempotency-Key = participant id)
+PASS Onboarding gave the consumer identity attributes to the Security Attributes Provider stub: ['[{"code":"CONSUMER"}]']
+PASS Identity Provider stub (Off-boarding build) knows the provider as ACTIVE
+PASS provider EDC adapter reports the Onboarding participant id
+PASS registry answers the provider attributes from the approved Onboarding request: ['APPLICATION_PROVIDER', 'CONSUMER']
+PASS registry answers the consumer attributes from the approved Onboarding request: ['CONSUMER']
+PASS sd-tooling finalized (EDC asset, policies, contract definition, hash, shape validation)
+PASS sd-tooling publications (stored in the federated catalogue)
+PASS the SD says providedBy = the provider's Onboarding participant id
+PASS federated catalogue holds 1 active SD of the provider
+PASS sd-tooling registered one contract definition in the provider EDC
+PASS glue registers a gated offering in the provider EDC (contract policy: consumption eq CONSUMER, evaluated against the counterparty's identity attributes)
+PASS consumer catalogue search through the router finds the offering
+PASS consumer negotiates the offering: FINALIZED, agreement 6119a061-4774-4c1e-9a44-796e4b0234a9
+PASS provider EDC holds the same agreement (provider id 2a20ea3e-edd8-408a-87a8-e02675dc91a5)
+PASS consumer starts a transfer on the agreement: COMPLETED (process 310d2788-fc0d-4132-be2a-bb444978e5ce)
+FINDING The consumption path (contract-consumption -> edc-connector-adapter 1.19.2) cannot negotiate an offering whose policy uses the edc: prefix (leftOperand edc:consumption): HTTP 400. The adapter rebuilds the Contrac
+PASS consumer (attribute CONSUMER from the registry) negotiates the GATED offering at its EDC: ('FINALIZED', None)
+PASS provider acting as consumer (its own attributes from the registry) negotiates the GATED offering: ('FINALIZED', None)
+PASS the EDCs really call the registry (provider and consumer counters above zero)
+PASS attempt 1 is STOPPED because of the active agreement(s) and the published offering
+PASS both checks failed (ACTIVE_CONTRACTS, ACTIVE_RESOURCE_DESCRIPTIONS)
+PASS provider keeps its identity attributes while STOPPED (status still ACTIVE)
+PASS provider revokes its self-description local:did:916a7763-6a36-4445-8009-828d4822f00d in the federated catalogue
+PASS no active SD of the provider is left in the federated catalogue
+PASS the consumer's catalogue search no longer finds the offering of THIS provider
+PASS EDC refuses to delete an agreed asset (409)
+FINDING EDC connector-be 1.1.3 cannot end or delete a contract agreement (DELETE gives 405, no terminate), and an asset with an agreement cannot be deleted (409).
+PASS attempt 2 is COMPLETED, provider OFFBOARDED
+PASS the recorded attempt can be read back (getOffboarding)
+PASS Identity Provider stub now holds the provider as OFFBOARDED (moved by the Off-boarding service)
+PASS a repeated off-boarding is refused with 409 invalidState
+PASS participant registry answers NO identity attributes for the off-boarded provider
+PASS participant registry still answers the consumer's attribute
+FINDING After COMPLETED the off-boarded provider's EDC still answers DSP catalogue requests (3 datasets): off-boarding does not reach the EDC.
+PASS the receiving EDC fails on the off-boarded provider's token (NPE via ParticipantAgent.<init> in the consumer EDC log)
+FINDING After COMPLETED the registry answers [] for the provider. Its EDC then sends tokens without the identity_attributes claim and the RECEIVING EDC fails with a NullPointerException (EDC ParticipantAgent, Map.copyOf)
+FINDING It is one-directional. The off-boarded provider's EDC still ACCEPTS and answers incoming requests (the consumer's catalogue request gave HTTP 200 with 3 datasets). Only its own outgoing messages (agreement, trans
+PASS E-tests ran (results are findings, see PHASE3-LOG.md)
+FINDING The consumption path (contract-consumption -> edc-connector-adapter 1.19.2) cannot negotiate an offering whose policy uses the edc: prefix (leftOperand edc:consumption): HTTP 400. The adapter rebuilds the Contrac
+FINDING EDC connector-be 1.1.3 cannot end or delete a contract agreement (DELETE gives 405, no terminate), and an asset with an agreement cannot be deleted (409).
+FINDING After COMPLETED the off-boarded provider's EDC still answers DSP catalogue requests (3 datasets): off-boarding does not reach the EDC.
+FINDING After COMPLETED the registry answers [] for the provider. Its EDC then sends tokens without the identity_attributes claim and the RECEIVING EDC fails with a NullPointerException (EDC ParticipantAgent, Map.copyOf)
+FINDING It is one-directional. The off-boarded provider's EDC still ACCEPTS and answers incoming requests (the consumer's catalogue request gave HTTP 200 with 3 datasets). Only its own outgoing messages (agreement, trans
+memory (docker stats, MiB): {'simpl-real': 5507, 'demo-onboarding': 907, 'demo-offboarding': 1342}, total 7.6 GiB
+56 checks, 0 failed
+STORY PASSED
+PASS phase 3 story: onboarding, real stack, off-boarding (STOPPED then COMPLETED), effect tests recorded
+RESULT negotiation=ef149061-5adf-4ba6-ba1f-9c978ab6fb74 agreement=dd90fc16-2a12-4962-8eac-3fc039eb1db1 consumerNegState=FINALIZED providerNeg=3aec8a63-8166-47b8-bde9-5c1317483700 FINALIZED PROVIDER transfer=61438f55-fb0a-4307-95b7-9d50ab5c5ce8 transferState=COMPLETED
+ALL CHECKS PASSED
+done
