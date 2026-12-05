@@ -222,6 +222,27 @@ services:
       MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: readinessState
     ports: ["28489:8080"]
 
+  # Off-boarding UI (phase 4). Image from the factory run (no source in this folder, never rebuilt here); nginx proxies /v1 to the backend and /tier1/v2 to the Identity Provider stub.
+  ui:
+    image: offb-factory-run1-ui:1.0.0
+    pull_policy: never
+    depends_on:
+      backend: { condition: service_healthy }
+      stubs: { condition: service_healthy }
+    environment:
+      OIDC_ISSUER: http://localhost:28483/realms/simpl
+      OIDC_ORIGIN: http://localhost:28483
+      OIDC_CLIENT_ID: offboarding-ui
+      BACKEND_URL: http://backend:8080
+      IDP_URL: http://stubs:8080/idp/tier1/v2/
+    ports: ["24733:8080"]
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128m }
+
 networks:
   internal:
     ipam:

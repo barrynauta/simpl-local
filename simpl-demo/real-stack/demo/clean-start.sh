@@ -16,7 +16,7 @@ if [ ! -f "$R/stubs/demo-key.pem" ]; then
 fi
 echo "--- up: onboarding, off-boarding (images are reused, nothing is rebuilt when they exist)"
 docker compose -p demo-onboarding -f "$B/onboarding/compose.yaml" up -d --wait --wait-timeout 400 wiremock keycloak mailpit postgres backend backend-net ui 2>&1 | tail -3
-docker compose -p demo-offboarding -f "$B/offboarding/compose.yaml" up -d --wait --wait-timeout 400 certs agents kafka keycloak postgres stubs backend 2>&1 | tail -3
+docker compose -p demo-offboarding -f "$B/offboarding/compose.yaml" up -d --wait --wait-timeout 400 certs agents kafka keycloak postgres stubs backend ui 2>&1 | tail -3
 # not started on purpose (memory): eIDAS-off backend and UI, backend-short, agent-untrusted
 echo "--- up: real stack"
 ( cd "$R" && docker compose -p simpl-real up -d 2>&1 | tail -3 && sleep 5 && docker compose -p simpl-real up -d 2>&1 | tail -1 )
