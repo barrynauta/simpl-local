@@ -426,7 +426,9 @@ def main():
     global T_LINK
     T_LINK = int(time.time() * 1000)
     env = {"PROVIDER_ID": PP, "CONSUMER_ID": CP, "PROVIDER_ATTRS": "", "CONSUMER_ATTRS": "",
-           "PROVIDER_AUTH_URL": "http://registry:8080/provider", "CONSUMER_AUTH_URL": "http://registry:8080/consumer"}
+           "PROVIDER_AUTH_URL": "http://registry:8080/provider", "CONSUMER_AUTH_URL": "http://registry:8080/consumer",
+           # OFFB-31: switch the connectors' membership check on, against the Off-boarding build's Identity Provider (stands in for I9)
+           "MEMBERSHIP_STATUS_URL": "http://host.docker.internal:28480/idp/tier1/v2/participants/{id}"}
     with open(os.path.join(ROOT, ".env"), "w") as f:
         f.write("# written by demo/run-story.py, removed by demo/clean-start.sh\n" + "".join("%s=%s\n" % kv for kv in env.items()))
     say("   recreating registry, both EDCs and both adapters with the new identity (about 40 seconds)")
@@ -492,6 +494,117 @@ def main():
     check("consumer (attribute CONSUMER from the registry) negotiates the GATED offering at its EDC: %s" % (gres,), gres[0] == "FINALIZED", gres)
     pst, pagr = edc_negotiate("provider", PP, G)
     check("provider acting as consumer (its own attributes from the registry) negotiates the GATED offering: %s" % (pst,), pst[0] == "FINALIZED", pst)
+    c, stats = http("GET", REGISTRY + "/admin/stats")
+    say("   registry served identity attribute lookups to the EDCs so far: %s" % stats["served"])
+    check("the EDCs really call the registry (provider and consumer counters above zero)", stats["served"]["provider"] > 0 and stats["served"]["consumer"] > 0, stats)
+
+    # --------------------------------------------------------------- act 3
+    step("ACT 3. Off-boarding (factory build): the GA operator off-boards the provider")
+    op = token(OF_KC, "operator1", "offboarding-tests")
+    reason = {"reason": "Provider asked to leave the data space, demo case GA-%s, letter of 5 December 2026." % RUN}
+
+    def offboard(pid):
+        c, d = http("POST", "%s/v1/participants/%s/offboardings" % (OF_API, pid), reason, {"Authorization": "Bearer " + op}, timeout=90)
+        return c, d
+
+    def show(c, d):
+        if isinstance(d, dict):
+            say("   HTTP %s result %s, participant status %s" % (c, d.get("result"), (d.get("participant") or {}).get("status")))
+            for k in d.get("checks", []):
+                say("     check %-30s %s%s" % (k["check"], k["outcome"], (" (found %s)" % k["count"]) if k.get("count") is not None else ""))
+            say("     revokedCredentials %s disabledAccounts %s notification %s" % (d.get("revokedCredentials"), d.get("disabledAccounts"), d.get("notification")))
+        else:
+            say("   HTTP %s %s" % (c, str(d)[:300]))
+
+    def program_from_real_state(label):
+        ags, active, negs = real_counts(PP, "provider")
+        sds = active_sds(PP)
+        say("   REAL state read by the glue: provider EDC agreements %d (%d not recorded as ended), non-final negotiations %d, active SDs in the federated catalogue %d"
+            % (len(ags), len(active), len(negs), len(sds)))
+        program_counts(PP, "agent-r.example", len(active), len(negs), len(sds))
+        return len(active), len(negs), len(sds)
+
+    step("ACT 3, attempt 1: the real agreement is still active")
+    n_ag, n_neg, n_sd = program_from_real_state("attempt 1")
+    c, d = offboard(PP)
+    show(c, d)
+    check("attempt 1 is STOPPED because of the active agreement(s) and the published offering", c == 201 and d.get("result") == "STOPPED" and (d.get("participant") or {}).get("status") == "ACTIVE", "%s %s" % (c, d))
+    outs = {k["check"]: k["outcome"] for k in d.get("checks", [])} if isinstance(d, dict) else {}
+    check("both checks failed (ACTIVE_CONTRACTS, ACTIVE_RESOURCE_DESCRIPTIONS)", outs.get("ACTIVE_CONTRACTS") == "FAILED" and outs.get("ACTIVE_RESOURCE_DESCRIPTIONS") == "FAILED", outs)
+    c, a = http("GET", REGISTRY + "/provider/participant/identityAttributes")
+    check("provider keeps its identity attributes while STOPPED (status still ACTIVE)", [x["code"] for x in a] == ["APPLICATION_PROVIDER", "CONSUMER"], a)
+
+    step("ACT 3, wind-down in the real stack: the provider withdraws its offering and the agreements are ended")
+    for sid in active_sds(PP):
+        c, _ = http("POST", "%s/self-descriptions/%s/revoke" % (FC, urllib.parse.quote(sid, safe="")), headers={"User-Agent": "x", "User-Attributes": '["DATA_PROVIDER_PUBLISHER"]'})
+        check("provider revokes its self-description %s in the federated catalogue" % sid, c == 200, c)
+    cq = http("GET", ROUTER + "/api/search/v1/selfDescriptions?q=Demo")[1]
+    check("no active SD of the provider is left in the federated catalogue", len(active_sds(PP)) == 0)
+    say("   consumer search after the withdrawal: totalCount %s" % (cq.get("totalCount") if isinstance(cq, dict) else cq))
+    check("the consumer's catalogue search no longer finds the offering of THIS provider", not isinstance(cq, dict) or PP not in json.dumps(cq))
+    ags = provider_agreements(PP)
+    for a in ags:
+        c, _ = edc("provider", "DELETE", "/v3/contractagreements/" + a["@id"])
+        break
+    say("   EDC 1.1.3 has no way to end an agreement: DELETE contractagreements answered HTTP %s, no terminate operation exists." % c)
+    c2, d2 = edc("provider", "DELETE", "/v3/assets/" + asset)
+    say("   Deleting the agreed asset is refused too: HTTP %s %s" % (c2, str(d2)[:140]))
+    check("EDC refuses to delete an agreed asset (409)", c2 == 409, c2)
+    finding("EDC connector-be 1.1.3 cannot end or delete a contract agreement (DELETE gives %s, no terminate), and an asset with an agreement cannot be deleted (409)." % c)
+    LEDGER["ended"] = [a["@id"] for a in ags]
+    say("   FALLBACK (simulated): agreements %s are recorded as ended in the glue's Contract Manager ledger. The count the Off-boarding build asks for is" % LEDGER["ended"])
+    say("   'provider EDC agreements not ended in the ledger' plus 'non-final provider negotiations'.")
+
+    step("ACT 3, attempt 2: nothing active is left")
+    program_from_real_state("attempt 2")
+    c, d = offboard(PP)
+    show(c, d)
+    check("attempt 2 is COMPLETED, provider OFFBOARDED", c == 201 and d.get("result") == "COMPLETED" and d["participant"]["status"] == "OFFBOARDED", "%s %s" % (c, d))
+    OFFB_ID = d.get("id") if isinstance(d, dict) else None
+    c, g = http("GET", "%s/v1/participants/%s/offboardings/%s" % (OF_API, PP, OFFB_ID), headers={"Authorization": "Bearer " + op})
+    check("the recorded attempt can be read back (getOffboarding)", c == 200 and g.get("result") == "COMPLETED", c)
+    c, p = http("GET", OF_STUBS + "/idp/tier1/v2/participants/" + PP)
+    check("Identity Provider stub now holds the provider as OFFBOARDED (moved by the Off-boarding service)", p.get("status") == "OFFBOARDED", p)
+    c, d = offboard(PP)
+    check("a repeated off-boarding is refused with 409 invalidState", c == 409, "%s %s" % (c, str(d)[:120]))
+
+    # --------------------------------------------------------------- effects
+    step("ACT 3, effect in the real stack: what does the off-boarding change?")
+    c, a = http("GET", REGISTRY + "/provider/participant/identityAttributes")
+    check("participant registry answers NO identity attributes for the off-boarded provider", c == 200 and a == [], "%s %s" % (c, a))
+    c, a = http("GET", REGISTRY + "/consumer/participant/identityAttributes")
+    check("participant registry still answers the consumer's attribute", [x["code"] for x in a] == ["CONSUMER"], a)
+    say("   (the EDCs read the registry on every outgoing DSP message, so the change is live without a restart)")
+    say("")
+    say("   OFFB-31 (AD-26 b) is on: both connectors read the participant status and refuse a counterparty that is not Active.")
+    time.sleep(12)  # the demo's status cache is 10 s; the consumer last saw the provider as ACTIVE in act 2
+    # E1 catalogue, consumer -> provider (OFFB-31 AC3: refused at the consumer before sending)
+    c, cat = edc("consumer", "POST", "/v3/catalog/request", {"@context": {"@vocab": V}, "@type": "CatalogRequest", "counterPartyAddress": "http://edc-provider:19194/protocol", "protocol": "dataspace-protocol-http"})
+    ds = (cat.get("dcat:dataset") if isinstance(cat, dict) else None) or []
+    ds = ds if isinstance(ds, list) else [ds]
+    e1 = [x["@id"] for x in ds]
+    say("   E1 catalogue request consumer -> off-boarded provider: HTTP %s, %d dataset(s)" % (c, len(e1)))
+    check("OFFB-31 AC3: the consumer's connector refuses a catalogue request to the off-boarded provider", c != 200 and not e1, c)
+    # E2 new negotiation (AC4)
+    n2, st2, ag2 = consumer_negotiate(PP, asset, cdef)
+    say("   E2 new negotiation consumer -> off-boarded provider: %s agreement %s" % (st2, ag2))
+    check("OFFB-31 AC4: a new negotiation with the off-boarded provider does not finish", st2 != "FINALIZED" and not ag2, st2)
+    # E4 old agreement transfer (AC5)
+    t4, ts4 = consumer_transfer(AGR)
+    say("   E4 new transfer on the agreement made BEFORE the off-boarding: %s (process %s)" % (ts4, t4))
+    check("OFFB-31 AC5: a transfer on the old agreement is refused", ts4 != "COMPLETED", ts4)
+    # E1b provider -> consumer catalogue (AC1: refused at the consumer, incoming)
+    c1b, _ = edc("provider", "POST", "/v3/catalog/request", {"@context": {"@vocab": V}, "@type": "CatalogRequest", "counterPartyAddress": "http://edc-consumer:19194/protocol", "protocol": "dataspace-protocol-http"})
+    say("   E1b catalogue request off-boarded provider -> consumer: HTTP %s" % c1b)
+    check("OFFB-31 AC1: the consumer's connector refuses an incoming request from the off-boarded provider", c1b != 200, c1b)
+    nerr = docker_log_count("simpl-real-edc-consumer-1", "ParticipantAgent.<init>")
+    rin = docker_log_count("simpl-real-edc-consumer-1", "OFFB-31: incoming message from")
+    rout = docker_log_count("simpl-real-edc-consumer-1", "OFFB-31: outgoing message to")
+    say("   Consumer connector log: %d refusals of incoming messages, %d of outgoing messages, %d NullPointerException traces" % (rin, rout, nerr))
+    check("OFFB-31: refusals are logged in the consumer's connector", rin > 0 and rout > 0, (rin, rout))
+    check("OFFB-31 AC10: no NullPointerException in the consumer's connector", nerr == 0, nerr)
+    finding("With OFFB-31 the off-boarding reaches the connector: the consumer's connector refuses the off-boarded provider in both directions, "
+            "also on the agreement made before (%d incoming, %d outgoing refusals). Running transfers are not covered (step 2 known limit)." % (rin, rout))
     c, stats = http("GET", REGISTRY + "/admin/stats")
     say("   registry served identity attribute lookups to the EDCs so far: %s" % stats["served"])
     check("the EDCs really call the registry (provider and consumer counters above zero)", stats["served"]["provider"] > 0 and stats["served"]["consumer"] > 0, stats)

@@ -3,7 +3,7 @@
 Reuses the helpers of run-story.py (APIs, stub programming, real counts). Needs the three stacks up (demo/clean-start.sh, record.sh does that first).
 Usage: python record.py [--acts title,1,2,3,4,close]     (default: all; acts 2 to 4 need the state saved by act 1 in demo/clips/state.json)
 Output: demo/clips/<act>.webm (one clip per act), then record.sh joins them into demo/demo.mp4. Run with the venv that has playwright."""
-import argparse, base64, importlib.util, json, os, subprocess, sys, time, urllib.parse
+import argparse, base64, re, importlib.util, json, os, subprocess, sys, time, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from reclib import Rec
@@ -79,6 +79,7 @@ def act_close(rec):
         ("ok", "Onboarding and Off-boarding: the factory builds (UI, backend, checks, status moves)"),
         ("ok", "Catalogue, SD tooling, EDC connectors, DSP, negotiation, transfer: Simpl-Open R4.1 images"),
         ("ok", "Every count the off-boarding checks read: computed from the real EDC and the real catalogue"),
+        ("ok", "The connector status check (OFFB-31): real code in connector-be 1.1.3, patched in for this demo, not yet a release"),
         ("", ""),
         ("hd", "SIMULATED"),
         ("bad", "Identity Provider, Users and Roles, Contract Manager agent, notification targets (WireMock stubs)"),
@@ -210,7 +211,9 @@ def link():
     rs.T_LINK = int(time.time() * 1000)
     S["t_link"] = rs.T_LINK
     env = {"PROVIDER_ID": PP, "CONSUMER_ID": CP, "PROVIDER_ATTRS": "", "CONSUMER_ATTRS": "",
-           "PROVIDER_AUTH_URL": "http://registry:8080/provider", "CONSUMER_AUTH_URL": "http://registry:8080/consumer"}
+           "PROVIDER_AUTH_URL": "http://registry:8080/provider", "CONSUMER_AUTH_URL": "http://registry:8080/consumer",
+           # OFFB-31: switch the connectors' membership check on, against the Off-boarding build's Identity Provider (stands in for I9)
+           "MEMBERSHIP_STATUS_URL": "http://host.docker.internal:28480/idp/tier1/v2/participants/{id}"}
     with open(os.path.join(rs.ROOT, ".env"), "w") as f:
         f.write("# written by demo/record.py, removed by demo/clean-start.sh\n" + "".join("%s=%s\n" % kv for kv in env.items()))
     print("   recreating registry, both EDCs and both adapters with the new identity (about 40 seconds)", flush=True)
@@ -440,54 +443,68 @@ def act3(rec):
 def act4(rec):
     PP, CP = S["pp"], S["cp"]
     asset, cdef, AGR = S["asset"], S["cdef"], S["agr"]
-    c, attrs = http("GET", rs.REGISTRY + "/provider/participant/identityAttributes")
+    time.sleep(12)  # the demo's status cache is 10 s; the consumer last saw the provider as ACTIVE in act 2
     c, cat = edc("consumer", "POST", "/v3/catalog/request", {"@context": {"@vocab": rs.V}, "@type": "CatalogRequest", "counterPartyAddress": "http://edc-provider:19194/protocol", "protocol": "dataspace-protocol-http"})
     ds = (cat.get("dcat:dataset") if isinstance(cat, dict) else None) or []
     ds = ds if isinstance(ds, list) else [ds]
     e1 = [x["@id"] for x in ds]
-    print("   E1 catalogue request: HTTP %s, %s" % (c, e1), flush=True)
+    print("   E1 catalogue request consumer -> provider: HTTP %s, %s" % (c, e1), flush=True)
     n2, st2, ag2 = rs.consumer_negotiate(PP, asset, cdef)
     print("   E2 negotiation %s %s" % (n2, st2), flush=True)
     t4, ts4 = rs.consumer_transfer(AGR)
     print("   E4 transfer %s %s" % (t4, ts4), flush=True)
-    pst6, _ = rs.edc_negotiate("provider", PP, asset, wait=15)
-    negs, trs = rs.provider_side_states(CP)
-    nerr = rs.docker_log_count("simpl-real-edc-consumer-1", "ParticipantAgent.<init>")
+    c1b, _ = edc("provider", "POST", "/v3/catalog/request", {"@context": {"@vocab": rs.V}, "@type": "CatalogRequest", "counterPartyAddress": "http://edc-consumer:19194/protocol", "protocol": "dataspace-protocol-http"})
+    print("   E1b catalogue request provider -> consumer: HTTP %s" % c1b, flush=True)
     lg = subprocess.run(["docker", "logs", "simpl-real-edc-consumer-1"], capture_output=True, text=True)
     txt = (lg.stdout + lg.stderr).splitlines()
-    npe = next((i for i, l in enumerate(txt) if "ParticipantAgent.<init>" in l), None)
-    npe_lines = [l.strip()[:150] for l in txt[max(0, (npe or 0) - 3):(npe or 0) + 1]] if npe is not None else []
-    S["evidence"] = {"e1": [c, e1], "e2": [n2, st2], "e4": [t4, ts4], "e6": list(pst6), "provider_negs": negs, "provider_trs": trs, "npe": nerr}
+    refused = [l for l in txt if "OFFB-31:" in l]
+    rin = sum("incoming message from" in l for l in refused)
+    rout = sum("outgoing message to" in l for l in refused)
+    nerr = sum("ParticipantAgent.<init>" in l for l in txt)
+    def tail(l):
+        l = re.sub(r"\x1b\[[0-9;]*m|\[0m", "", l)
+        i = l.find("OFFB-31:")
+        return l[i:i + 120].strip()
+    sample = [tail(l) for l in refused[-2:]]
+    S["evidence"] = {"e1": [c, e1], "e2": [n2, st2], "e4": [t4, ts4], "e1b": c1b, "refused_in": rin, "refused_out": rout, "npe": nerr}
     save()
     pg = rec.start("40-effect", "Act 4  After off-boarding")
     pg.goto("data:text/html,<body style='margin:0'></body>")
-    term(rec, "Act 4. Does the off-boarded provider still take part? (real output, observed after COMPLETED)", [
-        ("cmd", "$ GET  participant registry  /provider/participant/identityAttributes"),
-        ("ok", "  %s   (the provider has no identity attributes any more, effective at once)" % json.dumps(attrs)),
-        ("cmd", "$ POST consumer-edc /management/v3/catalog/request  counterPartyAddress=provider"),
-        ("bad", "  HTTP %s  %d dataset(s) offered, among them %s" % (c, len(e1), asset)),
-        ("hd", "The off-boarded provider's connector still answers incoming requests."),
-        ("dim", "Nothing in the connector asks for the participant status."),
-    ], "First finding. The provider's connector still answers incoming catalogue requests with HTTP %s." % c, 12)
-    term(rec, "What the off-boarded provider can still send (real output)", [
-        ("cmd", "$ POST contract-consumption /v1/contracts   (a new negotiation, consumer asks the provider)"),
-        ("bad", "  negotiation %s   after 60 s: %s   agreement: %s" % (short(n2, 13), st2, ag2 or "none")),
-        ("cmd", "$ POST contract-consumption /v1/transfers   (a new transfer on the OLD agreement)"),
-        ("bad", "  transfer %s   after 40 s: %s" % (short(t4, 13), ts4)),
-        ("cmd", "$ provider-edc /management/v3/contractnegotiations/request   (its own view)"),
-        ("bad", "  stuck: negotiations %s, transfers %s" % (negs, trs)),
-        ("cmd", "$ docker logs simpl-real-edc-consumer-1 | grep -c ParticipantAgent"),
-        ("bad", "  %s stack traces: NullPointerException, the token has no identity_attributes claim" % nerr),
-    ] + [("dim", "  " + l) for l in npe_lines[-2:]], "The provider's own messages fail: the receiver crashes on the empty attribute list.", 15)
-    rec.card("text", "The finding", [
-        ("sub", "Off-boarding does not reach the connector by design."),
-        ("", "The provider still answers incoming requests."),
-        ("", "Its outgoing messages fail only because the receiving connector crashes on an empty attribute list."),
-        ("", "That is an accident of null handling, not a decision. Another attribute code would let everything through."),
+    rec.card("text", "Act 4. Does the off-boarded provider still take part?", [
+        ("sub", "The first run of this demo found: yes."),
+        ("", "Its connector still answered catalogue requests, and its own requests hung only because the other connector crashed."),
         ("", ""),
-        ("sub", "The design needs an explicit enforcement point,"),
-        ("sub", "and a defined state for agreements that are cut off."),
-    ], "Act 4 result. The effect of off-boarding is accidental. It needs an explicit enforcement point.", 17)
+        ("sub", "So the specification was fixed:"),
+        ("", "a new requirement (OB-R17), a decision (ADR-001), a story with 12 criteria (OFFB-31)."),
+        ("", "Every connector now reads the participant status and refuses a counterparty that is not Active."),
+    ], "Act 4. The first run showed a gap. The specification was fixed, and the connector now checks the status.", 13)
+    term(rec, "The consumer asks the off-boarded provider (real output, after COMPLETED)", [
+        ("cmd", "$ POST consumer-edc /management/v3/catalog/request   counterPartyAddress = provider"),
+        ("ok" if c != 200 and not e1 else "bad", "  HTTP %s   %d dataset(s)   refused before anything is sent" % (c, len(e1))),
+        ("cmd", "$ POST contract-consumption /v1/contracts   (a new negotiation)"),
+        ("ok" if st2 != "FINALIZED" else "bad", ("  refused: HTTP 502 from the connector adapter, no negotiation started" if not n2 else "  negotiation %s   state: %s   agreement: %s" % (short(n2, 13), st2, ag2 or "none"))),
+        ("cmd", "$ POST contract-consumption /v1/transfers   (a transfer on the agreement made BEFORE the off-boarding)"),
+        ("ok" if ts4 != "COMPLETED" else "bad", "  transfer %s   state: %s   nothing reaches the provider" % (short(t4, 13), ts4 or "none")),
+        ("dim", "  The connector refuses to send and keeps retrying, so the transfer waits in REQUESTING instead of ending."),
+    ], "The consumer's connector refuses to deal with the off-boarded provider, also on the old agreement.", 13)
+    term(rec, "The off-boarded provider asks the consumer (real output)", [
+        ("cmd", "$ POST provider-edc /management/v3/catalog/request   counterPartyAddress = consumer"),
+        ("ok" if c1b != 200 else "bad", "  HTTP %s   the consumer's connector refuses the incoming request" % c1b),
+        ("cmd", "$ docker logs simpl-real-edc-consumer-1 | grep OFFB-31"),
+        ("ok", "  %d incoming and %d outgoing messages refused" % (rin, rout)),
+    ] + [("dim", "  " + l) for l in sample] + [
+        ("cmd", "$ docker logs simpl-real-edc-consumer-1 | grep -c ParticipantAgent"),
+        ("ok" if nerr == 0 else "bad", "  %d   (no more crash on an empty attribute list)" % nerr),
+    ], "The refusal works in both directions, and the crash is gone.", 14)
+    rec.card("text", "What changed, and what is still open", [
+        ("sub", "Fixed in the specification, then in the connector:"),
+        ("", "a status check in connector-be 1.1.3, patched into the published image for this demo."),
+        ("", ""),
+        ("sub", "Still open with the owners:"),
+        ("", "O10 (IAA): does connector traffic pass the certificate check? O11 (connector): the real status read."),
+        ("", "A refused transfer waits in REQUESTING until the connector gives up: OB-R17 wants a defined end."),
+        ("", "Running transfers are not stopped. The demo cache is 10 seconds; the specification allows 5 minutes."),
+    ], "Act 4 result. Off-boarding now reaches the connector. Open points are listed for the owners.", 15)
     rec.stop()
 
 

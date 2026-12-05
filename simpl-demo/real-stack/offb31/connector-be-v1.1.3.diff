@@ -1,0 +1,88 @@
+--- connector-be v1.1.3 src/main/java/eu/europa/ec/simpl/iam/service/SimplIdentityService.java	2026-12-05 19:14:18
++++ patched SimplIdentityService.java	2026-12-05 19:14:18
+@@ -27,18 +27,40 @@
+     private final TypeManager typeManager;
+     private final OkHttpClient client;
+     private final IamExtension.IamExtensionContext extensionContext;
++    private final MembershipGuard membershipGuard;
+ 
+     public SimplIdentityService(final TypeManager typeManager,
+                                 final OkHttpClient client,
+                                 final IamExtension.IamExtensionContext extensionContext) {
++        this(typeManager, client, extensionContext, null);
++    }
++
++    public SimplIdentityService(final TypeManager typeManager,
++                                final OkHttpClient client,
++                                final IamExtension.IamExtensionContext extensionContext,
++                                final MembershipGuard membershipGuard) {
+         this.typeManager = typeManager;
+         this.client = client;
+         this.extensionContext = extensionContext;
++        this.membershipGuard = membershipGuard;
+     }
+ 
+     @Override
+     @SneakyThrows
+     public Result<TokenRepresentation> obtainClientCredentials(TokenParameters parameters) {
++        // OFFB-31 (AD-26 b): refuse before sending anything to a counterparty that is not Active.
++        if (membershipGuard != null && membershipGuard.enabled()) {
++            final var audience = parameters.getStringClaim("aud");
++            final var counterparty = membershipGuard.participantForAddress(audience);
++            if (counterparty != null) {
++                final var verdict = membershipGuard.check(counterparty);
++                if (!verdict.allowed()) {
++                    extensionContext.getMonitor().info("OFFB-31: outgoing message to " + audience
++                            + " refused: " + verdict.reason());
++                    return Result.failure("Counterparty is not an active participant: " + verdict.reason());
++                }
++            }
++        }
+         final var isMockedIdentityAttributes = !extensionContext.getMockedAgentIdentityAttributes().isEmpty();
+ 
+         if(isMockedIdentityAttributes) {
+@@ -78,10 +100,21 @@
+         var token = typeManager.readValue(tokenRepresentation.getToken(), Token.class);
+ 
+         extensionContext.getMonitor().debug("SimplIdentityService::verifyJwtToken -> token = " + token.toString());
++        // OFFB-31 (AD-26 b): refuse a counterparty that is not Active.
++        if (membershipGuard != null && membershipGuard.enabled()) {
++            final var verdict = membershipGuard.check(token.clientId);
++            if (!verdict.allowed()) {
++                extensionContext.getMonitor().info("OFFB-31: incoming message from " + token.clientId
++                        + " refused: " + verdict.reason());
++                return Result.failure("Counterparty is not an active participant: " + verdict.reason());
++            }
++        }
++        // An empty or missing attribute set is a valid answer, never a null claim (demo finding of 5 Dec 2026).
++        final List<IdentityAttribute> attributes = token.identityAttributes == null ? List.of() : token.identityAttributes;
+         return Result.success(ClaimToken.Builder.newInstance()
+                 .claim("region", token.region)
+                 .claim("client_id", token.clientId)
+-                .claim("identity_attributes", token.identityAttributes)
++                .claim("identity_attributes", attributes)
+                 .build());
+     }
+ 
+--- connector-be v1.1.3 src/main/java/eu/europa/ec/simpl/iam/service/IamExtension.java	2026-12-05 19:14:18
++++ patched IamExtension.java	2026-12-05 19:14:18
+@@ -50,8 +50,18 @@
+                 .authenticationProviderUrl(context.getSetting("client.authenticationprovider.url", ""))
+                 .build();
+ 
++        final var membershipGuard = new MembershipGuard(
++                context.getSetting("simpl.membership.status.url", ""),
++                Long.parseLong(context.getSetting("simpl.membership.cache.seconds", "300")),
++                Long.parseLong(context.getSetting("simpl.membership.timeout.millis", "2000")),
++                context.getSetting("simpl.membership.address.map", ""),
++                client, typeManager, context.getMonitor());
++        if (membershipGuard.enabled()) {
++            context.getMonitor().info("OFFB-31 membership check enabled");
++        }
++
+         context.registerService(IdentityService.class,
+-                new SimplIdentityService(typeManager, client, iamExtensionContext));
++                new SimplIdentityService(typeManager, client, iamExtensionContext, membershipGuard));
+     }
+ 
+     @Provider

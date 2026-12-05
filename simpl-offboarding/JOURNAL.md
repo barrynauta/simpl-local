@@ -228,3 +228,7 @@ Next: validation of the three drafts by a second agent, then a partial run 2 for
 Revised the same day after the independent review (validation/CONNECTOR-ENFORCEMENT-REVIEW.md, 0 blockers, 8 majors, 8 minors, all handled; see its last table). Main changes: OB-R17 covers Offboarding and Offboarded and has a 5-minute bound; ADR-001 compares five options and prefers B1 (the attribute source returns no attributes for a participant not Active, so no new call on the data path); O10 split into O10 to O12; OFFB-31 now has 13 criteria.
 
 Second revision after the re-check (round 2 of the same review file): the attribute idea (B1) clashed with AD-22, so the connector now reads the participant status through the existing I9 (B2). The Contract Manager change was dropped (O12 is a suggestion to its owners). OFFB-31 has 12 criteria.
+
+## OFFB-31 built into the connector and shown in the demo (5 Dec 2026)
+
+The membership check was written into Simpl's own connector code (connector-be v1.1.3, `SimplIdentityService` plus a new `MembershipGuard`) and patched into the published image (`simpl-demo/real-stack/offb31/`). Re-recorded demo (5:10): act 2 works with the check on; act 4 shows refusals in both directions and no more NullPointerException. Two build findings for O11: the caller sees HTTP 502, not the 403 the spec assumed; and a refused transfer stays REQUESTING while EDC retries, where OB-R17 wants a defined end. AC6, AC7, AC8 and AC11 of OFFB-31 were not run.
