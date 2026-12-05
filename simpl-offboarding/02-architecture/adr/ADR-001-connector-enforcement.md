@@ -11,8 +11,8 @@ Adapted from the Simpl-Open architecture decision template (`adr/template.md`, E
 | Id | ADR-001 (AD-26 in ARCHITECTURE.md §8) |
 | Title | Who refuses an offboarded participant at the connector |
 | Author(s) | architect (AI-drafted); approver: Barry Nauta |
-| Date | 2026-12-05, revised after review CE1 to CE16 |
-| Status | Option B chosen by the approver, validation pending. Parts (a) to (c) are assumed until their owners answer O10 to O12 |
+| Date | 2026-12-05, revised after review CE1 to CE16 and re-check CN1 to CN4 |
+| Status | Option B chosen by the approver, fed by B2; validation pending. Parts (a) and (b) are assumed until their owners answer O10 and O11 |
 | Baseline entries affected | none (no standard adopted, changed or retired) |
 | Scope | one process: off-boarding; touches the connector of every participant agent |
 | Related process steps and requirements | BP-OB.05 (revoke and set Offboarded), OB-R06, OB-R07, OB-R17 |
@@ -54,44 +54,44 @@ Not in scope: transfers already running when the status changes (they end by the
 
 ### 3.1 Governance check
 
-The approver decides for this experiment. Each part touches components of other owners: (a) the IAA owners (O10), (b) the connector and IAA owners (O11), (c) the contract-billing owners (O12). Until they answer, each part is an assumption, handled like O1 and O2.
+The approver decides for this experiment. Each part touches components of other owners: (a) the IAA owners (O10), (b) the connector and IAA owners (O11). Until they answer, each part is an assumption, handled like O1 and O2. Whether the Contract Manager should show the end (O12) is left to its owners and not assumed.
 
 ## 4. Considered options
 
 - **A. Keep the current design.** Rely on revocation alone (AD-05, AD-23). No change. It holds only if connector traffic passes the OCSP check (O10, unproven). It has no second line: a cached proof or a missed revocation leaves the connector open for the proof lifetime or longer.
 - **B. Revocation plus a membership check in the connector (chosen).** Revocation stays the main lock (a). Second line (b): the connector's Simpl policy extension refuses a counterparty without identity attributes. Two ways to feed it:
-  - **B1 (preferred):** the attribute source the connector already reads returns no attributes for a participant that is not Active. No new call on the data path; the off-boarding needs no extra step, because the status is already set.
-  - **B2 (fallback if the source cannot filter, O11):** the extension also reads the participant status from the Identity Provider, with the same cache.
+  - **B1:** the attribute source the connector already reads returns no attributes for a participant that is not Active. Rejected after the re-check (CN1 to CN3): AD-22 derives a participant's roles from the same attributes, and "no attribute" means both roles, so a repeat attempt would change which checks run (OB-R14); an Active participant without attributes would be refused; and the attribute source does not own the status (AD-02), so it would need a status read anyway.
+  - **B2 (chosen):** the extension reads the participant status from the Identity Provider through the existing status-only read (I9, getParticipantStatus), cached at most 5 minutes. Attributes stay as they are.
 - **C. A deny list at the network edge.** Each agent's gateway blocks the hosts of offboarded participants. Works without connector changes, but host names change, an agent can run elsewhere (AD-19), and every agent needs the list pushed and kept current.
 - **D. A connector release that can terminate agreements.** Upgrade so that the off-boarding ends the agreements in the connector itself. Solves the FINALIZED limit, but not the refusal of new requests. It is a larger change of a reused component and does not exist for EDC 1.1.3.
 - **E. The governance authority pushes a status notice to every agent.** Each connector keeps its own list of excluded participants. Fast, but needs a new message and delivery to every agent, with the same roll-out as B and more moving parts.
 
 ## 5. Comparison
 
-| Driver | A | B (B1) | C | D | E |
+| Driver | A | B (B2) | C | D | E |
 |---|---|---|---|---|---|
 | Security, defence in depth | one lock, unproven | two locks | two locks, weak second | does not refuse new requests | two locks |
 | Architectural fit | full | uses existing attributes | outside the trust model | larger change of a reused component | new message flow |
-| Availability and load | no change | no new call (B1) | no change | no change | new delivery path |
+| Availability and load | no change | one status read per counterparty per 5 minutes; new dependency on the Identity Provider | no change | no change | new delivery path |
 | Roll-out | none | one extension release on every agent | gateway config on every agent | connector upgrade everywhere | extension and consumer on every agent |
 | Testability | needs IAA on | black box | black box | black box | black box |
 
-B gives two locks with no new call on the data path. A is the cheapest but rests on one unproven lock. D is worth doing later for the FINALIZED limit, but does not answer this question.
+B gives two locks with an interface that exists (I9) and a bounded load. A is the cheapest but rests on one unproven lock. D is worth doing later for the FINALIZED limit, but does not answer this question.
 
 ## 6. Outcome
 
-**Option B, fed by B1; B2 only if O11 says the source cannot filter.** Consequences:
+**Option B, fed by B2.** Consequences:
 
-1. **A defined refusal.** A counterparty without identity attributes gets `403` in the DSP error, before the connector answers or sends anything. An empty attribute set is a refusal, never a null pointer error.
-2. **Old agreements become unusable.** The check runs at transfer start, so an agreement with a counterparty that is not Active cannot start a transfer. The Contract Manager shows it as ended, `endReason` PARTICIPANT_OFFBOARDED (O12). The connector keeps it FINALIZED (known limit).
-3. **Time bound.** The connector caches attributes at most 5 minutes, which gives OB-R17's bound. The revocation lock is bounded by the proof lifetime (SEC-18).
-4. **Availability.** When the attribute source does not answer, the connector refuses at once instead of waiting. For Active participants this is the same dependency the connector already has today; B2 would add one, which is why B1 is preferred.
-5. **Load.** B1 adds no call. B2 adds one status read per counterparty per cache period.
+1. **A defined refusal.** A counterparty that is not Active gets `403` in the DSP error, before the connector answers or sends anything. An empty identity-attribute set is not a refusal by itself (AD-22 allows it), and never causes an error of the connector's own.
+2. **Old agreements become unusable.** The check runs at transfer start, so an agreement with a counterparty that is not Active cannot start a transfer. The connector keeps it FINALIZED, and the Contract Manager is not changed (known limit; O12 asks its owners whether to show the end).
+3. **Time bound.** The connector caches status answers at most 5 minutes, which gives OB-R17's bound; the status changes in the same call that sets it (AD-02). The revocation lock is bounded by the proof lifetime (SEC-18).
+4. **Availability.** Every connector now depends on the Identity Provider. When the status cannot be read within 2 seconds, the connector refuses at once instead of waiting; counterparties already in the cache are not affected. An Identity Provider outage longer than the cache time therefore stops new exchanges between Active participants too. That is the price of the second lock; the alternative is fail open, which would reopen the gap.
+5. **Load.** One status read per counterparty per cache period per connector.
 6. **Roll-out.** A connector not yet on the release with the extension does not refuse; until every agent runs it, only the revocation lock protects it. The release is rolled out like the Contract Manager of OFFB-30 (OFFB-31).
 7. **Cache.** No active invalidation: the 5-minute expiry is the only refresh. A shorter bound needs option E.
 
 ## 7. Open points
 
 - O10 (IAA owners): does connector protocol traffic pass the Tier 2 mTLS check with OCSP today?
-- O11 (connector and IAA owners): where does the extension read the attributes, can the source filter by status, cache time, `403` in the DSP error?
-- O12 (contract-billing owners): can the Contract Manager show the ended reason while the connector keeps the agreement FINALIZED?
+- O11 (connector and IAA owners): can the extension call I9 with a service token, does it know the counterparty's participant id, cache time, `403` in the DSP error?
+- O12 (contract-billing owners, suggestion only): should the Contract Manager show the end of such an agreement?

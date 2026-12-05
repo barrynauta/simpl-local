@@ -45,3 +45,53 @@ Verdict: not ready to validate; the design idea is sound, but fix the major find
 | CE14 | One SEC list (SEC-06, SEC-17, SEC-18) and one status wording in ADR and AD-26. |
 | CE15 | "connector catalogue request" in AD-26 and §6; AD-26 says AD-09 does not apply. |
 | CE16 | The bound is in OB-R17 only; the §9 proof-lifetime bullet points to it. |
+
+## Re-check (round 2)
+
+Scope: commit a652ed4c against the first review. Counts checked by script: the criteria table sums to 172 main and 163 corner, 335 in total (322 plus 13), and the OFFB-31 file has AC1 to AC10 main, AC11 to AC13 corner, so the README row (10, 3, 13) is right. The story table total of 31 is right. No em or en dash was added in the revision.
+
+| id | status or severity | evidence | proposed fix |
+|---|---|---|---|
+| CE1 | fixed | OB-R17 row and AD-26 in the OB-R06 row of §10; OFFB-31 in both README story and criteria tables, per-component table, OB-R06 and OB-R17 coverage rows. | none |
+| CE2 | fixed | OB-R17 now refines OB-R06, names the connector of an Active participant, a defined refusal and a 5 minute bound; no step 2 pointer. | none |
+| CE3 | fixed | Scope is Offboarding or Offboarded in OB-R17, AD-26, story and ADR; AC9 tests Offboarding, AC10 an Active participant. | none |
+| CE4 | fixed | AD-26 (a) to (c) marked assumed; O10, O11, O12 each have owner, default and fallback; §2 rows and §6 bullet added. (A related gap remains, see CN3.) | none |
+| CE5 | fixed | ADR options A to E with B1/B2, comparison table, consequences for availability, load, roll-out and cache (§6.4 to 6.7). | none |
+| CE6 | fixed | AC1 to AC4 both directions and cached offering, AC7 forced, AC8 two agents, AC9 Offboarding; running transfers, own connector and A18 recorded as out of scope in the story note and §9. | none |
+| CE7 | fixed | Cold cache is the stated default, AC13 checks the bound, the "may" criterion is gone, 5 minutes is a test configuration value. (AC12 still lacks a number, see CN8.) | none |
+| CE8 | partly | `endReason` and PARTICIPANT_OFFBOARDED appear in no OpenAPI file (grep over the spec: only ARCHITECTURE, QUESTIONS, ADR, AC); the "agreement read" of the Contract Manager is not a named operation or in the interface list. Setup is now stated, but AC7 does not say who is provider and who starts the transfer. | See CN4. State provider and consumer in AC7. |
+| CE9 | fixed | One code, 403, in all criteria and AD-26, assumed under O11. | none |
+| CE10 | fixed | AC3 and AC4 check the code and no request at a proxy in front of P. | none |
+| CE11 | fixed | AC11 traced to OB-R17 via the demo finding; AC12 states test stack control; log check removed. | none |
+| CE12 | fixed | O10 to O12 in the owner table, five columns, one owner group each. | none |
+| CE13 | fixed | Line 3 names OB-R17 and AD-26; AD-26 level is design. | none |
+| CE14 | fixed | SEC-06, SEC-17, SEC-18 in ADR and AD-26; one status wording. | none |
+| CE15 | fixed | "connector catalogue request" in AD-26 and §6; AD-26 says AD-09 does not apply to (b). | none |
+| CE16 | fixed | §9 proof-lifetime bullet points to OB-R17 for the connector bound; the number lives in OB-R17. | none |
+
+| id | severity | finding | proposed fix |
+|---|---|---|---|
+| CN1 | major | B1 (the attribute source returns no attributes for a participant that is not Active) collides with AD-22: the Identity Provider derives `participantRoles` from the same attributes, and "no attribute gives both roles, so both checks run" (OB-R14). A repeat attempt on an Offboarding participant (OB-R07, the way out of INTERRUPTED) then reads roles from an empty set, so a consumer-only participant gets the catalogue check too, and a provider-only one gets the contract check. Also OB-R14 outcomes, OFFB-5/OFFB-9 repeats and OFFB-20 screens that read roles are changed with no criterion. | Either say the roles are read before the filter (or from a stored value) and add a criterion for a repeat attempt on a consumer-only participant, or drop B1 for B2 (status read at the connector). Name the interaction in AD-26 and AD-22. |
+| CN2 | major | AD-22 allows an Active participant with no identity attribute ("or no attribute"). AD-26 (b) and AC11 refuse every counterparty with an empty attribute set, so an Active participant without attributes is refused by the connector: a regression for Active business, against the story title ("not Active"), OB-R17 and the availability driver. AC10 only covers an unspecified Active D. | Decide: Active participants always hold a member attribute (state it, and which one), or the extension checks status explicitly (B2). Add a criterion for an Active participant with no role attribute (must be served). Reword AC11 to match. |
+| CN3 | major | B1 is sold as "no new call on the data path", but the Security Attributes Provider does not own the status (AD-02: Identity Provider, scope `participant:offboard`). To return nothing for a non-Active participant it must read or receive the status. That dependency, its latency and its failure are not in §2, §5 interfaces, §6 or the ADR consequences. | Add the interface (Security Attributes Provider reads participant status from the Identity Provider, or status change pushes the attribute removal), with owner question in O11 and cost in ADR §6. |
+| CN4 | major | Traceability: the new contracts are not in step 2 files. The DSP refusal (403), the connector's read of the attribute source and the Contract Manager agreement read with `endReason` have no interface id (I-number), no OpenAPI change and no row in the interface coverage tables of the two READMEs; README 03 states "every interface (15) is covered". AC6 and AC7 therefore test an operation the spec does not define. | Add an interface id and an OpenAPI change (agreement read, `endReason` enum) in step 2, list it in both README interface and operation tables, and trace AC5 to AC7 to it. |
+| CN5 | minor | Stale text in the READMEs: 03 "30 stories", "Every requirement (16, OB-R16 added...)"; 04 "Every requirement, OB-R16 included" (line 81) and the "Coverage result" still ends at 322 criteria (162 main, 160 corner) with no 335 (172, 163) statement; the BP-OB.05 and failure exit tables do not list OFFB-31; OB-R07 and OB-R16 coverage rows do not list OFFB-31 AC9 and AC7 although those criteria trace to them. | Update the counts (31 stories, 17 requirements, 335 criteria), add a first line in "Coverage result", add the BP-OB.05 row and the OB-R07 and OB-R16 cells. |
+| CN6 | minor | AC7 is ambiguous: "the connector of P sends a transfer request on B to the connector of C" does not say whether P is provider or consumer; a transfer request normally comes from the consumer. Its second THEN (B shown as ended) repeats AC6 for a different setup without saying whether the shown end is derived on read or recorded. | State roles in AC7; say the end is derived on read (as AC6) so the two agree. |
+| CN7 | minor | OB-R17 bound is 5 minutes after the status change, but the time for the attribute source itself to reflect the status (propagation from the Identity Provider) is not bounded; AC13 starts the clock at T1 and so hides it. | Say the source reflects the status at once (or add its delay to the 5 minutes) in AD-26 (b) and AC13. |
+| CN8 | minor | AC12 "within its request time limit" has no number, so a tester cannot fail it; AC10 "starts as before this enabler" has no observable. | Give the time limit as test configuration (for example 5 seconds) and state the observable for AC10 (negotiation reaches REQUESTED then the next state of an existing happy path test). |
+| CN9 | minor | AD-26 (a) says DSP "passes the Tier 2 mTLS check with OCSP" but no criterion checks it (O10 default assumed yes), so lock one has no test and AC1 to AC10 would pass with IAA bypassed; this is fine if intended, but the spec never says the criteria test lock two only. | One sentence in the story note: the criteria test the second lock alone (revocation bypassed or cached out), lock one is O10. |
+
+Verdict: the 16 original findings are fixed except CE8 (partly), but the B1 choice introduces two design conflicts with AD-22 (CN1, CN2) plus an undeclared status dependency (CN3) and undefined contracts (CN4); fix these before validation.
+
+## How the re-check was handled (5 Dec 2026)
+
+| id | Handled |
+|---|---|
+| CE8 | The Contract Manager part is dropped from AD-26: no new interface. The end of such an agreement shows only as refused transfers; showing it in the Contract Manager is a suggestion to its owners (O12, not assumed) and a §9 known limit. AC6 (former AC7) states provider, consumer and who sends the transfer request. |
+| CN1, CN2, CN3 | B1 rejected (recorded in ADR-001 §4); B2 chosen: the connector reads the participant status through the existing I9 (getParticipantStatus). Attributes are not touched, so AD-22 and OB-R14 are unaffected and an Active participant without attributes is served (AC10). The dependency on the Identity Provider is in §2, §5 I9, §6 and ADR-001 §6. |
+| CN4 | No new interface: the status read is I9, extended to connector callers; the refusal is a DSP error, not a new operation; the Contract Manager is not changed. |
+| CN5 | README statements updated to 17 requirements; OB-R07, OB-R16 and I9 rows list OFFB-31; criteria totals 171, 163, 334. |
+| CN6 | AC6 names provider C, consumer P, and P's connector as sender. |
+| CN7 | The status changes in the call that sets it (AD-02); the only delay is the 5-minute cache (§6). |
+| CN8 | AC11 has a number (3 seconds, from a 2-second time limit); AC9 has observables (200 and the negotiation state). |
+| CN9 | Story note: the criteria test the second lock only; the revocation lock waits for O10. |

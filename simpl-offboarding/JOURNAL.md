@@ -226,3 +226,5 @@ The demo (simpl-demo/real-stack, act 4, IAA bypassed) showed that nothing refuse
 Next: validation of the three drafts by a second agent, then a partial run 2 for OFFB-31 and a re-recording of act 4.
 
 Revised the same day after the independent review (validation/CONNECTOR-ENFORCEMENT-REVIEW.md, 0 blockers, 8 majors, 8 minors, all handled; see its last table). Main changes: OB-R17 covers Offboarding and Offboarded and has a 5-minute bound; ADR-001 compares five options and prefers B1 (the attribute source returns no attributes for a participant not Active, so no new call on the data path); O10 split into O10 to O12; OFFB-31 now has 13 criteria.
+
+Second revision after the re-check (round 2 of the same review file): the attribute idea (B1) clashed with AD-22, so the connector now reads the participant status through the existing I9 (B2). The Contract Manager change was dropped (O12 is a suggestion to its owners). OFFB-31 has 12 criteria.

@@ -38,7 +38,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | [OFFB-28](OFFB-28.md) | API | Onboarding records the Tier 1 user ids it creates for a participant | Onboarding (changed) | OB-R05, OB-R06, BP-OB.05, AD-21, I14, getParticipantTier1Users, searchUsers |
 | [OFFB-29](OFFB-29.md) | API | Users and Roles lets the Offboarding service disable accounts with a narrow scope | Users and Roles (changed) | OB-R05, OB-R11, BP-OB.05, AD-21, I13, getUserById, updateUserById, searchUsers |
 | [OFFB-30](OFFB-30.md) | Enabler | Every participant agent serves the active contract check behind its Tier 2 gateway | Contract Manager on every participant agent (enabler, roll-out) | OB-R02, OB-R08, BP-OB.02, AD-07, I10, I11, getActiveContractSummary |
-| [OFFB-31](OFFB-31.md) | Enabler | Every connector refuses a participant that is not Active | EDC connector policy extension, attribute source, Contract Manager on every participant agent (enabler, roll-out, 5 Dec 2026) | OB-R06, OB-R17, AD-26, ADR-001, O10 to O12 |
+| [OFFB-31](OFFB-31.md) | Enabler | Every connector refuses a participant that is not Active | EDC connector policy extension on every participant agent (enabler, roll-out, 5 Dec 2026) | OB-R06, OB-R17, AD-26, ADR-001, I9, O10, O11 |
 
 ## Stories per component
 
@@ -65,7 +65,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | OB-R04 | OFFB-8, OFFB-19 |
 | OB-R05 | OFFB-1, OFFB-9, OFFB-10, OFFB-14, OFFB-26, OFFB-28, OFFB-29 |
 | OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-20, OFFB-22, OFFB-28, OFFB-31 |
-| OB-R07 | OFFB-4, OFFB-9, OFFB-10, OFFB-14, OFFB-15, OFFB-19, OFFB-20 |
+| OB-R07 | OFFB-4, OFFB-9, OFFB-10, OFFB-14, OFFB-15, OFFB-19, OFFB-20, OFFB-31 |
 | OB-R08 | OFFB-7, OFFB-8, OFFB-16, OFFB-17, OFFB-19, OFFB-23, OFFB-25, OFFB-30 |
 | OB-R09 | OFFB-5, OFFB-6, OFFB-21, OFFB-23 |
 | OB-R10 | OFFB-22 |
@@ -74,7 +74,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | OB-R13 | OFFB-2, OFFB-8, OFFB-11, OFFB-25, OFFB-26, OFFB-27 |
 | OB-R14 | OFFB-5, OFFB-6 |
 | OB-R15 | OFFB-3, OFFB-13, OFFB-14, OFFB-18, OFFB-20 |
-| OB-R16 | OFFB-25, OFFB-26, OFFB-27 |
+| OB-R16 | OFFB-25, OFFB-26, OFFB-27, OFFB-31 |
 | OB-R17 | OFFB-31 |
 
 ## Coverage: business process steps
@@ -141,7 +141,7 @@ For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
 | I6 | OFFB-1, OFFB-9 |
 | I7 | OFFB-15, OFFB-16 (Tier 1 and, since round 2, the Tier 2 operations) |
 | I8 | OFFB-6, OFFB-7, OFFB-21 |
-| I9 | OFFB-13, OFFB-22 |
+| I9 | OFFB-13, OFFB-22, OFFB-31 |
 | I10 | OFFB-5, OFFB-7, OFFB-23, OFFB-24, OFFB-30 |
 | I11 | OFFB-23, OFFB-30 |
 | I12 | OFFB-12 |
@@ -164,5 +164,5 @@ For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
 
 ## Coverage result
 
-Every requirement (16, OB-R16 added after the validation), every business process step (9, BP-OB.08 and BP-OB.09 added), every OpenAPI operation of step 2 (22: the 7 first listed plus listParticipants, added after C15, the four credential operations added after S6, the four forced request operations added after the validation, and, in round 2, getParticipantStatus, the three Tier 2 operations and the Catalogue's addSelfDescription and addResource), the three Users and Roles operations of I13, the Onboarding operation of I14, and every interface (15) is covered by at least one story. 30 stories.
+Every requirement (17: OB-R16 added after the validation, OB-R17 on 5 Dec 2026), every business process step (9, BP-OB.08 and BP-OB.09 added), every OpenAPI operation of step 2 (22: the 7 first listed plus listParticipants, added after C15, the four credential operations added after S6, the four forced request operations added after the validation, and, in round 2, getParticipantStatus, the three Tier 2 operations and the Catalogue's addSelfDescription and addResource), the three Users and Roles operations of I13, the Onboarding operation of I14, and every interface (15) is covered by at least one story. 30 stories.
 Every story now rests on an interface or operation of step 2: the gaps found for OFFB-10 (S1) and OFFB-15 and OFFB-16 (S6) were closed in step 2.

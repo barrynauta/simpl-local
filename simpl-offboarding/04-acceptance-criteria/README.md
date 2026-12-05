@@ -51,8 +51,8 @@ Conventions used in the criteria:
 | [OFFB-28](OFFB-28.md) | Onboarding records the Tier 1 user ids it creates for a participant | 3 | 3 | 6 |
 | [OFFB-29](OFFB-29.md) | Users and Roles lets the Offboarding service disable accounts with a narrow scope | 3 | 2 | 5 |
 | [OFFB-30](OFFB-30.md) | Every participant agent serves the active contract check behind its Tier 2 gateway | 3 | 1 | 4 |
-| [OFFB-31](OFFB-31.md) | Every connector refuses a participant that is not Active | 10 | 3 | 13 |
-| **Total** | | **172** | **163** | **335** |
+| [OFFB-31](OFFB-31.md) | Every connector refuses a participant that is not Active | 9 | 3 | 12 |
+| **Total** | | **171** | **163** | **334** |
 
 ## Coverage: requirements
 
@@ -65,8 +65,8 @@ Criteria are written as OFFB-n ACm.
 | OB-R03 | OFFB-6 AC1, AC2; OFFB-7 AC11; OFFB-21 AC1 to AC3, AC11 |
 | OB-R04 | OFFB-3 AC6; OFFB-8 AC1 to AC5, AC8; OFFB-11 AC2; OFFB-19 AC2 to AC4 |
 | OB-R05 | OFFB-1 AC1 to AC3, AC5, AC6; OFFB-9 AC8; OFFB-26 AC1, AC5; OFFB-28 AC1; OFFB-29 AC1; OFFB-9 AC3; OFFB-10 AC1, AC2; OFFB-14 AC2, AC3; OFFB-15 AC7; OFFB-19 AC1, AC12 |
-| OB-R06 | OFFB-1 AC4; OFFB-3 AC2; OFFB-10 AC1; OFFB-14 AC2, AC4; OFFB-15 AC1 to AC6; OFFB-18 AC6; OFFB-20 AC9; OFFB-22 AC1 to AC3 (via OB-R10); round 2: OFFB-15 AC10, AC12; OFFB-22 AC1 to AC3 (traced since round 2); IAA assumptions (O7, 5 Dec 2026): OFFB-14 AC20 to AC25; 5 Dec 2026: OFFB-31 AC1 to AC13 (via OB-R17) |
-| OB-R07 | OFFB-1 AC3; OFFB-3 AC7; OFFB-4 AC1, AC3; OFFB-9 AC1 to AC5; OFFB-10 AC3 to AC5; OFFB-14 AC1, AC5, AC6; OFFB-15 AC1, AC2, AC6; OFFB-18 AC7; OFFB-19 AC5, AC6; OFFB-20 AC5, AC8; OFFB-22 AC3; round 2: OFFB-3 AC7, AC11; OFFB-4 AC7; OFFB-9 AC11, AC12; OFFB-15 AC13 |
+| OB-R06 | OFFB-1 AC4; OFFB-3 AC2; OFFB-10 AC1; OFFB-14 AC2, AC4; OFFB-15 AC1 to AC6; OFFB-18 AC6; OFFB-20 AC9; OFFB-22 AC1 to AC3 (via OB-R10); round 2: OFFB-15 AC10, AC12; OFFB-22 AC1 to AC3 (traced since round 2); IAA assumptions (O7, 5 Dec 2026): OFFB-14 AC20 to AC25; 5 Dec 2026: OFFB-31 AC1 to AC12 (via OB-R17) |
+| OB-R07 | OFFB-1 AC3; OFFB-3 AC7; OFFB-4 AC1, AC3; OFFB-9 AC1 to AC5; OFFB-10 AC3 to AC5; OFFB-14 AC1, AC5, AC6; OFFB-15 AC1, AC2, AC6; OFFB-18 AC7; OFFB-19 AC5, AC6; OFFB-20 AC5, AC8; OFFB-22 AC3; round 2: OFFB-3 AC7, AC11; OFFB-4 AC7; OFFB-9 AC11, AC12; OFFB-15 AC13; 5 Dec 2026: OFFB-31 AC8 |
 | OB-R08 | OFFB-5 AC4, AC6, AC7, AC10, AC11; OFFB-7 AC11; OFFB-21 AC11; OFFB-25 AC1 (the way out); OFFB-7 AC1 to AC7; OFFB-8 AC5; OFFB-17 AC1; OFFB-19 AC3; OFFB-21 AC8; OFFB-23 AC4 to AC6; round 2: OFFB-7 AC14; OFFB-30 AC3 |
 | OB-R09 | OFFB-5 AC2, AC3; OFFB-6 AC2; OFFB-21 AC1; OFFB-23 AC1, AC2 (expired contracts: not checked, C2) |
 | OB-R10 | OFFB-22 AC1 to AC3; round 2: OFFB-13 AC13; OFFB-22 AC5, AC6 |
@@ -74,8 +74,8 @@ Criteria are written as OFFB-n ACm.
 | OB-R12 | OFFB-12 AC1 to AC5, AC9; OFFB-19 AC12; OFFB-26 AC5; round 2: OFFB-4 AC9; OFFB-9 AC11; OFFB-12 AC10 |
 | OB-R13 | OFFB-1 AC8; OFFB-5 AC9; OFFB-8 AC6; OFFB-9 AC7; OFFB-11 AC1 to AC4; OFFB-26 AC1; OFFB-27 AC6; round 2: OFFB-3 AC12 to AC14; OFFB-9 AC11; OFFB-11 AC15, AC16 |
 | OB-R14 | OFFB-5 AC4, AC5; OFFB-6 AC3, AC4, AC5; OFFB-8 AC8; OFFB-13 AC7; OFFB-16 AC3; OFFB-19 AC7 |
-| OB-R16 | OFFB-25 AC1 to AC4, AC6, AC7; OFFB-26 AC1 to AC5; OFFB-27 AC1 to AC6 |
-| OB-R17 | OFFB-31 AC1 to AC13 |
+| OB-R16 | OFFB-25 AC1 to AC4, AC6, AC7; OFFB-26 AC1 to AC5; OFFB-27 AC1 to AC6; 5 Dec 2026: OFFB-31 AC6 |
+| OB-R17 | OFFB-31 AC1 to AC12 |
 | OB-R15 | OFFB-1 AC2; OFFB-3 AC2; OFFB-10 AC9; OFFB-12 AC7; OFFB-13 AC1 to AC4; OFFB-14 AC4; OFFB-18 AC6; OFFB-19 AC8, AC11; OFFB-20 AC1 to AC4, AC9 |
 
 Every requirement, OB-R16 included, is checked by at least one main criterion.
@@ -276,6 +276,6 @@ Operations outside the four step 2 files, used by the stories: updateUserById an
 
 After the assumed answers of the IAA owners (O1, O2, O6, O7; 5 Dec 2026): 322 criteria (162 main, 160 corner). OFFB-5 AC4 and AC10 were rewritten in place (only VALID agents are asked, a SUSPENDED agent makes the check NOT_POSSIBLE), OFFB-5 AC12 (corner) and OFFB-14 AC20, AC21 (main) and AC22 to AC25 (corner) were added; createParticipant is checked for its changed 201 and its 409. The paragraphs below are the earlier states.
 
-After round 2 of the validation: 16 requirements and 9 process steps, each checked by at least one main criterion; every response code of the step 2 OpenAPI files is checked, the round 2 operations included (getParticipantStatus, the three Tier 2 operations, addSelfDescription and addResource); 30 stories; 315 criteria (160 main, 155 corner); two new questions (C27, C28). The paragraph below is the state before the validation.
+After round 2 of the validation, and OB-R17 on 5 Dec 2026: 17 requirements and 9 process steps, each checked by at least one main criterion; every response code of the step 2 OpenAPI files is checked, the round 2 operations included (getParticipantStatus, the three Tier 2 operations, addSelfDescription and addResource); 30 stories; 315 criteria (160 main, 155 corner); two new questions (C27, C28). The paragraph below is the state before the validation.
 
 Every requirement (15) is checked by at least one main criterion. Every business process step (7) and every failure exit named in step 1 and step 2 is checked, the two whose behaviour was decided by C8 and C12 included. Every response code of every operation in the four step 2 OpenAPI files is checked, 500 of offboardParticipant included (C9) and the new list operation listParticipants (C15). 26 questions (C1 to C26): 22 name a step 2 id that must change or be completed, three a step 3 id (C1, C14, C26), none a step 1 id. C3 to C26 are answered and carried into steps 2, 3 and 4 (see the journal, 4 Dec 2026); the criteria count stayed 204 (108 main, 96 corner) after them, because those answers changed existing criteria and added none. C1 and C2 stay open with the contract owners. Step 5 (U2 to U17, accepted 4 Dec 2026) added six criteria and reworded or retraced three, so the count was 210 (110 main, 100 corner); U1 stays open. The validation decisions (4 Dec 2026) rewrote criteria in ten stories, added nine criteria to existing stories and 36 for the five new stories OFFB-25 to OFFB-29, so the count is now 255 (139 main, 116 corner). The outcome of a contract check with no agent left to ask, the one point left unreconciled before, is settled by decision 3 (NOT_POSSIBLE, OFFB-5 AC4 and AC11) and removed from "Not checked". Every new response code of the forced request operations and the Catalogue's new 409 is checked.
