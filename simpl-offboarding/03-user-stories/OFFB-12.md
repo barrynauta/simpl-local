@@ -28,6 +28,8 @@ Note (validation, decision 6): the message is the plain published EmailNotificat
 
 Note (validation round 2, m10, m24, m25, m35): the governance authority's name is a configuration value of the Offboarding service, like the data space name and the contact address, so no call has to find the participant with isAuthority true (refines U6). Every placeholder is cleaned before rendering: control characters are removed and the value is cut to 255 characters (OWASP-04). SENT means the message was handed to Kafka; delivery to the mailbox is not visible to the Offboarding service. Once SENT, the recipient and body are deleted from the outbox entry. The organisation and participant id come from the participant read (getParticipant, I3).
 
+Note (factory run 1, C30, 5 Dec 2026): the notification state in the 201 answer is the state when the answer is built, so QUEUED and SENT are both right (S4). The e-mail body is plain text with the paragraphs of the E1 text separated by one blank line and no fixed wrapping; criteria check the words and their order, not the line breaks.
+
 Traces to: OB-R12, BP-OB.06, BP-OB.07, AD-13, I3, I12, offboardParticipant, getOffboarding, getParticipant
 
 Acceptance criteria: to be written in step 4.

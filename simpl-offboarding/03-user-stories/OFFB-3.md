@@ -18,7 +18,7 @@ have the Offboarding service answer 404 resourceNotFound for a participant that 
 
 an offboarded participant cannot be off-boarded again or reactivated, and the data space never loses its authority.
 
-Note (validation round 2, M5, m18, V1): the order is the D5 order: token, role, body (415, 413, 400 for a missing or invalid reason), participant read (404, then 409 invalidState), then the lock (409 resourceInUse, OFFB-4). 503 is given only before any change: when the participant cannot be read, when the start entry cannot be written, or when setting OFFBOARDING fails and the status read back is still ACTIVE (AD-24, V2 proposed). After the Offboarding mark no 503 is given.
+Note (validation round 2, M5, m18, V1): the order is the D5 order: token, role, body (415, 413, 400 for a missing or invalid reason), participant read (404, then 409 invalidState), then the lock (409 resourceInUse, OFFB-4). 503 is given only before any change: when the participant cannot be read, when the start entry cannot be written, or when setting OFFBOARDING fails and the status read back is still ACTIVE (AD-24, V2 proposed). After the Offboarding mark no 503 is given, except in two cases (factory run 1, A38, 5 Dec 2026): the read-back after a failed Offboarding mark also fails (AC15), or the store is lost after changes were made (OFFB-11 AC18); the recovery job then writes the record. A wrong HTTP method on any path of the Offboarding API answers 405 methodNotAllowed (A31, AC16).
 
 Traces to: OB-R01, OB-R06, OB-R15, BP-OB.01, AD-02, AD-17, I1, I3, offboardParticipant, getParticipant
 

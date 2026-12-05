@@ -201,6 +201,15 @@ def list_frame(s, rows, filt=None, can_offboard=True, notes=(), body=None, role=
         status_cell(s, 692, y + 10, st)
         row_actions(s, 842, y + 13, st, flag, can_offboard)
         y += rh
+    if rows:
+        # pager under the table (U22, P10); one page of example rows, so Previous and Next are disabled
+        px = 40
+        px += s.button(px, y + 12, T("participants.pager.previous"), disabled=True) + 12
+        status = T("participants.pager.status", page="1", pageCount="1")
+        s.text(px, y + 32, status, 13, False, INK)
+        px += int(width_of(status, 13)) + 12
+        s.button(px, y + 12, T("participants.pager.next"), disabled=True)
+        y += 48
     ny = y + 20
     for n_ in notes:
         s.note(40, ny, 1200, n_)
@@ -209,7 +218,7 @@ def list_frame(s, rows, filt=None, can_offboard=True, notes=(), body=None, role=
 
 s = Svg(W, H)
 list_frame(s, ROWS, notes=[
-    "SC1 Participant list, role IATTR_M (changed). New: Status column and filter, Off-board and Repeat off-boarding actions. Existing: columns, Revoke, Suspend.",
+    "SC1 Participant list, role IATTR_M (changed). New: Status column and filter, Off-board and Repeat off-boarding actions, pager (U22). Existing: columns, Revoke, Suspend.",
     "Off-board only when isAuthority is present and false: not for the governance authority (first row) nor an Offboarded participant (C20, m10). Offboarding shows 'Not finished' (OFFB-20 AC5).",
     "Disabled buttons show their reason on hover, focus and tap: participants.action.disabled.offboarded / .offboarding (U8, OFFB-20 AC8, AC9). Padlock Suspend / Re-activate per row assumed (U1, U20).",
 ])
@@ -224,7 +233,7 @@ s.save("SC1-list-filtered")
 
 s = Svg(W, H)
 list_frame(s, ROWS, can_offboard=False, role="NOTARY", user="N. Reader", notes=[
-    "SC1 Participant list, read-only role (NOTARY): status column and filter shown (OFFB-20 AC1, U13), no Off-board or Repeat off-boarding action (OFFB-18 AC6, C20).",
+    "SC1 Participant list, read-only view (any user without IATTR_M, here NOTARY, U23): status column and filter shown (OFFB-20 AC1, U13), no Off-board or Repeat off-boarding action (OFFB-18 AC6, C20).",
     "No credential action either: NOTARY may not revoke or suspend (A7, m13). How the existing frontend hides them is to be checked with U1.",
 ])
 s.save("SC1-list-readonly")

@@ -26,6 +26,8 @@ Note (validation, decisions 3 and 5): a recorded agent that is not asked (its la
 
 Note (validation round 2, m15, M16): each agent in the participant read carries the status of its latest credential (credentialStatus), so the agents to ask are picked without a join. Before each call the host name and address are checked and the agent's server certificate must be one of the participant's own credentials (AD-25, V4 proposed); see OFFB-7.
 
+Note (factory run 1, A28, A40, 5 Dec 2026): at most 20 agents whose latest credential is VALID are asked (configuration, 20 by default), in the order of the agent list; with more, the check is NOT_POSSIBLE for the rest, so such a participant can only leave through the forced off-boarding (AC13). To tell NOT_APPLICABLE from NOT_POSSIBLE the credential list is read for every status with the same call and the same exchanged operator token, never a second scope (A40).
+
 Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, AD-20, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary, O1
 
 Acceptance Criteria:
@@ -70,10 +72,11 @@ Traces to: OB-R14, Q9, AD-07
 **Then** the contract check runs on every agent of P, as for a provider
 
 **AC6** (main)
-Traces to: OB-R08, A18, AD-09, S10, I5
+Traces to: OB-R08, A18, AD-09, S10, I5, A40
 # GIVEN participant P is ACTIVE, the Identity Provider lists no agent of P, and lists no credential of P in any status (VALID, SUSPENDED, REVOKED or EXPIRED)\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** no Contract Manager is called\
+**And** the Offboarding service has read the credential list of P for each of the statuses VALID, SUSPENDED, REVOKED and EXPIRED with the same exchanged operator token (A40)\
 **And** the attempt shows ACTIVE_CONTRACTS with outcome NOT_APPLICABLE
 
 **AC7** (main)
@@ -121,3 +124,10 @@ Traces to: OB-R02, AD-03, AD-23, C4, O1
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** the Offboarding service calls GET /v1/activeContractSummary at agent-a.example before it sends any PATCH with SUSPENDED for a credential of P\
 **And** the attempt shows ACTIVE_CONTRACTS with outcome PASSED, because the suspension of the off-boarding comes after the checks
+
+**AC13** (corner)
+Traces to: OB-R02, OB-R08, AD-09, AD-20, I10, A28
+# GIVEN participant P is ACTIVE with 21 agents whose latest credential is VALID, and every Contract Manager of P reports 0 agreements and 0 negotiations\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the Contract Managers of the first 20 agents in the order of the agent list are called, and the 21st is not\
+**And** the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE and result STOPPED, so P can only leave through the forced off-boarding

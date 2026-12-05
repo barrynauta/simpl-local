@@ -15,6 +15,10 @@ info:
     participant in Offboarding only after recorded passed checks (M5, m22).
     Decisions AD-xx are in ARCHITECTURE.md; F1 to F6 in QUESTIONS.md are approved; V1 to V6 are proposed and await
     the approver.
+    Carried from factory run 1 (5 Dec 2026, A25 to A41 accepted as proposed): a credential found REVOKED just before
+    its revocation is not counted (A25); listForcedOffboardingRequests answers 404 for an unknown participant (A29);
+    invalidState comes before sameOperator on a confirmation (A30); every path declares 405 methodNotAllowed (A31);
+    the expiry of a forced request follows A36; two more cases answer 503 (A38).
     Servers: the path has no apiName segment (API-24 asks https://host/pathPrefix/apiName/v1); the gateway route adds
     it, as for the Onboarding API. Recorded deviation (m14).
   contact:
@@ -57,6 +61,12 @@ paths:
         requested (createForcedOffboardingRequest).
         After the participant is set to Offboarding, every error ends the attempt as INTERRUPTED and is
         recorded; OFFBOARDED is set only after the attempt record and outbox entry can be written (C9).
+        Two cases answer 503 dependencyUnavailable all the same (A38): setting OFFBOARDING fails and reading the
+        status back fails too (the start entry stays open for the recovery job); or the store is lost after changes
+        were made, so the end entry cannot be written (the recovery job writes the record as recovered and releases
+        the e-mail; the operator reads the status or repeats).
+        Immediately before each revocation the service reads the credential's status; a credential found REVOKED is
+        skipped and not counted (A25).
         The body carries the operator's reason or case reference, which is mandatory and kept with the attempt
         (m28, V1 proposed). The confirmation asked by OB-R01 is given in the user interface.
         Order (m18, D5): token (401), role (403), body (415, 413, 400), participant read (404; 409 invalidState when
@@ -225,6 +235,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "409":
@@ -307,6 +319,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "500":
@@ -330,7 +344,10 @@ paths:
         Allowed only when the latest attempt of the participant ended STOPPED with at least one NOT_POSSIBLE check
         and no FAILED check (F2), the participant is ACTIVE and is not the governance authority, and no other request
         for it is pending. Otherwise 409 invalidState, or 409 resourceInUse when a request is already pending or an
-        attempt is running. The reason is mandatory. The request expires after 3 working days, Monday to Friday (F3).
+        attempt is running. The reason is mandatory. The request expires after 3 working days, Monday to Friday (F3):
+        at the request's local time of day, in the time zone of the governance authority agent, on the third working
+        day after the request; a request on a Saturday or Sunday counts from the next Monday at 00:00; a change of
+        summer time keeps the local time of day; public holidays are not counted (A36).
         Refused calls create no request; they are written to the log only (A19).
       operationId: createForcedOffboardingRequest
       parameters:
@@ -379,6 +396,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "409":
@@ -402,6 +421,8 @@ paths:
       description: |
         Lists the requests of the participant, newest first, so the user interface can show a pending request and
         let a second operator review it. A request past its expiry is listed as EXPIRED.
+        The participant is read first: an unknown participant answers 404 resourceNotFound, as for every other
+        operation under /participants/{participantId} (D5 order, A29), never an empty list.
       operationId: listForcedOffboardingRequests
       parameters:
       - $ref: "#/components/parameters/ParticipantId"
@@ -449,6 +470,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "500":
@@ -469,7 +492,8 @@ paths:
       description: |
         The second operator confirms the request; the off-boarding then runs and the answer is the recorded attempt,
         as for offboardParticipant. The confirming operator must not be the requester (F1): 409 sameOperator, and
-        nothing runs. The request must be PENDING: otherwise 409 invalidState.
+        nothing runs. The request must be PENDING: otherwise 409 invalidState. The state is checked first: a request
+        that is not PENDING answers invalidState, also to its own requester (A30).
         The confirmation takes the per-participant lock and runs the checks again (F2). A FAILED check stops it:
         result STOPPED, nothing changed. Otherwise (PASSED, NOT_POSSIBLE or NOT_APPLICABLE) the flow of
         offboardParticipant runs: Offboarding mark, suspension, revocation of every credential, the recorded Tier 1
@@ -531,6 +555,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "409":
@@ -585,6 +611,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
         "406":
           $ref: "#/components/responses/NotAcceptable"
         "409":
@@ -699,7 +727,7 @@ components:
           type: integer
           format: int32
           minimum: 0
-          description: How many credentials this attempt revoked (exact, decision 8)
+          description: How many credentials this attempt revoked (exact, decision 8). A credential counts only when it was read as not revoked just before and the revocation answered 200; one found REVOKED is not counted (A25)
         failedRevocations:
           type: integer
           format: int32
@@ -847,7 +875,7 @@ components:
       type: string
       description: |
         PENDING: waiting for a second operator. CONFIRMED: a second operator confirmed it and the forced attempt ran.
-        CANCELLED: cancelled by an operator. EXPIRED: not confirmed within 3 working days (F3).
+        CANCELLED: cancelled by an operator. EXPIRED: not confirmed within 3 working days (F3, computed as A36).
       enum:
       - PENDING
       - CONFIRMED
@@ -895,7 +923,7 @@ components:
         expiresAt:
           type: string
           format: date-time
-          description: When a pending request expires (3 working days, Monday to Friday, after requestedAt, F3)
+          description: When a pending request expires (3 working days, Monday to Friday, after requestedAt, F3; local time of day kept in the governance authority's time zone, a weekend request counts from Monday 00:00, A36)
         confirmedBy:
           type: string
           description: The user id of the second operator who confirmed it; present only when CONFIRMED
@@ -964,6 +992,7 @@ components:
           - urn:problem-type:simpl:offboarding:accessDenied
           - urn:problem-type:simpl:offboarding:resourceNotFound
           - urn:problem-type:simpl:offboarding:notAcceptable
+          - urn:problem-type:simpl:offboarding:methodNotAllowed
           - urn:problem-type:simpl:offboarding:invalidState
           - urn:problem-type:simpl:offboarding:resourceInUse
           - urn:problem-type:simpl:offboarding:sameOperator
@@ -1066,6 +1095,21 @@ components:
                 status: 406
                 detail: The Accept header allows no supported media type
                 instance: urn:uuid:9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f
+    MethodNotAllowed:
+      description: The HTTP method is not allowed on this path (A31). Nothing is checked or changed and no attempt is recorded.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            methodNotAllowed:
+              summary: Method not allowed
+              value:
+                type: urn:problem-type:simpl:offboarding:methodNotAllowed
+                title: Method not allowed
+                status: 405
+                detail: The method is not allowed on this path
+                instance: urn:uuid:3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6a
     Conflict:
       description: |
         The current state forbids the off-boarding (D5 step 8): the participant is already Offboarded (OB-R15)
@@ -1105,7 +1149,8 @@ components:
         invalidState when the participant is not ACTIVE or is the governance authority, its latest attempt did not end
         STOPPED with only NOT_POSSIBLE checks, or the request is not PENDING (confirmed, cancelled or expired);
         resourceInUse when another request is pending or an attempt is running; sameOperator when the requester
-        tries to confirm their own request (F1).
+        tries to confirm their own request (F1). On a confirmation the state is checked before the operator:
+        a request that is not PENDING answers invalidState, also to its requester (A30).
       content:
         application/problem+json:
           schema:
@@ -1194,12 +1239,15 @@ components:
     ServiceUnavailable:
       description: |
         The Offboarding service's own store, or the Identity Provider before any change, is unavailable. 503 is
-        given only before any change: when the start entry cannot be written (M5, AD-24), or when the participant
+        given before any change: when the start entry cannot be written (M5, AD-24), or when the participant
         cannot be read or set to Offboarding and reading the status back shows it is still ACTIVE (C8, refined by M5).
-        Nothing changed. Unavailable check targets do not give 503: they give a STOPPED attempt (OB-R08).
-        After the Offboarding mark no 503 is given: the start entry exists, so an error ends the attempt INTERRUPTED,
-        and if even the end entry cannot be written the recovery job closes the attempt (C9, refined by M5).
-        Answers 400, 401, 403, 404, 406, 409, 413, 415, 500 and 503 create no attempt and no forced request; they are written to the log only,
+        Nothing changed then. Unavailable check targets do not give 503: they give a STOPPED attempt (OB-R08).
+        After the Offboarding mark an error ends the attempt INTERRUPTED (C9, refined by M5), with two exceptions that
+        answer 503 (A38): setting OFFBOARDING fails and reading the status back fails too, so the start entry stays
+        open and the recovery job reads the status again and closes it (as void when still ACTIVE); and the store is
+        lost after changes were made, so the end entry cannot be written: 503, not 201, and the recovery job writes
+        the record as recovered and releases the e-mail then. The operator reads the status or repeats.
+        Answers 400, 401, 403, 404, 405, 406, 409, 413, 415, 500 and 503 create no attempt and no forced request; they are written to the log only,
         with a correlation id (A19, S5, C25).
       content:
         application/problem+json:

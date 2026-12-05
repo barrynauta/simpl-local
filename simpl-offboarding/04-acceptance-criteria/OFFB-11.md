@@ -26,6 +26,8 @@ Note (validation, decisions 1, 3 and 8): the attempt also holds failedRevocation
 
 Note (validation round 2, M5, m24, m27, m28): the attempt also holds the operator's mandatory reason (V1 proposed) and, when the recovery job closed it, recovered true. It is kept as a start entry and an end entry that are never changed (AD-24, V2 proposed); an attempt still running is not returned (404). The structured log line carries the full record, and the database role of the service cannot update or delete entries (m27). Attempt records follow the configured audit retention; once an e-mail is SENT, its recipient and body are deleted from the outbox entry (m24).
 
+Note (factory run 1, A26, A38, A39, 5 Dec 2026): the structured log line carries the record as a nested JSON object under the member offboarding, every member of the record its own field, never a serialised string (A26, AC15). When the store is lost after changes were made, the answer is 503, not 201, and the recovery job writes the record later as recovered (A38, AC18). A second attempt that reaches the end after the first outlived its lock ends INTERRUPTED with the reason "another attempt completed first" in its record (A39; how the answer shows it is A42).
+
 Traces to: OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance Criteria:
@@ -54,7 +56,7 @@ Traces to: OB-R13, AD-12, getOffboarding, decision 8
 
 **AC4** (main)
 Traces to: OB-R13, A19, S5, AD-12, C25, AD-24, m31
-# GIVEN a call to POST /v1/participants/{participantId}/offboardings is refused with 400, 401, 403, 404, 406, 409, 413 or 415, or answered 500 or 503\
+# GIVEN a call to POST /v1/participants/{participantId}/offboardings is refused with 400, 401, 403, 404, 405, 406, 409, 413 or 415, or answered 500, or answered 503 before any change (the two 503 cases of A38 are written later by the recovery job: OFFB-3 AC15, OFFB-11 AC18)\
 **When** I look for its record\
 **Then** no attempt record exists for that call\
 **And** one structured log line exists with a correlation id, the participantId, the answer status and, when the token was valid, the caller's user id
@@ -121,10 +123,10 @@ Traces to: AD-12, CODE-32, m24
 **And** once the e-mail of an attempt is SENT, its outbox entry no longer holds the recipient or the body, only the attempt id and the state
 
 **AC15** (corner)
-Traces to: OB-R13, AD-12, OWASP-10, CODE-30, m27
+Traces to: OB-R13, AD-12, OWASP-10, CODE-30, m27, A26
 # GIVEN attempt A for participant P has ended\
 **When** I compare the structured log line of A in central logging with the record of A\
-**Then** the log line holds every member of the record (operator, times, reason, result, checks and counts)\
+**Then** the log line holds the record as a nested JSON object under the member offboarding, with every member of the record (operator, times, reason, result, checks and counts) as its own field, not as a serialised string (A26)\
 **And** an UPDATE or DELETE on the attempt entries with the database role of the Offboarding service is refused by the database
 
 **AC16** (corner)
@@ -139,3 +141,11 @@ Traces to: AD-15, D4, getOffboarding, m31
 # GIVEN any call to GET /v1/participants/{participantId}/offboardings/{offboardingId} that is refused with a 4xx or 5xx status\
 **When** I read the answer\
 **Then** its content type is application/problem+json and the body has exactly the members type, title, status, detail and instance, with a type starting urn:problem-type:simpl:offboarding:
+
+**AC18** (corner)
+Traces to: OB-R07, OB-R12, OB-R13, AD-24, offboardParticipant, A38, V2
+# GIVEN participant P passes its checks and the Offboarding service has set P to OFFBOARDED\
+**And** the store of the Offboarding service is lost before the end entry of the attempt is written\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** I receive a 503 Service Unavailable response with problem type urn:problem-type:simpl:offboarding:dependencyUnavailable, not 201\
+**And** once the store is back and the lock has expired, the recovery job writes the end entry with result COMPLETED and recovered true and releases the e-mail, so exactly one EmailNotification is published for P

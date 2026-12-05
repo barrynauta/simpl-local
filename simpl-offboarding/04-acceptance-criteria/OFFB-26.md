@@ -22,6 +22,8 @@ Note: the same effects as a COMPLETED off-boarding, e-mail included (F4, propose
 
 Note (validation round 2, M5, m28): the forced attempt records the reason of the request as its reason (V1 proposed), and like every attempt it writes a start entry before the Offboarding mark (AD-24, V2 proposed); a repeat after an interrupted forced attempt skips the checks because the confirmed request is recorded.
 
+Note (factory run 1, A30, C31, 5 Dec 2026): a request that is not PENDING answers 409 invalidState, also to its own requester, before the check of who confirms (A30, AC14). AC10 to AC13 check the 400, 404, 406 and 500 answers (C31); AC13 is covered by the service's own tests only (A35).
+
 Traces to: OB-R05, OB-R13, OB-R16, BP-OB.09, BP-OB.05, AD-03, AD-20, AD-21, AD-23, I15, confirmForcedOffboardingRequest
 
 Acceptance Criteria:
@@ -34,7 +36,7 @@ Traces to: OB-R05, OB-R13, OB-R16, BP-OB.09, AD-20, confirmForcedOffboardingRequ
 **Then** I receive a 201 Created response with an Offboarding body with result FORCED and participant.status OFFBOARDED\
 **And** requestedBy is O2, checks shows ACTIVE_CONTRACTS NOT_POSSIBLE and ACTIVE_RESOURCE_DESCRIPTIONS NOT_APPLICABLE\
 **And** forcedRequest holds id R, requestedBy O1, confirmedBy O2 and the reason of R, and reason of the attempt equals the reason of R\
-**And** revokedCredentials is 1, disabledUserIds is [U1] and notification is QUEUED\
+**And** revokedCredentials is 1, disabledUserIds is [U1] and notification is QUEUED or SENT (C30)\
 **And** R has state CONFIRMED with confirmedBy O2 and offboardingId the id of this attempt
 
 **AC2** (main)
@@ -90,3 +92,38 @@ Traces to: OB-R11, A19, confirmForcedOffboardingRequest
 # GIVEN a caller without role IATTR_M, or without a valid token\
 **When** it invokes POST /v1/participants/{participantId}/forcedOffboardingRequests/{requestId}/confirmation\
 **Then** it receives 403 accessDenied or 401 authenticationRequired, nothing runs, no attempt is recorded, and the refusal is written to the log only
+
+**AC10** (corner)
+Traces to: OB-R16, AD-20, confirmForcedOffboardingRequest, D5, C31
+# GIVEN I am operator O2, an authenticated user with role IATTR_M\
+**When** I invoke POST /v1/participants/{participantId}/forcedOffboardingRequests/{requestId}/confirmation with a requestId that is not a UUID\
+**Then** I receive a 400 Bad Request response with problem type urn:problem-type:simpl:offboarding:invalidInput in the D4 form (application/problem+json with exactly type, title, status, detail and instance)\
+**And** nothing runs: no check is called and no attempt is recorded
+
+**AC11** (corner)
+Traces to: OB-R16, AD-20, confirmForcedOffboardingRequest, D5, C31
+# GIVEN I am operator O2, an authenticated user with role IATTR_M, and participant P exists and has no forced request with the given requestId\
+**When** I invoke POST /v1/participants/{participantId}/forcedOffboardingRequests/{requestId}/confirmation for P\
+**Then** I receive a 404 Not Found response with problem type urn:problem-type:simpl:offboarding:resourceNotFound in the D4 form (application/problem+json with exactly type, title, status, detail and instance)\
+**And** nothing runs: no check is called and no attempt is recorded
+
+**AC12** (corner)
+Traces to: OB-R16, AD-20, confirmForcedOffboardingRequest, C31
+# GIVEN I am operator O2, and forced request R of participant P is PENDING\
+**When** I invoke POST /v1/participants/{participantId}/forcedOffboardingRequests/{requestId}/confirmation for R with an Accept header that allows neither application/json nor application/problem+json\
+**Then** I receive a 406 Not Acceptable response with problem type urn:problem-type:simpl:offboarding:notAcceptable in the D4 form (application/problem+json with exactly type, title, status, detail and instance)\
+**And** nothing runs and R stays PENDING
+
+**AC13** (corner)
+Traces to: OB-R16, AD-20, confirmForcedOffboardingRequest, C31, A35
+# GIVEN I am operator O2, forced request R of participant P is PENDING, and an unexpected error occurs in the Offboarding service before any check is called (covered by the service's own tests only, A35)\
+**When** I invoke POST /v1/participants/{participantId}/forcedOffboardingRequests/{requestId}/confirmation for R\
+**Then** I receive a 500 Internal Server Error response with problem type urn:problem-type:simpl:offboarding:internalError in the D4 form (application/problem+json with exactly type, title, status, detail and instance), with no stack trace\
+**And** nothing runs, P is unchanged and R stays PENDING
+
+**AC14** (corner)
+Traces to: OB-R16, AD-20, confirmForcedOffboardingRequest, F1, A30
+# GIVEN operator O1 recorded forced request R for participant P, and R has state CANCELLED, EXPIRED or CONFIRMED\
+**When** O1 invokes POST /v1/participants/{participantId}/forcedOffboardingRequests/{requestId}/confirmation for R\
+**Then** O1 receives a 409 Conflict response with problem type urn:problem-type:simpl:offboarding:invalidState, not urn:problem-type:simpl:offboarding:sameOperator, because the state of R is checked first\
+**And** nothing runs

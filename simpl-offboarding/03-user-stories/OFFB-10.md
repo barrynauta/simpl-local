@@ -26,6 +26,8 @@ Note (validation, decisions 1, 2 and 8): replaces the search by organisation of 
 
 Note (validation round 2, M1, m26): updateUserById replaces the whole user, so for each recorded id the Offboarding service reads the user (getUserById) and writes it back with every member as read, roles included, and enabled false. A user that is already disabled counts as done and gets no PUT. With scope user:disable, Users and Roles refuses a PUT that changes anything else (OFFB-29). Disabling an account does not end its sessions: access tokens already issued stay valid until they expire (known limit, step 2 §9).
 
+Note (factory run 1, A27, 5 Dec 2026): the operator's user id travels in the request header X-Simpl-Operator-Id on getUserById and updateUserById, for the audit trail only; it grants nothing.
+
 Traces to: OB-R05, OB-R06, OB-R07, BP-OB.05, AD-05, AD-21, I13, I14, getParticipantTier1Users, getUserById, updateUserById
 
 Acceptance criteria: to be written in step 4.

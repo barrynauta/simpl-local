@@ -2,7 +2,7 @@
 
 Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026 and carried into steps 2 to 4, U1 open; texts for the validation decisions added the same day (U18 accepted); round 2 of the validation changed texts and regenerated the Used-in column (m13, m25, m28, m32, m33, m35). Every visible text of the new and changed screens, and the e-mail to the participant. One key per text, English only (U11). The machine-readable catalogue is [texts.json](texts.json); this file is generated from it and from the screen sections of [SCREENS.md](SCREENS.md) (Used in: the screen or dialog state whose section names the key, else the pattern), so the two never differ.
 
-Placeholders are written `{name}` and filled by the UI or the Offboarding service: `{organization}`, `{participantId}`, `{status}` (a status label), `{activeCount}`, `{revokedCredentials}`, `{disabledAccounts}`, `{offboardingId}`, `{instance}` (problem instance), `{count}`, `{userName}`, `{role}` (the role of the logged-in user, m13); for the forced off-boarding (added after the validation, decision 3) also `{failedRevocations}`, `{failedAccounts}`, `{requestId}`, `{requestedBy}`, `{confirmedBy}` (user names as the frontend shows them, else the user id), `{requestedAt}`, `{expiresAt}` and `{reason}`; for the e-mail also `{dataSpaceName}`, `{offboardedAt}`, `{governanceAuthorityName}` and `{governanceAuthorityContact}` (sources in SCREENS.md E1; the Offboarding service fills them, U6).
+Placeholders are written `{name}` and filled by the UI or the Offboarding service: `{organization}`, `{participantId}`, `{status}` (a status label), `{activeCount}`, `{revokedCredentials}`, `{disabledAccounts}`, `{offboardingId}`, `{instance}` (problem instance), `{count}`, `{userName}`, `{role}` (the role of the logged-in user, m13), `{page}` and `{pageCount}` (the pager, U22); for the forced off-boarding (added after the validation, decision 3) also `{failedRevocations}`, `{failedAccounts}`, `{requestId}`, `{requestedBy}`, `{confirmedBy}` (user names as the frontend shows them, else the user id), `{requestedAt}`, `{expiresAt}` and `{reason}`; for the e-mail also `{dataSpaceName}`, `{offboardedAt}`, `{governanceAuthorityName}` and `{governanceAuthorityContact}` (sources in SCREENS.md E1; the Offboarding service fills them, U6).
 
 Kind: **new** text, or **existing** text of the Identity Provider frontend, shown for context and assumed until checked against the frontend (U1). Problem-type texts are chosen from the `type` of the problem answer (P5).
 
@@ -30,6 +30,16 @@ Kind: **new** text, or **existing** text of the Identity Provider frontend, show
 | `participants.list.retry` | Try again | existing | SC1 |
 | `participants.list.count` | {count} participants | existing | SC1 |
 | `participants.list.countOne` | 1 participant | existing | SC1 |
+
+## Pager
+
+Added by U22 (factory run 1, 5 Dec 2026).
+
+| Key | Text | Kind | Used in |
+|---|---|---|---|
+| `participants.pager.previous` | Previous | new | SC1 |
+| `participants.pager.next` | Next | new | SC1 |
+| `participants.pager.status` | Page {page} of {pageCount} | new | SC1 |
 
 ## Status filter
 
@@ -65,9 +75,9 @@ Kind: **new** text, or **existing** text of the Identity Provider frontend, show
 | `participants.action.offboard` | Off-board | new | SC1 |
 | `participants.action.offboard.aria` | Off-board {organization} | new | SC1 |
 | `participants.action.repeatOffboard` | Repeat off-boarding | new | SC1 |
-| `participants.action.repeatOffboard.aria` | Repeat the off-boarding of {organization} | new | SC1 |
+| `participants.action.repeatOffboard.aria` | Repeat off-boarding of {organization} | new | SC1 |
 | `participants.action.reviewForced` | Review forced off-boarding | new | SC2 |
-| `participants.action.reviewForced.aria` | Review the forced off-boarding of {organization} | new | SC2 |
+| `participants.action.reviewForced.aria` | Review forced off-boarding of {organization} | new | SC2 |
 | `participants.action.disabled.offboarded` | Not available: the participant is offboarded. | new | SC1, SC2 |
 | `participants.action.disabled.offboarding` | Not available while the off-boarding is not finished. | new | SC1, SC2 |
 
@@ -229,4 +239,4 @@ Kind: **new** text, or **existing** text of the Identity Provider frontend, show
 
 ## Count
 
-156 texts: 134 new, 22 existing (assumed). Of the new texts, 7 are the e-mail (subject and six body paragraphs), 21 are error texts (one per problem type of the Offboarding API, sameOperator, unsupportedMediaType and payloadTooLarge included, the 409 invalidState split in five, resourceInUse in two, no answer, unknown answer, heading and reference) and 22 belong to the forced off-boarding dialog D2. The validation decisions (4 Dec 2026) added 36 texts and changed five (the confirmation effects, the interrupted body and three help texts of the check outcomes). Round 2 of the validation (4 Dec 2026) added ten texts (the reason field, three; the repeat running text; the two what-next texts that replace `offb.result.stopped.next`; the filter chip name and the dropped-status note; Re-activate; payloadTooLarge), removed one, and changed twelve (`app.user`, the confirmation checks, the running body and leave warning, the contract NOT_POSSIBLE help, the completed and forced bodies, SENT, three error texts and the e-mail effects). The Used-in column was generated again from SCREENS.md, falling back to PATTERNS.md (m13).
+159 texts: 137 new, 22 existing (assumed). Of the new texts, 7 are the e-mail (subject and six body paragraphs), 21 are error texts (one per problem type of the Offboarding API, sameOperator, unsupportedMediaType and payloadTooLarge included, the 409 invalidState split in five, resourceInUse in two, no answer, unknown answer, heading and reference) and 22 belong to the forced off-boarding dialog D2. The validation decisions (4 Dec 2026) added 36 texts and changed five (the confirmation effects, the interrupted body and three help texts of the check outcomes). Round 2 of the validation (4 Dec 2026) added ten texts (the reason field, three; the repeat running text; the two what-next texts that replace `offb.result.stopped.next`; the filter chip name and the dropped-status note; Re-activate; payloadTooLarge), removed one, and changed twelve (`app.user`, the confirmation checks, the running body and leave warning, the contract NOT_POSSIBLE help, the completed and forced bodies, SENT, three error texts and the e-mail effects). The Used-in column was generated again from SCREENS.md, falling back to PATTERNS.md (m13). The answers to factory run 1 (5 Dec 2026) changed two accessible names so that each contains its visible label (U21) and added the three pager texts (U22). The problem type methodNotAllowed (A31) has no text of its own: the UI never sends a method a path does not declare, so it shows `offb.error.unknown` (P5).

@@ -22,6 +22,8 @@ Note (step 4, C19): the lock is kept in the shared store, so it holds across ins
 
 Note (validation round 2, M6, m18): the whole call ends 60 seconds after it started, the change steps included; a change step still running then ends the attempt INTERRUPTED (V3 proposed). The lock carries an owner token, and only its owner releases it. At most one COMPLETED or FORCED end entry and one e-mail exist per participant. The lock is taken after the participant is read, so 404 and 409 invalidState come before 409 resourceInUse (D5 order).
 
+Note (factory run 1, A39, 5 Dec 2026): when an attempt outlived its lock and a second attempt also reaches the end, the one that cannot record COMPLETED or FORCED ends INTERRUPTED, the participant stays OFFBOARDED, no second e-mail is sent, and its record and log line carry the reason "another attempt completed first" (AC9; how the answer shows it is A42).
+
 Traces to: OB-R07, BP-OB.01, AD-16, I1, offboardParticipant
 
 Acceptance Criteria:
@@ -82,11 +84,12 @@ Traces to: AD-16, offboardParticipant, M6
 **Then** the lock of B is not released: a third call for P while B runs gets 409 resourceInUse
 
 **AC9** (corner)
-Traces to: OB-R12, AD-16, offboardParticipant, M6
+Traces to: OB-R12, AD-16, offboardParticipant, M6, A39
 # GIVEN two attempts for participant P both reach the end of the change steps (one outlived its lock)\
 **When** both try to record the end of the attempt\
 **Then** at most one end entry with result COMPLETED or FORCED exists for P\
-**And** at most one EmailNotification is published for P
+**And** at most one EmailNotification is published for P\
+**And** the attempt that does not record COMPLETED or FORCED ends INTERRUPTED, P stays OFFBOARDED, and its record and log line carry the reason "another attempt completed first" (A39)
 
 **AC10** (corner)
 Traces to: OB-R15, AD-16, D5, offboardParticipant, m18

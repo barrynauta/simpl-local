@@ -22,6 +22,8 @@ Note (validation, decision 2): operators keep role IATTR_M only; they do not nee
 
 Note (validation round 2, m29): the Tier 1 gateway route for the Offboarding API requires role IATTR_M as well, and repeated 403 answers raise an alert (AD-11).
 
+Note (factory run 1, O9, 5 Dec 2026; assumed until the IAA owners answer): AC4 needs an expired token and tokens with another audience and another issuer. The production realm keeps an access-token lifespan of 5 minutes; the test realm has a second client with a lifespan of 5 seconds that can issue such tokens. The criterion stays as it is.
+
 Traces to: OB-R11, OB-R13, BP-OB.01, AD-11, I1, offboardParticipant
 
 Acceptance Criteria:

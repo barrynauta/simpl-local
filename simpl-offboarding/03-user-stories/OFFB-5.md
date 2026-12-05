@@ -26,6 +26,8 @@ Note (validation, decisions 3 and 5): a recorded agent that is not asked (its la
 
 Note (validation round 2, m15, M16): each agent in the participant read carries the status of its latest credential (credentialStatus), so the agents to ask are picked without a join. Before each call the host name and address are checked and the agent's server certificate must be one of the participant's own credentials (AD-25, V4 proposed); see OFFB-7.
 
+Note (factory run 1, A28, A40, 5 Dec 2026): at most 20 agents whose latest credential is VALID are asked (configuration, 20 by default), in the order of the agent list; with more, the check is NOT_POSSIBLE for the rest, so such a participant can only leave through the forced off-boarding (AC13). To tell NOT_APPLICABLE from NOT_POSSIBLE the credential list is read for every status with the same call and the same exchanged operator token, never a second scope (A40).
+
 Traces to: OB-R02, OB-R09, OB-R14, BP-OB.02, AD-07, AD-09, AD-18, AD-19, AD-20, I3, I10, offboardParticipant, getParticipant, getActiveContractSummary, O1
 
 Acceptance criteria: to be written in step 4.

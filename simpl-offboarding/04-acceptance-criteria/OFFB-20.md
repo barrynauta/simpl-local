@@ -24,13 +24,15 @@ Note (step 5, U8, U13): the status is information, not an action, so every user 
 
 Note (validation round 2, m11, m33, U20): the detail page status is shown to read-only roles too (m11); the repeat off-boarding action is for role IATTR_M only. The list's padlock (suspend or re-activate, as in the public user manual) follows the same disabled rule as the detail page (U20 proposed, CF19). The status filter lives in the page address (U9); a status in the address that is not known is dropped with a note, so a stale link does not fail (m33).
 
+Note (factory run 1, A32, U22, U23, 5 Dec 2026): the list shows a pager under the table (Previous, Next and "Page n of m", 10 participants per page, the published page size); the page number is kept in the page address with the filter, and changing the filter returns to page 1 (U22). The read-only view is for every user who can read the list but does not hold IATTR_M; NOTARY is an example (U23).
+
 Traces to: OB-R06, OB-R07, OB-R15, AD-02, AD-06, I3, getParticipant, listParticipants
 
 Acceptance Criteria:
 
 **AC1** (main)
-Traces to: OB-R15, AD-02, listParticipants, U13
-# GIVEN I am logged in with a role that may read the participant list (IATTR_M, or a read-only role such as NOTARY)\
+Traces to: OB-R15, AD-02, listParticipants, U13, U23
+# GIVEN I am logged in with a role that may read the participant list (IATTR_M, or any role without IATTR_M that may read it, for example NOTARY, U23)\
 **When** I view the participant list\
 **Then** I see a status column with Active, Offboarding or Offboarded for every participant
 
@@ -86,10 +88,11 @@ Traces to: OB-R06, OB-R15, AD-06, U8, U20
 **Then** Revoke, Suspend and Re-activate (also the padlock in the list, U20), and on the detail page Renew, are shown disabled, with the reason that the participant is offboarded, readable on hover and on keyboard focus
 
 **AC10** (corner)
-Traces to: AD-02, U9, m31, listParticipants
+Traces to: AD-02, U9, m31, listParticipants, A32, U22
 # GIVEN the participant list is filtered on Offboarding and Offboarded and shows its second page\
 **When** I open a participant's detail page and go back, or close the off-boarding dialog, or reload the page\
-**Then** the list is shown with the same filter, read again with statuses OFFBOARDING and OFFBOARDED\
+**Then** the list is shown with the same filter on its second page, read again with statuses OFFBOARDING and OFFBOARDED and that page, as kept in the page address (U22)\
+**And** the pager under the table shows "Page 2 of" the number of pages, with Previous and Next\
 **And** when I then change the filter, the list shows its first page
 
 **AC11** (corner)

@@ -124,10 +124,11 @@ Traces to: OB-R11, AD-11, U17, offboardParticipant
 **And** the UI does not send the call again by itself
 
 **AC14** (corner)
-Traces to: AD-10, U17, offboardParticipant, getParticipant
+Traces to: AD-10, U17, offboardParticipant, getParticipant, C29
 # GIVEN I have confirmed the off-boarding of participant P\
-**When** the answer is 400 invalidInput, 406 notAcceptable, or an answer the UI does not know (another status code, another problem type, or no problem body)\
-**Then** I see the error text for invalid input, for a format that cannot be answered, or the text for an unexpected answer, as matches the answer\
+**When** the answer is 400, 406, or an answer the UI does not know (another status code, another problem type, or no problem body)\
+**Then** I see the error text for invalid input only for a 400 with problem type invalidInput, and the text for a format that cannot be answered only for a 406 with problem type notAcceptable\
+**And** for a 400 or 406 with another problem type, and for every other answer the UI does not know, I see the text for an unexpected answer (C29)\
 **And** P is shown with its status as read again from the Identity Provider\
 **And** the UI does not send the call again by itself
 
