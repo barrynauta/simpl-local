@@ -24,3 +24,24 @@ Scope: OB-R17, ADR-001 / AD-26, §9 bullet, O10, OFFB-31 (story and criteria). R
 Writing rules: no em dash and no en dash found in the added text (checked the diff of all seven files). Sentences are short and plain; ADR section 5 is thin but readable. Format of the criteria matches OFFB-30 (header, "Traces to", GIVEN lines with the trailing backslash, main and corner tags).
 
 Verdict: not ready to validate; the design idea is sound, but fix the major findings CE1 to CE8 (traceability, requirement scope, status mismatch, owner assumptions, fair options, missing and untestable criteria) first.
+
+## How each finding was handled (5 Dec 2026)
+
+| id | Handled |
+|---|---|
+| CE1 | OB-R17 row in §10, AD-26 in the OB-R06 row; OFFB-31 in both README indexes, per-component and coverage tables (13 criteria: 10 main, 3 corner). |
+| CE2 | OB-R17 rewritten: refines OB-R06, only the connector of an Active participant must refuse, defined refusal, measurable bound of 5 minutes, no step 2 pointer. |
+| CE3 | Scope is "Offboarding or Offboarded" (the only statuses besides Active, AD-02); reason in the step 1 note (credentials already suspended at the mark). OFFB-31 AC9 tests Offboarding, AC10 an Active participant. |
+| CE4 | AD-26 parts (a) to (c) marked assumed; O10 split into O10 (IAA), O11 (connector and IAA), O12 (contract-billing) in the owner table, each with a default and a fallback. Connector, attribute source and Contract Manager changes added to §2; mechanism added to §6. |
+| CE5 | ADR options redone: A, B (B1 attributes filtered by status, B2 status read), C, D (connector that can terminate), E (status notice); comparison table; consequences for availability, load, roll-out, cache. |
+| CE6 | Criteria added for both directions, a cached offering, two agents, forced off-boarding, Offboarding status; running transfers, the participant's own connector and A18 recorded as out of scope (story note, §9). |
+| CE7 | Cold cache by default in the test configuration; AC13 checks the bound; the untestable "may" criterion removed; cache time is a test configuration value. |
+| CE8 | Observation point: `endReason` on the Contract Manager's agreement read (AD-26 (c), O12, AC6). Setup: agreement ended in the Contract Manager but FINALIZED in the connectors (normal path), and a forced off-boarding (AC7). |
+| CE9 | One code: 403 in the DSP error (assumed, O11). |
+| CE10 | AC3 and AC4 check the code and the absence of a request at a proxy in front of P. |
+| CE11 | AC11 traced to OB-R17 through the demo finding; AC12 states that the test stack makes the source unreachable. |
+| CE12 | O10 to O12 in the five-column owner table. |
+| CE13 | Status sentences name OB-R17 and AD-26; AD-26 level is design. |
+| CE14 | One SEC list (SEC-06, SEC-17, SEC-18) and one status wording in ADR and AD-26. |
+| CE15 | "connector catalogue request" in AD-26 and §6; AD-26 says AD-09 does not apply. |
+| CE16 | The bound is in OB-R17 only; the §9 proof-lifetime bullet points to it. |

@@ -51,7 +51,8 @@ Conventions used in the criteria:
 | [OFFB-28](OFFB-28.md) | Onboarding records the Tier 1 user ids it creates for a participant | 3 | 3 | 6 |
 | [OFFB-29](OFFB-29.md) | Users and Roles lets the Offboarding service disable accounts with a narrow scope | 3 | 2 | 5 |
 | [OFFB-30](OFFB-30.md) | Every participant agent serves the active contract check behind its Tier 2 gateway | 3 | 1 | 4 |
-| **Total** | | **162** | **160** | **322** |
+| [OFFB-31](OFFB-31.md) | Every connector refuses a participant that is not Active | 10 | 3 | 13 |
+| **Total** | | **172** | **163** | **335** |
 
 ## Coverage: requirements
 
@@ -64,7 +65,7 @@ Criteria are written as OFFB-n ACm.
 | OB-R03 | OFFB-6 AC1, AC2; OFFB-7 AC11; OFFB-21 AC1 to AC3, AC11 |
 | OB-R04 | OFFB-3 AC6; OFFB-8 AC1 to AC5, AC8; OFFB-11 AC2; OFFB-19 AC2 to AC4 |
 | OB-R05 | OFFB-1 AC1 to AC3, AC5, AC6; OFFB-9 AC8; OFFB-26 AC1, AC5; OFFB-28 AC1; OFFB-29 AC1; OFFB-9 AC3; OFFB-10 AC1, AC2; OFFB-14 AC2, AC3; OFFB-15 AC7; OFFB-19 AC1, AC12 |
-| OB-R06 | OFFB-1 AC4; OFFB-3 AC2; OFFB-10 AC1; OFFB-14 AC2, AC4; OFFB-15 AC1 to AC6; OFFB-18 AC6; OFFB-20 AC9; OFFB-22 AC1 to AC3 (via OB-R10); round 2: OFFB-15 AC10, AC12; OFFB-22 AC1 to AC3 (traced since round 2); IAA assumptions (O7, 5 Dec 2026): OFFB-14 AC20 to AC25 |
+| OB-R06 | OFFB-1 AC4; OFFB-3 AC2; OFFB-10 AC1; OFFB-14 AC2, AC4; OFFB-15 AC1 to AC6; OFFB-18 AC6; OFFB-20 AC9; OFFB-22 AC1 to AC3 (via OB-R10); round 2: OFFB-15 AC10, AC12; OFFB-22 AC1 to AC3 (traced since round 2); IAA assumptions (O7, 5 Dec 2026): OFFB-14 AC20 to AC25; 5 Dec 2026: OFFB-31 AC1 to AC13 (via OB-R17) |
 | OB-R07 | OFFB-1 AC3; OFFB-3 AC7; OFFB-4 AC1, AC3; OFFB-9 AC1 to AC5; OFFB-10 AC3 to AC5; OFFB-14 AC1, AC5, AC6; OFFB-15 AC1, AC2, AC6; OFFB-18 AC7; OFFB-19 AC5, AC6; OFFB-20 AC5, AC8; OFFB-22 AC3; round 2: OFFB-3 AC7, AC11; OFFB-4 AC7; OFFB-9 AC11, AC12; OFFB-15 AC13 |
 | OB-R08 | OFFB-5 AC4, AC6, AC7, AC10, AC11; OFFB-7 AC11; OFFB-21 AC11; OFFB-25 AC1 (the way out); OFFB-7 AC1 to AC7; OFFB-8 AC5; OFFB-17 AC1; OFFB-19 AC3; OFFB-21 AC8; OFFB-23 AC4 to AC6; round 2: OFFB-7 AC14; OFFB-30 AC3 |
 | OB-R09 | OFFB-5 AC2, AC3; OFFB-6 AC2; OFFB-21 AC1; OFFB-23 AC1, AC2 (expired contracts: not checked, C2) |
@@ -74,6 +75,7 @@ Criteria are written as OFFB-n ACm.
 | OB-R13 | OFFB-1 AC8; OFFB-5 AC9; OFFB-8 AC6; OFFB-9 AC7; OFFB-11 AC1 to AC4; OFFB-26 AC1; OFFB-27 AC6; round 2: OFFB-3 AC12 to AC14; OFFB-9 AC11; OFFB-11 AC15, AC16 |
 | OB-R14 | OFFB-5 AC4, AC5; OFFB-6 AC3, AC4, AC5; OFFB-8 AC8; OFFB-13 AC7; OFFB-16 AC3; OFFB-19 AC7 |
 | OB-R16 | OFFB-25 AC1 to AC4, AC6, AC7; OFFB-26 AC1 to AC5; OFFB-27 AC1 to AC6 |
+| OB-R17 | OFFB-31 AC1 to AC13 |
 | OB-R15 | OFFB-1 AC2; OFFB-3 AC2; OFFB-10 AC9; OFFB-12 AC7; OFFB-13 AC1 to AC4; OFFB-14 AC4; OFFB-18 AC6; OFFB-19 AC8, AC11; OFFB-20 AC1 to AC4, AC9 |
 
 Every requirement, OB-R16 included, is checked by at least one main criterion.

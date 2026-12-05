@@ -38,6 +38,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | [OFFB-28](OFFB-28.md) | API | Onboarding records the Tier 1 user ids it creates for a participant | Onboarding (changed) | OB-R05, OB-R06, BP-OB.05, AD-21, I14, getParticipantTier1Users, searchUsers |
 | [OFFB-29](OFFB-29.md) | API | Users and Roles lets the Offboarding service disable accounts with a narrow scope | Users and Roles (changed) | OB-R05, OB-R11, BP-OB.05, AD-21, I13, getUserById, updateUserById, searchUsers |
 | [OFFB-30](OFFB-30.md) | Enabler | Every participant agent serves the active contract check behind its Tier 2 gateway | Contract Manager on every participant agent (enabler, roll-out) | OB-R02, OB-R08, BP-OB.02, AD-07, I10, I11, getActiveContractSummary |
+| [OFFB-31](OFFB-31.md) | Enabler | Every connector refuses a participant that is not Active | EDC connector policy extension, attribute source, Contract Manager on every participant agent (enabler, roll-out, 5 Dec 2026) | OB-R06, OB-R17, AD-26, ADR-001, O10 to O12 |
 
 ## Stories per component
 
@@ -49,9 +50,10 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | Catalogue (changed) | OFFB-21, OFFB-22 | 2 |
 | Contract Manager (changed) | OFFB-23, OFFB-24 | 2 |
 | Contract Manager on every participant agent (enabler, round 2) | OFFB-30 | 1 |
+| EDC connector on every participant agent (enabler, 5 Dec 2026) | OFFB-31 | 1 |
 | Onboarding (changed) | OFFB-28 | 1 |
 | Users and Roles (changed) | OFFB-29 | 1 |
-| Total | | 30 |
+| Total | | 31 |
 
 ## Coverage: requirements
 
@@ -62,7 +64,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | OB-R03 | OFFB-6, OFFB-21 |
 | OB-R04 | OFFB-8, OFFB-19 |
 | OB-R05 | OFFB-1, OFFB-9, OFFB-10, OFFB-14, OFFB-26, OFFB-28, OFFB-29 |
-| OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-20, OFFB-22, OFFB-28 |
+| OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-20, OFFB-22, OFFB-28, OFFB-31 |
 | OB-R07 | OFFB-4, OFFB-9, OFFB-10, OFFB-14, OFFB-15, OFFB-19, OFFB-20 |
 | OB-R08 | OFFB-7, OFFB-8, OFFB-16, OFFB-17, OFFB-19, OFFB-23, OFFB-25, OFFB-30 |
 | OB-R09 | OFFB-5, OFFB-6, OFFB-21, OFFB-23 |
@@ -73,6 +75,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | OB-R14 | OFFB-5, OFFB-6 |
 | OB-R15 | OFFB-3, OFFB-13, OFFB-14, OFFB-18, OFFB-20 |
 | OB-R16 | OFFB-25, OFFB-26, OFFB-27 |
+| OB-R17 | OFFB-31 |
 
 ## Coverage: business process steps
 
