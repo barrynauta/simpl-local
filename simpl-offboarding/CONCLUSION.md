@@ -12,7 +12,7 @@ A new Simpl-Open business process, off-boarding a participant, written from scra
 | 6 Testing | AI (spec factory), test writer kept apart from the code | 306 scenarios: 275 pass (90%), API 222 of 225 | Harness fixes recorded as an addendum |
 | 7 Documentation | AI (factory step 80) | README, user, operator and API guides, checked against the build | Review pending |
 
-Before code, an eight-lens validation found 3 blockers and 20 majors in steps 1 to 5; all were decided or fixed before the build. The build then raised 28 more questions (A25 to A41, O8, O9, C29 to C32, U21 to U23), almost all below the business process level.
+Before code, an eight-lens validation found 3 blockers and 20 majors in steps 1 to 5; all were decided or fixed before the build. The build then raised 26 more questions (A25 to A41, O8, O9, C29 to C32, U21 to U23), almost all below the business process level.
 
 Recorded agent cost of the build, test and documentation steps: 44.92 USD notional (code 23.90, tests and review 17.97, report 1.13, documentation 1.91), plus the unrecorded UI test writer. The work on steps 1 to 5 and their validation ran in interactive sessions and was not metered per step.
 
