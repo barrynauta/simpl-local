@@ -210,3 +210,7 @@ First run of the spec factory (steps 20 to 70) on these specs. Report: `../simpl
 2. Which of A34, A35 and the criteria they name are recorded as not verifiable black box (OFFB-7 AC4, AC12, AC14; OFFB-4 AC8, AC9; OFFB-3 AC10; OFFB-11 AC11; OFFB-12 AC11), so that run 2 does not count them as failed.
 3. O8 and O9 and the six provisional owner points of the decisions file (D106 to D111) need their owners; the run can continue on the provisional answers.
 4. Whether run 2 includes the neighbours' stories (OFFB-13 to OFFB-17, OFFB-21 to OFFB-24, OFFB-28 to OFFB-30), which D102 left out, and a load, fuzz and design review pass.
+
+## Documentation (step 8, 5 Dec 2026)
+
+Written by the factory's step 80 brief (Sonnet, 1.91 USD) from the specs, decisions and the run 1 build, and checked against the running stack: README, user guide, operator guide, API guide and DOC-CHECK.md. 40 claims checked, all passed. Not checked: the UI screens in a browser, the forced-request success paths, readiness with the store down, crash recovery, restore. 22 differences between the build and the specs (X1 to X22 in DOC-CHECK.md); the guides document the build and name each difference. Most of them are already questions from run 1 (A25 to A41, C29 to C32, U21 to U23). New: the setting `audit-retention` is read but has no effect, and the forced-request call answers 413 on a large body, which the contract does not declare. Awaiting the document owner's review.
