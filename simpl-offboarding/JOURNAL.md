@@ -214,3 +214,13 @@ First run of the spec factory (steps 20 to 70) on these specs. Report: `../simpl
 ## Documentation (step 8, 5 Dec 2026)
 
 Written by the factory's step 80 brief (Sonnet, 1.91 USD) from the specs, decisions and the run 1 build, and checked against the running stack: README, user guide, operator guide, API guide and DOC-CHECK.md. 40 claims checked, all passed. Not checked: the UI screens in a browser, the forced-request success paths, readiness with the store down, crash recovery, restore. 22 differences between the build and the specs (X1 to X22 in DOC-CHECK.md); the guides document the build and name each difference. Most of them are already questions from run 1 (A25 to A41, C29 to C32, U21 to U23). New: the setting `audit-retention` is read but has no effect, and the forced-request call answers 413 on a large body, which the contract does not declare. Awaiting the document owner's review.
+
+## Connector enforcement from the demo finding (5 Dec 2026)
+
+The demo (simpl-demo/real-stack, act 4, IAA bypassed) showed that nothing refuses an Offboarded participant's connector: a catalogue request still got 200, and its own requests hung only because the other connector crashed on the empty identity. The approver chose to fix the spec, with the recommended option. Drafted, not yet validated or built:
+
+- Step 1: OB-R17 (no connector starts anything new with an Offboarded participant, clear refusal, bounded by the proof lifetime), with a note.
+- Step 2: ADR-001 (`02-architecture/adr/`), option B: revocation stays the main lock, plus a membership check in the Simpl policy extension of every connector; AD-26 in §8, a known limit in §9 (agreements stay FINALIZED in EDC 1.1.3), question O10 for the IAA, connector and contract-billing owners.
+- Step 3: OFFB-31, an enabler like OFFB-30, with 9 criteria (5 main, 4 corner).
+
+Next: validation of the three drafts by a second agent, then a partial run 2 for OFFB-31 and a re-recording of act 4.

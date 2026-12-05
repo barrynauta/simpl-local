@@ -35,6 +35,7 @@ A governance authority can remove a participant from its data space for good, wi
 | OB-R14 | A participant that is both provider and consumer gets both checks; a consumer gets only the contract check (Q9). |
 | OB-R15 | After off-boarding the participant stays in the participant list with status Offboarded; it is not deleted. Off-boarding it again is refused (Q10). |
 | OB-R16 | When an off-boarding stopped only because a check could not be performed (never when a check found something active), a GA operator may ask for a **forced off-boarding**, giving a reason; the reason is mandatory. A second GA operator, not the one who asked, must confirm it (four eyes). The off-boarding then goes on as in OB-R05 and is recorded as forced, with the reason and both operators. No new role (validation decision 3). |
+| OB-R17 | Once a participant is Offboarded, no connector of the data space starts anything new with it: catalogue requests, contract negotiations and transfer starts from or to its connectors are refused, also on agreements made before the off-boarding. The refusal is a clear protocol error, never a crash or a request left waiting. It holds at the latest when the participant's last ephemeral proof expires (step 2 §9). *Proposed 5 Dec 2026 from the demo finding; the approver accepted the recommendation; validation pending.* |
 
 Known limit (Q5): a contract or publication could still appear between the checks and the Offboarding mark. The window is short and bounded: the mark of OB-R07 stops new credentials, and all valid credentials of the participant are suspended right after it, in one step. An interrupted off-boarding therefore does not leave the participant able to act while it waits for the repeat. The window is accepted in the minimum scope (refined by validation decision 4).
 
@@ -43,6 +44,8 @@ Note (validation round 2, m28, V1 in `02-architecture/QUESTIONS.md`, accepted 4 
 Note (validation round 2, m36; O7 assumed 5 Dec 2026, until then a known limit): an offboarded organisation can be onboarded again as a new participant (OB-R06). The Identity Provider's createParticipant no longer counts an Offboarded participant when it checks the organisation name (step 2 §9, OFFB-14). This is an assumed answer of the IAA owners, not their answer; it is to be checked with them before go-live.
 
 Known limit (validation, m17): by OB-R08 a participant that does not answer can block its own off-boarding. OB-R16 is the recorded way out. A participant left in Offboarding because a system keeps failing has no other exit than repeating the off-boarding.
+
+Note (demo of 5 Dec 2026, simpl-demo/real-stack act 4): with IAA bypassed, an Offboarded provider's connector still answered catalogue requests, and its own requests hung only because the other connector crashed on its empty identity. OB-R06 did not say who refuses the connector; OB-R17 makes that testable. Step 2 answers it in ADR-001 (AD-26).
 
 ## Out of scope
 
