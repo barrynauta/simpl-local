@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Domain.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.domain</a> &gt; <span class="el_source">Domain.java</span></div><h1>Domain.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.domain;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/** Domain types of the Offboarding service, named after the conceptual model (ARCHITECTURE.md section 7, D114). */
+public final class Domain {
+    private Domain() {
+    }
+
+<span class="fc" id="L12">    public enum ParticipantStatus { ACTIVE, OFFBOARDING, OFFBOARDED }</span>
+
+<span class="fc" id="L14">    public enum Result { COMPLETED, FORCED, STOPPED, INTERRUPTED }</span>
+
+<span class="fc" id="L16">    public enum Check { ACTIVE_CONTRACTS, ACTIVE_RESOURCE_DESCRIPTIONS }</span>
+
+<span class="fc" id="L18">    public enum Outcome { PASSED, FAILED, NOT_POSSIBLE, NOT_APPLICABLE }</span>
+
+<span class="fc" id="L20">    public enum NotificationState { NOT_APPLICABLE, QUEUED, SENT, NO_ADDRESS }</span>
+
+<span class="fc" id="L22">    public enum RequestState { PENDING, CONFIRMED, CANCELLED, EXPIRED }</span>
+
+<span class="fc" id="L24">    public enum CredentialStatus { VALID, SUSPENDED, REVOKED, EXPIRED }</span>
+
+    /** Outcome of one check; activeCount only with FAILED (OFFB-8/AC9). */
+<span class="fc" id="L27">    public record CheckOutcome(Check check, Outcome outcome, Integer activeCount) {</span>
+        public static CheckOutcome of(Check check, Outcome outcome) {
+<span class="fc" id="L29">            return new CheckOutcome(check, outcome, null);</span>
+        }
+
+        public static CheckOutcome failed(Check check, int count) {
+<span class="fc" id="L33">            return new CheckOutcome(check, Outcome.FAILED, count);</span>
+        }
+
+        public boolean blocksNormal() {
+<span class="pc bpc" id="L37" title="1 of 4 branches missed.">            return outcome == Outcome.FAILED || outcome == Outcome.NOT_POSSIBLE;</span>
+        }
+    }
+
+    /** The agent of a participant as the Identity Provider lists it. */
+<span class="fc" id="L42">    public record ParticipantAgent(String tier2Fqdn, String credentialId, CredentialStatus credentialStatus) {</span>
+    }
+
+    /** The participant as read from the Identity Provider (getParticipant). */
+<span class="fc" id="L46">    public record Participant(UUID id, String organization, String applicantEmail, Boolean isAuthority,</span>
+                              ParticipantStatus status, List&lt;String&gt; participantRoles,
+                              List&lt;ParticipantAgent&gt; agents) {
+        public boolean isProvider() {
+<span class="pc bpc" id="L50" title="2 of 6 branches missed.">            return participantRoles == null || participantRoles.isEmpty() || participantRoles.contains(&quot;PROVIDER&quot;);</span>
+        }
+    }
+
+<span class="fc" id="L54">    public record ForcedRequestSummary(UUID id, String requestedBy, String confirmedBy, String reason) {</span>
+    }
+
+    /** One off-boarding attempt (API name Offboarding). */
+<span class="fc" id="L58">    public record Offboarding(UUID id, UUID participantId, ParticipantStatus participantStatus, String requestedBy,</span>
+                              Instant requestedAt, Instant finishedAt, String reason, Result result,
+                              List&lt;CheckOutcome&gt; checks, int revokedCredentials, int failedRevocations,
+                              int disabledAccounts, List&lt;String&gt; disabledUserIds, int failedAccounts,
+                              NotificationState notification, boolean recovered, ForcedRequestSummary forcedRequest) {
+        public Offboarding withNotification(NotificationState n) {
+<span class="fc" id="L64">            return new Offboarding(id, participantId, participantStatus, requestedBy, requestedAt, finishedAt, reason,</span>
+                    result, checks, revokedCredentials, failedRevocations, disabledAccounts, disabledUserIds,
+                    failedAccounts, n, recovered, forcedRequest);
+        }
+    }
+
+<span class="fc" id="L70">    public record ForcedOffboardingRequest(UUID id, UUID participantId, RequestState state, String reason,</span>
+                                           UUID basedOnOffboardingId, String requestedBy, Instant requestedAt,
+                                           Instant expiresAt, String confirmedBy, UUID offboardingId,
+                                           String cancelledBy) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -65,4 +65,33 @@ stubs = [
 ]
 for i, m in enumerate(stubs):
     write("stubs/mappings/default-%02d.json" % i, m)
+# Demo participants for the UI (E109, D111): the list operation listParticipants with its statuses filter (C15),
+# and fixed detail answers, so SC1 and SC2 show every status. The stub keeps no state.
+import itertools
+DEMO = [("5a0e0000-0000-4000-8000-000000000001", "Demo Active Org", "ACTIVE", False),
+        ("5a0e0000-0000-4000-8000-000000000002", "Demo Offboarding Org", "OFFBOARDING", False),
+        ("5a0e0000-0000-4000-8000-000000000003", "Demo Offboarded Org", "OFFBOARDED", False),
+        ("5a0e0000-0000-4000-8000-000000000004", "Demo Governance Authority", "ACTIVE", True)]
+def demo(pid, org, status, auth):
+    cs = {"ACTIVE": "VALID", "OFFBOARDING": "SUSPENDED", "OFFBOARDED": "REVOKED"}[status]
+    return {"id": pid, "organization": org, "tierOnePublicKey": "test", "applicantEmail": "contact@demo.example",
+            "isAuthority": auth, "status": status, "statusChangeTimestamp": "2026-11-02T09:00:00Z",
+            "creationTimestamp": "2026-01-15T10:00:00Z", "updateTimestamp": "2026-11-02T09:00:00Z",
+            "participantRoles": ["PROVIDER", "CONSUMER"], "credential": {"credentialId": "cred-" + pid, "status": cs},
+            "agents": [{"credentialId": "cred-" + pid, "credentialStatus": cs, "tier2Fqdn": "agent-r.example",
+                        "registrationTimestamp": "2026-01-15T10:00:00Z"}]}
+def page(items):
+    return {"status": 200, "headers": {"Content-Type": "application/json"},
+            "jsonBody": {"page": 0, "pageSize": 100, "total": len(items), "items": items}}
+ui = [{"priority": 9, "request": {"method": "GET", "urlPath": "/idp/tier1/v2/participants"}, "response": page([demo(*d) for d in DEMO])}]
+for n in (1, 2, 3):
+    for combo in itertools.combinations(["ACTIVE", "OFFBOARDING", "OFFBOARDED"], n):
+        ui.append({"priority": 8, "request": {"method": "GET", "urlPath": "/idp/tier1/v2/participants",
+                   "queryParameters": {"statuses": {"hasExactly": [{"equalTo": s} for s in combo]}}},
+                   "response": page([demo(*d) for d in DEMO if d[2] in combo])})
+for d in DEMO:
+    ui.append({"priority": 5, "request": {"method": "GET", "urlPath": "/idp/tier1/v2/participants/" + d[0]},
+               "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "jsonBody": demo(*d)}})
+for i, m in enumerate(ui):
+    write("stubs/mappings/ui-%02d.json" % i, m)
 print("credentialId", cid)

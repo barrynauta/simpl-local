@@ -17,7 +17,7 @@ def read_notifications(timeout_s=20):
     from kafka import KafkaConsumer, TopicPartition
 
     consumer = KafkaConsumer(bootstrap_servers=config.KAFKA_BOOTSTRAP, group_id=None, enable_auto_commit=False,
-                             request_timeout_ms=15000, api_version_auto_timeout_ms=10000)
+                             request_timeout_ms=15000)
     try:
         parts = None
         end = _t.time() + 10
@@ -80,8 +80,7 @@ def wait_kafka(timeout=120):
     end = time.time() + timeout
     while time.time() < end:
         try:
-            c = KafkaConsumer(bootstrap_servers=config.KAFKA_BOOTSTRAP, request_timeout_ms=5000,
-                              api_version_auto_timeout_ms=5000)
+            c = KafkaConsumer(bootstrap_servers=config.KAFKA_BOOTSTRAP, request_timeout_ms=5000)
             c.topics()
             c.close()
             return True

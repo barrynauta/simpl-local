@@ -19,5 +19,9 @@
 | Test CA | OpenSSL in a build-time container (stands in for EJBCA, E110) | gen.sh |
 | Stubs | WireMock 3.13.2 | default mappings |
 | Tests | JUnit 5, Mockito, AssertJ, Spring Test, Testcontainers 2, WireMock | nothing |
+| User interface | Vue 3.5, Vue Router, Vite 8, TypeScript, PrimeVue 5 unstyled, Tailwind 4 (catalogue ui-components; the Simpl participant-fe-components library itself is upstream source and was not read) | the screens and dialogs SC1, SC2, D1, D2; a 10-line text helper over texts.json |
+| UI login | oidc-client-ts 3.5 (authorization code with PKCE) against Keycloak | nothing |
+| UI serving and proxy | nginx-unprivileged 1.31 with its envsubst templates | a 5-line start script writing config.json |
+| UI browser check | playwright-core 1.65 with the cached Chromium headless shell | ui/e2e/ui-check.mjs |
 
 Named patterns (REUSE-06): transactional outbox (Store outbox, Jobs.relay); append-only audit record (offboarding_entry); lease lock with owner token (participant_lock); circuit breaker and bounded retry (CheckRunner); fail closed (any non-200 answer gives NOT_POSSIBLE); read back after a lost answer (markOffboarding, markOffboarded); recovery job (Jobs.recover); four-eyes (ForcedRequestService, OffboardingService.confirm).

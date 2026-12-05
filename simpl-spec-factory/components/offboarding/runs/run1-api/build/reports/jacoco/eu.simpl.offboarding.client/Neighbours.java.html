@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Neighbours.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.client</a> &gt; <span class="el_source">Neighbours.java</span></div><h1>Neighbours.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.client;
+
+import eu.simpl.offboarding.config.OffboardingProperties;
+import eu.simpl.offboarding.domain.Domain.CredentialStatus;
+import eu.simpl.offboarding.domain.Domain.Participant;
+import eu.simpl.offboarding.domain.Domain.ParticipantAgent;
+import eu.simpl.offboarding.domain.Domain.ParticipantStatus;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/** Calls to the Identity Provider, Catalogue, Onboarding and Users and Roles (I3 to I6, I8, I13, I14). */
+@Component
+public class Neighbours {
+    public static final String OPERATOR_HEADER = &quot;X-Simpl-Operator-Id&quot;;
+
+    private final Http http;
+    private final TokenService tokens;
+    private final OffboardingProperties p;
+
+<span class="fc" id="L28">    public Neighbours(Http http, TokenService tokens, OffboardingProperties p) {</span>
+<span class="fc" id="L29">        this.http = http;</span>
+<span class="fc" id="L30">        this.tokens = tokens;</span>
+<span class="fc" id="L31">        this.p = p;</span>
+<span class="fc" id="L32">    }</span>
+
+    /** Result of reading the participant: present, not found (404), or failed. */
+<span class="fc" id="L35">    public record ParticipantRead(Participant participant, boolean notFound, boolean failed) {</span>
+    }
+
+    public ParticipantRead readParticipant(UUID id, Duration timeout) {
+<span class="fc" id="L39">        String token = tokens.serviceToken(&quot;participant:read&quot;);</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (token == null) {</span>
+<span class="nc" id="L41">            return new ParticipantRead(null, false, true);</span>
+        }
+<span class="fc" id="L43">        Http.Resp r = http.send(&quot;GET&quot;, p.idpBaseUrl() + &quot;/participants/&quot; + id, token, null, timeout, null);</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        if (r.status() == 404) {</span>
+<span class="fc" id="L45">            return new ParticipantRead(null, true, false);</span>
+        }
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        Participant participant = r.ok() ? parseParticipant(id, r.body()) : null;</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        return new ParticipantRead(participant, false, participant == null);</span>
+    }
+
+    static Participant parseParticipant(UUID id, JsonNode b) {
+<span class="pc bpc" id="L52" title="2 of 4 branches missed.">        if (b == null || !b.isObject()) {</span>
+<span class="nc" id="L53">            return null;</span>
+        }
+<span class="fc" id="L55">        ParticipantStatus status = enumOf(ParticipantStatus.class, b.path(&quot;status&quot;).asString(null));</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        if (status == null) {</span>
+<span class="nc" id="L57">            return null;</span>
+        }
+<span class="fc" id="L59">        List&lt;String&gt; roles = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L60">        b.path(&quot;participantRoles&quot;).forEach(n -&gt; roles.add(n.asString(&quot;&quot;)));</span>
+<span class="fc" id="L61">        List&lt;ParticipantAgent&gt; agents = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        for (JsonNode a : b.path(&quot;agents&quot;)) {</span>
+<span class="nc" id="L63">            String fqdn = a.path(&quot;tier2Fqdn&quot;).asString(null);</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">            if (fqdn == null) {</span>
+<span class="nc" id="L65">                return null;</span>
+            }
+<span class="nc" id="L67">            agents.add(new ParticipantAgent(fqdn.toLowerCase(Locale.ROOT), a.path(&quot;credentialId&quot;).asString(null),</span>
+<span class="nc" id="L68">                    enumOf(CredentialStatus.class, a.path(&quot;credentialStatus&quot;).asString(null))));</span>
+<span class="nc" id="L69">        }</span>
+<span class="fc" id="L70">        JsonNode auth = b.get(&quot;isAuthority&quot;);</span>
+<span class="fc" id="L71">        return new Participant(id, b.path(&quot;organization&quot;).asString(&quot;&quot;), textOrNull(b.get(&quot;applicantEmail&quot;)),</span>
+<span class="pc bpc" id="L72" title="2 of 4 branches missed.">                auth != null &amp;&amp; auth.isBoolean() ? auth.asBoolean() : null, status, roles, agents);</span>
+    }
+
+    /** PUT status; returns true on a 2xx answer. */
+    public boolean setStatus(UUID id, ParticipantStatus status, Duration timeout) {
+<span class="fc" id="L77">        String token = tokens.serviceToken(&quot;participant:offboard&quot;);</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        if (token == null) {</span>
+<span class="nc" id="L79">            return false;</span>
+        }
+<span class="fc" id="L81">        return http.send(&quot;PUT&quot;, p.idpBaseUrl() + &quot;/participants/&quot; + id + &quot;/status&quot;, token,</span>
+<span class="fc" id="L82">                Map.of(&quot;status&quot;, status.name()), timeout, null).ok();</span>
+    }
+
+    /** Lists the ids of the participant's credentials with one status, all pages of 100 (M3); empty on failure. */
+    public Optional&lt;List&lt;String&gt;&gt; listCredentials(UUID id, CredentialStatus status, String token,
+                                                 Duration timeout) {
+<span class="fc" id="L88">        List&lt;String&gt; ids = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        for (int page = 0; page &lt; 1000; page++) {</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            String q = (status == null ? &quot;&quot; : &quot;status=&quot; + status.name() + &quot;&amp;&quot;) + &quot;pageSize=100&amp;page=&quot; + page;</span>
+<span class="fc" id="L91">            Http.Resp r = http.send(&quot;GET&quot;, p.idpBaseUrl() + &quot;/participants/&quot; + id + &quot;/credentials?&quot; + q, token, null,</span>
+                    timeout, null);
+<span class="pc bpc" id="L93" title="3 of 6 branches missed.">            if (!r.ok() || r.body() == null || !r.body().path(&quot;items&quot;).isArray()) {</span>
+<span class="nc" id="L94">                return Optional.empty();</span>
+            }
+<span class="fc" id="L96">            JsonNode items = r.body().path(&quot;items&quot;);</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            for (JsonNode c : items) {</span>
+<span class="fc" id="L98">                String cid = c.path(&quot;credentialId&quot;).asString(null);</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">                if (cid == null) {</span>
+<span class="nc" id="L100">                    return Optional.empty();</span>
+                }
+<span class="fc" id="L102">                ids.add(cid);</span>
+<span class="fc" id="L103">            }</span>
+<span class="pc bpc" id="L104" title="3 of 4 branches missed.">            if (items.size() &lt; 100 || status == null) {</span>
+<span class="fc" id="L105">                return Optional.of(ids);</span>
+            }
+        }
+<span class="nc" id="L108">        return Optional.of(ids);</span>
+    }
+
+    public Http.Resp patchCredential(String credentialId, CredentialStatus to, String reason, String token,
+                                     Duration timeout) {
+<span class="fc" id="L113">        return http.send(&quot;PATCH&quot;, p.idpBaseUrl() + &quot;/credentials/&quot; + credentialId, token,</span>
+<span class="fc" id="L114">                Map.of(&quot;status&quot;, to.name(), &quot;reason&quot;, reason), timeout, null);</span>
+    }
+
+    public Optional&lt;CredentialStatus&gt; credentialStatus(String credentialId, String token, Duration timeout) {
+<span class="fc" id="L118">        Http.Resp r = http.send(&quot;GET&quot;, p.idpBaseUrl() + &quot;/credentials/&quot; + credentialId, token, null, timeout, null);</span>
+<span class="pc bpc" id="L119" title="3 of 4 branches missed.">        return r.ok() &amp;&amp; r.body() != null</span>
+<span class="nc" id="L120">                ? Optional.ofNullable(enumOf(CredentialStatus.class, r.body().path(&quot;status&quot;).asString(null)))</span>
+<span class="fc" id="L121">                : Optional.empty();</span>
+    }
+
+    public Http.Resp catalogueSummary(UUID id, Duration timeout) {
+<span class="nc" id="L125">        String token = tokens.serviceToken(&quot;resourceDescription:read&quot;);</span>
+<span class="nc bnc" id="L126" title="All 2 branches missed.">        if (token == null) {</span>
+<span class="nc" id="L127">            return new Http.Resp(0, null, false);</span>
+        }
+<span class="nc" id="L129">        return http.send(&quot;GET&quot;, p.catalogueBaseUrl() + &quot;/participants/&quot; + id + &quot;/activeResourceDescriptionSummary&quot;,</span>
+                token, null, timeout, null);
+    }
+
+    /** Recorded Tier 1 user ids (D105); empty on any failed read. */
+    public Optional&lt;List&lt;String&gt;&gt; tier1Users(UUID id, Duration timeout) {
+<span class="fc" id="L135">        String token = tokens.serviceToken(&quot;tier1Users:read&quot;);</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">        if (token == null) {</span>
+<span class="nc" id="L137">            return Optional.empty();</span>
+        }
+<span class="fc" id="L139">        Http.Resp r = http.send(&quot;GET&quot;, p.onboardingBaseUrl() + &quot;/participants/&quot; + id + &quot;/tier1Users&quot;, token, null,</span>
+                timeout, null);
+<span class="pc bpc" id="L141" title="3 of 6 branches missed.">        if (!r.ok() || r.body() == null || !r.body().path(&quot;userIds&quot;).isArray()) {</span>
+<span class="nc" id="L142">            return Optional.empty();</span>
+        }
+<span class="fc" id="L144">        List&lt;String&gt; ids = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        for (JsonNode n : r.body().path(&quot;userIds&quot;)) {</span>
+<span class="pc bpc" id="L146" title="1 of 2 branches missed.">            if (!n.isString()) {</span>
+<span class="nc" id="L147">                return Optional.empty();</span>
+            }
+<span class="fc" id="L149">            ids.add(n.asString());</span>
+<span class="fc" id="L150">        }</span>
+<span class="fc" id="L151">        return Optional.of(ids);</span>
+    }
+
+<span class="fc" id="L154">    public enum Disable { DISABLED, ALREADY_DONE, FAILED }</span>
+
+    /** Reads the user and writes it back whole with enabled false (M1, I13). */
+    public Disable disableUser(String userId, String operatorId, Duration timeout) {
+<span class="fc" id="L158">        String token = tokens.serviceToken(&quot;user:disable&quot;);</span>
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">        if (token == null) {</span>
+<span class="nc" id="L160">            return Disable.FAILED;</span>
+        }
+<span class="fc" id="L162">        Map&lt;String, String&gt; h = Map.of(OPERATOR_HEADER, operatorId);</span>
+<span class="fc" id="L163">        String url = p.usersrolesBaseUrl() + &quot;/users/&quot; + userId;</span>
+<span class="fc" id="L164">        Http.Resp r = http.send(&quot;GET&quot;, url, token, null, timeout, h);</span>
+<span class="pc bpc" id="L165" title="1 of 2 branches missed.">        if (r.status() == 404) {</span>
+<span class="nc" id="L166">            return Disable.ALREADY_DONE;</span>
+        }
+<span class="pc bpc" id="L168" title="3 of 6 branches missed.">        if (!r.ok() || r.body() == null || !r.body().isObject()) {</span>
+<span class="nc" id="L169">            return Disable.FAILED;</span>
+        }
+<span class="fc" id="L171">        JsonNode enabled = r.body().get(&quot;enabled&quot;);</span>
+<span class="pc bpc" id="L172" title="3 of 6 branches missed.">        if (enabled != null &amp;&amp; enabled.isBoolean() &amp;&amp; !enabled.asBoolean()) {</span>
+<span class="nc" id="L173">            return Disable.ALREADY_DONE;</span>
+        }
+<span class="fc" id="L175">        ObjectNode user = ((ObjectNode) r.body()).deepCopy();</span>
+<span class="fc" id="L176">        user.remove(&quot;password&quot;);</span>
+<span class="fc" id="L177">        user.remove(&quot;federated&quot;);</span>
+<span class="fc" id="L178">        user.put(&quot;enabled&quot;, false);</span>
+<span class="fc" id="L179">        Http.Resp put = http.send(&quot;PUT&quot;, url, token, user, timeout, h);</span>
+<span class="pc bpc" id="L180" title="1 of 2 branches missed.">        if (put.status() == 404) {</span>
+<span class="nc" id="L181">            return Disable.ALREADY_DONE;</span>
+        }
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">        return put.ok() ? Disable.DISABLED : Disable.FAILED;</span>
+    }
+
+    static &lt;E extends Enum&lt;E&gt;&gt; E enumOf(Class&lt;E&gt; type, String s) {
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">        if (s == null) {</span>
+<span class="nc" id="L188">            return null;</span>
+        }
+        try {
+<span class="fc" id="L191">            return Enum.valueOf(type, s);</span>
+<span class="nc" id="L192">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L193">            return null;</span>
+        }
+    }
+
+    private static String textOrNull(JsonNode n) {
+<span class="pc bpc" id="L198" title="3 of 6 branches missed.">        return n != null &amp;&amp; n.isString() &amp;&amp; !n.asString().isBlank() ? n.asString() : null;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

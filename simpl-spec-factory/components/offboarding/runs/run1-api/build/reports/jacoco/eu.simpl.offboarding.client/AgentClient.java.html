@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgentClient.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.client</a> &gt; <span class="el_source">AgentClient.java</span></div><h1>AgentClient.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.client;
+
+import eu.simpl.offboarding.config.OffboardingProperties;
+import eu.simpl.offboarding.domain.CredentialIdFunction;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLSession;
+import org.apache.hc.client5.http.DnsResolver;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.protocol.HttpClientContext;
+import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.ssl.SSLContexts;
+import org.apache.hc.core5.util.Timeout;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Calls the Contract Manager on a participant agent over Tier 2 mTLS (I10, AD-25): host name under an allowed
+ * suffix, resolved once and checked against the blocked and own address ranges, connected to that checked address
+ * only, no Authorization header, and the server certificate must be one of the participant's credentials.
+ */
+@Component
+public class AgentClient {
+    /** Kind of answer of one try. */
+<span class="fc" id="L44">    public enum Kind { OK, TRANSIENT, FAILED, REFUSED_ADDRESS, UNTRUSTED_CERT }</span>
+
+<span class="fc" id="L46">    public record Answer(Kind kind, int agreements, int negotiations) {</span>
+        static Answer of(Kind k) {
+<span class="nc" id="L48">            return new Answer(k, 0, 0);</span>
+        }
+    }
+
+    private final OffboardingProperties p;
+    private final ObjectMapper json;
+    private final AddressPolicy policy;
+    private volatile SSLContext ssl;
+
+<span class="fc" id="L57">    public AgentClient(OffboardingProperties p, ObjectMapper json) {</span>
+<span class="fc" id="L58">        this.p = p;</span>
+<span class="fc" id="L59">        this.json = json;</span>
+<span class="fc" id="L60">        this.policy = new AddressPolicy(p.allowedAgentSuffixes(), p.blockedAddressRanges(), p.ownAddressRanges());</span>
+<span class="fc" id="L61">    }</span>
+
+    public AddressPolicy policy() {
+<span class="nc" id="L64">        return policy;</span>
+    }
+
+    /** Address check (no call, no retry when it fails). */
+    public InetAddress checkedAddress(String host) {
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        if (!policy.hostAllowed(host)) {</span>
+<span class="nc" id="L70">            return null;</span>
+        }
+        try {
+<span class="nc" id="L73">            InetAddress[] all = InetAddress.getAllByName(host);</span>
+<span class="nc bnc" id="L74" title="All 4 branches missed.">            if (all.length == 0 || Arrays.stream(all).anyMatch(policy::addressBlocked)) {</span>
+<span class="nc" id="L75">                return null;</span>
+            }
+<span class="nc" id="L77">            return all[0];</span>
+<span class="nc" id="L78">        } catch (UnknownHostException e) {</span>
+<span class="nc" id="L79">            return null;</span>
+        }
+    }
+
+    /** One try against an already checked address. */
+    public Answer call(String host, InetAddress address, Set&lt;String&gt; trustedCredentialIds, long timeoutMillis) {
+<span class="nc" id="L85">        DnsResolver pinned = new DnsResolver() {</span>
+            @Override
+            public InetAddress[] resolve(String h) throws UnknownHostException {
+<span class="nc bnc" id="L88" title="All 2 branches missed.">                if (!host.equalsIgnoreCase(h)) {</span>
+<span class="nc" id="L89">                    throw new UnknownHostException(h);</span>
+                }
+<span class="nc" id="L91">                return new InetAddress[] {address};</span>
+            }
+
+            @Override
+            public String resolveCanonicalHostname(String h) {
+<span class="nc" id="L96">                return h;</span>
+            }
+        };
+<span class="nc" id="L99">        Timeout t = Timeout.ofMilliseconds(Math.max(1, timeoutMillis));</span>
+<span class="nc" id="L100">        try (CloseableHttpClient client = HttpClients.custom().disableAutomaticRetries().disableRedirectHandling()</span>
+<span class="nc" id="L101">                .disableCookieManagement()</span>
+<span class="nc" id="L102">                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create().setDnsResolver(pinned)</span>
+<span class="nc" id="L103">                        .setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext()))</span>
+<span class="nc" id="L104">                        .setDefaultConnectionConfig(ConnectionConfig.custom().setConnectTimeout(t).setSocketTimeout(t)</span>
+<span class="nc" id="L105">                                .build()).build())</span>
+<span class="nc" id="L106">                .setDefaultRequestConfig(RequestConfig.custom().setResponseTimeout(t)</span>
+<span class="nc" id="L107">                        .setConnectionRequestTimeout(t).build())</span>
+<span class="nc" id="L108">                .build()) {</span>
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            String url = &quot;https://&quot; + host + (p.agentPort() == 443 ? &quot;&quot; : &quot;:&quot; + p.agentPort()) + p.agentContractPath();</span>
+<span class="nc" id="L110">            HttpGet get = new HttpGet(url);</span>
+<span class="nc" id="L111">            get.setHeader(&quot;Accept&quot;, &quot;application/json&quot;);</span>
+<span class="nc" id="L112">            HttpClientContext ctx = HttpClientContext.create();</span>
+<span class="nc" id="L113">            return client.execute(get, ctx, response -&gt; {</span>
+<span class="nc bnc" id="L114" title="All 2 branches missed.">                String body = response.getEntity() == null ? null : EntityUtils.toString(response.getEntity());</span>
+<span class="nc bnc" id="L115" title="All 2 branches missed.">                if (!trusted(ctx.getSSLSession(), trustedCredentialIds)) {</span>
+<span class="nc" id="L116">                    return Answer.of(Kind.UNTRUSTED_CERT);</span>
+                }
+<span class="nc" id="L118">                int s = response.getCode();</span>
+<span class="nc bnc" id="L119" title="All 6 branches missed.">                if (s == 502 || s == 503 || s == 504) {</span>
+<span class="nc" id="L120">                    return Answer.of(Kind.TRANSIENT);</span>
+                }
+<span class="nc bnc" id="L122" title="All 2 branches missed.">                return s == 200 ? parse(body) : Answer.of(Kind.FAILED);</span>
+            });
+<span class="nc" id="L124">        } catch (SSLException e) {</span>
+<span class="nc" id="L125">            return Answer.of(Kind.FAILED);</span>
+<span class="nc" id="L126">        } catch (IOException e) {</span>
+<span class="nc" id="L127">            return Answer.of(Kind.TRANSIENT);</span>
+        }
+    }
+
+    static boolean trusted(SSLSession session, Set&lt;String&gt; trustedCredentialIds) {
+        try {
+<span class="nc bnc" id="L133" title="All 2 branches missed.">            if (session == null) {</span>
+<span class="nc" id="L134">                return false;</span>
+            }
+<span class="nc" id="L136">            Certificate[] chain = session.getPeerCertificates();</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">            return chain.length &gt; 0 &amp;&amp; chain[0] instanceof X509Certificate x</span>
+<span class="nc bnc" id="L138" title="All 4 branches missed.">                    &amp;&amp; trustedCredentialIds.contains(CredentialIdFunction.of(x));</span>
+<span class="nc" id="L139">        } catch (javax.net.ssl.SSLPeerUnverifiedException e) {</span>
+<span class="nc" id="L140">            return false;</span>
+        }
+    }
+
+    Answer parse(String body) {
+        try {
+<span class="nc bnc" id="L146" title="All 2 branches missed.">            JsonNode n = json.readTree(body == null ? &quot;&quot; : body);</span>
+<span class="nc bnc" id="L147" title="All 6 branches missed.">            if (n == null || !n.isObject() || n.size() != 3) {</span>
+<span class="nc" id="L148">                return Answer.of(Kind.FAILED);</span>
+            }
+<span class="nc" id="L150">            JsonNode a = n.get(&quot;agreements&quot;);</span>
+<span class="nc" id="L151">            JsonNode g = n.get(&quot;negotiations&quot;);</span>
+<span class="nc" id="L152">            JsonNode c = n.get(&quot;countedAt&quot;);</span>
+<span class="nc bnc" id="L153" title="All 8 branches missed.">            if (!validCount(a) || !validCount(g) || c == null || !c.isString()) {</span>
+<span class="nc" id="L154">                return Answer.of(Kind.FAILED);</span>
+            }
+<span class="nc" id="L156">            java.time.OffsetDateTime.parse(c.asString());</span>
+<span class="nc" id="L157">            return new Answer(Kind.OK, a.asInt(), g.asInt());</span>
+<span class="nc" id="L158">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L159">            return Answer.of(Kind.FAILED);</span>
+        }
+    }
+
+    private static boolean validCount(JsonNode n) {
+<span class="nc bnc" id="L164" title="All 6 branches missed.">        return n != null &amp;&amp; n.isInt() &amp;&amp; n.asInt() &gt;= 0;</span>
+    }
+
+    private SSLContext sslContext() throws IOException {
+<span class="nc" id="L168">        SSLContext s = ssl;</span>
+<span class="nc bnc" id="L169" title="All 2 branches missed.">        if (s == null) {</span>
+            try {
+<span class="nc" id="L171">                KeyStore ks = load(p.agentKeystore(), p.agentKeystorePassword());</span>
+<span class="nc" id="L172">                KeyStore ts = load(p.agentTruststore(), p.agentTruststorePassword());</span>
+<span class="nc" id="L173">                s = SSLContexts.custom().loadKeyMaterial(ks, p.agentKeystorePassword().toCharArray())</span>
+<span class="nc" id="L174">                        .loadTrustMaterial(ts, null).build();</span>
+<span class="nc" id="L175">                ssl = s;</span>
+<span class="nc" id="L176">            } catch (java.security.GeneralSecurityException e) {</span>
+<span class="nc" id="L177">                throw new SSLException(&quot;TLS material not usable&quot;, e);</span>
+<span class="nc" id="L178">            }</span>
+        }
+<span class="nc" id="L180">        return s;</span>
+    }
+
+    private static KeyStore load(String path, String password) throws IOException {
+<span class="nc" id="L184">        try (InputStream in = new FileInputStream(path)) {</span>
+<span class="nc" id="L185">            KeyStore ks = KeyStore.getInstance(&quot;PKCS12&quot;);</span>
+<span class="nc" id="L186">            ks.load(in, password.toCharArray());</span>
+<span class="nc" id="L187">            return ks;</span>
+<span class="nc" id="L188">        } catch (java.security.GeneralSecurityException e) {</span>
+<span class="nc" id="L189">            throw new IOException(&quot;cannot load &quot; + path, e);</span>
+        }
+    }
+
+    /** Host name and address rules of AD-25. */
+    public static final class AddressPolicy {
+        private final List&lt;String&gt; suffixes;
+        private final List&lt;Cidr&gt; blocked;
+
+<span class="fc" id="L198">        public AddressPolicy(List&lt;String&gt; suffixes, List&lt;String&gt; blocked, List&lt;String&gt; own) {</span>
+<span class="pc bpc" id="L199" title="1 of 2 branches missed.">            this.suffixes = suffixes == null ? List.of()</span>
+<span class="pc bpc" id="L200" title="1 of 2 branches missed.">                    : suffixes.stream().filter(s -&gt; !s.isBlank()).map(s -&gt; s.trim().toLowerCase(Locale.ROOT))</span>
+<span class="fc" id="L201">                    .toList();</span>
+<span class="fc" id="L202">            this.blocked = java.util.stream.Stream.concat(</span>
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">                            blocked == null ? java.util.stream.Stream.empty() : blocked.stream(),</span>
+<span class="pc bpc" id="L204" title="1 of 2 branches missed.">                            own == null ? java.util.stream.Stream.empty() : own.stream())</span>
+<span class="pc bpc" id="L205" title="1 of 2 branches missed.">                    .filter(s -&gt; !s.isBlank()).map(Cidr::parse).toList();</span>
+<span class="fc" id="L206">        }</span>
+
+        public boolean hostAllowed(String host) {
+<span class="pc bpc" id="L209" title="3 of 6 branches missed.">            if (host == null || host.isBlank() || host.length() &gt; 253) {</span>
+<span class="nc" id="L210">                return false;</span>
+            }
+<span class="fc" id="L212">            String h = host.toLowerCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L213" title="2 of 8 branches missed.">            if (h.equals(&quot;localhost&quot;) || h.matches(&quot;[0-9.]+&quot;) || h.contains(&quot;:&quot;) || h.contains(&quot;[&quot;)</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">                    || !h.matches(&quot;[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*&quot;)) {</span>
+<span class="fc" id="L215">                return false;</span>
+            }
+<span class="pc bpc" id="L217" title="1 of 2 branches missed.">            return suffixes.stream().anyMatch(s -&gt; h.endsWith(s.startsWith(&quot;.&quot;) ? s : &quot;.&quot; + s));</span>
+        }
+
+        public boolean addressBlocked(InetAddress a) {
+<span class="pc bpc" id="L221" title="2 of 8 branches missed.">            return a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress() || a.isSiteLocalAddress()</span>
+<span class="pc bpc" id="L222" title="1 of 4 branches missed.">                    || a.isMulticastAddress() || blocked.stream().anyMatch(c -&gt; c.contains(a));</span>
+        }
+    }
+
+<span class="fc" id="L226">    record Cidr(byte[] net, int bits) {</span>
+        static Cidr parse(String s) {
+<span class="fc" id="L228">            String[] parts = s.trim().split(&quot;/&quot;);</span>
+            try {
+<span class="fc" id="L230">                byte[] a = InetAddress.getByName(parts[0]).getAddress();</span>
+<span class="pc bpc" id="L231" title="1 of 2 branches missed.">                return new Cidr(a, parts.length &gt; 1 ? Integer.parseInt(parts[1]) : a.length * 8);</span>
+<span class="nc" id="L232">            } catch (UnknownHostException e) {</span>
+<span class="nc" id="L233">                throw new IllegalArgumentException(&quot;bad address range &quot; + s, e);</span>
+            }
+        }
+
+        boolean contains(InetAddress addr) {
+<span class="fc" id="L238">            byte[] a = addr.getAddress();</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">            if (a.length != net.length) {</span>
+<span class="fc" id="L240">                return false;</span>
+            }
+<span class="fc" id="L242">            int full = bits / 8;</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">            for (int i = 0; i &lt; full; i++) {</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">                if (a[i] != net[i]) {</span>
+<span class="fc" id="L245">                    return false;</span>
+                }
+            }
+<span class="fc" id="L248">            int rest = bits % 8;</span>
+<span class="fc bfc" id="L249" title="All 2 branches covered.">            if (rest == 0) {</span>
+<span class="fc" id="L250">                return true;</span>
+            }
+<span class="fc" id="L252">            int mask = (0xFF &lt;&lt; (8 - rest)) &amp; 0xFF;</span>
+<span class="pc bpc" id="L253" title="1 of 2 branches missed.">            return (a[full] &amp; mask) == (net[full] &amp; mask);</span>
+        }
+    }
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

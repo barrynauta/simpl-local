@@ -36,9 +36,17 @@ def before_scenario(context, scenario):
     context.background = {}
     context.marks = {}
     context.base_url = config.API_URL
+    if "ui" in scenario.effective_tags:
+        from lib import ui
+        if getattr(context, "_ui_browser", None) is None:
+            context._ui_browser = ui.Browser()
+        context.ui = ui.Session(context._ui_browser, context.rid)
 
 
 def after_scenario(context, scenario):
+    if getattr(context, "ui", None) is not None:
+        context.ui.close_context()
+        context.ui = None
     for t in getattr(context, "background", {}).values():
         t.join(timeout=90)
     for wm in (getattr(context, "stubs_wm", None), getattr(context, "agents_wm", None)):
@@ -46,6 +54,11 @@ def after_scenario(context, scenario):
             wm.remove_all_created()
     if "fault" in scenario.effective_tags:
         _restore_containers()
+
+
+def after_all(context):
+    if getattr(context, "_ui_browser", None) is not None:
+        context._ui_browser.close()
 
 
 def _restore_containers():

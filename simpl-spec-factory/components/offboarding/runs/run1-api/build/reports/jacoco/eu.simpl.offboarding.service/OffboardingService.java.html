@@ -1,0 +1,393 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OffboardingService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.service</a> &gt; <span class="el_source">OffboardingService.java</span></div><h1>OffboardingService.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.service;
+
+import eu.simpl.offboarding.client.Neighbours;
+import eu.simpl.offboarding.client.Neighbours.Disable;
+import eu.simpl.offboarding.client.Neighbours.ParticipantRead;
+import eu.simpl.offboarding.client.TokenService;
+import eu.simpl.offboarding.config.OffboardingProperties;
+import eu.simpl.offboarding.domain.ApiException;
+import eu.simpl.offboarding.domain.Domain.CheckOutcome;
+import eu.simpl.offboarding.domain.Domain.CredentialStatus;
+import eu.simpl.offboarding.domain.Domain.ForcedOffboardingRequest;
+import eu.simpl.offboarding.domain.Domain.ForcedRequestSummary;
+import eu.simpl.offboarding.domain.Domain.NotificationState;
+import eu.simpl.offboarding.domain.Domain.Offboarding;
+import eu.simpl.offboarding.domain.Domain.Outcome;
+import eu.simpl.offboarding.domain.Domain.Participant;
+import eu.simpl.offboarding.domain.Domain.ParticipantStatus;
+import eu.simpl.offboarding.domain.Domain.RequestState;
+import eu.simpl.offboarding.domain.Domain.Result;
+import eu.simpl.offboarding.store.Store;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * The off-boarding flow (AD-03): participant read, lock, checks, start entry, Offboarding mark, suspend, revoke,
+ * Tier 1 accounts, Offboarded, end entry with the outbox release. Also runs the confirmed forced request (AD-20).
+ */
+@Service
+public class OffboardingService {
+<span class="fc" id="L43">    private static final Logger LOG = LoggerFactory.getLogger(OffboardingService.class);</span>
+<span class="fc" id="L44">    private static final Duration END_MARGIN = Duration.ofSeconds(2);</span>
+
+    /** The authenticated GA operator: user id (token subject) and the bearer token. */
+<span class="fc" id="L47">    public record Caller(String userId, String token) {</span>
+    }
+
+    private final Neighbours neighbours;
+    private final TokenService tokens;
+    private final CheckRunner checks;
+    private final Store store;
+    private final EmailRenderer email;
+    private final OffboardingProperties p;
+    private final ObjectMapper json;
+
+    public OffboardingService(Neighbours neighbours, TokenService tokens, CheckRunner checks, Store store,
+<span class="fc" id="L59">                              EmailRenderer email, OffboardingProperties p, ObjectMapper json) {</span>
+<span class="fc" id="L60">        this.neighbours = neighbours;</span>
+<span class="fc" id="L61">        this.tokens = tokens;</span>
+<span class="fc" id="L62">        this.checks = checks;</span>
+<span class="fc" id="L63">        this.store = store;</span>
+<span class="fc" id="L64">        this.email = email;</span>
+<span class="fc" id="L65">        this.p = p;</span>
+<span class="fc" id="L66">        this.json = json;</span>
+<span class="fc" id="L67">    }</span>
+
+    /** offboardParticipant. */
+    public Offboarding offboard(UUID participantId, String reason, Caller caller) {
+<span class="fc" id="L71">        Instant start = Instant.now();</span>
+<span class="fc" id="L72">        Participant participant = readForAttempt(participantId, start);</span>
+<span class="fc" id="L73">        return underLock(participant, reason, caller, null, start);</span>
+    }
+
+    /** confirmForcedOffboardingRequest. */
+    public Offboarding confirm(UUID participantId, UUID requestId, Caller caller) {
+<span class="fc" id="L78">        Instant start = Instant.now();</span>
+<span class="fc" id="L79">        ForcedOffboardingRequest r = store.findRequest(participantId, requestId)</span>
+<span class="pc" id="L80">                .orElseThrow(() -&gt; ApiException.notFound(&quot;No forced off-boarding request with this id.&quot;));</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (r.requestedBy().equals(caller.userId())) {</span>
+<span class="fc" id="L82">            throw ApiException.sameOperator(&quot;The requester cannot confirm their own forced off-boarding request.&quot;);</span>
+        }
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">        if (r.state() != RequestState.PENDING || !r.expiresAt().isAfter(Instant.now())) {</span>
+<span class="fc" id="L85">            store.expireRequests(participantId);</span>
+<span class="fc" id="L86">            throw ApiException.invalidState(&quot;The forced off-boarding request is not pending.&quot;);</span>
+        }
+<span class="fc" id="L88">        Participant participant = readForAttempt(participantId, start);</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (participant.status() != ParticipantStatus.ACTIVE) {</span>
+<span class="nc" id="L90">            throw ApiException.invalidState(&quot;The participant is not ACTIVE.&quot;);</span>
+        }
+<span class="fc" id="L92">        return underLock(participant, r.reason(), caller, r, start);</span>
+    }
+
+    Participant readForAttempt(UUID participantId, Instant start) {
+<span class="fc" id="L96">        ParticipantRead read = neighbours.readParticipant(participantId, p.callTimeout());</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (read.notFound()) {</span>
+<span class="fc" id="L98">            throw ApiException.notFound(&quot;No participant with this id.&quot;);</span>
+        }
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (read.failed()) {</span>
+<span class="fc" id="L101">            throw ApiException.unavailable(&quot;The Identity Provider could not be read.&quot;);</span>
+        }
+<span class="fc" id="L103">        Participant participant = read.participant();</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">        if (Boolean.TRUE.equals(participant.isAuthority())) {</span>
+<span class="nc" id="L105">            throw ApiException.invalidState(&quot;The governance authority cannot be offboarded.&quot;);</span>
+        }
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (participant.status() == ParticipantStatus.OFFBOARDED) {</span>
+<span class="fc" id="L108">            throw ApiException.invalidState(&quot;The participant is already OFFBOARDED.&quot;);</span>
+        }
+<span class="fc" id="L110">        return participant;</span>
+    }
+
+    private Offboarding underLock(Participant participant, String reason, Caller caller,
+                                  ForcedOffboardingRequest forced, Instant start) {
+<span class="fc" id="L115">        UUID lockToken = UUID.randomUUID();</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">        if (!store.takeLock(participant.id(), lockToken, p.lockTtl())) {</span>
+<span class="nc" id="L117">            throw ApiException.inUse(&quot;An off-boarding attempt for this participant is running.&quot;);</span>
+        }
+        try {
+<span class="fc" id="L120">            return execute(participant, reason, caller, forced, start, lockToken);</span>
+        } finally {
+            try {
+<span class="fc" id="L123">                store.releaseLock(participant.id(), lockToken);</span>
+<span class="nc" id="L124">            } catch (DataAccessException e) {</span>
+<span class="nc" id="L125">                LOG.warn(&quot;lock release failed; it expires by itself&quot;);</span>
+<span class="fc" id="L126">            }</span>
+        }
+    }
+
+    Offboarding execute(Participant participant, String reason, Caller caller, ForcedOffboardingRequest forced,
+                        Instant start, UUID lockToken) {
+<span class="fc" id="L132">        UUID id = UUID.randomUUID();</span>
+<span class="fc" id="L133">        Instant requestedAt = start.truncatedTo(ChronoUnit.MILLIS);</span>
+<span class="fc" id="L134">        Instant deadline = start.plus(p.callDeadline()).minus(END_MARGIN);</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        ForcedRequestSummary summary = forced == null ? null</span>
+<span class="fc" id="L136">                : new ForcedRequestSummary(forced.id(), forced.requestedBy(), caller.userId(), forced.reason());</span>
+<span class="fc" id="L137">        String[] exchanged = new String[1];</span>
+<span class="fc" id="L138">        List&lt;CheckOutcome&gt; outcomes = List.of();</span>
+<span class="fc bfc" id="L139" title="All 4 branches covered.">        boolean runChecks = forced != null || participant.status() == ParticipantStatus.ACTIVE</span>
+<span class="pc bpc" id="L140" title="1 of 2 branches missed.">                || !store.hasPassedAttempt(participant.id());</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (runChecks) {</span>
+<span class="fc" id="L142">            outcomes = runChecks(participant, caller, start, exchanged);</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">            boolean stop = outcomes.stream().anyMatch(c -&gt; forced == null ? c.blocksNormal()</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">                    : c.outcome() == Outcome.FAILED);</span>
+<span class="fc bfc" id="L145" title="All 2 branches covered.">            if (stop) {</span>
+<span class="fc" id="L146">                return stopped(id, participant, reason, caller, forced, summary, requestedAt, outcomes, lockToken);</span>
+            }
+        }
+<span class="fc" id="L149">        Offboarding startRecord = record(id, participant.id(), participant.status(), caller, requestedAt, null, reason,</span>
+                null, outcomes, new Counts(), NotificationState.NOT_APPLICABLE, false, summary);
+<span class="fc" id="L151">        String recipient = participant.applicantEmail();</span>
+<span class="fc" id="L152">        store.tx().executeWithoutResult(s -&gt; {</span>
+<span class="fc" id="L153">            store.insertEntry(id, participant.id(), &quot;START&quot;, null, lockToken, startRecord);</span>
+<span class="pc bpc" id="L154" title="1 of 2 branches missed.">            if (recipient != null) {</span>
+<span class="fc" id="L155">                store.holdEmail(id, participant.id(), recipient, EmailRenderer.clean(participant.organization()));</span>
+            }
+<span class="fc" id="L157">            confirmRequest(forced, caller, id);</span>
+<span class="fc" id="L158">        });</span>
+<span class="fc" id="L159">        markOffboarding(participant, id);</span>
+<span class="fc" id="L160">        Counts counts = new Counts();</span>
+        boolean done;
+        try {
+<span class="fc" id="L163">            done = changeSteps(participant.id(), id, caller, exchanged[0], deadline, counts);</span>
+<span class="nc" id="L164">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L165">            LOG.error(&quot;unexpected error after the Offboarding mark; attempt {} ends INTERRUPTED&quot;, id, e);</span>
+<span class="nc" id="L166">            done = false;</span>
+<span class="fc" id="L167">        }</span>
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">        return finish(id, participant, reason, caller, summary, requestedAt, outcomes, counts, done,</span>
+                recipient != null, lockToken);
+    }
+
+    private List&lt;CheckOutcome&gt; runChecks(Participant participant, Caller caller, Instant start, String[] exchanged) {
+<span class="fc" id="L173">        Boolean neverHeld = null;</span>
+<span class="pc bpc" id="L174" title="2 of 4 branches missed.">        if (participant.agents() == null || participant.agents().isEmpty()) {</span>
+<span class="fc" id="L175">            exchanged[0] = tokens.exchange(caller.token());</span>
+<span class="pc bpc" id="L176" title="1 of 2 branches missed.">            if (exchanged[0] != null) {</span>
+<span class="fc" id="L177">                neverHeld = neighbours.listCredentials(participant.id(), null, exchanged[0], p.callTimeout())</span>
+<span class="fc" id="L178">                        .map(List::isEmpty).orElse(null);</span>
+            }
+        }
+<span class="fc" id="L181">        return checks.run(participant, neverHeld, start.plus(p.checksDeadline()));</span>
+    }
+
+    private Offboarding stopped(UUID id, Participant participant, String reason, Caller caller,
+                                ForcedOffboardingRequest forced, ForcedRequestSummary summary, Instant requestedAt,
+                                List&lt;CheckOutcome&gt; outcomes, UUID lockToken) {
+<span class="fc" id="L187">        Offboarding rec = record(id, participant.id(), participant.status(), caller, requestedAt, Instant.now(),</span>
+                reason, Result.STOPPED, outcomes, new Counts(), NotificationState.NOT_APPLICABLE, false, summary);
+<span class="fc" id="L189">        store.tx().executeWithoutResult(s -&gt; {</span>
+<span class="fc" id="L190">            store.insertEntry(id, participant.id(), &quot;END&quot;, Result.STOPPED.name(), lockToken, rec);</span>
+<span class="fc" id="L191">            confirmRequest(forced, caller, id);</span>
+<span class="fc" id="L192">        });</span>
+<span class="fc" id="L193">        logRecord(rec);</span>
+<span class="fc" id="L194">        return rec;</span>
+    }
+
+    private void confirmRequest(ForcedOffboardingRequest forced, Caller caller, UUID offboardingId) {
+<span class="pc bpc" id="L198" title="1 of 4 branches missed.">        if (forced != null &amp;&amp; !store.updateRequestState(forced.id(), RequestState.CONFIRMED, caller.userId(),</span>
+                offboardingId, null)) {
+<span class="nc" id="L200">            throw ApiException.invalidState(&quot;The forced off-boarding request is not pending.&quot;);</span>
+        }
+<span class="fc" id="L202">    }</span>
+
+    /** Sets OFFBOARDING; a failure is read back (M5): still ACTIVE means nothing changed and the answer is 503. */
+    private void markOffboarding(Participant participant, UUID id) {
+<span class="fc bfc" id="L206" title="All 2 branches covered.">        if (participant.status() != ParticipantStatus.ACTIVE) {</span>
+<span class="fc" id="L207">            return;</span>
+        }
+        try {
+<span class="pc bpc" id="L210" title="1 of 2 branches missed.">            if (neighbours.setStatus(participant.id(), ParticipantStatus.OFFBOARDING, p.callTimeout())) {</span>
+<span class="fc" id="L211">                return;</span>
+            }
+<span class="nc" id="L213">            ParticipantRead back = neighbours.readParticipant(participant.id(), p.callTimeout());</span>
+<span class="nc bnc" id="L214" title="All 6 branches missed.">            if (!back.failed() &amp;&amp; !back.notFound() &amp;&amp; back.participant().status() == ParticipantStatus.OFFBOARDING) {</span>
+<span class="nc" id="L215">                return;</span>
+            }
+<span class="nc bnc" id="L217" title="All 6 branches missed.">            if (!back.failed() &amp;&amp; !back.notFound() &amp;&amp; back.participant().status() == ParticipantStatus.ACTIVE) {</span>
+<span class="nc" id="L218">                voidStart(id, participant.id());</span>
+            }
+<span class="nc" id="L220">            throw ApiException.unavailable(&quot;The participant could not be set to OFFBOARDING.&quot;);</span>
+<span class="nc" id="L221">        } catch (ApiException e) {</span>
+<span class="nc" id="L222">            throw e;</span>
+<span class="nc" id="L223">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L224">            LOG.error(&quot;unexpected error before the Offboarding mark&quot;, e);</span>
+<span class="nc" id="L225">            voidStart(id, participant.id());</span>
+<span class="nc" id="L226">            throw new ApiException(500, &quot;internalError&quot;, &quot;An unexpected error occurred.&quot;);</span>
+        }
+    }
+
+    private void voidStart(UUID id, UUID participantId) {
+        try {
+<span class="nc" id="L232">            store.tx().executeWithoutResult(s -&gt; {</span>
+<span class="nc" id="L233">                store.dropEmail(id);</span>
+<span class="nc" id="L234">                store.insertEntry(id, participantId, &quot;VOID&quot;, null, null, java.util.Map.of());</span>
+<span class="nc" id="L235">            });</span>
+<span class="nc" id="L236">        } catch (DataAccessException e) {</span>
+<span class="nc" id="L237">            LOG.warn(&quot;start entry {} could not be closed as void; the recovery job will close it&quot;, id);</span>
+<span class="nc" id="L238">        }</span>
+<span class="nc" id="L239">    }</span>
+
+    /** Suspend, revoke, Tier 1 accounts, Offboarded (AD-03, AD-05, AD-21, AD-23, decision 8). */
+    boolean changeSteps(UUID pid, UUID id, Caller caller, String exchangedToken, Instant deadline, Counts c) {
+<span class="fc bfc" id="L243" title="All 2 branches covered.">        String token = exchangedToken != null ? exchangedToken : tokens.exchange(caller.token());</span>
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">        if (token == null) {</span>
+<span class="nc" id="L245">            return false;</span>
+        }
+<span class="fc" id="L247">        Optional&lt;List&lt;String&gt;&gt; valid = neighbours.listCredentials(pid, CredentialStatus.VALID, token, left(deadline));</span>
+<span class="pc bpc" id="L248" title="1 of 2 branches missed.">        Optional&lt;List&lt;String&gt;&gt; suspended = valid.isEmpty() ? Optional.empty()</span>
+<span class="fc" id="L249">                : neighbours.listCredentials(pid, CredentialStatus.SUSPENDED, token, left(deadline));</span>
+<span class="pc bpc" id="L250" title="2 of 4 branches missed.">        if (valid.isEmpty() || suspended.isEmpty()) {</span>
+<span class="nc" id="L251">            return false;</span>
+        }
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        for (String cid : valid.get()) {</span>
+<span class="pc bpc" id="L254" title="1 of 2 branches missed.">            if (past(deadline)) {</span>
+<span class="nc" id="L255">                return false;</span>
+            }
+<span class="fc" id="L257">            neighbours.patchCredential(cid, CredentialStatus.SUSPENDED,</span>
+<span class="fc" id="L258">                    &quot;Off-boarding attempt &quot; + id + &quot;: suspended after the Offboarding mark&quot;, token, left(deadline));</span>
+<span class="fc" id="L259">        }</span>
+<span class="fc" id="L260">        Set&lt;String&gt; toRevoke = new LinkedHashSet&lt;&gt;(valid.get());</span>
+<span class="fc" id="L261">        toRevoke.addAll(suspended.get());</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">        for (String cid : toRevoke) {</span>
+<span class="pc bpc" id="L263" title="1 of 2 branches missed.">            if (past(deadline)) {</span>
+<span class="nc" id="L264">                return false;</span>
+            }
+<span class="fc" id="L266">            revoke(cid, id, token, deadline, c);</span>
+<span class="fc" id="L267">        }</span>
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        if (c.failedRevocations &gt; 0) {</span>
+<span class="fc" id="L269">            return false;</span>
+        }
+<span class="pc bpc" id="L271" title="2 of 4 branches missed.">        return accounts(pid, caller, deadline, c) &amp;&amp; markOffboarded(pid, deadline);</span>
+    }
+
+    private void revoke(String cid, UUID id, String token, Instant deadline, Counts c) {
+<span class="fc" id="L275">        if (neighbours.patchCredential(cid, CredentialStatus.REVOKED, &quot;Off-boarding attempt &quot; + id + &quot;: revoked&quot;,</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">                token, left(deadline)).ok()) {</span>
+<span class="fc" id="L277">            c.revokedCredentials++;</span>
+<span class="fc" id="L278">            return;</span>
+        }
+<span class="pc bpc" id="L280" title="1 of 2 branches missed.">        Optional&lt;CredentialStatus&gt; now = past(deadline) ? Optional.empty()</span>
+<span class="fc" id="L281">                : neighbours.credentialStatus(cid, token, left(deadline));</span>
+<span class="pc bpc" id="L282" title="5 of 6 branches missed.">        if (now.isEmpty() || (now.get() != CredentialStatus.REVOKED &amp;&amp; now.get() != CredentialStatus.EXPIRED)) {</span>
+<span class="fc" id="L283">            c.failedRevocations++;</span>
+        }
+<span class="fc" id="L285">    }</span>
+
+    private boolean accounts(UUID pid, Caller caller, Instant deadline, Counts c) {
+<span class="pc bpc" id="L288" title="1 of 2 branches missed.">        if (past(deadline)) {</span>
+<span class="nc" id="L289">            return false;</span>
+        }
+<span class="fc" id="L291">        Optional&lt;List&lt;String&gt;&gt; users = neighbours.tier1Users(pid, left(deadline));</span>
+<span class="pc bpc" id="L292" title="1 of 2 branches missed.">        if (users.isEmpty()) {</span>
+<span class="nc" id="L293">            return false;</span>
+        }
+<span class="fc bfc" id="L295" title="All 2 branches covered.">        for (String u : new LinkedHashSet&lt;&gt;(users.get())) {</span>
+<span class="pc bpc" id="L296" title="1 of 2 branches missed.">            if (past(deadline)) {</span>
+<span class="nc" id="L297">                return false;</span>
+            }
+<span class="fc" id="L299">            Disable d = neighbours.disableUser(u, caller.userId(), left(deadline));</span>
+<span class="pc bpc" id="L300" title="1 of 2 branches missed.">            if (d == Disable.DISABLED) {</span>
+<span class="fc" id="L301">                c.disabledUserIds.add(u);</span>
+<span class="nc bnc" id="L302" title="All 2 branches missed.">            } else if (d == Disable.FAILED) {</span>
+<span class="nc" id="L303">                c.failedAccounts++;</span>
+            }
+<span class="fc" id="L305">        }</span>
+<span class="pc bpc" id="L306" title="1 of 2 branches missed.">        return c.failedAccounts == 0;</span>
+    }
+
+    private boolean markOffboarded(UUID pid, Instant deadline) {
+<span class="pc bpc" id="L310" title="1 of 2 branches missed.">        if (past(deadline)) {</span>
+<span class="nc" id="L311">            return false;</span>
+        }
+<span class="pc bpc" id="L313" title="1 of 2 branches missed.">        if (neighbours.setStatus(pid, ParticipantStatus.OFFBOARDED, left(deadline))) {</span>
+<span class="fc" id="L314">            return true;</span>
+        }
+<span class="nc" id="L316">        ParticipantRead back = neighbours.readParticipant(pid, left(deadline));</span>
+<span class="nc bnc" id="L317" title="All 6 branches missed.">        return !back.failed() &amp;&amp; !back.notFound() &amp;&amp; back.participant().status() == ParticipantStatus.OFFBOARDED;</span>
+    }
+
+    private Offboarding finish(UUID id, Participant participant, String reason, Caller caller,
+                               ForcedRequestSummary summary, Instant requestedAt, List&lt;CheckOutcome&gt; outcomes,
+                               Counts counts, boolean done, boolean hasAddress, UUID lockToken) {
+<span class="fc bfc" id="L323" title="All 4 branches covered.">        Result result = !done ? Result.INTERRUPTED : summary != null ? Result.FORCED : Result.COMPLETED;</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">        NotificationState n = !done ? NotificationState.NOT_APPLICABLE</span>
+<span class="pc bpc" id="L325" title="1 of 2 branches missed.">                : hasAddress ? NotificationState.QUEUED : NotificationState.NO_ADDRESS;</span>
+<span class="fc" id="L326">        Instant finishedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">        Offboarding rec = record(id, participant.id(), done ? ParticipantStatus.OFFBOARDED</span>
+<span class="fc" id="L328">                : ParticipantStatus.OFFBOARDING, caller, requestedAt, finishedAt, reason, result, outcomes, counts, n,</span>
+                false, summary);
+        try {
+<span class="fc" id="L331">            writeEnd(rec, participant, lockToken);</span>
+<span class="nc" id="L332">        } catch (DuplicateKeyException e) {</span>
+<span class="nc" id="L333">            LOG.warn(&quot;attempt {} found another successful end entry for the participant; recorded INTERRUPTED&quot;, id);</span>
+<span class="nc" id="L334">            rec = record(id, participant.id(), ParticipantStatus.OFFBOARDED, caller, requestedAt, finishedAt, reason,</span>
+                    Result.INTERRUPTED, outcomes, counts, NotificationState.NOT_APPLICABLE, false, summary);
+<span class="nc" id="L336">            writeEnd(rec, participant, lockToken);</span>
+<span class="nc" id="L337">        } catch (DataAccessException e) {</span>
+<span class="nc" id="L338">            LOG.error(&quot;end entry of attempt {} could not be written; the recovery job closes it&quot;, id);</span>
+<span class="pc" id="L339">        }</span>
+<span class="fc" id="L340">        logRecord(rec);</span>
+<span class="fc" id="L341">        return rec;</span>
+    }
+
+    private void writeEnd(Offboarding rec, Participant participant, UUID lockToken) {
+<span class="fc bfc" id="L345" title="All 4 branches covered.">        boolean release = rec.result() == Result.COMPLETED || rec.result() == Result.FORCED;</span>
+<span class="fc" id="L346">        store.tx().executeWithoutResult(s -&gt; {</span>
+<span class="fc" id="L347">            store.insertEntry(rec.id(), rec.participantId(), &quot;END&quot;, rec.result().name(), lockToken, rec);</span>
+<span class="pc bpc" id="L348" title="1 of 4 branches missed.">            if (release &amp;&amp; rec.notification() == NotificationState.QUEUED) {</span>
+<span class="fc" id="L349">                EmailRenderer.Email e = email.render(participant.organization(), participant.id(), rec.id(),</span>
+<span class="fc" id="L350">                        rec.finishedAt());</span>
+<span class="fc" id="L351">                store.releaseEmail(rec.id(), e.subject(), e.message());</span>
+<span class="fc" id="L352">            } else {</span>
+<span class="fc" id="L353">                store.dropEmail(rec.id());</span>
+            }
+<span class="fc" id="L355">        });</span>
+<span class="fc" id="L356">    }</span>
+
+    static Offboarding record(UUID id, UUID pid, ParticipantStatus status, Caller caller, Instant requestedAt,
+                              Instant finishedAt, String reason, Result result, List&lt;CheckOutcome&gt; outcomes, Counts c,
+                              NotificationState n, boolean recovered, ForcedRequestSummary summary) {
+<span class="fc" id="L361">        return new Offboarding(id, pid, status, caller.userId(), requestedAt, finishedAt, reason, result, outcomes,</span>
+<span class="fc" id="L362">                c.revokedCredentials, c.failedRevocations, c.disabledUserIds.size(), List.copyOf(c.disabledUserIds),</span>
+                c.failedAccounts, n, recovered, summary);
+    }
+
+    void logRecord(Offboarding rec) {
+<span class="fc" id="L367">        LOG.atInfo().addKeyValue(&quot;offboarding&quot;, json.writeValueAsString(rec))</span>
+<span class="fc" id="L368">                .addKeyValue(&quot;participantId&quot;, rec.participantId().toString())</span>
+<span class="fc" id="L369">                .addKeyValue(&quot;result&quot;, rec.result().name())</span>
+<span class="fc" id="L370">                .log(&quot;off-boarding attempt ended&quot;);</span>
+<span class="fc" id="L371">    }</span>
+
+    private Duration left(Instant deadline) {
+<span class="fc" id="L374">        Duration d = Duration.between(Instant.now(), deadline);</span>
+<span class="pc bpc" id="L375" title="1 of 2 branches missed.">        if (d.compareTo(p.callTimeout()) &gt; 0) {</span>
+<span class="fc" id="L376">            return p.callTimeout();</span>
+        }
+<span class="nc bnc" id="L378" title="All 4 branches missed.">        return d.isNegative() || d.isZero() ? Duration.ofMillis(1) : d;</span>
+    }
+
+    private static boolean past(Instant deadline) {
+<span class="pc bpc" id="L382" title="1 of 2 branches missed.">        return !Instant.now().isBefore(deadline);</span>
+    }
+
+    /** Exact counts of the change steps. */
+<span class="fc" id="L386">    static final class Counts {</span>
+        int revokedCredentials;
+        int failedRevocations;
+        int failedAccounts;
+<span class="fc" id="L390">        final List&lt;String&gt; disabledUserIds = new ArrayList&lt;&gt;();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

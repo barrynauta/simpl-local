@@ -82,7 +82,7 @@ class WireMock:
             logged = req.get("loggedDate")
             if logged is None:
                 continue
-            if logged / 1000.0 - off < since_epoch - 0.5:
+            if logged / 1000.0 - off < since_epoch:
                 continue
             call = Call(req, ev.get("response") or ev.get("responseDefinition") or {})
             call.logged -= off

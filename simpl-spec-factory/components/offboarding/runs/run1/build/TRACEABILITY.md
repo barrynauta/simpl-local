@@ -25,7 +25,7 @@ Code paths are under `backend/src/main/java/eu/simpl/offboarding/`. Tests: `Unit
 | OFFB-12/AC8 (AsyncAPI artefact) | input file unchanged | none |
 | OFFB-25/AC1 to AC9 | service/ForcedRequestService.create, list, cancel; domain/WorkingDays | U fridayTen..., mondayPlusThree...; I stoppedThenForcedWithFourEyes |
 | OFFB-26/AC1 to AC9 | OffboardingService.confirm | I stoppedThenForcedWithFourEyes |
-| OFFB-18, OFFB-19, OFFB-20, OFFB-27 (UI) | NOT IMPLEMENTED: the UI was not built in this run (budget); see BUILD-LOG.md | none |
+| OFFB-18, OFFB-19, OFFB-20, OFFB-27 (UI) | ui/src/views/ParticipantList.vue (SC1), ParticipantDetail.vue (SC2), components/OffboardDialog.vue (D1, D2), api.ts (AD-06/U8 rules, 75 s) | ui/e2e/ui-check.mjs (6 checks; D1.5 to D1.8, D1.7 and D2 not checked in a browser) |
 | OFFB-13 to 17, 21 to 24, 28 to 30 | stubbed neighbours (D102); default mappings in certs/gen.py | none |
 
 ## Decisions
@@ -33,12 +33,12 @@ Code paths are under `backend/src/main/java/eu/simpl/offboarding/`. Tests: `Unit
 | Decision | Where |
 |---|---|
 | D101 | contract files used unchanged; docs/API.md |
-| D102 | backend built, neighbours as stubs; UI not built (gap) |
+| D102 | backend and UI built, neighbours as stubs |
 | D103 | stubs answer per participant id; journal readable on 8480 |
 | D104 | domain/CredentialIdFunction; certs/gen.py fixture; AgentClient.trusted |
 | D105 | Neighbours.tier1Users (any non-200 or bad shape is a failed read) |
 | D106 to D110 | Catalogue 409 and agent 404 make NOT_POSSIBLE (CheckRunner) |
-| D111 | UI not built |
+| D111 | SC1 columns Organisation, Participant id, Created on, Status, Actions; Revoke and Suspend per row and on SC2; existing (assumed) texts used |
 | D112 | domain/WorkingDays; Store.expireRequests; confirm checks expiresAt before the job |
 | D113 | web/Problems.refused |
 | D114, D115 | domain/Domain.java names |
@@ -49,6 +49,6 @@ Code paths are under `backend/src/main/java/eu/simpl/offboarding/`. Tests: `Unit
 | E106 | ports in compose.yaml, application.yaml |
 | E107 | OffboardingProperties, application.yaml, backend-short |
 | E108 | container names follow build.yaml; store-down profile |
-| E109 | not implemented (no UI) |
+| E109 | ui/ (Vue 3, Vite, TS, PrimeVue unstyled, Tailwind), nginx on 4733 with /v1/ and /tier1/v2/ proxies, config.json at start, PKCE login |
 | E110 | Apache HttpClient 5 and JDK client, advisory-lock jobs, secrets from .env at start |
 | Q101 to Q108 | QUALITY.md |

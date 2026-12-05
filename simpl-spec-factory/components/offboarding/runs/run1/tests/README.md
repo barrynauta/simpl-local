@@ -1,12 +1,13 @@
 # Offboarding black-box test suite
 
-Black-box tests for the Offboarding service (offboarding-be) over HTTP, plus Gherkin for its UI.
+Black-box tests for the Offboarding service (offboarding-be) over HTTP, plus browser tests of its UI (Playwright).
 Python, behave 1.3.3 and requests. Every setting comes from an environment variable.
 
 ## How to run
 
 ```
 ./run.sh api          # default run: every scenario except @ui, @wip and @store-down -> reports/api.json
+./run.sh ui           # UI scenarios in Chromium (Playwright), axe checks       -> reports/ui.json, reports/a11y/
 ./run.sh store-down   # scenarios that need the backend without its store       -> reports/store-down.json
 ./run.sh load         # Locust load test for Q101 and Q102                        -> reports/load.json
 ./run.sh dry-run      # parse check only, no system needed                        -> reports/dry-run.json
@@ -31,7 +32,9 @@ makes its own participants with fresh UUIDs and its own stub mappings, and remov
 | `@D1xx`, `@E1xx`, `@Q1xx` | A decision the scenario relies on or checks. A scenario without a criterion tag always has one. |
 | `@OWASP-..`, `@OWA-..`, `@BLG-..`, `@NFR-..` | A rule from `input/rules.json` or an NFR the scenario checks. |
 | `@negative` | A refusal or error path. |
-| `@ui` | UI scenario. Gherkin only; browser steps come later (step 60). Placeholder steps skip them. |
+| `@ui` | UI scenario, run in a browser by `./run.sh ui` (Playwright for Python). Excluded from the other modes. |
+| `@a11y` | axe check (WCAG 2.1 A and AA rules) of one page or dialog; the report is written to `reports/a11y/`. |
+| `@manual` | Not automated; the reason is in COVERAGE.md. Excluded from every mode. |
 | `@wip` | Written, not run: not reachable black box. Its body fails on purpose. The reason is in COVERAGE.md. |
 | `@slow` | Waits for timeouts, retries or breakers (one minute or more). |
 | `@fault` | Stops or kills a container (backend or Kafka). |
@@ -57,7 +60,8 @@ makes its own participants with fresh UUIDs and its own stub mappings, and remov
 | `BACKEND_CONTAINER` | `offb-factory-run1-backend-1` | Container for the `@fault` scenarios. |
 | `KAFKA_CONTAINER` | `offb-factory-run1-kafka-1` | Kafka container for the `@fault` scenarios. |
 | `OFFBOARDING_DATA_SPACE_NAME`, `OFFBOARDING_AUTHORITY_NAME`, `OFFBOARDING_AUTHORITY_CONTACT`, `OFFBOARDING_TIME_ZONE` | E107 values | Expected values in the e-mail. |
-| `UI_URL` | `http://localhost:4733` | UI, for step 60. |
+| `UI_URL` | `http://localhost:4733` | UI for `./run.sh ui`. |
+| `UI_HEADED` | `0` | `1` shows the browser window. |
 | `HTTP_TIMEOUT` | `90` | Seconds per HTTP call. |
 | `EXCLUDE_SLOW` | `0` | `1` skips `@slow`. |
 | `LOAD_DURATION` | `10m` | Length of the load run. |
@@ -78,8 +82,21 @@ Q101 conditions. Every participant is fresh, so any 409 counts as an error; STOP
 
 ## Layout
 
-- `features/*.feature`: API scenarios. `features/ui/*.feature`: UI scenarios (Gherkin only).
-- `features/steps/`: one shared step library (setup, calls, answers, neighbour journal, flows, UI placeholders).
-- `lib/`: configuration, tokens, WireMock client, stub builders, infrastructure helpers.
-- `fixtures/texts.json`: UI and e-mail texts used to check the rendered e-mail.
+- `features/*.feature`: API scenarios. `features/ui/*.feature`: UI scenarios.
+- `features/steps/`: one shared step library (setup, calls, answers, neighbour journal, flows, `ui_steps.py` browser steps).
+- `lib/`: configuration, tokens, WireMock client, stub builders, infrastructure helpers; `ui.py` the browser
+  harness.
+
+## UI runs
+
+`./run.sh ui` installs Chromium for Playwright if needed and runs every `@ui` scenario. Each scenario opens a new
+browser context with no stored state and logs in through the Keycloak form (E101), so no session is reused between
+scenarios or runs. Elements are found by the texts of texts.json, the column names of D111 and the routes of E109;
+no test id, CSS class or element id of the build is used. Inside the browser context the reads of the Identity
+Provider (`/tier1/v2/participants...`) and the Offboarding service answers (`/v1/participants/...`) are served by a
+fake in `lib/ui.py`, so a scenario sees only its own participants and the answer its Given step sets. A scenario
+that sets no answer for the off-boarding call sends it to the running backend, with the neighbours of that
+participant set in WireMock (OFFB-18/AC4, OFFB-19/AC6). The no-answer scenario of OFFB-19/AC15 waits the 75 seconds
+of the UI.
+- `fixtures/texts.json`: UI and e-mail texts (specs/ux/texts.json), used for the e-mail and the UI wording.
 - `load/`: Locust test. `tools/`: coverage generator (`python3 tools/make_coverage.py`).

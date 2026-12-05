@@ -409,7 +409,7 @@ def no_check(context, p):
 @step("I note the time")
 def note_time(context):
     """From here on, the journal checks look only at calls made after this step."""
-    context.started = time.time()
+    h.mark(context)
 
 
 @then('the retries to "{host}" came after waits of 1 and 2 seconds, each failed call taking {t:d} seconds')

@@ -7,6 +7,8 @@ Tool: Trivy 0.76.2 (/opt/homebrew/bin/trivy), `--severity HIGH,CRITICAL`. Raw JS
 | `trivy fs backend` (Maven dependencies) | 3 / 0 | 0 / 0 | lz4-java 1.11.4 and snappy-java 1.1.10.9 pinned in dependencyManagement |
 | offb-factory-run1/offboarding-be:1.0.0 | 3 / 0 | 0 / 0 | same; temurin 21 JRE alpine base with `apk upgrade` |
 | offb-factory-run1/certs:1.0.0 | 5 / 0 | 0 / 0 | pip, setuptools (and pip's vendored msgpack, urllib3) removed from the image |
+| offb-factory-run1-ui:1.0.0 (nginx-unprivileged 1.31 alpine 3.24) | 25 / 2 | 0 / 0 | `apk upgrade` in the image, curl and libcurl removed (report reports/trivy-ui-image.json) |
+| `trivy fs ui` (npm lockfiles of the UI and its browser check, plus secrets) | 0 / 0 | 0 / 0 | none needed; `npm audit` also 0 (reports/trivy-ui-fs.json) |
 | postgres:16-alpine@sha256:f2f9... | 39 / 1 | 39 / 1 | open, see below |
 | apache/kafka:4.1.1@sha256:0bc1... | 99 / 6 | 99 / 6 | open, see below |
 | wiremock/wiremock:3.13.2@sha256:0d4e... | 30 / 0 | 30 / 0 | open, see below |

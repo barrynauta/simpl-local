@@ -93,7 +93,7 @@ def offboard_forged(context, p, kind):
 def offboard_expired_real(context, p):
     token = tokens.expired_realm_token()
     h.sync(context)
-    context.started = time.time()
+    h.mark(context)
     h.offboard(context, p, token=token)
 
 

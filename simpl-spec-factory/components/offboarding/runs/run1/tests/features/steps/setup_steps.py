@@ -175,6 +175,7 @@ def revoked_now(context, p):
     for a in spec.agents:
         a.credential_status = spec._status_of(a.credential_id)
     spec.credential_faults = {}
+    context.dirty.add(p)   # reinstall the stub so the earlier fault answers (503) are gone before the repeat
 
 
 @given("the Identity Provider now shows {p:w} with status {status:w}")
@@ -341,7 +342,7 @@ def breaker_closed(context, host):
         for mid in context.agent_mapping_ids.pop(host, []):
             context.agents_wm.remove(mid)
     assert closed, f"the circuit breaker for {host} did not close within three probes"
-    context.started = time.time()
+    h.mark(context)
     context.resp = None
 
 
@@ -370,7 +371,7 @@ def breaker_opened(context, host, n):
         h.set_agent(context, host, "500")
         resp = h.offboard(context, alias)
         assert resp.status_code == 201, f"setup attempt {i}: {resp.status_code}"
-    context.started = time.time()
+    h.mark(context)
     context.resp = None
 
 

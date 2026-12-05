@@ -207,6 +207,13 @@ def check_problem(resp, status, short_type, prefix=PROBLEM_PREFIX):
 
 
 # ---- journal -----------------------------------------------------------------------------------------------------
+def mark(context):
+    """Starts the journal window of the checks that follow. Waits a moment first so that the last calls of the
+    setup attempt or probe (logged a few milliseconds before this step) fall before the mark and are never counted."""
+    time.sleep(0.15)
+    context.started = time.time()
+
+
 def stub_calls(context, since=None):
     return context.stubs_wm.requests_since(since or context.started)
 

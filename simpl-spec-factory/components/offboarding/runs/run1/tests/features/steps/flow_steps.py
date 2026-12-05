@@ -43,7 +43,7 @@ def stopped_not_possible(context, p):
     outcomes = {c["check"]: c["outcome"] for c in b["checks"]}
     assert b["result"] == "STOPPED" and outcomes.get("ACTIVE_CONTRACTS") == "NOT_POSSIBLE", f"setup: {b}"
     context.attempts["A"] = b
-    context.started = time.time()
+    h.mark(context)
 
 
 @given('"{user}" has requested a forced off-boarding of {p:w}')
@@ -54,7 +54,7 @@ def requested_forced(context, user, p):
                   body={"reason": reason}, user=h.user_name(user))
     assert resp.status_code == 201, f"setup forced request: {resp.status_code} {resp.text[:300]}"
     context.requests[p] = resp.json()
-    context.started = time.time()
+    h.mark(context)
 
 
 @given('"{user}" has requested a forced off-boarding of {p:w} on the second instance')
