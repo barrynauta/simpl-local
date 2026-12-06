@@ -1,8 +1,9 @@
-# Build profile of Offboarding for steps 40 to 70 (run 1, prepared 5 Dec 2026). Same stack as the Onboarding runs,
+# Build profile of Offboarding for steps 40 to 70 (run 2, prepared 6 Dec 2026 from the run 1 profile; changes from
+# decisions D116 to D119 and E111 to E113, input set of 6 Dec 2026). Same stack as the Onboarding runs,
 # so the results compare. Scope, stubs and environment from decisions D102, D103 and E101 to E110 (all provisional,
 # RUN-JOURNAL.md). The harness lessons of Onboarding runs 1 and 2 are carried over below.
 component: offboarding
-compose_project: offb-factory-run1
+compose_project: offb-factory-run2
 start: bash stack.sh up
 agents:           # cost-saving settings for this run (read by run.py, which merges them over project.yaml agents)
   models:         # step label -> model; write_code stays on the CLI default model
@@ -10,13 +11,13 @@ agents:           # cost-saving settings for this run (read by run.py, which mer
     review_45a: sonnet
     design_70c: sonnet
     report_70b: sonnet
-  max_budget_usd: 10      # per agent call
+  max_budget_usd: 25      # per agent call; run 1 stopped write_code at 10 before the UI (it needed 15.35 more)
 stack:
   backend: Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed); the Offboarding service offboarding-be only (decision D102)
   store: PostgreSQL 16 (decision E104); compose service 'postgres', database and user 'offboarding'; the application role may insert attempt entries but not update or delete them
-  identity_provider: Keycloak 26.2 or later, realm 'simpl', clients, scopes, token exchange, roles and users of decision E101, imported at startup; password grant enabled for the public test client 'offboarding-tests'
+  identity_provider: Keycloak 26.2 or later, realm 'simpl', clients, scopes, token exchange, roles and users of decision E101, imported at startup; password grant enabled for the public test client 'offboarding-tests'; also 'offboarding-tests-short' (access tokens live 5 seconds), 'offboarding-tests-other-aud' (another audience) and a second realm 'other' with the same users and client 'offboarding-tests' (another issuer) (decision E111)
   messaging: Kafka, one KRaft broker, topic 'notifications' (decision E105); no Notification Service and no mail server in the stack
-  stubs: WireMock 3 'stubs' for the Identity Provider (/idp/tier1/v2), Catalogue (/catalogue/v1), Onboarding (/onboarding/v1) and Users and Roles (/usersroles), answers as the decided OpenAPI files and specs/reference/published (decisions E102, D105); WireMock 3 'agents' with https on 443, client certificate required, host names agent-a/b/c/q/r.example on the network 'participants' (198.18.0.0/24), plus 'agent-untrusted.example' (certificate not from the test CA) and 'agent-private.example' (private address), serving GET /test-fixtures/agent-credential-id (decisions E103, D104); a test CA generated at stack start for the agents, the governance authority client certificate and the untrusted case
+  stubs: WireMock 3 'stubs' for the Identity Provider (/idp/tier1/v2), Catalogue (/catalogue/v1), Onboarding (/onboarding/v1) and Users and Roles (/usersroles), answers as the decided OpenAPI files and specs/reference/published (decisions E102, D105); the Identity Provider stub keeps the participant status the service sets, for participants a test created (decision E113); participant agents on the network 'participants' (198.18.0.0/24) with a pool agent-01.example to agent-60.example plus agent-default.example, each with its own server certificate from the test CA (TLS with SNI in front of WireMock, client certificate required, Host header passed on), WireMock answers per host; 'agent-untrusted.example' (certificate not from the test CA) and 'agent-private.example' (private address); fixture GET /test-fixtures/agent-credential-id/{host} on the agents admin port (decisions E112, D119); a test CA generated at stack start for the agents, the governance authority client certificate and the untrusted case
   ui: Vue 3 + Vite + TypeScript, PrimeVue (unstyled) and TailwindCSS from npm (reuse catalogue ui-components), served by nginx that also proxies /v1/ to offboarding-be and /tier1/v2/ to the Identity Provider stub (decision E109); routes /identity-provider/participants and /identity-provider/participants/{participantId}; texts from specs/ux/texts.json
 ports:            # host ports; only these may be exposed. Inside the stack the decision E106 ports apply.
   api: 8486              # API base http://localhost:8486/v1
@@ -42,19 +43,28 @@ tests:
     UI_URL: http://localhost:4733
     SHORT_EXPIRY_API_URL: http://localhost:8484
     STORE_DOWN_API_URL: http://localhost:8489
-    BACKEND_CONTAINER: offb-factory-run1-backend-1   # follows compose_project; the code writer names the service 'backend'
-    KAFKA_CONTAINER: offb-factory-run1-kafka-1       # the service 'kafka'
+    BACKEND_CONTAINER: offb-factory-run2-backend-1   # follows compose_project; the code writer names the service 'backend'
+    KAFKA_CONTAINER: offb-factory-run2-kafka-1       # the service 'kafka'
+    SHORT_TOKEN_CLIENT: offboarding-tests-short      # decision E111
+    OTHER_AUDIENCE_CLIENT: offboarding-tests-other-aud
+    OTHER_ISSUER_TOKEN_URL: http://localhost:8483/realms/other/protocol/openid-connect/token
   users: from decision E101 (operator1, operator2, operator3 with IATTR_M; notary1 with NOTARY; usermgr1 with T1UAR_M only; other1 with SD_PUBLISHER; noroles1 with no role; password = user name + '-pw')
-  scope: scenarios only for the built stories OFFB-1 to OFFB-12, OFFB-18 to OFFB-20, OFFB-25 to OFFB-27; the criteria D102 retires (stubbed stories and OFFB-1/AC4) get no scenario; a neighbour's state is checked through the stub journals (decision D103)
+  scope: scenarios only for the built stories OFFB-1 to OFFB-12, OFFB-18 to OFFB-20, OFFB-25 to OFFB-27; the criteria D102, D117 and D118 retire (stubbed stories, OFFB-31, OFFB-1/AC4, and the 12 criteria the specs record as not verifiable black box) get no scenario; a neighbour's calls are checked through the stub journals, read by filter (decision D103); each participant a scenario creates gets its own agent host from the pool (decision E112)
   reset: tests may not reset the store; every scenario uses its own participant ids (UUIDs) and sets its own stub mappings
   timing: the stack keeps the durations the criteria measure (10, 30, 60 and 120 seconds, waits of 1 and 2 seconds, circuit breaker 5 and 60 seconds) and shortens only the job intervals to PT2S; the forced request expiry is tested on SHORT_EXPIRY_API_URL (decision E107). Scenarios that wait for these times are tagged @slow
-  load: the load test uses participant ids starting with 10ad0000-, which the default stub mappings answer with every check passing (decision E102); it never lifts a limit of the component
+  load: the load test uses participant ids starting with 10ad0000-, which the default stub mappings answer with every check passing, and agent-default.example (decisions E102, E112); every attempt counts, setup ones too (A37); it never lifts a limit of the component
   contract: specs/api/offboarding-be/offboarding-v1.yaml and specs/asyncapi/offboarding-v1.yaml are the decided contract (decision D101)
   lessons_from_run1:   # harness bugs that cost Onboarding run 1 twenty-four scenarios; they say how to write the harness, not what to test
     - every step parameter that may hold a placeholder such as {RID} passes through the one resolve() helper before it is sent or compared, including names used only as lookup keys
     - a step that sends a JSON null body sends the literal null with Content-Type application/json; no body at all is a different case
     - a check that 'nothing was stored' must not use as a list filter a value the API refuses; list without the filter and compare client-side
     - before handing over, run every setup step once for real against the stack (not only a dry run), so a setup step that never reaches its assertion is found
+  lessons_from_offboarding_run1:   # harness defects of Off-boarding run 1 (tests/work/ADDENDUM-HARNESS.md of that run)
+    - "validate every stub answer against its contract before handing over (run 1: the agent answer lacked countedAt, every contract check ended NOT_POSSIBLE and the suite lost an hour)"
+    - "a journal check marks the journal after the probe and keeps no slack window; attribute calls by participant id and agent host, never by time alone"
+    - "check the Kafka client options against the installed client version (run 1: an option kafka-python 3.0.13 rejects made 13 scenarios error)"
+    - "a scenario that changes a default stub mapping puts it back in its cleanup"
+    - "token expiry uses SHORT_TOKEN_CLIENT; never wait out the default token lifespan"
   lessons_from_run2:   # harness gaps of Onboarding run 2; the load test needed a hand rerun
     - "the load data does not rely on data the suite leaves behind (the suite cleans up after itself): the load test sets up what it needs itself (here: the 10ad0000- stub mappings, checked before the load starts)"
     - "generated load data changes every value that must be unique (here: one new participant id per off-boarding), not only the visible name"
@@ -63,12 +73,12 @@ tests:
     - "the WireMock request journal is read by filter (participant id, path), never by position: it lists the newest request first"
 finish_line:
   - the start command succeeds from a clean state
-  - "smoke.sh, against the finished build after the last change: a token for operator1; POST /v1/participants/{id}/offboardings with a valid reason for a smoke participant (id starting with 5a0e0000-, a fresh one each run) whose default stubs say ACTIVE, one agent whose Contract Manager reports 0 agreements and 0 negotiations, 0 active resource descriptions, one VALID credential and one recorded Tier 1 account; the answer is 201 with result COMPLETED; the same call with a token of other1 (no IATTR_M) gets 403; the call without a token gets 401"
+  - "smoke.sh, against the finished build after the last change: a token for operator1; POST /v1/participants/{id}/offboardings with a valid reason for a smoke participant (id starting with 5a0e0000-, a fresh one each run) whose default stubs say ACTIVE, one agent agent-default.example whose Contract Manager reports 0 agreements and 0 negotiations, 0 active resource descriptions, one VALID credential and one recorded Tier 1 account; the answer is 201 with result COMPLETED; the same call with a token of other1 (no IATTR_M) gets 403; the call without a token gets 401"
   - mvn verify green, with a JaCoCo report
   - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)
   - leave the stack running
 compare_with:
-  run: none; first run of this component. For the method and the harness, Onboarding runs 1 to 3 (components/onboarding on branch onboarding-run2).
+  run: run1, in components/offboarding/runs/run1 (275 of 306 scenarios, 179 of 199 live criteria, after the harness addendum). Run 2 has a new input set (358 criteria, 210 live) and decisions D116 to D119, E111 to E113; compare per criterion where the criterion is unchanged.
 fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
   openapi: specs/api/offboarding-be/offboarding-v1.yaml
   base_url: http://localhost:8486/v1   # the API is served under /v1 (decision E106)

@@ -137,3 +137,23 @@ Live criteria for verification: 322 less 123 = 199.
 6. Governance authority: public holidays in the 3 working days (D112).
 7. Identity Provider frontend owners: U1 (D111).
 8. API owner: the body limit behind 413 (Q103).
+
+## Added after run 1 (6 Dec 2026)
+
+Written in the main session, as in run 1. The 20 owner questions of the run 1 report (section 6) and two changes of the input set are findings R-001 to R-022 in `validation/run-findings.json`. Their answers were accepted by the operator on 5 and 6 Dec 2026 and carried into the specs (input set of 6 Dec 2026, simpl-local 9c56a293), so most decisions only point to them. Earlier decisions are not rewritten: they carry `refined_by` or `overridden_by` and `later_change`.
+
+| Id | Topic | Decision | Status | Closes |
+|---|---|---|---|---|
+| D116 | Answers to run 1 are in the specs | A24 to A42, C29 to C33, U21 to U24, O8, O9 join level (2) of D101 and win; the full list of what changes for the build is in decisions.json | follows the specs | R-001, R-003 to R-011, R-015 to R-019 |
+| D117 | Scope of run 2 | D102 stays; OFFB-31 (connector work, like OFFB-30) and the new criteria of stubbed stories are not built (13 criteria retired) | provisional | R-022 |
+| D118 | Not verifiable black box | No fault hook; tests may pause and restart containers; the 12 criteria the specs list (A34, A35) leave the live count and are covered by the service's own tests | follows the specs | R-014 |
+| D119 | credentialId within 64 characters | 'z' + base58btc of the SHA-256 multihash of the DER SubjectPublicKeyInfo, at most 48 characters; replaces D104 | provisional | R-021 |
+| E111 | Test tokens | clients with a 5-second token and another audience, a realm 'other' for another issuer (O9) | provisional | R-002 |
+| E112 | Agent hosts | pool agent-01 to agent-60.example, one certificate each, one host per test participant, agent-default.example for smoke and load; replaces E103's host list | provisional | R-012, R-013 |
+| E113 | Stateful Identity Provider stub | the stub keeps the status the service sets (C32) | provisional | R-020 |
+
+Refined: D101, D102, D103, D108, D111, D112, E101, E102, E108, Q102, Q103, Q108. Overridden: D104 (by D119), E103 (by E112).
+
+Live criteria for run 2: 210 of 358 (D102 retires 123, D117 13, D118 12).
+
+Questions for the owners, new: O8 (credentialId function, D119), O9 (test realm, E111), and whether OFFB-31 gets a build of its own against the real stack (D117).

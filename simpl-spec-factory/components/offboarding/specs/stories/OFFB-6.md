@@ -2,7 +2,7 @@
 - Status: Draft
 - Type: Story
 - Created: 2026-12-04
-- Source: simpl-offboarding/04-acceptance-criteria/OFFB-6.md at commit e9fc2ce7 (step 3 story with its step 4 criteria); criteria markup converted for the spec factory on 5 Dec 2026, words unchanged
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
 
 ## Description and acceptance criteria
 
@@ -26,54 +26,54 @@ Traces to: OB-R03, OB-R09, OB-R14, BP-OB.03, AD-08, AD-22, I3, I8, offboardParti
 
 Acceptance Criteria:
 
-**AC1 (main)**
+**AC1** (main)
 Traces to: OB-R03, BP-OB.03, AD-08, I8, getActiveResourceDescriptionSummary
-**Given** participant P is ACTIVE with participantRoles PROVIDER
-**And** the Catalogue reports active 0 for P
-**When** I invoke POST /v1/participants/{participantId}/offboardings for P
-**Then** the Offboarding service calls GET /v1/participants/{participantId}/activeResourceDescriptionSummary for P
+# GIVEN participant P is ACTIVE with participantRoles PROVIDER\
+**And** the Catalogue reports active 0 for P\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the Offboarding service calls GET /v1/participants/{participantId}/activeResourceDescriptionSummary for P\
 **And** the attempt shows ACTIVE_RESOURCE_DESCRIPTIONS with outcome PASSED and no activeCount
 
-**AC2 (main)**
+**AC2** (main)
 Traces to: OB-R03, OB-R09, AD-08, getActiveResourceDescriptionSummary
-**Given** participant P is ACTIVE with participantRoles PROVIDER
-**And** the Catalogue reports active 3 for P
-**When** I invoke POST /v1/participants/{participantId}/offboardings for P
-**Then** the attempt shows ACTIVE_RESOURCE_DESCRIPTIONS with outcome FAILED and activeCount 3
+# GIVEN participant P is ACTIVE with participantRoles PROVIDER\
+**And** the Catalogue reports active 3 for P\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the attempt shows ACTIVE_RESOURCE_DESCRIPTIONS with outcome FAILED and activeCount 3\
 **And** result is STOPPED
 
-**AC3 (main)**
+**AC3** (main)
 Traces to: OB-R14, Q9, AD-08
-**Given** participant P is ACTIVE with participantRoles CONSUMER only
-**When** I invoke POST /v1/participants/{participantId}/offboardings for P
-**Then** the Catalogue is not called
+# GIVEN participant P is ACTIVE with participantRoles CONSUMER only\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the Catalogue is not called\
 **And** the attempt shows ACTIVE_RESOURCE_DESCRIPTIONS with outcome NOT_APPLICABLE
 
-**AC4 (main)**
+**AC4** (main)
 Traces to: OB-R14, Q9, AD-07, AD-08
-**Given** participant P is ACTIVE with participantRoles PROVIDER and CONSUMER
-**When** I invoke POST /v1/participants/{participantId}/offboardings for P
-**Then** both the contract check and the resource description check run
+# GIVEN participant P is ACTIVE with participantRoles PROVIDER and CONSUMER\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** both the contract check and the resource description check run\
 **And** checks holds one entry for ACTIVE_CONTRACTS and one for ACTIVE_RESOURCE_DESCRIPTIONS
 
-**AC5 (corner)**
+**AC5** (corner)
 Traces to: A4, S2, I3, AD-22, decision 10
-**Given** participant P is ACTIVE and holds the identity attributes DATA_CONSUMER and DATA_ACCESS_LEVL1 (an attribute not in the mapping table), or holds no identity attribute
-**When** I invoke POST /v1/participants/{participantId}/offboardings for P
-**Then** the participant read gives participantRoles PROVIDER and CONSUMER
-**And** both the contract check and the resource description check run, so the Catalogue is called
+# GIVEN participant P is ACTIVE and holds the identity attributes DATA_CONSUMER and DATA_ACCESS_LEVL1 (an attribute not in the mapping table), or holds no identity attribute\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the participant read gives participantRoles PROVIDER and CONSUMER\
+**And** both the contract check and the resource description check run, so the Catalogue is called\
 **And** for a participant that holds DATA_CONSUMER only, the Catalogue is not called and ACTIVE_RESOURCE_DESCRIPTIONS is NOT_APPLICABLE
 
-**AC6 (corner)**
+**AC6** (corner)
 Traces to: AD-08, A3, I8
-**Given** participant P is a provider
-**When** the Offboarding service calls the Catalogue
-**Then** the path carries the Identity Provider id of P, not a catalogue issuer id
+# GIVEN participant P is a provider\
+**When** the Offboarding service calls the Catalogue\
+**Then** the path carries the Identity Provider id of P, not a catalogue issuer id\
 **And** the call carries a service token with scope resourceDescription:read
 
-**AC7 (corner)**
+**AC7** (corner)
 Traces to: A18, AD-08, AD-09, F6, decision 9
-**Given** participant P is ACTIVE with participantRoles PROVIDER, the Identity Provider lists no agent of P and no credential of P in any status
-**When** I invoke POST /v1/participants/{participantId}/offboardings for P
-**Then** the Catalogue is not called
+# GIVEN participant P is ACTIVE with participantRoles PROVIDER, the Identity Provider lists no agent of P and no credential of P in any status\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the Catalogue is not called\
 **And** the attempt shows ACTIVE_RESOURCE_DESCRIPTIONS with outcome NOT_APPLICABLE, as ACTIVE_CONTRACTS

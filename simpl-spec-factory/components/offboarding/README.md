@@ -1,6 +1,6 @@
 # Offboarding (spec factory component)
 
-Step 6 (code) of the off-boarding experiment (`../../../simpl-offboarding/`), through the spec factory. The input is the approved steps 1 to 5 at commit e9fc2ce7 (`specs/`, see `specs/README.md`). Steps 10 to 30 are done and the gate passes (`decisions/gate.md`); the build run (steps 40 to 70) has not started. Journal: `RUN-JOURNAL.md`.
+Step 6 (code) of the off-boarding experiment (`../../../simpl-offboarding/`), through the spec factory. Run 2 input: steps 1 to 5 at simpl-local 9c56a293 (6 Dec 2026, the answers to run 1 carried; run 1 used e9fc2ce7). Steps 10 to 30 are redone for run 2 and the gate passes (`decisions/gate.md`): 40 decisions, 210 live criteria of 358. Journal: `RUN-JOURNAL.md`.
 
 ## What the build makes (decision D102)
 
@@ -24,4 +24,4 @@ Keycloak, PostgreSQL and Kafka run as the real products. 199 of the 322 criteria
 | `build.yaml` | the build profile for run 1, with cheaper models for some agent steps |
 | `fuzz-known.yaml` | known fuzz failures: none yet |
 
-Start the build run with `./factory run offboarding run1` from `simpl-spec-factory/`.
+Start the build run with `./factory run offboarding run2` from `simpl-spec-factory/`.

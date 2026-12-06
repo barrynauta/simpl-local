@@ -2,7 +2,7 @@
 - Status: Draft
 - Type: Story
 - Created: 2026-12-04
-- Source: simpl-offboarding/04-acceptance-criteria/OFFB-24.md at commit e9fc2ce7 (step 3 story with its step 4 criteria); criteria markup converted for the spec factory on 5 Dec 2026, words unchanged
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
 
 ## Description and acceptance criteria
 
@@ -26,34 +26,34 @@ Traces to: OB-R02, BP-OB.02, AD-07, AD-18, I10, getActiveContractSummary
 
 Acceptance Criteria:
 
-**AC1 (main)**
+**AC1** (main)
 Traces to: OB-R02, AD-07, I10, getActiveContractSummary, C23, decision 11, O2
-**Given** the caller presents the governance authority's valid Tier 2 certificate over mTLS with a valid ephemeral proof that carries the built-in identity attribute GOVERNANCE_AUTHORITY
-**When** it invokes GET /v1/activeContractSummary on my agent
+# GIVEN the caller presents the governance authority's valid Tier 2 certificate over mTLS with a valid ephemeral proof that carries the built-in identity attribute GOVERNANCE_AUTHORITY\
+**When** it invokes GET /v1/activeContractSummary on my agent\
 **Then** it receives a 200 OK response with the counts
 
-**AC2 (main)**
+**AC2** (main)
 Traces to: AD-07, AD-18, getActiveContractSummary, C23, decision 11
-**Given** the caller is another participant of the data space with a valid Tier 2 certificate and ephemeral proof that carries other identity attributes (for example DATA_PROVIDER and DATA_CONSUMER) but not GOVERNANCE_AUTHORITY
-**When** it invokes GET /v1/activeContractSummary on my agent
-**Then** it receives a 403 Forbidden response with problem type urn:problem-type:simpl:contractManager:accessDenied
+# GIVEN the caller is another participant of the data space with a valid Tier 2 certificate and ephemeral proof that carries other identity attributes (for example DATA_PROVIDER and DATA_CONSUMER) but not GOVERNANCE_AUTHORITY\
+**When** it invokes GET /v1/activeContractSummary on my agent\
+**Then** it receives a 403 Forbidden response with problem type urn:problem-type:simpl:contractManager:accessDenied\
 **And** the answer holds no count
 
-**AC3 (main)**
+**AC3** (main)
 Traces to: AD-07, getActiveContractSummary, m30
-**Given** a component test that calls the Contract Manager directly, without the agent's Tier 2 gateway, with no client certificate or no ephemeral proof
-**When** it invokes GET /v1/activeContractSummary on my agent
-**Then** the Contract Manager answers 401 Unauthorized with problem type urn:problem-type:simpl:contractManager:authenticationRequired
+# GIVEN a component test that calls the Contract Manager directly, without the agent's Tier 2 gateway, with no client certificate or no ephemeral proof\
+**When** it invokes GET /v1/activeContractSummary on my agent\
+**Then** the Contract Manager answers 401 Unauthorized with problem type urn:problem-type:simpl:contractManager:authenticationRequired\
 **And** no count is returned
 
-**AC4 (corner)**
+**AC4** (corner)
 Traces to: AD-07, SEC-17, getActiveContractSummary, m30
-**Given** the caller's Tier 2 certificate is revoked
-**When** it invokes GET /v1/activeContractSummary on my agent through its Tier 2 gateway
+# GIVEN the caller's Tier 2 certificate is revoked\
+**When** it invokes GET /v1/activeContractSummary on my agent through its Tier 2 gateway\
 **Then** the TLS handshake fails at the gateway because the OCSP check reports the certificate as revoked, the Contract Manager is not reached and no count is returned
 
-**AC5 (corner)**
+**AC5** (corner)
 Traces to: AD-07, getActiveContractSummary, m30
-**Given** the caller presents an ephemeral proof that is expired or not signed by the governance authority
-**When** it invokes GET /v1/activeContractSummary on my agent through its Tier 2 gateway
+# GIVEN the caller presents an ephemeral proof that is expired or not signed by the governance authority\
+**When** it invokes GET /v1/activeContractSummary on my agent through its Tier 2 gateway\
 **Then** the gateway refuses the call with 401 Unauthorized before the Contract Manager is reached, and no count is returned

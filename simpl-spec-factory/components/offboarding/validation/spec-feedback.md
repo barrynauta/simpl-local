@@ -1,15 +1,15 @@
 # Spec feedback: Offboarding
 
-Step 29 of the spec factory, assembled on 05 Dec 2026 by `spec-factory/pipeline/build_feedback.py` (engine 8217225). For the owners of the stories, the API definitions, the CDMs and the business process. Every point cites the ids it is about and the question that needs an answer; the full evidence is in the linked files.
+Step 29 of the spec factory, assembled on 06 Dec 2026 by `spec-factory/pipeline/build_feedback.py` (engine bba3ff1). For the owners of the stories, the API definitions, the CDMs and the business process. Every point cites the ids it is about and the question that needs an answer; the full evidence is in the linked files.
 
 **What this is.** An automated reading of the published specifications, as a builder would read them, before anything is built. A finding says where two careful readers would build different things, or where a builder would have to guess. It is not a judgement on the people who wrote the specs: most points are normal for specifications written by several teams over time.
 
 ## In short
 
-- **Input:** 30 stories with 322 live acceptance criteria, 22 API operations, 9 business process requirements, and the CDMs of each API.
+- **Input:** 31 stories with 358 live acceptance criteria, 22 API operations, 9 business process requirements, and the CDMs of each API.
 - **Findings:** 24: **2 to decide before building**, 14 to confirm, 8 small.
-- **Mechanical checks:** 19 hits on the acceptance criteria and 4 on the API and CDM names; the agents triaged them, and the real ones are part of the findings above.
-- **Coverage:** 7 of 322 criteria link to no operation and no process requirement; 0 of 22 operations and 0 of 9 process requirements have no criterion.
+- **Mechanical checks:** 30 hits on the acceptance criteria and 4 on the API and CDM names; the agents triaged them, and the real ones are part of the findings above.
+- **Coverage:** 43 of 358 criteria link to no operation and no process requirement; 0 of 22 operations and 0 of 9 process requirements have no criterion.
 
 ## Decide first
 
@@ -66,7 +66,7 @@ From the links between criteria, operations and process requirements (step 12b, 
 
 - Operations with no criterion (0): none
 - Process requirements with no criterion (0): none
-- Criteria with no operation and no process requirement: 7, listed in the review.
+- Criteria with no operation and no process requirement: 43, listed in the review.
 
 ## The data models (CDMs)
 

@@ -154,3 +154,14 @@ Steps run: prepare, write, review, stack, suite, scans, verify, report, export (
 - **Result:** 275 of 306 scenarios passed (90%); 179 of 199 live criteria fully passing. API: 212 passed, 3 failed, 10 not run of 225 (one failure each in OFFB-2 expired token, OFFB-9 spec gap S1, OFFB-11 build bug B1). UI: 18 failures, 9 of them one UI defect (problem type not read from the URN, so every 409 shows the "unexpected answer" text); 3 accessibility scenarios where the decided aria texts fail WCAG 2.5.3 (spec gap); OFFB-19/AC14 a 400 with an unknown problem type (spec gap).
 - **Kept apart:** the first report is `report/REPORT-api-before-harness-fix.md` (136 of 301); the first export is `runs/run1-api`.
 - **Recorded agent cost of run 1:** 43.01 USD notional (write_tests 5.99, write_code 8.55, write_code_ui 15.35, review_45a 3.88, fix_45b 8.10, report_70b 1.13), plus the unrecorded UI writer.
+
+## Run 2 preparation (6 December 2026)
+
+Rule as in run 1: main session for the agent parts of steps 10 to 30, scripts as usual.
+
+- **Step 10, new input set:** `specs/` replaced by the set of 6 Dec 2026 from simpl-local 9c56a293 (the 26 answers to run 1 carried, then A42, C33 and U24). 124 files, 31 stories (OFFB-31 new), 358 criteria (171 main, 187 corner). The criteria markup is no longer converted: the step 12 parser reads the step 4 form since engine bba3ff1. ADR-001 is now under `architecture/adr/`. Run 1's input stays in git history and in `~/src/spec-factory-runs/simpl-open-offboarding-run1/input`.
+- **Engine pin:** project.yaml from e42c0eb to bba3ff1 (the lessons of run 1).
+- **Steps 12a and 20a to 23a (scripts):** 358 live criteria, 0 incomplete, 51 extraction issues of the same kinds as run 1 (path matches after removing a server base). Gate before the new findings: passed.
+- **Step 30, after a run:** the 20 report questions plus two input changes became findings R-001 to R-022 (`validation/run-findings.json`). 7 new decisions (D116 to D119, E111 to E113); 12 earlier ones refined, D104 and E103 overridden. Gate: passed (blockers 0, majors without default 0, findings with several decisions 0). Live criteria: 210 of 358.
+- **Build profile:** compose project offb-factory-run2, same host ports (the run 1 stack is stopped, not removed); test clients of E111 in the environment; agent pool of E112; lessons of Off-boarding run 1 added; max 25 USD per agent call, so write_code can finish the backend and the UI in one call (run 1: 8.55 at the cap of 10, plus 15.35 for the UI).
+- **Run plan:** all steps, including store_down, fuzz, load and the design review (run 1 skipped them).

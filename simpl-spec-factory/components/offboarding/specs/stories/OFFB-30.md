@@ -2,7 +2,7 @@
 - Status: Draft
 - Type: Story
 - Created: 2026-12-04
-- Source: simpl-offboarding/04-acceptance-criteria/OFFB-30.md at commit e9fc2ce7 (step 3 story with its step 4 criteria); criteria markup converted for the spec factory on 5 Dec 2026, words unchanged
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories), added in round 2 of the validation (M15, 4 Dec 2026)
 
 ## Description and acceptance criteria
 
@@ -24,28 +24,28 @@ Traces to: OB-R02, OB-R08, BP-OB.02, AD-07, I10, I11, getActiveContractSummary
 
 Acceptance Criteria:
 
-**AC1 (main)**
+**AC1** (main)
 Traces to: OB-R02, AD-07, I10, getActiveContractSummary, M15, O5
-**Given** participant agent agent-a.example runs the agent chart of the release that includes this enabler
-**When** the governance authority calls GET /v1/activeContractSummary on agent-a.example over Tier 2 with its credential and ephemeral proof
-**Then** the agent's Tier 2 gateway routes the call to its Contract Manager
+# GIVEN participant agent agent-a.example runs the agent chart of the release that includes this enabler\
+**When** the governance authority calls GET /v1/activeContractSummary on agent-a.example over Tier 2 with its credential and ephemeral proof\
+**Then** the agent's Tier 2 gateway routes the call to its Contract Manager\
 **And** the governance authority receives 200 OK with an ActiveContractSummary body
 
-**AC2 (main)**
+**AC2** (main)
 Traces to: OB-R02, AD-07, I10, getActiveContractSummary, M15
-**Given** participant agent agent-a.example runs the agent chart of the release that includes this enabler
-**When** a caller whose credential and ephemeral proof do not carry the identity attribute GOVERNANCE_AUTHORITY calls GET /v1/activeContractSummary on agent-a.example
+# GIVEN participant agent agent-a.example runs the agent chart of the release that includes this enabler\
+**When** a caller whose credential and ephemeral proof do not carry the identity attribute GOVERNANCE_AUTHORITY calls GET /v1/activeContractSummary on agent-a.example\
 **Then** the call is refused with 403 Forbidden and no count is returned
 
-**AC3 (main)**
+**AC3** (main)
 Traces to: OB-R08, AD-09, I10, M15, O5
-**Given** participant P runs only an agent without this enabler, so its Tier 2 gateway has no route for /v1/activeContractSummary
-**When** I invoke POST /v1/participants/{participantId}/offboardings for P
-**Then** the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE and result STOPPED
+# GIVEN participant P runs only an agent without this enabler, so its Tier 2 gateway has no route for /v1/activeContractSummary\
+**When** I invoke POST /v1/participants/{participantId}/offboardings for P\
+**Then** the attempt shows ACTIVE_CONTRACTS with outcome NOT_POSSIBLE and result STOPPED\
 **And** a forced off-boarding can be requested for P (OFFB-25)
 
-**AC4 (corner)**
+**AC4** (corner)
 Traces to: AD-07, I11, M14, M15, O4
-**Given** participant agent agent-a.example runs the agent chart of the release that includes this enabler
-**When** its Contract Manager counts the negotiations
+# GIVEN participant agent agent-a.example runs the agent chart of the release that includes this enabler\
+**When** its Contract Manager counts the negotiations\
 **Then** it reads them through the EDC Connector Adapter of agent-a.example and makes no direct call to the management API of the EDC connector

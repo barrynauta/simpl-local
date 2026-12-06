@@ -1,6 +1,6 @@
 # Off-boarding a participant: user stories (step 3)
 
-Status: **approved** by the product owner (4 Dec 2026), after S1 to S12 were answered and carried back into step 2. Written from the approved requirements and business process (`01-requirements/`) and the approved architecture (`02-architecture/`), in the story format of the Onboarding component. Acceptance criteria are step 4. Open points are in [QUESTIONS.md](QUESTIONS.md) (S1 to S12) with a proposed answer. Writing the acceptance criteria raised C1 to C26 (`04-acceptance-criteria/QUESTIONS.md`); the accepted answers C3 to C26 are carried into the stories as notes marked "step 4", and OFFB-14 is reworded (C14). C1 and C2 stay open with the contract owners. Designing the screens (step 5) raised U1 to U17 (`05-ux-ui/QUESTIONS.md`); the accepted answers U2 to U17 are carried into the stories as notes marked "step 5": OFFB-12 (the e-mail, U6, U11, U16), OFFB-19 (U4, U7, U14, U17), and OFFB-20, whose "As a" now includes read-only users (U13) and which now also covers the existing credential actions of a participant that is not Active (U8). U1 stays open. The validation of steps 1 to 5 ended in 11 decisions (`validation/DECISIONS.md`, 4 Dec 2026); they are carried into the stories as notes marked "validation" (OFFB-1, OFFB-2, OFFB-5, OFFB-6, OFFB-7, OFFB-9 to OFFB-13, OFFB-19, OFFB-21, OFFB-24; OFFB-9 and OFFB-10 reworded), and five stories were added: OFFB-25 to OFFB-27 for the forced off-boarding with four eyes (decision 3), OFFB-28 for Onboarding (decision 1) and OFFB-29 for Users and Roles (decision 2). Round 2 of the validation (the remaining majors and minors, 4 Dec 2026) is carried in as notes marked "validation round 2" (OFFB-1 to OFFB-5, OFFB-7, OFFB-9 to OFFB-17, OFFB-22, OFFB-23, OFFB-26, OFFB-29; OFFB-7, OFFB-9, OFFB-13, OFFB-15, OFFB-22, OFFB-23 and OFFB-29 reworded), and one story was added: OFFB-30, the enabler that puts the active contract check on every participant agent (M15, O5). Design choices of round 2 are V1 to V6 in `02-architecture/QUESTIONS.md`, accepted as proposed on 4 Dec 2026; the step 3 answers they refine (S2, S6, S7, S8) carry "refined by" notes in [QUESTIONS.md](QUESTIONS.md).
+Status: **approved** by the product owner (4 Dec 2026), after S1 to S12 were answered and carried back into step 2. Written from the approved requirements and business process (`01-requirements/`) and the approved architecture (`02-architecture/`), in the story format of the Onboarding component. Acceptance criteria are step 4. Open points are in [QUESTIONS.md](QUESTIONS.md) (S1 to S12) with a proposed answer. Writing the acceptance criteria raised C1 to C26 (`04-acceptance-criteria/QUESTIONS.md`); the accepted answers C3 to C26 are carried into the stories as notes marked "step 4", and OFFB-14 is reworded (C14). C1 and C2 stay open with the contract owners. Designing the screens (step 5) raised U1 to U17 (`05-ux-ui/QUESTIONS.md`); the accepted answers U2 to U17 are carried into the stories as notes marked "step 5": OFFB-12 (the e-mail, U6, U11, U16), OFFB-19 (U4, U7, U14, U17), and OFFB-20, whose "As a" now includes read-only users (U13) and which now also covers the existing credential actions of a participant that is not Active (U8). U1 stays open. The validation of steps 1 to 5 ended in 11 decisions (`validation/DECISIONS.md`, 4 Dec 2026); they are carried into the stories as notes marked "validation" (OFFB-1, OFFB-2, OFFB-5, OFFB-6, OFFB-7, OFFB-9 to OFFB-13, OFFB-19, OFFB-21, OFFB-24; OFFB-9 and OFFB-10 reworded), and five stories were added: OFFB-25 to OFFB-27 for the forced off-boarding with four eyes (decision 3), OFFB-28 for Onboarding (decision 1) and OFFB-29 for Users and Roles (decision 2). Round 2 of the validation (the remaining majors and minors, 4 Dec 2026) is carried in as notes marked "validation round 2" (OFFB-1 to OFFB-5, OFFB-7, OFFB-9 to OFFB-17, OFFB-22, OFFB-23, OFFB-26, OFFB-29; OFFB-7, OFFB-9, OFFB-13, OFFB-15, OFFB-22, OFFB-23 and OFFB-29 reworded), and one story was added: OFFB-30, the enabler that puts the active contract check on every participant agent (M15, O5). Design choices of round 2 are V1 to V6 in `02-architecture/QUESTIONS.md`, accepted as proposed on 4 Dec 2026; the step 3 answers they refine (S2, S6, S7, S8) carry "refined by" notes in [QUESTIONS.md](QUESTIONS.md). The answers to factory run 1 (5 Dec 2026) added notes to OFFB-2, OFFB-3, OFFB-4, OFFB-5, OFFB-7, OFFB-9, OFFB-10, OFFB-11, OFFB-12, OFFB-13, OFFB-20, OFFB-25 and OFFB-26, and reworded the story text and a note of OFFB-29 (A27); no story was added or removed.
 
 Roles: the Governance Authority Representative with role IATTR_M (the GA operator of step 1, A7 of step 2; for a forced off-boarding a second representative with the same role, OFFB-26), a read-only user of the participant list such as NOTARY (OFFB-20, U13), the Participant, and, for service to service behaviour, the calling system.
 
@@ -38,6 +38,7 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | [OFFB-28](OFFB-28.md) | API | Onboarding records the Tier 1 user ids it creates for a participant | Onboarding (changed) | OB-R05, OB-R06, BP-OB.05, AD-21, I14, getParticipantTier1Users, searchUsers |
 | [OFFB-29](OFFB-29.md) | API | Users and Roles lets the Offboarding service disable accounts with a narrow scope | Users and Roles (changed) | OB-R05, OB-R11, BP-OB.05, AD-21, I13, getUserById, updateUserById, searchUsers |
 | [OFFB-30](OFFB-30.md) | Enabler | Every participant agent serves the active contract check behind its Tier 2 gateway | Contract Manager on every participant agent (enabler, roll-out) | OB-R02, OB-R08, BP-OB.02, AD-07, I10, I11, getActiveContractSummary |
+| [OFFB-31](OFFB-31.md) | Enabler | Every connector refuses a participant that is not Active | EDC connector policy extension on every participant agent (enabler, roll-out, 5 Dec 2026) | OB-R06, OB-R17, AD-26, ADR-001, I9, O10, O11 |
 
 ## Stories per component
 
@@ -49,9 +50,10 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | Catalogue (changed) | OFFB-21, OFFB-22 | 2 |
 | Contract Manager (changed) | OFFB-23, OFFB-24 | 2 |
 | Contract Manager on every participant agent (enabler, round 2) | OFFB-30 | 1 |
+| EDC connector on every participant agent (enabler, 5 Dec 2026) | OFFB-31 | 1 |
 | Onboarding (changed) | OFFB-28 | 1 |
 | Users and Roles (changed) | OFFB-29 | 1 |
-| Total | | 30 |
+| Total | | 31 |
 
 ## Coverage: requirements
 
@@ -62,8 +64,8 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | OB-R03 | OFFB-6, OFFB-21 |
 | OB-R04 | OFFB-8, OFFB-19 |
 | OB-R05 | OFFB-1, OFFB-9, OFFB-10, OFFB-14, OFFB-26, OFFB-28, OFFB-29 |
-| OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-20, OFFB-22, OFFB-28 |
-| OB-R07 | OFFB-4, OFFB-9, OFFB-10, OFFB-14, OFFB-15, OFFB-19, OFFB-20 |
+| OB-R06 | OFFB-1, OFFB-3, OFFB-10, OFFB-13, OFFB-14, OFFB-15, OFFB-20, OFFB-22, OFFB-28, OFFB-31 |
+| OB-R07 | OFFB-4, OFFB-9, OFFB-10, OFFB-14, OFFB-15, OFFB-19, OFFB-20, OFFB-31 |
 | OB-R08 | OFFB-7, OFFB-8, OFFB-16, OFFB-17, OFFB-19, OFFB-23, OFFB-25, OFFB-30 |
 | OB-R09 | OFFB-5, OFFB-6, OFFB-21, OFFB-23 |
 | OB-R10 | OFFB-22 |
@@ -72,7 +74,8 @@ Roles: the Governance Authority Representative with role IATTR_M (the GA operato
 | OB-R13 | OFFB-2, OFFB-8, OFFB-11, OFFB-25, OFFB-26, OFFB-27 |
 | OB-R14 | OFFB-5, OFFB-6 |
 | OB-R15 | OFFB-3, OFFB-13, OFFB-14, OFFB-18, OFFB-20 |
-| OB-R16 | OFFB-25, OFFB-26, OFFB-27 |
+| OB-R16 | OFFB-25, OFFB-26, OFFB-27, OFFB-31 |
+| OB-R17 | OFFB-31 |
 
 ## Coverage: business process steps
 
@@ -138,7 +141,7 @@ For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
 | I6 | OFFB-1, OFFB-9 |
 | I7 | OFFB-15, OFFB-16 (Tier 1 and, since round 2, the Tier 2 operations) |
 | I8 | OFFB-6, OFFB-7, OFFB-21 |
-| I9 | OFFB-13, OFFB-22 |
+| I9 | OFFB-13, OFFB-22, OFFB-31 |
 | I10 | OFFB-5, OFFB-7, OFFB-23, OFFB-24, OFFB-30 |
 | I11 | OFFB-23, OFFB-30 |
 | I12 | OFFB-12 |
@@ -161,5 +164,5 @@ For reference, the interfaces of ARCHITECTURE.md §5 are covered as well:
 
 ## Coverage result
 
-Every requirement (16, OB-R16 added after the validation), every business process step (9, BP-OB.08 and BP-OB.09 added), every OpenAPI operation of step 2 (22: the 7 first listed plus listParticipants, added after C15, the four credential operations added after S6, the four forced request operations added after the validation, and, in round 2, getParticipantStatus, the three Tier 2 operations and the Catalogue's addSelfDescription and addResource), the three Users and Roles operations of I13, the Onboarding operation of I14, and every interface (15) is covered by at least one story. 30 stories.
+Every requirement (17: OB-R16 added after the validation, OB-R17 on 5 Dec 2026), every business process step (9, BP-OB.08 and BP-OB.09 added), every OpenAPI operation of step 2 (22: the 7 first listed plus listParticipants, added after C15, the four credential operations added after S6, the four forced request operations added after the validation, and, in round 2, getParticipantStatus, the three Tier 2 operations and the Catalogue's addSelfDescription and addResource), the three Users and Roles operations of I13, the Onboarding operation of I14, and every interface (15) is covered by at least one story. 31 stories (OFFB-31 added 5 Dec 2026).
 Every story now rests on an interface or operation of step 2: the gaps found for OFFB-10 (S1) and OFFB-15 and OFFB-16 (S6) were closed in step 2.

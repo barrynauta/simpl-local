@@ -1,6 +1,6 @@
 # Off-boarding a participant: navigation (step 5)
 
-Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026, U1 open; the forced off-boarding (D2, D1.8) added after the validation (decision 3); round 2 of the validation renamed the screens to SC1 and SC2 (m7) and added the participant's own users and the repeat from an error state (m33). Screens are in [SCREENS.md](SCREENS.md): SC1 participant list, SC2 participant detail, D1 off-boarding dialog with its states D1.1 to D1.8, D2 forced off-boarding dialog with its states D2.1 to D2.5, E1 e-mail. No role changes: both operators of a forced off-boarding hold IATTR_M.
+Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026, U1 open; the forced off-boarding (D2, D1.8) added after the validation (decision 3); round 2 of the validation renamed the screens to SC1 and SC2 (m7) and added the participant's own users and the repeat from an error state (m33). Screens are in [SCREENS.md](SCREENS.md): SC1 participant list, SC2 participant detail, D1 off-boarding dialog with its states D1.1 to D1.8, D2 forced off-boarding dialog with its states D2.1 to D2.5, E1 e-mail. No role changes: both operators of a forced off-boarding hold IATTR_M. Factory run 1 (5 Dec 2026) added the pager of SC1 (U22) and named the read-only view as every user without IATTR_M who can read the list (U23).
 
 No new page or menu entry is added. The off-boarding is reached only from the existing participant list and participant detail of the Identity Provider frontend (A24, OB-R01).
 
@@ -9,7 +9,7 @@ No new page or menu entry is added. The off-boarding is reached only from the ex
 | Role | Lands on | Reaches the off-boarding | Can do |
 |---|---|---|---|
 | GA operator, role IATTR_M | The Identity Provider frontend's existing start page; the participant list (SC1) through its existing navigation | SC1 row action Off-board or Repeat off-boarding; SC2 action bar, the same actions | Start and repeat an off-boarding, see its result, filter the list on status; request a forced off-boarding after a stop on a check that could not be performed, and confirm or cancel another operator's request (never confirm their own) |
-| Read-only user of the list (for example NOTARY) | As today | Not at all: the actions are not shown (C20) | See SC1 and SC2 with the status column, status field and filter |
+| Read-only user of the list: any user who can read it without role IATTR_M (for example NOTARY, U23) | As today | Not at all: the actions are not shown (C20) | See SC1 and SC2 with the status column, status field and filter |
 | Any other GA user | As today | Not at all: SC1 and SC2 are not reachable (unchanged) | |
 | Participant | No screen of this process | Not at all | Receives E1 at its registered contact address when the off-boarding completes or is forced |
 | Participant's own Tier 1 users (for example the applicant) | The Identity Provider frontend's login | Not at all | After off-boarding their accounts are disabled (AD-21): a login shows the existing disabled-account message of the frontend (to check, U1); a session already open runs on until its token expires (step 2 §9, m26). During Offboarding an applicant who reads its own participant sees the new status with `participants.status.*` (m33) |
@@ -18,7 +18,8 @@ No new page or menu entry is added. The off-boarding is reached only from the ex
 
 | From | Action | To |
 |---|---|---|
-| SC1 | Choose or remove a status, Clear filter | SC1, filtered (filter kept in the page address, U9) |
+| SC1 | Choose or remove a status, Clear filter | SC1, filtered, page 1 (filter kept in the page address, U9) |
+| SC1 | Previous, Next under the table | SC1, the previous or next page (page kept in the page address with the filter, U22) |
 | SC1 | Organisation name | SC2 |
 | SC2 | Back to participants | SC1 with the same filter |
 | SC1, SC2 | Off-board (ACTIVE) | D1.1 confirmation |
