@@ -4,9 +4,9 @@
 
 | Check | Result |
 |---|---|
-| Decisions | 40 (follows the specs 6, provisional 34) |
+| Decisions | 55 (follows the specs 6, provisional 49) |
 | Blockers closed | 2 of 2 (0 only as accepted risk) |
-| Majors with a default | 36 of 36 |
+| Majors with a default | 51 of 51 |
 | Glossary terms decided | 3 of 3 |
 | Decisions citing unknown finding ids | 0 |
 
@@ -22,12 +22,12 @@ Each decision lands at the lowest level that can hold it. A business process cha
 | L0: functional description per feature, screens per role | 1 | D111 |
 | L1: rules, states, validations, messages | 1 | D112 |
 | Story criteria: concrete examples, labels and texts | 0 |  |
-| OpenAPI: fields, status codes, limits, error format | 2 | D104, D105 |
-| Non-functional requirements: quality targets | 8 | Q101, Q102, Q103, Q104, Q105, Q106, Q107, Q108 |
-| Technical design: security, resilience, logging, integration mechanics | 8 | D106, D107, D108, D109, D110, D113, D114, D119 |
+| OpenAPI: fields, status codes, limits, error format | 3 | D104, D105, D120 |
+| Non-functional requirements: quality targets | 11 | Q101, Q102, Q103, Q104, Q105, Q106, Q107, Q108, D124, D125, D128 |
+| Technical design: security, resilience, logging, integration mechanics | 13 | D106, D107, D108, D109, D110, D113, D114, D119, D121, D122, D123, D126, D127 |
 | Glossary: terms and names | 1 | D115 |
-| Build and test environment only, not a specification | 13 | E101, E102, E103, E104, E105, E106, E107, E108, E109, E110, E111, E112, E113 |
-| How the spec factory reads the sources, not a specification | 6 | D101, D102, D103, D116, D117, D118 |
+| Build and test environment only, not a specification | 18 | E101, E102, E103, E104, E105, E106, E107, E108, E109, E110, E111, E112, E113, E114, E115, E116, E117, E118 |
+| How the spec factory reads the sources, not a specification | 7 | D101, D102, D103, D116, D117, D118, D129 |
 
 Effect on the business process: changes it 0, confirms a step 1 (D112), failure-path candidates for its owner 0 (none).
 

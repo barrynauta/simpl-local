@@ -157,3 +157,27 @@ Refined: D101, D102, D103, D108, D111, D112, E101, E102, E108, Q102, Q103, Q108.
 Live criteria for run 2: 210 of 358 (D102 retires 123, D117 13, D118 12).
 
 Questions for the owners, new: O8 (credentialId function, D119), O9 (test realm, E111), and whether OFFB-31 gets a build of its own against the real stack (D117).
+
+## Added after run 2 (6 Dec 2026)
+
+The 15 owner questions of run 2 (report section 6) became R-023 to R-037. Each is closed by one new decision; refined decisions carry refined_by and later_change.
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D120 | Body checks: 415 before 400, and no body is 400 | provisional | R-023 |
+| D121 | Reads allowed before the confirm, Accept and same-operator checks | provisional | R-024 |
+| E114 | Test user with IATTR_M as a client role only | provisional | R-025 |
+| E115 | PostgreSQL container name in the build profile | provisional | R-026 |
+| E116 | Identity Provider stub keeps credential state | provisional | R-027 |
+| E117 | Test clock for the forced-request expiry | provisional | R-028 |
+| D122 | No clock skew on token expiry | provisional | R-029 |
+| D123 | Audit retention through a separate purge role | provisional | R-030 |
+| E118 | Participants network range is configurable | provisional | R-031 |
+| D124 | Stack-only build: rules in scope and documents to ship | provisional | R-032 |
+| D125 | Restore and shutdown are tested by the suite | provisional | R-033 |
+| D126 | What the per-agent circuit breaker counts | provisional | R-034 |
+| D127 | Correlation id end to end | provisional | R-035 |
+| D128 | Third-party test image findings | provisional | R-036 |
+| D129 | The UI counts in the build verdict | provisional | R-037 |
+
+Questions for the owners: D121 (read before refusal), D122 (zero clock skew).

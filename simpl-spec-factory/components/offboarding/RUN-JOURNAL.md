@@ -179,3 +179,10 @@ Ran 10:12 to 12:18, about 2 hours. Agent cost about 33.5 USD (write_code 17.1, w
 - **Feedback:** report section 6 gives 15 owner questions (R-001 to R-015 of run 2) for step 30.
 
 Export in `runs/run2` (223 files). Run 1 after the addendum: 275 of 306 scenarios, 179 of 199 live criteria; not like for like.
+
+## Run 3 preparation (6 December 2026)
+
+The operator asked to fix the run 2 errors. They are fixed the factory way, not by hand in the run 2 build: the report questions go back into step 30 and a new run builds from scratch.
+
+- **Step 30, after run 2:** the 15 report questions became R-023 to R-037 (`validation/run-findings.json`). 15 new decisions, each closing one: D120 (415 before 400, no body is 400), D121 (reads allowed before a refusal), D122 (zero clock skew), D123 (purge role for audit retention), D124 (stack-only rules and the documents to ship, container limits, REUSE lines), D125 (restore and shutdown tested), D126 (breaker failures), D127 (correlation id end to end), D128 (third-party test image findings), D129 (UI counts, with the four UI faults named), E114 (client-role test user), E115 (POSTGRES_CONTAINER), E116 (stub keeps credential state), E117 (test clock on the management port), E118 (configurable participants range). Refined: E101, E104, E111, E112, E113, D112, Q103, Q104, Q107, Q108. Gate: passed, 55 decisions.
+- **Build profile:** compose project offb-factory-run3, same host ports (the run 2 stack is stopped, not removed); POSTGRES_CONTAINER and TEST_CLOCK_URL in the environment; suite lessons and build notes from run 2; compare_with run2.
