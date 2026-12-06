@@ -1,0 +1,141 @@
+spring:
+  application:
+    name: offboarding-be
+  main:
+    banner-mode: off
+  threads:
+    virtual:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  mvc:
+    dispatch-trace-request: true
+    dispatch-options-request: true
+    problemdetails:
+      enabled: false
+  web:
+    resources:
+      add-mappings: false
+  datasource:
+    url: ${OFFBOARDING_DB_URL:jdbc:postgresql://postgres:5432/offboarding}
+    username: ${OFFBOARDING_DB_USER:offboarding}
+    password: ${OFFBOARDING_DB_PASSWORD:offboarding}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 3000
+      validation-timeout: 2000
+      initialization-fail-timeout: -1
+  flyway:
+    enabled: ${OFFBOARDING_FLYWAY_ENABLED:true}
+    url: ${OFFBOARDING_DB_URL:jdbc:postgresql://postgres:5432/offboarding}
+    user: ${OFFBOARDING_DB_OWNER_USER:offboarding_owner}
+    password: ${OFFBOARDING_DB_OWNER_PASSWORD:offboarding_owner}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${OFFBOARDING_JWK_SET_URI:http://keycloak:8180/realms/simpl/protocol/openid-connect/certs}
+  kafka:
+    bootstrap-servers: ${OFFBOARDING_KAFKA_BOOTSTRAP:kafka:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+        linger.ms: 0
+        reconnect.backoff.max.ms: 2000
+  ssl:
+    bundle:
+      pem:
+        agents:
+          keystore:
+            certificate: ${OFFBOARDING_AGENT_CLIENT_CERT:file:/certs/ga-client.crt}
+            private-key: ${OFFBOARDING_AGENT_CLIENT_KEY:file:/certs/ga-client.key}
+          truststore:
+            certificate: ${OFFBOARDING_AGENT_TRUST_CA:file:/certs/ca.crt}
+
+server:
+  port: 8080
+  shutdown: graceful
+  error:
+    whitelabel:
+      enabled: false
+  tomcat:
+    threads:
+      max: 50
+      min-spare: 5
+    accept-count: 50
+    max-connections: 200
+    relaxed-path-chars: ['"', '<', '>', '[', '\', ']', '^', '`', '{', '|', '}']
+    relaxed-query-chars: ['"', '<', '>', '[', '\', ']', '^', '`', '{', '|', '}']
+    max-http-form-post-size: 16KB
+    max-swallow-size: 64KB
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  health:
+    kafka:
+      enabled: false
+  metrics:
+    tags:
+      application: offboarding-be
+
+offboarding:
+  idp-base-url: ${OFFBOARDING_IDP_BASE_URL:http://stubs:8080/idp/tier1/v2}
+  catalogue-base-url: ${OFFBOARDING_CATALOGUE_BASE_URL:http://stubs:8080/catalogue/v1}
+  onboarding-base-url: ${OFFBOARDING_ONBOARDING_BASE_URL:http://stubs:8080/onboarding/v1}
+  usersroles-base-url: ${OFFBOARDING_USERSROLES_BASE_URL:http://stubs:8080/usersroles}
+  token-url: ${OFFBOARDING_TOKEN_URL:http://keycloak:8180/realms/simpl/protocol/openid-connect/token}
+  client-id: ${OFFBOARDING_CLIENT_ID:offboarding-be}
+  client-secret: ${OFFBOARDING_CLIENT_SECRET:}
+  issuer: ${OFFBOARDING_ISSUER:http://localhost:8483/realms/simpl}
+  audience: ${OFFBOARDING_AUDIENCE:offboarding-be}
+  idp-audience: ${OFFBOARDING_IDP_AUDIENCE:identity-provider}
+  call-timeout: ${OFFBOARDING_CALL_TIMEOUT:PT10S}
+  retry-waits: ${OFFBOARDING_RETRY_WAITS:PT1S,PT2S}
+  checks-deadline: ${OFFBOARDING_CHECKS_DEADLINE:PT30S}
+  call-deadline: ${OFFBOARDING_CALL_DEADLINE:PT60S}
+  lock-ttl: ${OFFBOARDING_LOCK_TTL:PT120S}
+  breaker-failures: ${OFFBOARDING_BREAKER_FAILURES:5}
+  breaker-open: ${OFFBOARDING_BREAKER_OPEN:PT60S}
+  max-agents: ${OFFBOARDING_MAX_AGENTS:20}
+  forced-request-expiry-working-days: ${OFFBOARDING_FORCED_REQUEST_EXPIRY_WORKING_DAYS:3}
+  forced-request-expiry: ${OFFBOARDING_FORCED_REQUEST_EXPIRY:}
+  time-zone: ${OFFBOARDING_TIME_ZONE:Europe/Brussels}
+  expiry-job-interval: ${OFFBOARDING_EXPIRY_JOB_INTERVAL:PT1M}
+  recovery-job-interval: ${OFFBOARDING_RECOVERY_JOB_INTERVAL:PT1M}
+  outbox-relay-interval: ${OFFBOARDING_OUTBOX_RELAY_INTERVAL:PT5S}
+  retention-job-interval: ${OFFBOARDING_RETENTION_JOB_INTERVAL:PT1H}
+  audit-retention: ${OFFBOARDING_AUDIT_RETENTION:P10Y}
+  data-space-name: ${OFFBOARDING_DATA_SPACE_NAME:}
+  authority-name: ${OFFBOARDING_AUTHORITY_NAME:}
+  authority-contact: ${OFFBOARDING_AUTHORITY_CONTACT:}
+  allowed-agent-suffixes: ${OFFBOARDING_ALLOWED_AGENT_SUFFIXES:.example}
+  blocked-address-ranges: ${OFFBOARDING_BLOCKED_ADDRESS_RANGES:127.0.0.0/8,::1/128,169.254.0.0/16,fe80::/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,0.0.0.0/8}
+  own-address-ranges: ${OFFBOARDING_OWN_ADDRESS_RANGES:}
+  agent-path: ${OFFBOARDING_AGENT_PATH:/contract/v1/activeContractSummary}
+  max-body-bytes: 16384
+  test-clock: ${OFFBOARDING_TEST_CLOCK:false}
+  kafka-topic: ${OFFBOARDING_KAFKA_TOPIC:notifications}
+  retention-db-user: ${OFFBOARDING_DB_RETENTION_USER:offboarding_retention}
+  retention-db-password: ${OFFBOARDING_DB_RETENTION_PASSWORD:offboarding_retention}

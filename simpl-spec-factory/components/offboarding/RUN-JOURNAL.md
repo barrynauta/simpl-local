@@ -221,3 +221,15 @@ The operator asked for run 4.
   - E121 stack notice values follow OFFB-12/AC10.
 - **Refined:** D119, D120, D124, D127, E107, E117, Q108. Gate: passed, 72 decisions.
 - **Build profile:** compose project offb-factory-run4, same host ports (run 3 stack stopped, not removed); suite lessons and build notes from run 3; compare_with run3.
+
+## Run 4 (6 December 2026)
+
+Ran 15:24 to 17:28, then two reruns with --only (suite, store_down, load, verify, report, export; no writer agents) until 19:00. Agent cost about 42 USD (write_code 18.9, fix_45b 8.3, write_tests 7.6, ui_60 4.0, review_45a 2.0, the rest under 1).
+
+- **First pass, not valid:** 161 of 308. The IdP stub (built for E116) kept each credential status by credential id for the whole stack, and REVOKED stayed. The suite reuses 60 agent hosts with a fixed credential id each, so after the first completed off-boarding later participants on that host showed a REVOKED agent credential and ACTIVE_CONTRACTS was NOT_POSSIBLE without a call. Stub fixed (a new participant gets a reused credential id as fresh). Kept apart: `runs/run4-before-stub-fix`.
+- **Second pass, not valid:** 202 passed, 16 failed, 90 not run. 88 not-run scenarios hit one harness line: `find()` reads `/__admin/requests/find`, whose items have no `request` wrapper. Fixed in one line, as in the run 1 harness addendum. The report agent of this pass returned a note instead of a report (engine gap: 70b output is not checked). Kept apart: `runs/run4-before-harness-fix`. Note `build/ADDENDUM-STACK.md`.
+- **After both fixes:** 282 passed, 26 failed, 0 not run, of 308 (92%). Live criteria 186 of 210 with all scenarios passing (89%). Load targets met, no HIGH or CRITICAL in own code, dependencies or images.
+- **Run 3 failures:** 9 of 12 gone (call order, read-back 503, 504 retry, parallel checks, role grants, one notice, line breaks, PENDING request, 401). Still failing: OFFB-9/AC6 (REVOKED credential counted, third run in a row), 500 instead of 503 when the store is lost (OFFB-11/AC18), forced request while the IdP is down (D131, OFFB-25/AC13 and AC21).
+- **New failures (23):** build bugs: 405 for undeclared methods still 400 (D142, also 5 fuzz findings), 500 on an undeclared Content-Type (D120), one filter button breaks WCAG 2.5.3 on three screens (D129). Test bugs: about 7 (unresolved placeholder, journal not marked after setup, a body not stored, a setup that did not reach OFFBOARDING, pg_dump with the application role). Not determined: 4 (lock timing, two notice cases, fault injection on forced). The rest need an owner answer.
+- **Owner questions:** 17 in report section 6, five of them carried over from the suite review.
+- **Lessons:** stub state must be per test participant when the suite reuses fixtures; a harness reading the WireMock journal must accept both journal formats; step 70b must check that its answer is a report.

@@ -1,0 +1,5 @@
+FROM alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+RUN apk upgrade --no-cache && apk add --no-cache openssl python3
+COPY gen.sh fixtures.py /gen/
+RUN chmod 755 /gen/gen.sh
+ENTRYPOINT ["/gen/gen.sh"]

@@ -1,0 +1,277 @@
+{
+ "project": "Simpl-Open",
+ "component": "offboarding",
+ "run": "run4",
+ "engine": "bba3ff1",
+ "project_root": "/private/tmp/claude-501/-Users-barrynauta-knowledge-base-genealogy/1459d0b3-899d-450e-8273-7165a377190e/scratchpad/wt-offboarding/simpl-spec-factory",
+ "rules": 405,
+ "build_profile": {
+  "component": "offboarding",
+  "compose_project": "offb-factory-run4",
+  "start": "bash stack.sh up",
+  "agents": {
+   "models": {
+    "write_tests": "sonnet",
+    "review_45a": "sonnet",
+    "design_70c": "sonnet",
+    "report_70b": "sonnet"
+   },
+   "max_budget_usd": 25
+  },
+  "stack": {
+   "backend": "Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed); the Offboarding service offboarding-be only (decision D102)",
+   "store": "PostgreSQL 16 (decision E104); compose service 'postgres', database and user 'offboarding'; the application role may insert attempt entries but not update or delete them",
+   "identity_provider": "Keycloak 26.2 or later, realm 'simpl', clients, scopes, token exchange, roles and users of decision E101, imported at startup; password grant enabled for the public test client 'offboarding-tests'; also 'offboarding-tests-short' (access tokens live 5 seconds), 'offboarding-tests-other-aud' (another audience) and a second realm 'other' with the same users and client 'offboarding-tests' (another issuer) (decision E111); user operator-clientrole with IATTR_M only as a client role of offboarding-be (decision E114)",
+   "messaging": "Kafka, one KRaft broker, topic 'notifications' (decision E105); no Notification Service and no mail server in the stack",
+   "stubs": "WireMock 3 'stubs' for the Identity Provider (/idp/tier1/v2), Catalogue (/catalogue/v1), Onboarding (/onboarding/v1) and Users and Roles (/usersroles), answers as the decided OpenAPI files and specs/reference/published (decisions E102, D105); the Identity Provider stub keeps the participant status the service sets, and each credential status the service sets, for participants a test created (decisions E113, E116); participant agents on the network 'participants' (PARTICIPANTS_SUBNET, default 198.18.0.0/24, another /24 in 198.18.0.0/15 allowed, decision E118) with a pool agent-01.example to agent-60.example plus agent-default.example, each with its own server certificate from the test CA (TLS with SNI in front of WireMock, client certificate required, Host header passed on), WireMock answers per host; 'agent-untrusted.example' (certificate not from the test CA) and 'agent-private.example' (private address); fixture GET /test-fixtures/agent-credential-id/{host} on the agents admin port (decisions E112, D119); every nginx re-resolves its upstream (resolver 127.0.0.11, a variable in proxy_pass, decision E119); a test CA generated at stack start for the agents, the governance authority client certificate and the untrusted case",
+   "ui": "Vue 3 + Vite + TypeScript, PrimeVue (unstyled) and TailwindCSS from npm (reuse catalogue ui-components), served by nginx that also proxies /v1/ to offboarding-be and /tier1/v2/ to the Identity Provider stub (decision E109); routes /identity-provider/participants and /identity-provider/participants/{participantId}; texts from specs/ux/texts.json"
+  },
+  "ports": {
+   "api": 8486,
+   "management": 8487,
+   "ui": 4733,
+   "keycloak": 8483,
+   "kafka": 8485,
+   "stubs": 8480,
+   "agents_admin": 8481,
+   "api_short_expiry": 8484,
+   "api_store_down": 8489
+  },
+  "tests": {
+   "harness": "Python 3, behave, requests; a Kafka consumer library for the notifications topic; the docker CLI for the fault steps of E108; Playwright for Python for the UI steps of step 60",
+   "environment": {
+    "API_URL": "http://localhost:8486",
+    "MANAGEMENT_URL": "http://localhost:8487",
+    "TOKEN_URL": "http://localhost:8483/realms/simpl/protocol/openid-connect/token",
+    "TOKEN_CLIENT": "offboarding-tests",
+    "KAFKA_BOOTSTRAP": "localhost:8485",
+    "KAFKA_TOPIC": "notifications",
+    "STUBS_URL": "http://localhost:8480",
+    "AGENTS_ADMIN_URL": "http://localhost:8481",
+    "UI_URL": "http://localhost:4733",
+    "SHORT_EXPIRY_API_URL": "http://localhost:8484",
+    "STORE_DOWN_API_URL": "http://localhost:8489",
+    "BACKEND_CONTAINER": "offb-factory-run4-backend-1",
+    "KAFKA_CONTAINER": "offb-factory-run4-kafka-1",
+    "SHORT_TOKEN_CLIENT": "offboarding-tests-short",
+    "OTHER_AUDIENCE_CLIENT": "offboarding-tests-other-aud",
+    "POSTGRES_CONTAINER": "offb-factory-run4-postgres-1",
+    "TEST_CLOCK_URL": "http://localhost:8487/test/clock",
+    "OTHER_ISSUER_TOKEN_URL": "http://localhost:8483/realms/other/protocol/openid-connect/token"
+   },
+   "users": "from decision E101 (operator1, operator2, operator3 with IATTR_M; notary1 with NOTARY; usermgr1 with T1UAR_M only; other1 with SD_PUBLISHER; noroles1 with no role; operator-clientrole with IATTR_M as a client role of offboarding-be only (E114); password = user name + '-pw')",
+   "scope": "scenarios only for the built stories OFFB-1 to OFFB-12, OFFB-18 to OFFB-20, OFFB-25 to OFFB-27; the criteria D102, D117 and D118 retire (stubbed stories, OFFB-31, OFFB-1/AC4, and the 12 criteria the specs record as not verifiable black box) get no scenario; a neighbour's calls are checked through the stub journals, read by filter (decision D103); each participant a scenario creates gets its own agent host from the pool (decision E112)",
+   "reset": "tests may not reset the store; every scenario uses its own participant ids (UUIDs) and sets its own stub mappings",
+   "timing": "the stack keeps the durations the criteria measure (10, 30, 60 and 120 seconds, waits of 1 and 2 seconds, circuit breaker 5 and 60 seconds) and shortens only the job intervals to PT2S; the forced request expiry is tested on SHORT_EXPIRY_API_URL (decision E107). Scenarios that wait for these times are tagged @slow",
+   "load": "the load test uses participant ids starting with 10ad0000-, which the default stub mappings answer with every check passing, and agent-default.example (decisions E102, E112); every attempt counts, setup ones too (A37); it never lifts a limit of the component",
+   "contract": "specs/api/offboarding-be/offboarding-v1.yaml and specs/asyncapi/offboarding-v1.yaml are the decided contract (decision D101)",
+   "lessons_from_run1": [
+    "every step parameter that may hold a placeholder such as {RID} passes through the one resolve() helper before it is sent or compared, including names used only as lookup keys",
+    "a step that sends a JSON null body sends the literal null with Content-Type application/json; no body at all is a different case",
+    "a check that 'nothing was stored' must not use as a list filter a value the API refuses; list without the filter and compare client-side",
+    "before handing over, run every setup step once for real against the stack (not only a dry run), so a setup step that never reaches its assertion is found"
+   ],
+   "lessons_from_offboarding_run1": [
+    "validate every stub answer against its contract before handing over (run 1: the agent answer lacked countedAt, every contract check ended NOT_POSSIBLE and the suite lost an hour)",
+    "a journal check marks the journal after the probe and keeps no slack window; attribute calls by participant id and agent host, never by time alone",
+    "check the Kafka client options against the installed client version (run 1: an option kafka-python 3.0.13 rejects made 13 scenarios error)",
+    "a scenario that changes a default stub mapping puts it back in its cleanup",
+    "token expiry uses SHORT_TOKEN_CLIENT; never wait out the default token lifespan"
+   ],
+   "lessons_from_run2": [
+    "the load data does not rely on data the suite leaves behind (the suite cleans up after itself): the load test sets up what it needs itself (here: the 10ad0000- stub mappings, checked before the load starts)",
+    "generated load data changes every value that must be unique (here: one new participant id per off-boarding), not only the visible name",
+    "run 'run.sh load' once for real against the stack before handing over, with LOAD_DURATION=30s, and check that reports/load.json is written",
+    "every variable a suite mode needs is in tests.environment above; run.py passes them to every suite run",
+    "the WireMock request journal is read by filter (participant id, path), never by position: it lists the newest request first"
+   ],
+   "lessons_from_offboarding_run2": [
+    "a step added or changed after the review (fix_45b) is run once for real against the stack before handing over; a step must not rely on context another scenario or an unrun step sets (run 2: context.first, a participant context in OFFB-3/AC4)",
+    "a journal step that finds nothing fails with a message naming the filter and what the journal held, never a bare error"
+   ],
+   "build_notes_from_offboarding_run2": [
+    "body checks in the order of D120: wrong media type 415 before 400; no body 400; never map unreadable requests to 400 wholesale",
+    "token expiry with zero clock skew (D122); replace the 60-second default of JwtTimestampValidator",
+    "credentials found REVOKED are skipped and not counted (E116, A25)",
+    "UI: disabled reasons visible on hover and keyboard focus; filter parameter statuses=; review dialog lists unperformable checks; Close after 401 goes to the login (D129)",
+    "compose limits, restart and stop_grace_period; correlation id end to end; the docs of D124; one REUSE.md line per catalogue library"
+   ],
+   "lessons_from_offboarding_run3": [
+    "the WireMock journal lists the newest request first: sort by loggedDate before measuring gaps or order (run 3: negative gaps in OFFB-7/AC6)",
+    "a setup that needs an attempt to reach a later step (mark, revocation) sets up a P whose checks all pass; check the setup reached that step before asserting (run 3: OFFB-3/AC15, OFFB-25/AC8)",
+    "read only fields the contract has (run 3: participant.id read from a forced-request body)",
+    "a database grant check names the attempt tables (attempt_start, attempt_end); lock, outbox and request tables may be updated"
+   ],
+   "build_notes_from_offboarding_run3": [
+    "credentials found REVOKED are skipped and not counted (E116, A25): this failed in run 2 and run 3",
+    "the application role has INSERT and SELECT only on attempt_start and attempt_end; migrations run as the owner role, the app connects as offboarding (E104, D123)",
+    "docs/data-model.md with CDM mapping, logical and physical model (D124, D141): missing in run 3",
+    "all suspensions before the first revocation (D130)",
+    "the agent checks and the Catalogue read start together, within 2 seconds of the request (OFFB-7/AC10, Q103)",
+    "a store error during an attempt answers 503 dependencyUnavailable, never 500 (OFFB-11/AC18)",
+    "every job under a lock or SKIP LOCKED; one notice per attempt with an eventId (D140)",
+    "405 for any undeclared method (D142); malformed query strings 400 (D143)",
+    "after the stack is up: recreate the agents container, then run smoke.sh again (E119)"
+   ]
+  },
+  "finish_line": [
+   "the start command succeeds from a clean state",
+   "smoke.sh, against the finished build after the last change: a token for operator1; POST /v1/participants/{id}/offboardings with a valid reason for a smoke participant (id starting with 5a0e0000-, a fresh one each run) whose default stubs say ACTIVE, one agent agent-default.example whose Contract Manager reports 0 agreements and 0 negotiations, 0 active resource descriptions, one VALID credential and one recorded Tier 1 account; the answer is 201 with result COMPLETED; the same call with a token of other1 (no IATTR_M) gets 403; the call without a token gets 401",
+   "mvn verify green, with a JaCoCo report",
+   "Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)",
+   "leave the stack running"
+  ],
+  "compare_with": {
+   "run": "run3, in components/offboarding/runs/run3 (272 passed, 12 failed of 284 scenarios; 194 of 210 live criteria, after the agent proxy fix). Same input set; run 4 adds decisions D130 to D143 and E119 to E121; compare per criterion and say which run 3 failures are gone."
+  },
+  "fuzz": {
+   "openapi": "specs/api/offboarding-be/offboarding-v1.yaml",
+   "base_url": "http://localhost:8486/v1",
+   "user": "operator1",
+   "password": "operator1-pw",
+   "max_examples": 30,
+   "seed": 1,
+   "max_time": 300
+  }
+ },
+ "steps": {
+  "prepare": {
+   "start": "2026-12-06T15:24:38",
+   "status": "done",
+   "end": "2026-12-06T15:24:38",
+   "seconds": 0
+  },
+  "write": {
+   "status": "done",
+   "start": "2026-12-06T15:24:38",
+   "write_tests": {
+    "model": "sonnet",
+    "cost_usd": 7.597451100000002,
+    "turns": 143,
+    "seconds": 1835,
+    "session_id": "ac02b61e-59ac-46c3-aad6-d926c92ec95b",
+    "is_error": false
+   },
+   "write_code": {
+    "model": "default",
+    "cost_usd": 18.890833699999984,
+    "turns": 16,
+    "seconds": 3084,
+    "session_id": "50ce49b4-ade0-4cab-830e-68a2f1091758",
+    "is_error": false
+   },
+   "end": "2026-12-06T16:16:02",
+   "seconds": 3084
+  },
+  "review": {
+   "status": "done",
+   "start": "2026-12-06T16:16:02",
+   "review_45a": {
+    "model": "sonnet",
+    "cost_usd": 1.9755658,
+    "turns": 47,
+    "seconds": 366,
+    "session_id": "892392c1-e5fc-47fa-b57b-ab4781a8bdd5",
+    "is_error": false
+   },
+   "fix_45b": {
+    "model": "sonnet",
+    "cost_usd": 8.271056200000004,
+    "turns": 16,
+    "seconds": 113,
+    "session_id": "ac02b61e-59ac-46c3-aad6-d926c92ec95b",
+    "is_error": false
+   },
+   "end": "2026-12-06T16:24:02",
+   "seconds": 479
+  },
+  "stack": {
+   "status": "done",
+   "start": "2026-12-06T16:24:02",
+   "end": "2026-12-06T16:24:27",
+   "seconds": 26
+  },
+  "suite": {
+   "status": "done",
+   "start": "2026-12-06T16:24:27",
+   "end": "2026-12-06T16:31:22",
+   "seconds": 415
+  },
+  "ui": {
+   "status": "done",
+   "start": "2026-12-06T16:31:22",
+   "ui_60": {
+    "model": "sonnet",
+    "cost_usd": 3.9773908000000007,
+    "turns": 78,
+    "seconds": 1879,
+    "session_id": "7381f176-a83e-44b6-ba34-efc8463dc779",
+    "is_error": false
+   },
+   "end": "2026-12-06T17:11:21",
+   "seconds": 2399
+  },
+  "store_down": {
+   "status": "done",
+   "start": "2026-12-06T17:11:21",
+   "end": "2026-12-06T17:11:46",
+   "seconds": 24
+  },
+  "scans": {
+   "status": "done",
+   "start": "2026-12-06T17:11:46",
+   "end": "2026-12-06T17:11:57",
+   "seconds": 11
+  },
+  "fuzz": {
+   "status": "done",
+   "start": "2026-12-06T17:11:57",
+   "end": "2026-12-06T17:16:57",
+   "seconds": 301
+  },
+  "load": {
+   "status": "done",
+   "start": "2026-12-06T17:16:57",
+   "end": "2026-12-06T17:27:06",
+   "seconds": 609
+  },
+  "verify": {
+   "status": "done",
+   "start": "2026-12-06T17:27:06",
+   "end": "2026-12-06T17:27:06",
+   "seconds": 0
+  },
+  "design": {
+   "status": "done",
+   "start": "2026-12-06T17:27:06",
+   "design_70c": {
+    "model": "sonnet",
+    "cost_usd": 0.7873661000000001,
+    "turns": 18,
+    "seconds": 106,
+    "session_id": "360c4560-27d1-412d-9986-b79d0c998977",
+    "is_error": false
+   },
+   "end": "2026-12-06T17:28:53",
+   "seconds": 106
+  },
+  "report": {
+   "status": "done",
+   "start": "2026-12-06T17:28:53",
+   "report_70b": {
+    "model": "sonnet",
+    "cost_usd": 0.7260595999999998,
+    "turns": 12,
+    "seconds": 144,
+    "session_id": "1cfc285d-52c4-4fe7-93df-ea0d44051afe",
+    "is_error": false
+   },
+   "end": "2026-12-06T17:31:17",
+   "seconds": 144
+  },
+  "export": {
+   "status": "running",
+   "start": "2026-12-06T17:31:17"
+  }
+ }
+}

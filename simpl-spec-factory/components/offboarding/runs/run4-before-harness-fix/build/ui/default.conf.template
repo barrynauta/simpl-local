@@ -1,0 +1,52 @@
+server {
+  listen 8080;
+  server_name _;
+  root /usr/share/nginx/html;
+  index index.html;
+  client_max_body_size 10m;
+
+  resolver 127.0.0.11 valid=10s ipv6=off;
+
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header Referrer-Policy "no-referrer" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ${KEYCLOAK_URL}; frame-src ${KEYCLOAK_URL}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+
+  location = /healthz {
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location = /config.json {
+    default_type application/json;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    try_files /config.json =404;
+  }
+
+  location /v1/ {
+    set $backend_upstream http://backend:8080;
+    proxy_pass $backend_upstream;
+    proxy_http_version 1.1;
+    proxy_read_timeout 80s;
+    proxy_send_timeout 80s;
+    proxy_set_header Host $host;
+    proxy_set_header Authorization $http_authorization;
+    proxy_set_header X-Correlation-Id $http_x_correlation_id;
+  }
+
+  location /tier1/v2/ {
+    set $stubs_upstream http://stubs:8080;
+    rewrite ^/tier1/v2/(.*)$ /idp/tier1/v2/$1 break;
+    proxy_pass $stubs_upstream;
+    proxy_http_version 1.1;
+    proxy_read_timeout 30s;
+    proxy_set_header Host $host;
+    proxy_set_header Authorization $http_authorization;
+    proxy_set_header X-Correlation-Id $http_x_correlation_id;
+  }
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+}
