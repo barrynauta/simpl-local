@@ -205,3 +205,28 @@ The 17 owner questions of run 3 (report section 6) became R-038 to R-054, each c
 | E119 | Proxies re-resolve their upstreams | provisional | R-052 |
 | E120 | The test clock does not drive token validation | provisional | R-053 |
 | E121 | Notice configuration of the stack follows OFFB-12/AC10 | provisional | R-054 |
+
+## Added after run 4 (6 Dec 2026)
+
+The 17 owner questions of run 4 (report section 6) became R-055 to R-071, and the stub fault of the first pass R-072; each is closed by one new decision. D154 and D157 carry an owner question.
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D144 | One refused-call counter | provisional | R-055 |
+| D145 | Agent order for the 20-agent limit | follows the specs | R-056 |
+| D146 | A passed expiresAt shows EXPIRED at once | provisional | R-057 |
+| D147 | Breaker opens after 5 consecutive failures | provisional | R-058 |
+| D148 | An OFFBOARDED participant always answers 409 | follows the specs | R-060 |
+| D149 | Credential lists: VALID once, then SUSPENDED | follows the specs | R-061 |
+| D150 | One exchanged token for all credential lists | follows the specs | R-062 |
+| D151 | The 255 cut is defence in depth, not a suite case | provisional | R-063 |
+| D152 | Every check runs and shows its own outcome | follows the specs | R-064 |
+| D153 | Order of 401, 403, 404, 405, 415 and 400 | provisional | R-066 |
+| D154 | E114 stands: IATTR_M as a client role of offboarding-be is accepted | provisional | R-067 |
+| D155 | Two criteria without a suite scenario | provisional | R-068 |
+| D156 | A confirmation answers the attempt as the schema declares | provisional | R-069 |
+| D157 | Provisional availability, RTO and RPO | provisional | R-070 |
+| D158 | More platform rules not applicable; CDM style | provisional | R-071 |
+| E122 | Backup and restore run as the schema owner | provisional | R-065 |
+| E123 | Restart time and lock scenarios | provisional | R-059 |
+| E124 | Stub credential state is per test participant | provisional | R-072 |

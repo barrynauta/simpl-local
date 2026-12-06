@@ -233,3 +233,30 @@ Ran 15:24 to 17:28, then two reruns with --only (suite, store_down, load, verify
 - **New failures (23):** build bugs: 405 for undeclared methods still 400 (D142, also 5 fuzz findings), 500 on an undeclared Content-Type (D120), one filter button breaks WCAG 2.5.3 on three screens (D129). Test bugs: about 7 (unresolved placeholder, journal not marked after setup, a body not stored, a setup that did not reach OFFBOARDING, pg_dump with the application role). Not determined: 4 (lock timing, two notice cases, fault injection on forced). The rest need an owner answer.
 - **Owner questions:** 17 in report section 6, five of them carried over from the suite review.
 - **Lessons:** stub state must be per test participant when the suite reuses fixtures; a harness reading the WireMock journal must accept both journal formats; step 70b must check that its answer is a report.
+
+## Run 5 preparation (6 December 2026)
+
+The operator asked to prepare run 5.
+
+- **Step 30, after run 4:** the 17 report questions became R-055 to R-071, the stub fault of the first pass R-072. Each is closed by one new decision:
+  - D144 one refused-call counter with operation, status and reason;
+  - D145 agent order for the 20-agent limit is the order of agents[] (follows the specs);
+  - D146 a passed expiresAt shows EXPIRED at once;
+  - D147 the breaker opens after 5 consecutive failures;
+  - D148 an OFFBOARDED participant always answers 409 (follows the specs);
+  - D149 VALID list read once, then the SUSPENDED list (follows the specs);
+  - D150 one exchanged token for all credential lists (follows the specs);
+  - D151 the 255 cut is a unit test, not a suite case;
+  - D152 every check runs and shows its own outcome (follows the specs);
+  - D153 order of 401, 403, 404, 405, 415, 413 and 400; TRACE is 405;
+  - D154 E114 stands, OFFB-2/AC5 retired (owner question);
+  - D155 OFFB-12/AC8 checked by the gate, OFFB-11/AC16 gets a scenario;
+  - D156 a confirmation answers the attempt as the schema declares;
+  - D157 provisional availability 99.5 %, RTO 4 h, RPO 24 h (owner question);
+  - D158 more platform rules not applicable, CDM style;
+  - E122 backup and restore as the schema owner;
+  - E123 backend healthy within 60 s, lock scenarios on the second backend with a 20 s lock;
+  - E124 stub credential state per test participant.
+- **Refined:** D112, D113, D124, D125, D126, D138, D139, D141, D142, E114, E116. Gate: passed, 90 decisions.
+- **Build profile:** compose project offb-factory-run5, same host ports (run 4 stack stopped, not removed); suite lessons and build notes from run 4; compare_with run4.
+- **Engine:** step 70b now refuses an answer that is not a report and asks once more in the same session.
