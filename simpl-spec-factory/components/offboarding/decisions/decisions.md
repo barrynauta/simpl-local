@@ -181,3 +181,27 @@ The 15 owner questions of run 2 (report section 6) became R-023 to R-037. Each i
 | D129 | The UI counts in the build verdict | provisional | R-037 |
 
 Questions for the owners: D121 (read before refusal) and D122 (zero clock skew), both approved by the operator on 6 Dec 2026.
+
+## Added after run 3 (6 Dec 2026)
+
+The 17 owner questions of run 3 (report section 6) became R-038 to R-054, each closed by one new decision.
+
+| Id | Topic | Status | Closes |
+|---|---|---|---|
+| D130 | All suspensions before the first revocation | follows the specs | R-038 |
+| D131 | The forced-request list needs the Identity Provider | provisional | R-039 |
+| D132 | Order of status and lock checks per operation | follows the specs | R-040 |
+| D133 | Retry for neighbour writes and reads | provisional | R-041 |
+| D134 | How a failed read-back after the mark is set up | provisional | R-042 |
+| D135 | Agent certificate matches any VALID agent credential of P | provisional | R-043 |
+| D136 | Failed credential read before a revocation | provisional | R-044 |
+| D137 | Location header is a path | provisional | R-045 |
+| D138 | Header injection: only line breaks are removed | provisional | R-046 |
+| D139 | Trace context, log fields and metric names | provisional | R-047 |
+| D140 | Every job runs under a lock; notices carry an event id | provisional | R-048 |
+| D141 | Data models are delivered, never "not applicable" | provisional | R-049 |
+| D142 | 405 for every method a path does not declare | provisional | R-050 |
+| D143 | Unknown and malformed query parameters | provisional | R-051 |
+| E119 | Proxies re-resolve their upstreams | provisional | R-052 |
+| E120 | The test clock does not drive token validation | provisional | R-053 |
+| E121 | Notice configuration of the stack follows OFFB-12/AC10 | provisional | R-054 |

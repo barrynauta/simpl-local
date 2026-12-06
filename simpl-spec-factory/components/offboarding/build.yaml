@@ -1,9 +1,9 @@
-# Build profile of Offboarding for steps 40 to 70 (run 3, prepared 6 Dec 2026 from the run 2 profile; changes from
-# decisions D120 to D129 and E114 to E118 after run 2; run 2 from D116 to D119 and E111 to E113, input set of 6 Dec 2026). Same stack as the Onboarding runs,
+# Build profile of Offboarding for steps 40 to 70 (run 4, prepared 6 Dec 2026 from the run 3 profile; changes from
+# decisions D130 to D143 and E119 to E121 after run 3; run 3 from D120 to D129 and E114 to E118; run 2 from D116 to D119 and E111 to E113, input set of 6 Dec 2026). Same stack as the Onboarding runs,
 # so the results compare. Scope, stubs and environment from decisions D102, D103 and E101 to E110 (all provisional,
 # RUN-JOURNAL.md). The harness lessons of Onboarding runs 1 and 2 are carried over below.
 component: offboarding
-compose_project: offb-factory-run3
+compose_project: offb-factory-run4
 start: bash stack.sh up
 agents:           # cost-saving settings for this run (read by run.py, which merges them over project.yaml agents)
   models:         # step label -> model; write_code stays on the CLI default model
@@ -17,7 +17,7 @@ stack:
   store: PostgreSQL 16 (decision E104); compose service 'postgres', database and user 'offboarding'; the application role may insert attempt entries but not update or delete them
   identity_provider: Keycloak 26.2 or later, realm 'simpl', clients, scopes, token exchange, roles and users of decision E101, imported at startup; password grant enabled for the public test client 'offboarding-tests'; also 'offboarding-tests-short' (access tokens live 5 seconds), 'offboarding-tests-other-aud' (another audience) and a second realm 'other' with the same users and client 'offboarding-tests' (another issuer) (decision E111); user operator-clientrole with IATTR_M only as a client role of offboarding-be (decision E114)
   messaging: Kafka, one KRaft broker, topic 'notifications' (decision E105); no Notification Service and no mail server in the stack
-  stubs: WireMock 3 'stubs' for the Identity Provider (/idp/tier1/v2), Catalogue (/catalogue/v1), Onboarding (/onboarding/v1) and Users and Roles (/usersroles), answers as the decided OpenAPI files and specs/reference/published (decisions E102, D105); the Identity Provider stub keeps the participant status the service sets, and each credential status the service sets, for participants a test created (decisions E113, E116); participant agents on the network 'participants' (PARTICIPANTS_SUBNET, default 198.18.0.0/24, another /24 in 198.18.0.0/15 allowed, decision E118) with a pool agent-01.example to agent-60.example plus agent-default.example, each with its own server certificate from the test CA (TLS with SNI in front of WireMock, client certificate required, Host header passed on), WireMock answers per host; 'agent-untrusted.example' (certificate not from the test CA) and 'agent-private.example' (private address); fixture GET /test-fixtures/agent-credential-id/{host} on the agents admin port (decisions E112, D119); a test CA generated at stack start for the agents, the governance authority client certificate and the untrusted case
+  stubs: WireMock 3 'stubs' for the Identity Provider (/idp/tier1/v2), Catalogue (/catalogue/v1), Onboarding (/onboarding/v1) and Users and Roles (/usersroles), answers as the decided OpenAPI files and specs/reference/published (decisions E102, D105); the Identity Provider stub keeps the participant status the service sets, and each credential status the service sets, for participants a test created (decisions E113, E116); participant agents on the network 'participants' (PARTICIPANTS_SUBNET, default 198.18.0.0/24, another /24 in 198.18.0.0/15 allowed, decision E118) with a pool agent-01.example to agent-60.example plus agent-default.example, each with its own server certificate from the test CA (TLS with SNI in front of WireMock, client certificate required, Host header passed on), WireMock answers per host; 'agent-untrusted.example' (certificate not from the test CA) and 'agent-private.example' (private address); fixture GET /test-fixtures/agent-credential-id/{host} on the agents admin port (decisions E112, D119); every nginx re-resolves its upstream (resolver 127.0.0.11, a variable in proxy_pass, decision E119); a test CA generated at stack start for the agents, the governance authority client certificate and the untrusted case
   ui: Vue 3 + Vite + TypeScript, PrimeVue (unstyled) and TailwindCSS from npm (reuse catalogue ui-components), served by nginx that also proxies /v1/ to offboarding-be and /tier1/v2/ to the Identity Provider stub (decision E109); routes /identity-provider/participants and /identity-provider/participants/{participantId}; texts from specs/ux/texts.json
 ports:            # host ports; only these may be exposed. Inside the stack the decision E106 ports apply.
   api: 8486              # API base http://localhost:8486/v1
@@ -43,11 +43,11 @@ tests:
     UI_URL: http://localhost:4733
     SHORT_EXPIRY_API_URL: http://localhost:8484
     STORE_DOWN_API_URL: http://localhost:8489
-    BACKEND_CONTAINER: offb-factory-run3-backend-1   # follows compose_project; the code writer names the service 'backend'
-    KAFKA_CONTAINER: offb-factory-run3-kafka-1       # the service 'kafka'
+    BACKEND_CONTAINER: offb-factory-run4-backend-1   # follows compose_project; the code writer names the service 'backend'
+    KAFKA_CONTAINER: offb-factory-run4-kafka-1       # the service 'kafka'
     SHORT_TOKEN_CLIENT: offboarding-tests-short      # decision E111
     OTHER_AUDIENCE_CLIENT: offboarding-tests-other-aud
-    POSTGRES_CONTAINER: offb-factory-run3-postgres-1   # the service 'postgres' (decision E115)
+    POSTGRES_CONTAINER: offb-factory-run4-postgres-1   # the service 'postgres' (decision E115)
     TEST_CLOCK_URL: http://localhost:8487/test/clock   # decision E117; the stack sets OFFBOARDING_TEST_CLOCK=true
     OTHER_ISSUER_TOKEN_URL: http://localhost:8483/realms/other/protocol/openid-connect/token
   users: from decision E101 (operator1, operator2, operator3 with IATTR_M; notary1 with NOTARY; usermgr1 with T1UAR_M only; other1 with SD_PUBLISHER; noroles1 with no role; operator-clientrole with IATTR_M as a client role of offboarding-be only (E114); password = user name + '-pw')
@@ -82,6 +82,21 @@ tests:
     - "credentials found REVOKED are skipped and not counted (E116, A25)"
     - "UI: disabled reasons visible on hover and keyboard focus; filter parameter statuses=; review dialog lists unperformable checks; Close after 401 goes to the login (D129)"
     - "compose limits, restart and stop_grace_period; correlation id end to end; the docs of D124; one REUSE.md line per catalogue library"
+  lessons_from_offboarding_run3:   # suite faults of Off-boarding run 3 (4 test bugs)
+    - "the WireMock journal lists the newest request first: sort by loggedDate before measuring gaps or order (run 3: negative gaps in OFFB-7/AC6)"
+    - "a setup that needs an attempt to reach a later step (mark, revocation) sets up a P whose checks all pass; check the setup reached that step before asserting (run 3: OFFB-3/AC15, OFFB-25/AC8)"
+    - "read only fields the contract has (run 3: participant.id read from a forced-request body)"
+    - "a database grant check names the attempt tables (attempt_start, attempt_end); lock, outbox and request tables may be updated"
+  build_notes_from_offboarding_run3:   # build faults of Off-boarding run 3, for the code writer; three were reading gaps
+    - "credentials found REVOKED are skipped and not counted (E116, A25): this failed in run 2 and run 3"
+    - "the application role has INSERT and SELECT only on attempt_start and attempt_end; migrations run as the owner role, the app connects as offboarding (E104, D123)"
+    - "docs/data-model.md with CDM mapping, logical and physical model (D124, D141): missing in run 3"
+    - "all suspensions before the first revocation (D130)"
+    - "the agent checks and the Catalogue read start together, within 2 seconds of the request (OFFB-7/AC10, Q103)"
+    - "a store error during an attempt answers 503 dependencyUnavailable, never 500 (OFFB-11/AC18)"
+    - "every job under a lock or SKIP LOCKED; one notice per attempt with an eventId (D140)"
+    - "405 for any undeclared method (D142); malformed query strings 400 (D143)"
+    - "after the stack is up: recreate the agents container, then run smoke.sh again (E119)"
 finish_line:
   - the start command succeeds from a clean state
   - "smoke.sh, against the finished build after the last change: a token for operator1; POST /v1/participants/{id}/offboardings with a valid reason for a smoke participant (id starting with 5a0e0000-, a fresh one each run) whose default stubs say ACTIVE, one agent agent-default.example whose Contract Manager reports 0 agreements and 0 negotiations, 0 active resource descriptions, one VALID credential and one recorded Tier 1 account; the answer is 201 with result COMPLETED; the same call with a token of other1 (no IATTR_M) gets 403; the call without a token gets 401"
@@ -89,7 +104,7 @@ finish_line:
   - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)
   - leave the stack running
 compare_with:
-  run: run2, in components/offboarding/runs/run2 (264 passed, 13 failed, 3 not run of 280 scenarios; 187 of 210 live criteria). Same input set; run 3 adds decisions D120 to D129 and E114 to E118; compare per criterion and say which run 2 failures are gone.
+  run: run3, in components/offboarding/runs/run3 (272 passed, 12 failed of 284 scenarios; 194 of 210 live criteria, after the agent proxy fix). Same input set; run 4 adds decisions D130 to D143 and E119 to E121; compare per criterion and say which run 3 failures are gone.
 fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
   openapi: specs/api/offboarding-be/offboarding-v1.yaml
   base_url: http://localhost:8486/v1   # the API is served under /v1 (decision E106)

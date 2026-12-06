@@ -196,3 +196,28 @@ Ran 12:28 to 14:50. Agent cost about 43 USD (write_code 14.9, fix_45b 10.6, writ
 - **Run 2 failures:** all gone but OFFB-9/AC6 (REVOKED credential still counted, a reading gap of E116).
 - **Left:** 6 build bugs (OFFB-9/AC6, attempt-table grants of E104, checks not parallel in OFFB-7/AC10, 500 instead of 503 on store loss, two notices from an unlocked relay, suspend and revoke interleaved in OFFB-1/AC3 unless AC3 allows it), 4 test bugs, 2 owner questions. Fuzz: unknown method QUERY gives 400 not 405, a malformed query string gives 500.
 - **Lesson for the stack:** an nginx in front of a container that may be recreated needs a resolver, or must restart with it.
+
+## Run 4 preparation (6 December 2026)
+
+The operator asked for run 4.
+
+- **Step 30, after run 3:** the 17 report questions became R-038 to R-054, each closed by one new decision:
+  - D130 all suspensions before the first revocation (follows the specs);
+  - D131 the forced-request list needs the Identity Provider;
+  - D132 order of status and lock checks per operation (follows the specs);
+  - D133 retry for neighbour writes and reads;
+  - D134 test setup for a failed read-back;
+  - D135 any VALID agent credential of P matches;
+  - D136 a failed credential read counts as a failed revocation;
+  - D137 Location is a path;
+  - D138 only line breaks are removed against header injection;
+  - D139 W3C trace context, log fields and metric names;
+  - D140 every job under a lock, notices with an eventId;
+  - D141 data models delivered in three parts;
+  - D142 405 for any undeclared method;
+  - D143 malformed query strings give 400;
+  - E119 nginx re-resolves its upstreams;
+  - E120 the test clock does not drive token validation;
+  - E121 stack notice values follow OFFB-12/AC10.
+- **Refined:** D119, D120, D124, D127, E107, E117, Q108. Gate: passed, 72 decisions.
+- **Build profile:** compose project offb-factory-run4, same host ports (run 3 stack stopped, not removed); suite lessons and build notes from run 3; compare_with run3.

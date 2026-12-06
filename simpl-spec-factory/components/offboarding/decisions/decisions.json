@@ -575,7 +575,9 @@
    "tests"
   ],
   "level": "environment",
-  "bp_effect": "none"
+  "bp_effect": "none",
+  "refined_by": "E121",
+  "later_change": "stack notice values follow OFFB-12/AC10"
  },
  {
   "id": "E108",
@@ -779,8 +781,8 @@
   ],
   "level": "nfr",
   "bp_effect": "none",
-  "refined_by": "D116, D127",
-  "later_change": "the record is a nested JSON object under 'offboarding' (A26); correlation id end to end"
+  "refined_by": "D116, D127, D139",
+  "later_change": "the record is a nested JSON object under 'offboarding' (A26); correlation id end to end; W3C trace context and metric names"
  },
  {
   "options": [],
@@ -904,7 +906,9 @@
   "affects": [
    "api",
    "tests"
-  ]
+  ],
+  "refined_by": "D135",
+  "later_change": "any VALID agent credential of P matches"
  },
  {
   "options": [],
@@ -988,7 +992,9 @@
    "tests"
   ],
   "level": "contract",
-  "bp_effect": "none"
+  "bp_effect": "none",
+  "refined_by": "D142",
+  "later_change": "405 for any undeclared method"
  },
  {
   "id": "D121",
@@ -1086,7 +1092,9 @@
    "tests"
   ],
   "level": "environment",
-  "bp_effect": "none"
+  "bp_effect": "none",
+  "refined_by": "E120",
+  "later_change": "test clock does not drive token validation"
  },
  {
   "id": "D122",
@@ -1164,7 +1172,9 @@
    "data"
   ],
   "level": "nfr",
-  "bp_effect": "none"
+  "bp_effect": "none",
+  "refined_by": "D141",
+  "later_change": "data models in three parts, never not applicable"
  },
  {
   "id": "D125",
@@ -1224,7 +1234,9 @@
    "tests"
   ],
   "level": "design",
-  "bp_effect": "none"
+  "bp_effect": "none",
+  "refined_by": "D139",
+  "later_change": "traceparent next to the correlation id"
  },
  {
   "id": "D128",
@@ -1263,6 +1275,342 @@
    "tests"
   ],
   "level": "method",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D130",
+  "theme": "API behaviour",
+  "topic": "All suspensions before the first revocation",
+  "closes": [
+   "R-038"
+  ],
+  "decision": "After the mark (PUT status OFFBOARDING, 200), the service sends PATCH SUSPENDED for every VALID credential of P, and only when all of them are sent sends the first PATCH REVOKED. Suspension and revocation are not interleaved per credential.",
+  "options": [],
+  "basis": "OFFB-1/AC3 says it in words: \"for each of the two VALID credentials, before it sends the first PATCH with REVOKED\". Run 3 interleaved.",
+  "status": "follows the specs",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D131",
+  "theme": "API behaviour",
+  "topic": "The forced-request list needs the Identity Provider",
+  "closes": [
+   "R-039"
+  ],
+  "decision": "listForcedOffboardingRequests reads P at the Identity Provider (an unknown P answers 404, A29), so it answers 503 dependencyUnavailable while the Identity Provider is down. OFFB-25/AC13 shows \"nothing recorded\" after the Identity Provider stub is back: the list then holds no request for P. SOA-05 does not apply here because the 404 needs the participant read.",
+  "options": [],
+  "basis": "A29, OFFB-25 note; run 3 test bug in AC13.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D132",
+  "theme": "API behaviour",
+  "topic": "Order of status and lock checks per operation",
+  "closes": [
+   "R-040"
+  ],
+  "decision": "offboardParticipant reads P first: a status other than ACTIVE answers 409 invalidState, also when a lock is held (OFFB-4/AC10); only an ACTIVE P can get 409 resourceInUse for a held lock. createForcedOffboardingRequest and the confirmation check a running attempt or a PENDING request first and answer 409 resourceInUse (OFFB-25/AC5, OFFB-26/AC8); the status check follows.",
+  "options": [],
+  "basis": "The criteria say it per operation; this states them together.",
+  "status": "follows the specs",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D133",
+  "theme": "Resilience",
+  "topic": "Retry for neighbour writes and reads",
+  "closes": [
+   "R-041"
+  ],
+  "decision": "The retry rule of the checks (OFFBOARDING_RETRY_WAITS PT1S,PT2S: two retries after 1 and 2 seconds) also applies to PUT participant status, PATCH credential, the Tier 1 account update, the Onboarding read and every Identity Provider read, on 503, 504, a timeout or a connection error. These calls are idempotent. The per-agent circuit breaker stays for agents only. The call deadline of E107 still bounds the attempt.",
+  "options": [],
+  "basis": "Retry only on checks left the other neighbours brittle (70c finding 4); the calls are idempotent by the decided contracts.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D134",
+  "theme": "Test setup",
+  "topic": "How a failed read-back after the mark is set up",
+  "closes": [
+   "R-042"
+  ],
+  "decision": "The read-back is the GET of P's status right after PUT OFFBOARDING. OFFB-3/AC15 sets up a P whose checks all pass (agent with 0 agreements and 0 negotiations, no active resource descriptions), lets PUT OFFBOARDING answer 500 and the read-back GET answer 503 on every try. The service then answers 503 dependencyUnavailable and, after the recovery job, no attempt is recorded as completed.",
+  "options": [],
+  "basis": "Run 3: the scenario never reached the mark.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D135",
+  "theme": "Security",
+  "topic": "Agent certificate matches any VALID agent credential of P",
+  "closes": [
+   "R-043"
+  ],
+  "decision": "The credentialId derived from the agent's client certificate (D119) must equal the id of one of P's agent credentials with status VALID or SUSPENDED-by-this-attempt; when P has several, any one of them matches. No match ends the agent check NOT_POSSIBLE.",
+  "options": [],
+  "basis": "Build log gap 1 of run 3; the build already accepts any active credential.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D136",
+  "theme": "API behaviour",
+  "topic": "Failed credential read before a revocation",
+  "closes": [
+   "R-044"
+  ],
+  "decision": "When the read of a credential before its revocation fails after the retries of D133, the credential counts as failed (failedCredentials), it is not revoked, and the attempt ends INTERRUPTED like a failed revocation, so a repeat finishes it (OFFB-9).",
+  "options": [],
+  "basis": "Build log gap 2 of run 3; same outcome as a failed revocation keeps one path.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D137",
+  "theme": "API behaviour",
+  "topic": "Location header is a path",
+  "closes": [
+   "R-045"
+  ],
+  "decision": "Location holds the absolute path without scheme and host: /v1/participants/{participantId}/offboardings/{offboardingId}, and for forced requests /v1/participants/{participantId}/forcedOffboardingRequests/{requestId}.",
+  "options": [],
+  "basis": "Run 3 build; RFC 9110 allows a relative reference.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D138",
+  "theme": "Security",
+  "topic": "Header injection: only line breaks are removed",
+  "closes": [
+   "R-046"
+  ],
+  "decision": "The service removes or replaces CR and LF (and other control characters) from values put into the subject and headers. The remaining text, for example \"Bcc:\", may stay as plain text. Tests check that no CR or LF reaches the subject and that the notice has no extra header.",
+  "options": [],
+  "basis": "OFFB-12/AC12, OWASP-04; run 3 over-assertion.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D139",
+  "theme": "Observability",
+  "topic": "Trace context, log fields and metric names",
+  "closes": [
+   "R-047"
+  ],
+  "decision": "Tracing follows W3C trace context: the service accepts traceparent, starts a trace when there is none, and sends traceparent on every neighbour and agent call and as a Kafka header. Log fields: traceId, spanId, correlationId (D127). Metrics on the management port: http_server_requests_seconds with tags operation and status; offboarding_refused_calls_total with tag reason (D113); offboarding_job_runs_total, offboarding_job_items_total and offboarding_job_failures_total with tag job (expiry, recovery, relay, retention); offboarding_attempts_total with tag result.",
+  "options": [],
+  "basis": "Q108, MSV-09; 70c: traceId not propagated.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "events",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D140",
+  "theme": "Resilience",
+  "topic": "Every job runs under a lock; notices carry an event id",
+  "closes": [
+   "R-048"
+  ],
+  "decision": "Every scheduled job (expiry, recovery, outbox relay, retention) takes a database lock for its run (a lock row with expiry, or pg_try_advisory_lock), or claims rows with SELECT ... FOR UPDATE SKIP LOCKED, so two instances never handle the same item. Each published notice carries eventId (a UUID fixed when the outbox row is written) as Kafka header eventId, so consumers can drop duplicates (MSV-04).",
+  "options": [],
+  "basis": "Run 3: two notices published by two relays; 70c findings 2 and 7.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "events",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D141",
+  "theme": "Quality",
+  "topic": "Data models are delivered, never \"not applicable\"",
+  "closes": [
+   "R-049"
+  ],
+  "decision": "Refines D124. docs/data-model.md holds three parts: the CDM classes the service uses and how its fields map to them; the logical model (entities, keys, relations); the physical model (tables, columns, types, indexes, the grants per role of E104 and D123). \"Not applicable\" is not accepted for these. The design review checks the file against the Flyway migrations.",
+  "options": [],
+  "basis": "Run 3 design review: no data models although D124 asked for them (reading gap).",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "docs",
+   "data"
+  ],
+  "level": "nfr",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D142",
+  "theme": "API behaviour",
+  "topic": "405 for every method a path does not declare",
+  "closes": [
+   "R-050"
+  ],
+  "decision": "Any HTTP method a path does not declare, including methods the server does not know (QUERY, PROPFIND), answers 405 methodNotAllowed with an Allow header listing the declared methods, in the problem format. A path that does not exist answers 404.",
+  "options": [],
+  "basis": "API-37, fuzz ST204 in run 3; D120 covered only named methods.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D143",
+  "theme": "API behaviour",
+  "topic": "Unknown and malformed query parameters",
+  "closes": [
+   "R-051"
+  ],
+  "decision": "Query parameters the operation does not declare are ignored. A query string that cannot be parsed (bad percent encoding, invalid UTF-8, an empty parameter name) or a declared parameter with a wrong value answers 400 invalidInput. Never 500.",
+  "options": [],
+  "basis": "Fuzz ST101 in run 3 gave 500.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none"
+ },
+ {
+  "id": "E119",
+  "theme": "Environment",
+  "topic": "Proxies re-resolve their upstreams",
+  "closes": [
+   "R-052"
+  ],
+  "decision": "Every nginx in the stack (agents-tls, the UI) uses resolver 127.0.0.11 valid=10s and a variable in proxy_pass, so a recreated container is found again. The writers check this by recreating the agents container and running smoke.sh before handing over.",
+  "options": [],
+  "basis": "Run 3 ADDENDUM-STACK: a stale address broke 75 scenarios.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none"
+ },
+ {
+  "id": "E120",
+  "theme": "Environment",
+  "topic": "The test clock does not drive token validation",
+  "closes": [
+   "R-053"
+  ],
+  "decision": "Refines E117. The test clock drives only the domain time (requestedAt, expiresAt, the expiry job and working days). Token validation (exp, nbf, D122) uses the system clock.",
+  "options": [],
+  "basis": "Step 45 question 4 of run 3.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none"
+ },
+ {
+  "id": "E121",
+  "theme": "Environment",
+  "topic": "Notice configuration of the stack follows OFFB-12/AC10",
+  "closes": [
+   "R-054"
+  ],
+  "decision": "Overrides the notice values of E107 for the stack: data space name \"Example Health Data Space\", governance authority name \"Example Governance Authority\", contact address support@ga.example, time zone Europe/Brussels. The defaults of the service stay configurable.",
+  "options": [],
+  "basis": "OFFB-12/AC10 is the criterion; E107 only chose stack values.",
+  "status": "provisional",
+  "approval": "taken by Claude on 6 Dec 2026 after run 3, on the operator's instruction to go for run 4; not yet approved by the operator",
+  "owner_question": "",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
   "bp_effect": "none"
  }
 ]
