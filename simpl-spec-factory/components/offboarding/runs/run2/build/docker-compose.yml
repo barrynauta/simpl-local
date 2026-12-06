@@ -1,0 +1,301 @@
+# Offboarding service test stack (build profile offb-factory-run2). Start: docker compose up -d --build --wait
+# or ./stack.sh up (which also writes random secrets to .env). Images are pinned by digest.
+name: offb-factory-run2
+
+x-backend-env: &backend-env
+  OFFBOARDING_DB_URL: jdbc:postgresql://postgres:5432/offboarding
+  OFFBOARDING_DB_OWNER_USER: offboarding
+  OFFBOARDING_DB_OWNER_PASSWORD: ${OFFBOARDING_DB_OWNER_PASSWORD:-local-test-owner}
+  OFFBOARDING_DB_APP_USER: offboarding_app
+  OFFBOARDING_DB_APP_PASSWORD: ${OFFBOARDING_DB_APP_PASSWORD:-local-test-app}
+  OFFBOARDING_CLIENT_SECRET: ${OFFBOARDING_CLIENT_SECRET:-local-test-client-secret}
+  OFFBOARDING_TOKEN_ISSUER: http://localhost:8483/realms/simpl
+  OFFBOARDING_JWKS_URL: http://keycloak:8180/realms/simpl/protocol/openid-connect/certs
+  OFFBOARDING_TOKEN_URL: http://keycloak:8180/realms/simpl/protocol/openid-connect/token
+  OFFBOARDING_DATA_SPACE_NAME: Simpl Test Data Space
+  OFFBOARDING_AUTHORITY_NAME: Test Governance Authority
+  OFFBOARDING_AUTHORITY_CONTACT: governance@ga.example
+  OFFBOARDING_ALLOWED_AGENT_SUFFIXES: .example
+  OFFBOARDING_OWN_ADDRESS_RANGES: 172.30.89.0/24
+  OFFBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+  OFFBOARDING_RECOVERY_JOB_INTERVAL: PT2S
+  OFFBOARDING_OUTBOX_RELAY_INTERVAL: PT2S
+  OFFBOARDING_KAFKA_BOOTSTRAP: kafka:9092
+
+services:
+  certgen:
+    build: ./stack/certgen
+    image: offb-factory-run2-certgen:local
+    volumes:
+      - pki:/pki
+      - stubmaps:/stubmaps
+      - agentmaps:/agentmaps
+    networks: [internal]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+
+  postgres:
+    build: ./stack/postgres
+    image: offb-factory-run2-postgres:local
+    environment:
+      POSTGRES_DB: offboarding
+      POSTGRES_USER: offboarding
+      POSTGRES_PASSWORD: ${OFFBOARDING_DB_OWNER_PASSWORD:-local-test-owner}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U offboarding -d offboarding"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    security_opt: [no-new-privileges:true]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7@sha256:37dbaf6f0722c9ec246335f36e1ef8b2e6cb960f7c27e0d8c615121a3d475a85
+    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-local-test-admin}
+      KC_HOSTNAME: http://localhost:8483
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      OFFBOARDING_CLIENT_SECRET: ${OFFBOARDING_CLIENT_SECRET:-local-test-client-secret}
+    volumes:
+      - ./stack/keycloak/realm-simpl.json:/opt/keycloak/data/import/realm-simpl.json:ro
+      - ./stack/keycloak/realm-other.json:/opt/keycloak/data/import/realm-other.json:ro
+    ports: ["8483:8180"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    security_opt: [no-new-privileges:true]
+
+  kafka:
+    build: ./stack/kafka
+    image: offb-factory-run2-kafka:local
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:8485
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports: ["8485:9094"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic notifications >/dev/null 2>&1 || /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic notifications --partitions 1 --replication-factor 1"]
+      interval: 5s
+      timeout: 20s
+      retries: 30
+      start_period: 10s
+    security_opt: [no-new-privileges:true]
+
+  stubs:
+    build: ./stack/stubs
+    image: offb-factory-run2-stubs:local
+    command: ["--port", "8080", "--global-response-templating", "--disable-banner"]
+    depends_on:
+      certgen: {condition: service_completed_successfully}
+    volumes:
+      - stubmaps:/home/wiremock/mappings/generated:ro
+    ports: ["8480:8080"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/__admin/health >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    security_opt: [no-new-privileges:true]
+
+  agents:
+    build: ./stack/agents
+    image: offb-factory-run2-agents:local
+    command: ["--port", "8080", "--global-response-templating", "--disable-banner"]
+    depends_on:
+      certgen: {condition: service_completed_successfully}
+    volumes:
+      - agentmaps:/home/wiremock/mappings/generated:ro
+    ports: ["8481:8080"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/__admin/health >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    security_opt: [no-new-privileges:true]
+
+  agents-tls:
+    build: ./stack/agents-tls
+    image: offb-factory-run2-agents-tls:local
+    command: ["nginx", "-c", "/pki/agents-nginx.conf", "-g", "daemon off;"]
+    depends_on:
+      certgen: {condition: service_completed_successfully}
+      agents: {condition: service_healthy}
+    volumes:
+      - pki:/pki:ro
+    networks:
+      participants:
+        ipv4_address: 198.18.2.10
+        aliases:
+          - agent-01.example
+          - agent-02.example
+          - agent-03.example
+          - agent-04.example
+          - agent-05.example
+          - agent-06.example
+          - agent-07.example
+          - agent-08.example
+          - agent-09.example
+          - agent-10.example
+          - agent-11.example
+          - agent-12.example
+          - agent-13.example
+          - agent-14.example
+          - agent-15.example
+          - agent-16.example
+          - agent-17.example
+          - agent-18.example
+          - agent-19.example
+          - agent-20.example
+          - agent-21.example
+          - agent-22.example
+          - agent-23.example
+          - agent-24.example
+          - agent-25.example
+          - agent-26.example
+          - agent-27.example
+          - agent-28.example
+          - agent-29.example
+          - agent-30.example
+          - agent-31.example
+          - agent-32.example
+          - agent-33.example
+          - agent-34.example
+          - agent-35.example
+          - agent-36.example
+          - agent-37.example
+          - agent-38.example
+          - agent-39.example
+          - agent-40.example
+          - agent-41.example
+          - agent-42.example
+          - agent-43.example
+          - agent-44.example
+          - agent-45.example
+          - agent-46.example
+          - agent-47.example
+          - agent-48.example
+          - agent-49.example
+          - agent-50.example
+          - agent-51.example
+          - agent-52.example
+          - agent-53.example
+          - agent-54.example
+          - agent-55.example
+          - agent-56.example
+          - agent-57.example
+          - agent-58.example
+          - agent-59.example
+          - agent-60.example
+          - agent-default.example
+          - agent-untrusted.example
+      internal:
+        aliases:
+          - agent-private.example
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8443/healthz >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+
+  backend:
+    build: ./backend
+    image: offb-factory-run2-backend:local
+    depends_on:
+      certgen: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      stubs: {condition: service_healthy}
+      agents-tls: {condition: service_healthy}
+    environment:
+      <<: *backend-env
+    volumes:
+      - pki:/pki:ro
+    ports: ["8486:8080", "8487:8081"]
+    networks: [internal, participants]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+
+  ui:
+    build: ./ui
+    image: offb-factory-run2-ui:local
+    depends_on:
+      backend: {condition: service_healthy}
+      stubs: {condition: service_healthy}
+    ports: ["4733:8080"]
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+
+  backend-short:
+    image: offb-factory-run2-backend:local
+    depends_on:
+      backend: {condition: service_healthy}
+    environment:
+      <<: *backend-env
+      OFFBOARDING_DB_MIGRATE: "false"
+      OFFBOARDING_FORCED_REQUEST_EXPIRY: PT20S
+    volumes:
+      - pki:/pki:ro
+    ports: ["8484:8080"]
+    networks: [internal, participants]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+
+  backend-store-down:
+    profiles: [store-down]
+    image: offb-factory-run2-backend:local
+    environment:
+      <<: *backend-env
+      OFFBOARDING_DB_URL: jdbc:postgresql://store-unreachable.invalid:5432/offboarding
+      OFFBOARDING_DB_MIGRATE: "false"
+    volumes:
+      - pki:/pki:ro
+    ports: ["8489:8080"]
+    networks: [internal, participants]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.30.89.0/24
+  participants:
+    ipam:
+      config:
+        - subnet: 198.18.2.0/24
+
+volumes:
+  pki:
+  stubmaps:
+  agentmaps:
+  pgdata:

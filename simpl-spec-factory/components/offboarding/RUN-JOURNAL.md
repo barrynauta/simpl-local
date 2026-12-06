@@ -165,3 +165,17 @@ Rule as in run 1: main session for the agent parts of steps 10 to 30, scripts as
 - **Step 30, after a run:** the 20 report questions plus two input changes became findings R-001 to R-022 (`validation/run-findings.json`). 7 new decisions (D116 to D119, E111 to E113); 12 earlier ones refined, D104 and E103 overridden. Gate: passed (blockers 0, majors without default 0, findings with several decisions 0). Live criteria: 210 of 358.
 - **Build profile:** compose project offb-factory-run2, same host ports (the run 1 stack is stopped, not removed); test clients of E111 in the environment; agent pool of E112; lessons of Off-boarding run 1 added; max 25 USD per agent call, so write_code can finish the backend and the UI in one call (run 1: 8.55 at the cap of 10, plus 15.35 for the UI).
 - **Run plan:** all steps, including store_down, fuzz, load and the design review (run 1 skipped them).
+
+## Run 2 (6 December 2026)
+
+Ran 10:12 to 12:18, about 2 hours. Agent cost about 33.5 USD (write_code 17.1, write_tests 5.2, fix_45b 5.4, ui_60 3.2, the rest under 2).
+
+- **Scenarios:** 264 passed, 13 failed, 3 not run, of 280 (94%).
+- **Live criteria:** 187 of 210 with all scenarios passing (89%); 204 have a scenario.
+- **Other steps:** fuzzing 0 findings; load: all p95 targets met, 0 errors; dependencies and own images 0 HIGH or CRITICAL.
+- **Failures:** 415 answered as 400 (4), expired token accepted (likely the 60-second default skew), 2 on credential state in OFFB-9, 1 no-body case the specs do not settle, 5 UI gaps.
+- **Not run:** 3, probably suite faults in scenarios step 45 changed.
+- **Design review:** no container limits, correlation id not propagated, no CDM, glossary, threat model or AsyncAPI copy, own HTTP client instead of simpl-http-client.
+- **Feedback:** report section 6 gives 15 owner questions (R-001 to R-015 of run 2) for step 30.
+
+Export in `runs/run2` (223 files). Run 1 after the addendum: 275 of 306 scenarios, 179 of 199 live criteria; not like for like.

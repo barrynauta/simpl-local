@@ -1,0 +1,417 @@
+{
+ "definitions": {
+  "OffboardingCreate": {
+   "type": "object",
+   "description": "The operator's request to off-board (m28, V1 proposed). The reason is mandatory.",
+   "required": [
+    "reason"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "reason": {
+     "type": "string",
+     "minLength": 20,
+     "maxLength": 2000,
+     "pattern": "\\S",
+     "description": "Why the participant is off-boarded, or a case reference. Kept with the attempt. Not only spaces."
+    }
+   }
+  },
+  "Offboarding": {
+   "type": "object",
+   "description": "One recorded off-boarding attempt (OB-R13). Kept as two append-only entries (AD-24, M5): a start entry\nwritten before any change (operator, time, reason, check outcomes) and an end entry written when the attempt\nends; neither is ever changed. An attempt whose end entry is missing after the lock expired is closed by the\nrecovery job (recovered true).\n",
+   "required": [
+    "id",
+    "participant",
+    "requestedBy",
+    "requestedAt",
+    "finishedAt",
+    "result",
+    "reason",
+    "checks",
+    "revokedCredentials",
+    "failedRevocations",
+    "disabledAccounts",
+    "disabledUserIds",
+    "failedAccounts",
+    "notification"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid",
+     "description": "The id of the attempt"
+    },
+    "participant": {
+     "$ref": "#/definitions/ParticipantState"
+    },
+    "requestedBy": {
+     "type": "string",
+     "maxLength": 255,
+     "description": "The user id (token subject) of the GA operator who started the attempt"
+    },
+    "requestedAt": {
+     "type": "string",
+     "format": "date-time",
+     "description": "When the operator started the attempt"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "The operator's reason or case reference (m28); for a forced attempt the reason of the request"
+    },
+    "finishedAt": {
+     "type": "string",
+     "format": "date-time",
+     "description": "When the attempt ended"
+    },
+    "result": {
+     "$ref": "#/definitions/OffboardingResult"
+    },
+    "checks": {
+     "type": "array",
+     "description": "The outcome of each check. Empty for a repeated attempt on a participant in Offboarding,\nbecause the checks are not run again (AD-04).\n",
+     "maxItems": 2,
+     "items": {
+      "$ref": "#/definitions/CheckOutcome"
+     }
+    },
+    "revokedCredentials": {
+     "type": "integer",
+     "format": "int32",
+     "minimum": 0,
+     "description": "How many credentials this attempt revoked (exact, decision 8). A credential counts only when it was read as not revoked just before and the revocation answered 200; one found REVOKED is not counted (A25)"
+    },
+    "failedRevocations": {
+     "type": "integer",
+     "format": "int32",
+     "minimum": 0,
+     "description": "How many revocations this attempt tried and could not make. Every VALID or SUSPENDED credential is tried;\nmore than 0 means the result is INTERRUPTED and the account step was skipped (decision 8).\n"
+    },
+    "disabledAccounts": {
+     "type": "integer",
+     "format": "int32",
+     "minimum": 0,
+     "description": "How many Tier 1 accounts of the participant this attempt disabled through Users and Roles (I13, C10); the number of disabledUserIds"
+    },
+    "disabledUserIds": {
+     "type": "array",
+     "description": "The Tier 1 user ids this attempt disabled, out of those Onboarding recorded for the participant (AD-21,\ndecision 1). Accounts already disabled, or no longer known to Users and Roles, are not listed.\n",
+     "maxItems": 100,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "failedAccounts": {
+     "type": "integer",
+     "format": "int32",
+     "minimum": 0,
+     "description": "How many recorded accounts this attempt tried and could not disable; more than 0 means the result is INTERRUPTED (decision 8)"
+    },
+    "notification": {
+     "allOf": [
+      {
+       "$ref": "#/definitions/NotificationState"
+      }
+     ],
+     "description": "Read from the outbox entry of the attempt, not stored in the attempt record, which never changes (S4)"
+    },
+    "recovered": {
+     "type": "boolean",
+     "description": "Present and true only when the recovery job closed the attempt (AD-24, M5): the service stopped before the\nend entry was written. The result then follows the participant's status read back from the Identity\nProvider (OFFBOARDED gives COMPLETED or FORCED, anything else INTERRUPTED), and the counts are 0 because\nthey are not known; the credential list of the Identity Provider shows the real state.\n"
+    },
+    "forcedRequest": {
+     "$ref": "#/definitions/ForcedRequestSummary"
+    },
+    "interruptionReason": {
+     "type": "string",
+     "description": "Present only when the result is INTERRUPTED because another attempt for the same participant recorded\nCOMPLETED or FORCED first (A39, A42): this attempt outlived its lock, the participant is OFFBOARDED and no\nsecond e-mail is sent. Absent for every other result and every other cause of INTERRUPTED.\n",
+     "enum": [
+      "ANOTHER_ATTEMPT_COMPLETED"
+     ]
+    }
+   }
+  },
+  "ParticipantState": {
+   "type": "object",
+   "description": "The participant and its status when the attempt ended",
+   "required": [
+    "id",
+    "status"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid",
+     "description": "The id of the participant"
+    },
+    "status": {
+     "$ref": "#/definitions/ParticipantStatus"
+    }
+   }
+  },
+  "ParticipantStatus": {
+   "type": "string",
+   "description": "The life-cycle status of a participant (AD-02).\nACTIVE: onboarded, may act. OFFBOARDING: checks passed, no new credentials, revocation or disabling\nof the Tier 1 accounts running or interrupted; never final. OFFBOARDED: every credential revoked; final.\n",
+   "enum": [
+    "ACTIVE",
+    "OFFBOARDING",
+    "OFFBOARDED"
+   ]
+  },
+  "OffboardingResult": {
+   "type": "string",
+   "description": "COMPLETED: the participant is Offboarded.\nFORCED: the participant is Offboarded through a forced request confirmed by a second operator; the checks\nrecorded show what could not be performed (AD-20, OB-R16).\nSTOPPED: a check failed or could not be performed; nothing changed (OB-R04, OB-R08).\nINTERRUPTED: the checks passed and the participant is Offboarding, but the attempt did not reach Offboarded:\na credential could not be suspended or revoked, a Tier 1 account could not be disabled through Users and\nRoles, the deadline of the call was reached, or any other error came after the Offboarding mark (AD-05, S1,\nU12, C9, M6, m12); repeat the off-boarding (OB-R07).\n",
+   "enum": [
+    "COMPLETED",
+    "FORCED",
+    "STOPPED",
+    "INTERRUPTED"
+   ]
+  },
+  "CheckOutcome": {
+   "type": "object",
+   "required": [
+    "check",
+    "outcome"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "check": {
+     "type": "string",
+     "description": "ACTIVE_CONTRACTS: contracts not in a final state, including negotiations in progress (OB-R02, OB-R09).\nACTIVE_RESOURCE_DESCRIPTIONS: resource descriptions published and not withdrawn (OB-R03, OB-R09).\n",
+     "enum": [
+      "ACTIVE_CONTRACTS",
+      "ACTIVE_RESOURCE_DESCRIPTIONS"
+     ]
+    },
+    "outcome": {
+     "type": "string",
+     "description": "PASSED: nothing active found. FAILED: something active found.\nNOT_POSSIBLE: the check could not be performed; counts as failed (OB-R08). For ACTIVE_CONTRACTS also when a\nrecorded agent is not asked (latest credential SUSPENDED, REVOKED or EXPIRED; a suspended certificate is\nassumed not to pass mTLS, O1) or no agent is left to ask while the participant holds a credential in any\nstatus (decision 3). Only a NOT_POSSIBLE stop can be forced (AD-20).\nNOT_APPLICABLE: the check does not apply, for example the resource description check for a consumer (OB-R14).\n",
+     "enum": [
+      "PASSED",
+      "FAILED",
+      "NOT_POSSIBLE",
+      "NOT_APPLICABLE"
+     ]
+    },
+    "activeCount": {
+     "type": "integer",
+     "format": "int32",
+     "minimum": 1,
+     "description": "How many active items were found; present only when outcome is FAILED. Over several agents of a\nparticipant, one that reports active contracts and one that cannot be asked give NOT_POSSIBLE without\nactiveCount, because the count would be incomplete (C3).\n"
+    }
+   }
+  },
+  "NotificationState": {
+   "type": "string",
+   "description": "The e-mail of OB-R12, for COMPLETED and FORCED alike. NOT_APPLICABLE: the attempt did not complete. QUEUED: waiting to be sent.\nSENT: handed to Kafka for the Notification Service; delivery to the mailbox is not visible here (m35). NO_ADDRESS: the attempt completed, but the participant has no\nregistered contact address (applicantEmail), so no e-mail is written (C12). The value is the state when\nthe record was read. Delivery is at least once; the message carries the attempt id (C13). Once SENT, the\nrecipient and the body are deleted from the outbox entry; its state and the attempt id are kept (m24).\n",
+   "enum": [
+    "NOT_APPLICABLE",
+    "QUEUED",
+    "SENT",
+    "NO_ADDRESS"
+   ]
+  },
+  "ForcedOffboardingRequestCreate": {
+   "type": "object",
+   "description": "A request for a forced off-boarding (AD-20). The reason is mandatory.",
+   "required": [
+    "reason"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "reason": {
+     "type": "string",
+     "minLength": 20,
+     "maxLength": 2000,
+     "pattern": "\\S",
+     "description": "Why the participant is off-boarded although a check could not be performed. Shown to the second operator and kept with the attempt. Not only spaces."
+    }
+   }
+  },
+  "ForcedRequestState": {
+   "type": "string",
+   "description": "PENDING: waiting for a second operator. CONFIRMED: a second operator confirmed it and the forced attempt ran.\nCANCELLED: cancelled by an operator. EXPIRED: not confirmed within 3 working days (F3, computed as A36).\n",
+   "enum": [
+    "PENDING",
+    "CONFIRMED",
+    "CANCELLED",
+    "EXPIRED"
+   ]
+  },
+  "ForcedOffboardingRequest": {
+   "type": "object",
+   "description": "A forced off-boarding request with four eyes (AD-20)",
+   "required": [
+    "id",
+    "participantId",
+    "state",
+    "reason",
+    "basedOnOffboardingId",
+    "requestedBy",
+    "requestedAt",
+    "expiresAt"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid",
+     "description": "The id of the request"
+    },
+    "participantId": {
+     "type": "string",
+     "format": "uuid",
+     "description": "The participant to off-board"
+    },
+    "state": {
+     "$ref": "#/definitions/ForcedRequestState"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 2000,
+     "description": "The reason given by the requester"
+    },
+    "basedOnOffboardingId": {
+     "type": "string",
+     "format": "uuid",
+     "description": "The stopped attempt whose NOT_POSSIBLE checks the request overrides"
+    },
+    "requestedBy": {
+     "type": "string",
+     "description": "The user id (token subject) of the operator who asked for it"
+    },
+    "requestedAt": {
+     "type": "string",
+     "format": "date-time",
+     "description": "When it was asked for"
+    },
+    "expiresAt": {
+     "type": "string",
+     "format": "date-time",
+     "description": "When a pending request expires (3 working days, Monday to Friday, after requestedAt, F3; local time of day kept in the governance authority's time zone, a weekend request counts from Monday 00:00, A36)"
+    },
+    "confirmedBy": {
+     "type": "string",
+     "description": "The user id of the second operator who confirmed it; present only when CONFIRMED"
+    },
+    "offboardingId": {
+     "type": "string",
+     "format": "uuid",
+     "description": "The forced attempt that the confirmation started; present only when CONFIRMED"
+    },
+    "cancelledBy": {
+     "type": "string",
+     "description": "The user id of the operator who cancelled it; present only when CANCELLED"
+    }
+   }
+  },
+  "ForcedOffboardingRequestList": {
+   "type": "object",
+   "required": [
+    "items"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "items": {
+     "type": "array",
+     "maxItems": 100,
+     "items": {
+      "$ref": "#/definitions/ForcedOffboardingRequest"
+     }
+    }
+   }
+  },
+  "ForcedRequestSummary": {
+   "type": "object",
+   "description": "The forced request of a FORCED attempt, as recorded with the attempt",
+   "required": [
+    "id",
+    "requestedBy",
+    "confirmedBy",
+    "reason"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "requestedBy": {
+     "type": "string",
+     "description": "The operator who asked for the forced off-boarding"
+    },
+    "confirmedBy": {
+     "type": "string",
+     "description": "The second operator who confirmed it; never the same as requestedBy (F1)"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 2000
+    }
+   }
+  },
+  "Problem": {
+   "type": "object",
+   "description": "A Problem Details object (RFC 9457) with exactly the members of decision D4 of the Onboarding API.\ntype is 'urn:problem-type:simpl:offboarding:' plus one of the listed types.\ntitle is a fixed English text per type. detail carries the occurrence message.\ninstance is 'urn:uuid:' plus a new random UUID.\n",
+   "required": [
+    "type",
+    "title",
+    "status",
+    "detail",
+    "instance"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "type": "string",
+     "format": "uri",
+     "description": "The problem type URN",
+     "enum": [
+      "urn:problem-type:simpl:offboarding:invalidInput",
+      "urn:problem-type:simpl:offboarding:authenticationRequired",
+      "urn:problem-type:simpl:offboarding:accessDenied",
+      "urn:problem-type:simpl:offboarding:resourceNotFound",
+      "urn:problem-type:simpl:offboarding:notAcceptable",
+      "urn:problem-type:simpl:offboarding:methodNotAllowed",
+      "urn:problem-type:simpl:offboarding:invalidState",
+      "urn:problem-type:simpl:offboarding:resourceInUse",
+      "urn:problem-type:simpl:offboarding:sameOperator",
+      "urn:problem-type:simpl:offboarding:payloadTooLarge",
+      "urn:problem-type:simpl:offboarding:unsupportedMediaType",
+      "urn:problem-type:simpl:offboarding:internalError",
+      "urn:problem-type:simpl:offboarding:dependencyUnavailable"
+     ]
+    },
+    "title": {
+     "type": "string",
+     "maxLength": 100,
+     "description": "A fixed English text per problem type"
+    },
+    "status": {
+     "type": "integer",
+     "format": "int32",
+     "minimum": 400,
+     "maximum": 599,
+     "description": "The HTTP status code of this answer"
+    },
+    "detail": {
+     "type": "string",
+     "maxLength": 1000,
+     "description": "The occurrence message"
+    },
+    "instance": {
+     "type": "string",
+     "format": "uri",
+     "description": "'urn:uuid:' plus a new random UUID",
+     "pattern": "^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    }
+   }
+  }
+ }
+}

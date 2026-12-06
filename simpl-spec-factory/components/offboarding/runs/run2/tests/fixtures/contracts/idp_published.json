@@ -1,0 +1,960 @@
+{
+ "definitions": {
+  "PageQueryParam": {
+   "type": "integer",
+   "default": 0,
+   "minimum": 0
+  },
+  "PageSizeQueryParam": {
+   "type": "integer",
+   "default": 10,
+   "maximum": 100,
+   "minimum": 1
+  },
+  "SortQueryParam": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "description": "a sorting policy"
+   }
+  },
+  "ParticipantPagedResponse": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/PageResponse"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "items": {
+       "type": "array",
+       "description": "Elements in sliced search",
+       "items": {
+        "$ref": "#/definitions/ParticipantDetailResponse"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "ParticipantRequest": {
+   "type": "object",
+   "properties": {
+    "organization": {
+     "type": "string",
+     "description": "the organization represented by the participant",
+     "maxLength": 255
+    },
+    "applicantEmail": {
+     "type": "string",
+     "format": "email",
+     "deprecated": true,
+     "description": "Deprecated. Use applicantId instead."
+    },
+    "applicantId": {
+     "type": "string",
+     "format": "uuid",
+     "description": "the unique identifier of the applicant in the dataspace"
+    },
+    "contactEmail": {
+     "allOf": [
+      {
+       "$ref": "#/definitions/Email"
+      }
+     ],
+     "description": "Contact email for the organization"
+    },
+    "isAuthority": {
+     "type": "boolean",
+     "description": "whether the participant is an authority in the dataspace"
+    },
+    "publicGatewayUrl": {
+     "type": "string",
+     "format": "uri",
+     "description": "the public gateway URL of the participant, mandatory for authorities, unused for non-authorities",
+     "maxLength": 255
+    }
+   },
+   "required": [
+    "contactEmail",
+    "organization"
+   ]
+  },
+  "ParticipantDetailResponse": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/ParticipantResponse"
+    }
+   ]
+  },
+  "ParticipantResponse": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/Participant"
+    },
+    {
+     "type": "object",
+     "required": [
+      "creationTimestamp",
+      "id",
+      "organization",
+      "updateTimestamp"
+     ]
+    }
+   ]
+  },
+  "CsrResponse": {
+   "type": "object",
+   "properties": {
+    "commonName": {
+     "type": "string",
+     "maxLength": 255
+    },
+    "organization": {
+     "type": "string",
+     "maxLength": 255
+    },
+    "organizationalUnit": {
+     "type": "string",
+     "maxLength": 255
+    },
+    "country": {
+     "type": "string",
+     "maxLength": 255
+    },
+    "csr": {
+     "type": "string",
+     "description": "Certificate Signing Request (CSR) in PEM format"
+    }
+   },
+   "required": [
+    "commonName",
+    "country",
+    "csr",
+    "organization",
+    "organizationalUnit"
+   ]
+  },
+  "UpdateParticipant": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/CsrRequest"
+    }
+   ]
+  },
+  "CredentialStatus": {
+   "type": "string",
+   "description": "The status of the credential:<br> - **Valid**: The credential is valid and usable.<br> - **Expired**: The credential has expired.<br> - **Revoked**: The credential is permanently revoked and no longer usable.<br> - **Suspended**: The credential is temporarily revoked and may transition back to valid.<br>\n",
+   "enum": [
+    "VALID",
+    "EXPIRED",
+    "REVOKED",
+    "SUSPENDED"
+   ]
+  },
+  "CredentialsPagedResponse": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/PageResponse"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "renew": {
+       "$ref": "#/definitions/RenewResponse"
+      },
+      "installedCSR": {
+       "$ref": "#/definitions/CsrResponse"
+      },
+      "items": {
+       "type": "array",
+       "description": "Elements in sliced search",
+       "items": {
+        "$ref": "#/definitions/CredentialDetailResponse"
+       }
+      }
+     }
+    },
+    {
+     "type": "object",
+     "required": [
+      "renew"
+     ]
+    }
+   ]
+  },
+  "CreateCredentialRequest": {
+   "type": "object",
+   "properties": {
+    "reason": {
+     "type": "string",
+     "description": "Reason for issuing a credential",
+     "maxLength": 1024
+    }
+   },
+   "required": [
+    "reason"
+   ]
+  },
+  "CredentialDetailResponse": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/CredentialResponse"
+    },
+    {
+     "type": "object",
+     "required": [
+      "participant"
+     ]
+    }
+   ]
+  },
+  "UpdateCredential": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "$ref": "#/definitions/CredentialStatus"
+    },
+    "reason": {
+     "type": "string",
+     "description": "reason for the credential upload",
+     "maxLength": 1024
+    }
+   },
+   "required": [
+    "reason",
+    "status"
+   ]
+  },
+  "CredentialResponse": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/Credential"
+    },
+    {
+     "type": "object",
+     "required": [
+      "credentialId",
+      "expiryDate",
+      "issuanceDate",
+      "lastStatusChangeDate",
+      "status"
+     ]
+    }
+   ]
+  },
+  "AutomaticRenewalConfiguration": {
+   "type": "object",
+   "properties": {
+    "daysBeforeRenewal": {
+     "type": "integer",
+     "default": 20,
+     "description": "The days where the automatic renewal will happen before the credentials' expiration",
+     "maximum": 1830,
+     "minimum": 0
+    }
+   },
+   "required": [
+    "daysBeforeRenewal"
+   ]
+  },
+  "ParticipantAutomaticRenewalConfiguration": {
+   "type": "object",
+   "properties": {
+    "enabled": {
+     "type": "boolean",
+     "default": true,
+     "description": "Enables the automatic renewal"
+    },
+    "customRenewal": {
+     "$ref": "#/definitions/AutomaticRenewalConfiguration"
+    },
+    "reason": {
+     "type": "string",
+     "description": "reason for the credential upload",
+     "maxLength": 1024
+    }
+   },
+   "required": [
+    "enabled"
+   ]
+  },
+  "FederationStatus": {
+   "type": "string",
+   "description": "The status of the federation with a Trusted Authority or Trustor Authority",
+   "enum": [
+    "ACTIVE",
+    "SUSPENDED",
+    "REVOKED"
+   ]
+  },
+  "TrustedAuthoritiesPagedResponse": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/PageResponse"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "items": {
+       "type": "array",
+       "description": "Elements in sliced search",
+       "items": {
+        "$ref": "#/definitions/FederatedTrustedAuthority"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "TrustedAuthorityCreateRequest": {
+   "type": "object",
+   "properties": {
+    "autoRenew": {
+     "type": "boolean",
+     "description": "If true, activate the automatic renewal of a Trusted Authority's signing credentials."
+    },
+    "authorityUri": {
+     "type": "string",
+     "format": "uri",
+     "description": "the URI of the authority in the dataspace"
+    },
+    "federationMapping": {
+     "$ref": "#/definitions/FederationMapping"
+    }
+   },
+   "required": [
+    "authorityUri",
+    "autoRenew",
+    "federationMapping"
+   ]
+  },
+  "FederatedTrustedAuthority": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/TrustedAuthority"
+    }
+   ],
+   "description": "Trusted Authority which configuration has been saved",
+   "required": [
+    "autoRenew",
+    "federationStatus",
+    "warnings"
+   ]
+  },
+  "TrustedAuthorityUpdateRequest": {
+   "type": "object",
+   "properties": {
+    "autoRenew": {
+     "type": "boolean",
+     "description": "If true, activate the automatic renewal of a Trusted Authority's signing credentials."
+    },
+    "refreshAuthority": {
+     "type": "boolean",
+     "description": "If true, authority information (dataspace name, contact email address, etc.) will be refreshed."
+    },
+    "federationMapping": {
+     "$ref": "#/definitions/FederationMapping"
+    }
+   },
+   "required": [
+    "autoRenew",
+    "federationMapping",
+    "refreshAuthority"
+   ]
+  },
+  "TrustedAuthorityPartialUpdateRequest": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/UpdateFederationStatus"
+    }
+   ]
+  },
+  "TrustedAuthority": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/Authority"
+    },
+    {
+     "type": "object",
+     "description": "Governance Authority whose participants wish to search for and consume resources from another data space. It is also referred to as the Federating Governance Authority.",
+     "properties": {
+      "autoRenew": {
+       "type": "boolean",
+       "description": "boolean stating if auto-renewal of a Trusted Authority's signing credential is active/inactive"
+      },
+      "warnings": {
+       "type": "array",
+       "description": "A list of warnings used to detect anomalies or changes, and to effectively monitor, manage, and resolve issues related to active federations.",
+       "items": {
+        "$ref": "#/definitions/FederationWarning"
+       }
+      },
+      "federationStatus": {
+       "$ref": "#/definitions/FederationStatus"
+      },
+      "counterpartTrustorListStatus": {
+       "$ref": "#/definitions/CounterpartListStatus"
+      },
+      "federationMapping": {
+       "$ref": "#/definitions/FederationMapping"
+      }
+     }
+    }
+   ]
+  },
+  "TrustorAuthoritiesPagedResponse": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/PageResponse"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "items": {
+       "type": "array",
+       "description": "Elements in sliced search",
+       "items": {
+        "$ref": "#/definitions/FederatedTrustorAuthority"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "TrustorAuthorityCreateRequest": {
+   "type": "object",
+   "properties": {
+    "authorityUri": {
+     "type": "string",
+     "format": "uri",
+     "description": "the URI of the authority in the dataspace"
+    }
+   },
+   "required": [
+    "authorityUri"
+   ]
+  },
+  "FederatedTrustorAuthority": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/TrustorAuthority"
+    }
+   ],
+   "description": "Trustor Authority which configuration has been saved",
+   "required": [
+    "federationStatus",
+    "warnings"
+   ]
+  },
+  "TrustorAuthorityUpdateRequest": {
+   "type": "object",
+   "properties": {
+    "refreshAuthority": {
+     "type": "boolean",
+     "description": "If true, authority information (dataspace name, contact email address, etc.) will be refreshed."
+    }
+   },
+   "required": [
+    "refreshAuthority"
+   ]
+  },
+  "TrustorAuthorityPartialUpdateRequest": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/UpdateFederationStatus"
+    }
+   ]
+  },
+  "TrustorAuthority": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/Authority"
+    },
+    {
+     "type": "object",
+     "description": "Governance Authority that manages the resources and \"trusts\" the external data space Governance Authority. It is also referred to as the Federated Governance Authority.",
+     "properties": {
+      "warnings": {
+       "type": "array",
+       "description": "A list of warnings used to detect anomalies or changes, and to effectively monitor, manage, and resolve issues related to active federations.",
+       "items": {
+        "$ref": "#/definitions/FederationWarning"
+       }
+      },
+      "federationStatus": {
+       "$ref": "#/definitions/FederationStatus"
+      },
+      "counterpartTrustedListStatus": {
+       "$ref": "#/definitions/CounterpartListStatus"
+      }
+     }
+    }
+   ]
+  },
+  "Problem": {
+   "type": "object",
+   "description": "A Problem Details object (RFC 9457).\n\nAdditional properties specific to the problem type may be present.\n",
+   "properties": {
+    "type": {
+     "type": "string",
+     "format": "uri",
+     "default": "about:blank",
+     "description": "An absolute URI that identifies the problem type.  When dereferenced,\nit SHOULD provide human-readable documentation for the problem type\n(e.g., using HTML).\n"
+    },
+    "title": {
+     "type": "string",
+     "description": "A short, summary of the problem type. Written in english and readable\nfor engineers (usually not suited for non technical stakeholders and\nnot localized); example: Service Unavailable\n"
+    },
+    "status": {
+     "type": "integer",
+     "format": "int32",
+     "description": "The HTTP status code generated by the origin server for this occurrence\nof the problem.\n",
+     "maximum": 600,
+     "minimum": 100
+    },
+    "detail": {
+     "type": "string",
+     "description": "A human readable explanation specific to this occurrence of the\nproblem.\n"
+    },
+    "instance": {
+     "type": "string",
+     "format": "uri",
+     "description": "An absolute URI that identifies the specific occurrence of the problem.\nIt may or may not yield further information if dereferenced."
+    }
+   }
+  },
+  "PageResponse": {
+   "type": "object",
+   "properties": {
+    "self": {
+     "type": "string",
+     "format": "uri",
+     "description": "Absolute URI to the resource's own location."
+    },
+    "pageSize": {
+     "type": "integer",
+     "description": "Maximum number of items per page. For the last page, its value should be independent of the number of actually returned items."
+    },
+    "page": {
+     "type": "integer",
+     "description": "Index of the current page of items, should be 0-based (the default and first page is 0)"
+    },
+    "total": {
+     "type": "integer",
+     "description": "Total number of items across all pages. If query parameters are used to filter the result set, this is the total of the collection result set, not of the entire collection."
+    },
+    "first": {
+     "type": "string",
+     "format": "uri",
+     "description": "Absolute URI to the first page"
+    },
+    "last": {
+     "type": "string",
+     "format": "uri",
+     "description": "Absolute URI to the last page"
+    },
+    "prev": {
+     "type": "string",
+     "format": "uri",
+     "description": "Absolute URI to the previous page"
+    },
+    "next": {
+     "type": "string",
+     "format": "uri",
+     "description": "Absolute URI to the next page"
+    }
+   }
+  },
+  "Email": {
+   "type": "string",
+   "format": "email",
+   "maxLength": 254
+  },
+  "Participant": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid",
+     "description": "participant unique identifier in the dataspace"
+    },
+    "organization": {
+     "type": "string",
+     "description": "the organization represented by the participant",
+     "maxLength": 255
+    },
+    "tierOnePublicKey": {
+     "type": "string",
+     "description": "the tier 1 public key of the participant"
+    },
+    "applicantEmail": {
+     "type": "string",
+     "format": "email",
+     "deprecated": true,
+     "description": "Mail of the applicant representative who onboarded the participant. Deprecated. Use applicantId instead."
+    },
+    "applicantId": {
+     "type": "string",
+     "format": "uuid",
+     "description": "the unique identifier of the applicant in the dataspace"
+    },
+    "publicGatewayUrl": {
+     "type": "string",
+     "format": "uri",
+     "description": "the public gateway URL of the participant",
+     "maxLength": 255
+    },
+    "credential": {
+     "$ref": "#/definitions/CredentialResponse"
+    },
+    "isAuthority": {
+     "type": "boolean",
+     "description": "whether the participant is an authority in the dataspace"
+    },
+    "contactEmail": {
+     "allOf": [
+      {
+       "$ref": "#/definitions/Email"
+      }
+     ],
+     "description": "The participant contact email address, if provided during onboarding."
+    },
+    "creationTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "participant creation timestamp"
+    },
+    "updateTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "participant last update timestamp"
+    }
+   }
+  },
+  "CsrRequest": {
+   "type": "object",
+   "properties": {
+    "csr": {
+     "type": "string",
+     "description": "Certificate Signing Request (CSR) in PEM format"
+    }
+   },
+   "required": [
+    "csr"
+   ]
+  },
+  "RenewResponse": {
+   "type": "object",
+   "properties": {
+    "requested": {
+     "type": "boolean",
+     "default": false,
+     "description": "true if the credential is asked for renew from the participant"
+    },
+    "timestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "timestamp when the renewal request by the participant is made"
+    }
+   },
+   "required": [
+    "requested"
+   ]
+  },
+  "Credential": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "$ref": "#/definitions/CredentialStatus"
+    },
+    "lastStatusChangeDate": {
+     "type": "string",
+     "format": "date-time",
+     "description": "Timestamp of the last change of status for the credential."
+    },
+    "issuanceDate": {
+     "type": "string",
+     "format": "date-time",
+     "description": "Timestamp when the credential is issued."
+    },
+    "expiryDate": {
+     "type": "string",
+     "format": "date-time",
+     "description": "Timestamp when the credential is expiring."
+    },
+    "credentialId": {
+     "type": "string",
+     "description": "Base58BTC of the Sha384 of the participant credential"
+    },
+    "content": {
+     "type": "string",
+     "description": "The credential (x.509 certificate in PEM format)"
+    },
+    "participant": {
+     "$ref": "#/definitions/ParticipantResponse"
+    }
+   }
+  },
+  "FederationMapping": {
+   "type": "object",
+   "description": "List of remote identity attributes defined by the authority, with the suggested and actual mapping to local identity attributes and additional identity attributes",
+   "properties": {
+    "remoteIdentityAttributes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/RemoteIdentityAttribute"
+     }
+    },
+    "additionalIdentityAttributes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/definitions/DataspaceIdentityAttribute"
+     }
+    }
+   },
+   "required": [
+    "additionalIdentityAttributes",
+    "remoteIdentityAttributes"
+   ]
+  },
+  "UpdateFederationStatus": {
+   "type": "object",
+   "properties": {
+    "federationStatus": {
+     "$ref": "#/definitions/FederationStatus"
+    },
+    "reason": {
+     "type": "string",
+     "description": "Reason for the federation status update.",
+     "maxLength": 1024
+    }
+   },
+   "required": [
+    "federationStatus",
+    "reason"
+   ]
+  },
+  "Authority": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid",
+     "description": "the unique identifier of the authority"
+    },
+    "authorityUri": {
+     "type": "string",
+     "format": "uri",
+     "description": "the URI of the authority in the dataspace"
+    },
+    "dataspace": {
+     "$ref": "#/definitions/Dataspace"
+    },
+    "participant": {
+     "$ref": "#/definitions/PublicParticipantProfile"
+    },
+    "credentialDetails": {
+     "$ref": "#/definitions/AuthorityCredentialDetails"
+    },
+    "creationTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "creation timestamp"
+    },
+    "updateTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "last update timestamp"
+    }
+   },
+   "required": [
+    "authorityUri",
+    "credentialDetails",
+    "dataspace"
+   ]
+  },
+  "FederationWarning": {
+   "type": "object",
+   "description": "Warning used to detect anomalies or changes",
+   "properties": {
+    "warningType": {
+     "type": "string",
+     "description": "type of the warning",
+     "enum": [
+      "INFORMATION_CHANGED",
+      "GA_NOT_REACHABLE",
+      "GA_NOT_CONFIGURED",
+      "IDENTITY_ATTRIBUTES_CHANGED",
+      "CREDENTIAL_CHANGED",
+      "CERTIFICATE_CHAIN_CHANGED"
+     ]
+    },
+    "creationTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "creation timestamp"
+    },
+    "lastExecutionTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "last execution timestamp of the background job that checks for the warning condition"
+    }
+   },
+   "required": [
+    "creationTimestamp",
+    "lastExecutionTimestamp",
+    "warningType"
+   ]
+  },
+  "CounterpartListStatus": {
+   "type": "string",
+   "description": "Describe whether the local authority is present in the trustor or trusted list of the discovered authority",
+   "enum": [
+    "PRESENT",
+    "NOT_PRESENT",
+    "UNKNOWN"
+   ]
+  },
+  "RemoteIdentityAttribute": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/DataspaceIdentityAttribute"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "suggestedLocalIdentityAttribute": {
+       "$ref": "#/definitions/DataspaceIdentityAttribute"
+      },
+      "localIdentityAttributes": {
+       "type": "array",
+       "items": {
+        "$ref": "#/definitions/DataspaceIdentityAttribute"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "DataspaceIdentityAttribute": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string",
+     "description": "the unique code identifying the identity attribute",
+     "maxLength": 255
+    },
+    "name": {
+     "type": "string",
+     "description": "the human readable name of the identity attribute",
+     "maxLength": 255
+    },
+    "description": {
+     "type": "string",
+     "description": "the human readable description of the identity attribute",
+     "maxLength": 255
+    },
+    "builtIn": {
+     "type": "boolean",
+     "description": "boolean stating if the identity attribute is built-in an therefore cannot be created modified or deleted"
+    },
+    "status": {
+     "type": "string",
+     "description": "The status of the identity attribute",
+     "enum": [
+      "NO_CHANGE",
+      "CHANGED",
+      "REMOVED",
+      "NEW"
+     ]
+    }
+   },
+   "required": [
+    "code"
+   ]
+  },
+  "Dataspace": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "name of the dataspace",
+     "maxLength": 200
+    },
+    "contactEmail": {
+     "allOf": [
+      {
+       "$ref": "#/definitions/Email"
+      }
+     ],
+     "description": "contact email for the dataspace"
+    }
+   },
+   "required": [
+    "contactEmail",
+    "name"
+   ]
+  },
+  "PublicParticipantProfile": {
+   "type": "object",
+   "properties": {
+    "participantId": {
+     "type": "string",
+     "format": "uuid",
+     "description": "the unique identifier of the participant in the dataspace"
+    },
+    "tierTwoGatewayUrl": {
+     "type": "string",
+     "format": "url",
+     "description": "the URL of the Tier 2 Gateway of the participant agent",
+     "maxLength": 2000
+    },
+    "publicGatewayUrl": {
+     "type": "string",
+     "format": "url",
+     "description": "the URL of the public gateway of the participant agent",
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "participantId",
+    "publicGatewayUrl",
+    "tierTwoGatewayUrl"
+   ]
+  },
+  "AuthorityCredentialDetails": {
+   "type": "object",
+   "properties": {
+    "activeCredentialUrl": {
+     "type": "string",
+     "format": "url",
+     "description": "the URL of the active credential of the participant",
+     "maxLength": 2000
+    },
+    "certificationAuthorityKeyIdentifier": {
+     "type": "string",
+     "description": "Key Identifier of the Public key of the Certification Authority that sign the Governance Authority certificate",
+     "maxLength": 40
+    },
+    "governanceAuthorityKeyIdentifier": {
+     "type": "string",
+     "description": "Key Identifier of the Public key in the Governance Authority Certificate",
+     "maxLength": 40
+    },
+    "content": {
+     "type": "string",
+     "description": "The credential (x.509 certificate in PEM format)"
+    },
+    "expirationDate": {
+     "type": "string",
+     "format": "date-time",
+     "description": "The expiration date of the active credential of the participant"
+    }
+   },
+   "required": [
+    "expirationDate"
+   ]
+  }
+ }
+}
