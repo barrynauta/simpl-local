@@ -106,6 +106,7 @@ A stopped attempt (contract example): `"result":"STOPPED"`, `"checks":[{"check":
 | `notification` | NOT_APPLICABLE, QUEUED, SENT or NO_ADDRESS, read from the outbox when the record is read |
 | `recovered` | Present and true only when the recovery job closed the attempt |
 | `forcedRequest` | Present only on a FORCED attempt |
+| `interruptionReason` | ANOTHER_ATTEMPT_COMPLETED, present only on an INTERRUPTED attempt that outlived its lock while another attempt recorded COMPLETED or FORCED; the participant is then OFFBOARDED |
 
 **Errors.** 400 invalidInput (path id not a UUID, reason missing, too short, too long, only white space, extra member), 401, 403, 404 resourceNotFound (unknown participant), 405, 406, 409 invalidState (already OFFBOARDED, or the governance authority), 409 resourceInUse (another attempt runs), 413, 415, 500, 503. See section 8.
 

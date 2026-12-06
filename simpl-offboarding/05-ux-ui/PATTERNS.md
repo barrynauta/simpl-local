@@ -85,7 +85,7 @@ Used by: SC1 (OFFB-20 AC10, A32).
 
 - A pager under the table: Previous and Next buttons with the text `participants.pager.status` ("Page n of m") between them; 10 items per page, as the credential list.
 - The page number lives in the page address next to the status filter (U9), so it survives SC2, D1 and a reload; it is counted from 1 there and on screen, and the call sends the published `page`, counted from 0 (A32).
-- Changing the filter returns to page 1. Previous is disabled on the first page and Next on the last; the page text says where the user is (U24 open).
+- Changing the filter returns to page 1. Previous is disabled on the first page and Next on the last; the page text says where the user is. No pager is shown on an empty list (U24).
 - The buttons are reachable and usable with the keyboard alone (P8).
 
 ## P9 Four eyes on an override

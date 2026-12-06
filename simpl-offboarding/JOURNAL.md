@@ -263,3 +263,14 @@ The approver answered every question of the sections "From factory run 1 (5 Dec 
 **Counts after this round** (counts.py): 17 requirements, 9 process steps, 26 decisions, 15 interfaces, 22 operations, 31 stories, 358 criteria (171 main, 187 corner; 334 before), 159 texts (156 before), 24 wireframes. Questions open: step 2 A25, A26, A38, A42; step 4 C1, C2, C33; step 5 U1, U24. A25, A26 and A38 are answered: counts.py shows them open because their rows have an extra empty cell (`||`) before the Approver cell; the carrier does not touch the Approver column.
 
 **Not carried, and why.** A33 and A37 change only the factory's decisions file (E103, D108, Q102), so no step text changed. The A39 reason is not a member of the getOffboarding answer until A42 is answered.
+
+## 6 Dec 2026: A42, C33 and U24 answered
+
+Barry accepted the three questions of the 5 Dec carry.
+
+- A42 (step 2): getOffboarding gets the optional member `interruptionReason` (one value, ANOTHER_ATTEMPT_COMPLETED), present only on the attempt that ends INTERRUPTED because another attempt recorded COMPLETED or FORCED first. The proposal in the question kept the reason out of the answer for now and named this member as the option; the answer chosen is the member. The OpenAPI is still 1.0.0-draft, so no new version. Carried into offboarding-v1.yaml (Offboarding), ARCHITECTURE.md (attempt record and CDM diagram), OFFB-4 (note in steps 3 and 4, AC9 gets an And line) and the API guide.
+- C33 (step 4): one criterion, OFFB-3 AC16, for the 405 of all six operations. No text change.
+- U24 (step 5): no pager on an empty list; page counted from 1 in the address and on screen, the UI sends `page` minus 1; Previous and Next disabled at the ends. SCREENS and PATTERNS no longer say "U24 open".
+
+Open after this: step 2 none new; step 4 C1, C2; step 5 U1. The factory decisions file needs A42 too (a new decision for the extra member) in the step 30 round before run 2.
+
