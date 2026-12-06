@@ -180,4 +180,4 @@ The 15 owner questions of run 2 (report section 6) became R-023 to R-037. Each i
 | D128 | Third-party test image findings | provisional | R-036 |
 | D129 | The UI counts in the build verdict | provisional | R-037 |
 
-Questions for the owners: D121 (read before refusal), D122 (zero clock skew).
+Questions for the owners: D121 (read before refusal) and D122 (zero clock skew), both approved by the operator on 6 Dec 2026.
