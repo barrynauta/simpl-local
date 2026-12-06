@@ -186,3 +186,13 @@ The operator asked to fix the run 2 errors. They are fixed the factory way, not 
 
 - **Step 30, after run 2:** the 15 report questions became R-023 to R-037 (`validation/run-findings.json`). 15 new decisions, each closing one: D120 (415 before 400, no body is 400), D121 (reads allowed before a refusal), D122 (zero clock skew), D123 (purge role for audit retention), D124 (stack-only rules and the documents to ship, container limits, REUSE lines), D125 (restore and shutdown tested), D126 (breaker failures), D127 (correlation id end to end), D128 (third-party test image findings), D129 (UI counts, with the four UI faults named), E114 (client-role test user), E115 (POSTGRES_CONTAINER), E116 (stub keeps credential state), E117 (test clock on the management port), E118 (configurable participants range). Refined: E101, E104, E111, E112, E113, D112, Q103, Q104, Q107, Q108. Gate: passed, 55 decisions.
 - **Build profile:** compose project offb-factory-run3, same host ports (the run 2 stack is stopped, not removed); POSTGRES_CONTAINER and TEST_CLOCK_URL in the environment; suite lessons and build notes from run 2; compare_with run2.
+
+## Run 3 (6 December 2026)
+
+Ran 12:28 to 14:50. Agent cost about 43 USD (write_code 14.9, fix_45b 10.6, write_tests 9.5, ui_60 3.5, review_45a 2.6, the rest under 2).
+
+- **First pass, not valid:** 196 of 284. During the write step the code writer recreated the agents WireMock; the agents-tls nginx kept the old address (no resolver), so every agent call answered 502 from 12:57. Proxy restarted, smoke passed, then suite, store_down, load, verify, report and export run again with --only (no writer agents). Kept apart: `runs/run3-before-proxy-fix`, `report/REPORT-before-proxy-fix.md`, note `ADDENDUM-STACK.md`.
+- **After the fix:** 272 passed, 12 failed, 0 not run, of 284 (96%). Live criteria 194 of 210 with all scenarios passing (92%). UI 51 of 51, store-down 2 of 2, load targets met.
+- **Run 2 failures:** all gone but OFFB-9/AC6 (REVOKED credential still counted, a reading gap of E116).
+- **Left:** 6 build bugs (OFFB-9/AC6, attempt-table grants of E104, checks not parallel in OFFB-7/AC10, 500 instead of 503 on store loss, two notices from an unlocked relay, suspend and revoke interleaved in OFFB-1/AC3 unless AC3 allows it), 4 test bugs, 2 owner questions. Fuzz: unknown method QUERY gives 400 not 405, a malformed query string gives 500.
+- **Lesson for the stack:** an nginx in front of a container that may be recreated needs a resolver, or must restart with it.

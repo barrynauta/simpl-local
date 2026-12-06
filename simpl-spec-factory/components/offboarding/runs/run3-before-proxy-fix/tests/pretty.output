@@ -1,0 +1,30 @@
+Feature: Off-boarding is refused for the cases the decisions name (OFFB-3) # features/03_refusals.feature:1
+  Order of checks (D5): token, role, body (415, 413, 400), participant read (404, 409 invalidState), lock (409 resourceInUse).
+  @AC_OFFB-3_AC7 @negative @fault @store-down
+  Scenario: With the store unavailable no start entry can be written: 503, nothing touched, and the repeat completes  # features/03_refusals.feature:72
+    Given participant "P" is ACTIVE and ready to be off-boarded                                                       # features/steps/given_steps.py:142
+    And participant "Q" is ACTIVE and ready to be off-boarded                                                         # features/steps/given_steps.py:142
+    And I call the backend whose store is unreachable                                                                 # features/steps/given_steps.py:68
+    When I off-board "P"                                                                                              # features/steps/when_steps.py:11
+    Then the answer is a problem 503 of type "dependencyUnavailable"                                                  # features/steps/then_steps.py:47
+    And no write call reached any neighbour for "P"                                                                   # features/steps/then_steps.py:262
+    And the Identity Provider shows "P" with status "ACTIVE"                                                          # features/steps/then_steps.py:575
+    Given the Identity Provider now shows "Q" with status "OFFBOARDING"                                               # features/steps/given_steps.py:462
+    When I off-board "Q"                                                                                              # features/steps/when_steps.py:11
+    Then the answer is a problem 503 of type "dependencyUnavailable"                                                  # features/steps/then_steps.py:47
+    And no write call reached any neighbour for "Q"                                                                   # features/steps/then_steps.py:262
+    Given I call the main backend                                                                                     # features/steps/given_steps.py:63
+    When I off-board "Q"                                                                                              # features/steps/when_steps.py:11
+    Then the attempt shows result "COMPLETED" and participant status "OFFBOARDED"                                     # features/steps/then_steps.py:742
+      Assertion Failed: result is STOPPED, expected COMPLETED: {"id": "926df1c8-4706-49b8-aa52-256779490d0e", "participant": {"id": "d714ba43-0129-470d-ac86-e5fb0d7c9044", "status": "OFFBOARDING"}, "requestedBy": "4196dd9c-2f08-461d-8e1c-11ab78734aa3", "requestedAt": "2026-12-06T13:28:50.733Z", "finishedAt": "2026-12-06T13:28:53.792Z", "reason": "Participant asked to leave the data space, test run a569d1e1, case GA-2026-114.", "result": "STOPPED", "checks": [{"check": "ACTIVE_CONTRACTS", "outcome": "NOT_POSSIBLE"}, {"check": "ACTIVE_RESOURCE_DESCRIPTIONS",
+
+
+Feature: Every off-boarding attempt is recorded and can be read back (OFFB-11) # features/11_records.feature:1
+
+  @AC_OFFB-11_AC10 @AC_OFFB-11_AC17 @negative @fault @store-down
+  Scenario: With the store unavailable reading an attempt gives 503                         # features/11_records.feature:143
+    Given participant "P" exists with status "ACTIVE"                                       # features/steps/given_steps.py:123
+    And I call the backend whose store is unreachable                                       # features/steps/given_steps.py:68
+    When I send "GET" "/participants/{P}/offboardings/00000000-0000-4000-8000-0000000000ff" # features/steps/when_steps.py:46
+    Then the answer is a problem 503 of type "dependencyUnavailable"                        # features/steps/then_steps.py:47
+
