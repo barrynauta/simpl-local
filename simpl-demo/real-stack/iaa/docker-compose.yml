@@ -1,0 +1,180 @@
+name: simpl-iaa
+# Phase A: the real Simpl-Open R4.1 Onboarding backends (authority-iaa-chart v1.9.25 pins), published images, no UIs.
+# Env names and values: see README.md, every one cites the chart file and line it comes from.
+x-spring: &spring
+  restart: unless-stopped
+  networks: [iaa]
+  platform: linux/amd64
+
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    ports: ["51432:5432"]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+    networks: [iaa]
+
+  redis:
+    # chart: bitnami redis 19.6.0, image redis:7.2, password from secret redis-secrets (app-values/Redis/values.yaml)
+    image: redis:7.2-alpine
+    command: ["redis-server", "--requirepass", "redis", "--save", "", "--appendonly", "no"]
+    ports: ["51379:6379"]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a redis ping | grep -q PONG"]
+      interval: 5s
+      retries: 20
+    networks: [iaa]
+
+  kafka:
+    # only for users-roles (consumer of identity attribute events). Onboarding no longer uses Kafka.
+    image: redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=256M
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=PLAIN://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAIN://kafka:9092
+    mem_limit: 512m
+    networks: [iaa]
+
+  keycloak:
+    # authority-iaa-chart v1.9.25 charts/templates/application.yaml:68-72 (image keycloak/keycloak:26.4)
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HTTP_RELATIVE_PATH: /auth                       # chart serves Keycloak under /auth (application.yaml:108-115)
+      KC_HOSTNAME: http://localhost:51180/auth           # chart: public https URL (application.yaml:110-111); issuer is built from it
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"            # containers use http://keycloak:8080/auth
+      KC_HTTP_ENABLED: "true"
+      JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics -Xmx384m"   # application.yaml:106-107 plus heap cap
+      KC_DB: postgres                                    # application.yaml:124-135
+      KC_DB_URL_HOST: postgres
+      KC_DB_URL_PORT: "5432"
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin                 # application.yaml:136-139, password admin = app-values/Keycloak/values.yaml:3
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    volumes:
+      - ./keycloak/authority-realm.json:/opt/keycloak/data/import/authority-realm.json:ro
+      - ./keycloak/onboarding-realm.json:/opt/keycloak/data/import/onboarding-realm.json:ro
+    ports: ["51180:8080"]
+    mem_limit: 1g
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /auth/realms/authority/.well-known/openid-configuration HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+      interval: 10s
+      retries: 40
+      start_period: 30s
+    networks: [iaa]
+
+  users-roles-be:
+    <<: *spring
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/governance/participant-management/user-roles/user-roles/users-roles-be:3.0.4
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics -Xmx256m"      # application.yaml:720-721 plus heap cap
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usersroles    # users-roles-be charts/templates/configmap.yaml:7-9
+      SPRING_DATASOURCE_USERNAME: usersroles
+      SPRING_DATASOURCE_PASSWORD: usersroles
+      SPRING_CONFIG_IMPORT: /config/kafka.yml                      # configmap.yaml:10, values.yaml:136
+      KEYCLOAK_URL: http://keycloak:8080/auth                      # configmap.yaml:12 (chart: https://<hostT1>/auth)
+      KEYCLOAK_APP_REALM: authority                                # configmap.yaml:13, app-values/Users-Roles/values.yaml:5
+      KEYCLOAK_MASTER_USER: admin                                  # configmap.yaml:14, app-values/Users-Roles/values.yaml:4
+      KEYCLOAK_MASTER_PASSWORD: admin                              # configmap.yaml:15
+      CLIENT_AUTHORITY_URL: http://localhost:8143                  # configmap.yaml:17
+      DATABASESEEDING_ROLE_IDENTITY_ATTRIBUTES_MAPPING_ENABLED: "true"   # configmap.yaml:19-21, app-values/Users-Roles/values.yaml:13
+      MICROSERVICE_AUTHENTICATION_PROVIDER_URL: http://authentication-provider-be:8080   # configmap.yaml:26, service not deployed
+      SPRING_DATA_REDIS_PASSWORD: redis                            # application.yaml:728-732
+      SPRING_JPA_SHOW_SQL: "false"
+      SIMPL_NOTIFICATION_APPRISE_ENABLED: "false"
+    volumes:
+      - ./config/users-roles.yml:/config/application.yml:ro        # spring-configmap.yaml
+      - ./config/users-roles-kafka.yml:/config/kafka.yml:ro
+    ports: ["51104:8080"]
+    mem_limit: 640m
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+
+  security-attributes-provider-be:
+    <<: *spring
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/security-attribute-provider-federation/security-attributes-provider/security-attributes-provider-be:3.0.5
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics -Xmx256m"      # application.yaml:627-628 plus heap cap
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/securityattributesprovider   # SAP appConfig.spring.datasource, values.yaml
+      SPRING_DATASOURCE_USERNAME: securityattributesprovider
+      SPRING_DATASOURCE_PASSWORD: securityattributesprovider       # application.yaml:633-634
+      SPRING_DATA_REDIS_PASSWORD: redis                            # application.yaml:635-639
+      SPRING_JPA_SHOW_SQL: "false"
+    volumes:
+      - ./config/sap.yml:/config/application.yml:ro
+    ports: ["51103:8080"]
+    mem_limit: 640m
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  identity-provider-be:
+    <<: *spring
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/identity-provider-federation/identity-provider/identity-provider-be:3.0.5
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics -Xmx256m"      # application.yaml:897-898 plus heap cap
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/identityprovider   # application.yaml:927-929
+      SPRING_DATASOURCE_USERNAME: identityprovider
+      SPRING_DATASOURCE_PASSWORD: identityprovider                  # application.yaml:903-904
+      SPRING_DATA_REDIS_PASSWORD: redis                            # application.yaml:907-911
+      SPRING_SSL_BUNDLE_JKS_EJBCA_KEYSTORE_PASSWORD: changeit      # application.yaml:905-906 (DEVIATION: dummy keystore)
+      SPRING_JPA_SHOW_SQL: "false"
+    volumes:
+      - ./config/idp.yml:/config/application.yml:ro
+      - ./certs/keystore.p12:/etc/certs/keystore.p12:ro
+      - ./certs/truststore.jks:/etc/certs/truststore.jks:ro
+    ports: ["51102:8080"]
+    mem_limit: 640m
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  onboarding-be:
+    <<: *spring
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/governance/participant-management/onboarding/onboarding/onboarding-be:3.0.4
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics -Xmx256m"      # application.yaml:792-793 plus heap cap
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/onboarding    # onboarding-be charts/templates/configmap.yaml:7-9
+      SPRING_DATASOURCE_USERNAME: onboarding
+      SPRING_DATASOURCE_PASSWORD: onboarding
+      MICROSERVICE_IDENTITY_PROVIDER_URL: http://identity-provider-be:8080          # configmap.yaml:11
+      MICROSERVICE_USERS_ROLES_URL: http://users-roles-be:8080                      # configmap.yaml:12
+      MICROSERVICE_SECURITY_ATTRIBUTES_PROVIDER_URL: http://security-attributes-provider-be:8080   # configmap.yaml:13
+      KEYCLOAK_SERVICE_ACCOUNT_CLIENT_SECRET: etpHbOnfoRQIXzzBUoa9gEPp2ophrqCS      # application.yaml:800-801; value = client onboarding-sa in onboarding.json
+      SPRING_JPA_SHOW_SQL: "false"
+    volumes:
+      - ./config/onboarding.yml:/config/application.yml:ro
+    ports: ["51101:8080"]
+    mem_limit: 640m
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+
+networks:
+  iaa:
+
+volumes:
+  pgdata:
