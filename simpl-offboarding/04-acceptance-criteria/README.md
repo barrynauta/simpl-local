@@ -1,10 +1,23 @@
 # Off-boarding a participant: acceptance criteria (step 4)
 
-**Main story:** [OFFB-0 in 03-user-stories/EPIC.md](../03-user-stories/EPIC.md): as a Governance Authority, I want to off-board a participant, so that it can no longer take part in the data space.
+## Main story (epic OFFB-0)
 
-Format (7 Dec 2026): stories as in step 3 (short story, `### How`, `### Notes`), criteria in the house format (`**ACn (main)**`, one `**Given**`/`**When**`/`**Then**` line each, no `# GIVEN`). The factory parser reads the same 358 criteria, word for word, as before the change.
+**As a** Governance Authority,  
+**I want** to off-board a participant,  
+**so that** it can no longer take part in the data space.
 
-Status: **accepted by the operator** (Barry asked to proceed; to be checked in the validation) (4 Dec 2026). Written from the approved requirements and business process (`01-requirements/`), the approved architecture (`02-architecture/`, with its OpenAPI files and answered questions) and the approved user stories (`03-user-stories/`, OFFB-1 to OFFB-24, S1 to S12 answered), in the criteria format of the Onboarding component (SIMPL-31515, SIMPL-8228). Open points are in [QUESTIONS.md](QUESTIONS.md) (C1 to C26) with a proposed answer. C3 to C26 were accepted as proposed on 4 Dec 2026 and carried into steps 2, 3 and 4; the criteria below follow them, and each criterion that depends on an answer names it in its Traces line. C1 and C2 stay open with the contract owners. Designing the screens (step 5) raised U1 to U17 (`05-ux-ui/QUESTIONS.md`); U2 to U17 were accepted as proposed on 4 Dec 2026. They reworded OFFB-19 AC10 (U14), retraced OFFB-20 AC1 and AC3 to listParticipants (U13), and added six criteria: OFFB-19 AC12 (NO_ADDRESS and the counts, U7), AC13 to AC15 (401, then 400, 406 and an unknown answer, then no answer, U17 and U4), and OFFB-20 AC8 and AC9 (the existing actions of a participant that is not Active, U8). U1 stays open. The validation of steps 1 to 5 ended in 11 decisions (`validation/DECISIONS.md`, 4 Dec 2026). They rewrote criteria in OFFB-1, OFFB-5, OFFB-6, OFFB-9, OFFB-10, OFFB-11, OFFB-12, OFFB-13, OFFB-21 and OFFB-24 (exact counts, named identity attributes, recorded user ids, status only for existing Identity Provider answers), added nine criteria to existing stories (OFFB-5 AC10, AC11; OFFB-6 AC7; OFFB-7 AC11; OFFB-9 AC8, AC9; OFFB-10 AC10; OFFB-12 AC9; OFFB-21 AC11) and 36 criteria for the five new stories OFFB-25 to OFFB-29. Criteria that follow a design choice the decisions leave open name it (F1 to F6, approved 4 Dec 2026); OFFB-5 AC10 depends on the IAA owners (O1; since 5 Dec 2026 on the assumed answer). Round 2 of the validation (the remaining majors and minors, 4 Dec 2026) changed criteria in OFFB-1 to OFFB-5, OFFB-7 to OFFB-17, OFFB-22 to OFFB-24, OFFB-26 and OFFB-29, relabelled twelve criteria as main or corner (AC11 of the review: OFFB-3 AC6, AC7; OFFB-7 AC10; OFFB-8 AC7; OFFB-9 AC4, AC5; OFFB-10 AC5; OFFB-12 AC6; OFFB-22 AC5 to main; OFFB-11 AC5, AC6 to corner), split OFFB-3 AC6 (AC12 of the review), added criteria to existing stories and four for the new enabler story OFFB-30 (M15). Criteria that rest on a design choice of round 2 name it (V1 to V6 in step 2 QUESTIONS.md, C27 and C28 in [QUESTIONS.md](QUESTIONS.md), all accepted as proposed on 4 Dec 2026). The UI stories OFFB-18 to OFFB-20 and OFFB-27 are carried with step 5. The assumed answers of the IAA owners to O1, O2, O6 and O7 (5 Dec 2026, step 2 QUESTIONS.md, asked by the approver) rewrote OFFB-5 AC4 and AC10 and added OFFB-5 AC12 and OFFB-14 AC20 to AC25; they are not answers of the owners and are to be checked with them before go-live. The answers to factory run 1 (5 Dec 2026: A25 to A41 and C29 to C32 accepted as proposed, O8 and O9 assumed until the owners answer) added 24 corner criteria and reworded 16 in place (see "Coverage result"); C33 is open.
+**What that means:**
+
+- the participant is marked **Offboarded** and shows as such in the participant list;
+- its **credentials are revoked** and it cannot get new ones;
+- its **accounts are disabled**, so its users cannot log in;
+- **connectors refuse it**, so no new contracts and no data exchange;
+- the **Catalogue refuses** its resource descriptions;
+- it is **told by e-mail**, and every attempt is **on record**.
+
+**Full epic:** [03-user-stories/EPIC.md](../03-user-stories/EPIC.md), with the stories behind each outcome and all stories grouped by theme.
+
+## About this step
 
 Each story file keeps the step 3 text unchanged (including the notes marked "step 4" and the rewording of OFFB-14 that the answers C3 to C26 brought into step 3, and the notes marked "step 5" and the rewording of OFFB-20 that U6 to U17 brought into step 3); only the line "Acceptance criteria: to be written in step 4." is replaced by the criteria. In this run the approver asked AI to draft both kinds:
 
