@@ -13,6 +13,7 @@ Adapted from the Simpl-Open architecture decision template (`adr/template.md`, E
 | Author(s) | architect (AI-drafted); approver: Barry Nauta |
 | Date | 2026-12-05, revised after review CE1 to CE16 and re-check CN1 to CN4 |
 | Status | Option B chosen by the approver, fed by B2; validation pending. Parts (a) and (b) are assumed until their owners answer O10 and O11 |
+| Superseded in part | Part (b), the status read by every connector, is superseded by [ADR-002](ADR-002-offboarding-as-participant-life-cycle.md) once that is accepted (proposed 7 Dec 2026); part (a), revocation as the main lock, stays |
 | Baseline entries affected | none (no standard adopted, changed or retired) |
 | Scope | one process: off-boarding; touches the connector of every participant agent |
 | Related process steps and requirements | BP-OB.05 (revoke and set Offboarded), OB-R06, OB-R07, OB-R17 |

@@ -21,3 +21,5 @@ What it shows:
 - Most of the value is before the code: the validation of steps 1 to 5 and the questions the build raises.
 - The tests need the same care as the code: one missing field in a test stub cost an hour and made every scenario fail; two timing defects hid a 99% API score behind 45%.
 - What stays with people: the decisions, the answers of other owners (IAA, catalogue, contract), and the review of what AI wrote.
+
+After the demo (7 Dec 2026): [ADR-002](02-architecture/adr/ADR-002-offboarding-as-participant-life-cycle.md) (proposed) moves off-boarding into the participant life cycle of the Identity Provider, with an event and the pre-checks by hand as requested in May 2026. That cuts the changes in other components from 13 stories to about 3 in one component. Enforcement then rests on credential verification in every component, a gap that exists today regardless of off-boarding and is not an off-boarding cost.

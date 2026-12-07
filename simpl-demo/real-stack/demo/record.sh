@@ -17,7 +17,13 @@ join() {
   rm -f list.txt
   for f in 00-title 10-onboarding 20-catalogue 30-offboarding 40-effect 90-close; do
     [ -f "$f.webm" ] || { echo "missing clip $f.webm"; exit 1; }
-    "$FF" -v error -y -i "$f.webm" -vf "scale=1920:1080:flags=lanczos,fps=25,format=yuv420p" -c:v libx264 -preset medium -crf 20 -an -movflags +faststart "$f.mp4"
+    if [ "$f" = 30-offboarding ]; then
+      # act 3 carries a label for its whole length: the Off-boarding service is the factory build, the other components are stubs
+      [ -f act3-label.png ] || "$VENV/bin/python" -I "$D/make-label.py"
+      "$FF" -v error -y -i "$f.webm" -i act3-label.png -filter_complex "[0:v]scale=1920:1080:flags=lanczos,fps=25[v];[v][1:v]overlay=x=(W-w)/2:y=8,format=yuv420p" -c:v libx264 -preset medium -crf 20 -an -movflags +faststart "$f.mp4"
+    else
+      "$FF" -v error -y -i "$f.webm" -vf "scale=1920:1080:flags=lanczos,fps=25,format=yuv420p" -c:v libx264 -preset medium -crf 20 -an -movflags +faststart "$f.mp4"
+    fi
     echo "file '$f.mp4'" >> list.txt
   done
   "$FF" -v error -y -f concat -safe 0 -i list.txt -c copy -an -movflags +faststart "$D/demo.mp4"

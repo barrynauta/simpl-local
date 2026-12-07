@@ -36,23 +36,25 @@ Conventions used in the criteria:
 | [OFFB-13](OFFB-13.md) | Participant record carries a life-cycle status | 8 | 10 | 18 |
 | [OFFB-14](OFFB-14.md) | Offboarding service changes the participant status | 9 | 16 | 25 |
 | [OFFB-15](OFFB-15.md) | Identity Provider refuses new credentials for a participant that is not Active | 9 | 4 | 13 |
-| [OFFB-16](OFFB-16.md) | Identity Provider records each agent of a participant with its Tier 2 FQDN | 7 | 3 | 10 |
-| [OFFB-17](OFFB-17.md) | Identity Provider fills in the agents of participants that already hold credentials | 3 | 4 | 7 |
+| [OFFB-16](OFFB-16.md) | Identity Provider records each agent of a participant with its Tier 2 FQDN (deferred, ADR-002) | 7 | 3 | 10 |
+| [OFFB-17](OFFB-17.md) | Identity Provider fills in the agents of participants that already hold credentials (deferred, ADR-002) | 3 | 4 | 7 |
 | [OFFB-18](OFFB-18.md) | Governance Authority starts the off-boarding from the participant list | 6 | 5 | 11 |
 | [OFFB-19](OFFB-19.md) | Governance Authority sees the result of an off-boarding attempt | 6 | 12 | 18 |
 | [OFFB-20](OFFB-20.md) | Participant list shows the status of each participant | 7 | 4 | 11 |
-| [OFFB-21](OFFB-21.md) | Catalogue counts the active resource descriptions of a participant | 4 | 8 | 12 |
+| [OFFB-21](OFFB-21.md) | Catalogue counts the active resource descriptions of a participant (deferred, ADR-002) | 4 | 8 | 12 |
 | [OFFB-22](OFFB-22.md) | Catalogue refuses to publish or approve a resource description of a participant that is not Active | 5 | 1 | 6 |
-| [OFFB-23](OFFB-23.md) | Contract Manager counts the active contracts of its agent | 5 | 7 | 12 |
-| [OFFB-24](OFFB-24.md) | Only the governance authority may ask a Contract Manager for its active contracts | 3 | 2 | 5 |
+| [OFFB-23](OFFB-23.md) | Contract Manager counts the active contracts of its agent (deferred, ADR-002) | 5 | 7 | 12 |
+| [OFFB-24](OFFB-24.md) | Only the governance authority may ask a Contract Manager for its active contracts (deferred, ADR-002) | 3 | 2 | 5 |
 | [OFFB-25](OFFB-25.md) | Governance Authority requests a forced off-boarding when a check could not be performed | 6 | 17 | 23 |
 | [OFFB-26](OFFB-26.md) | A second operator confirms a forced off-boarding, which then runs with result FORCED | 5 | 9 | 14 |
 | [OFFB-27](OFFB-27.md) | Governance Authority requests and confirms a forced off-boarding in the participant list | 6 | 1 | 7 |
 | [OFFB-28](OFFB-28.md) | Onboarding records the Tier 1 user ids it creates for a participant | 3 | 3 | 6 |
 | [OFFB-29](OFFB-29.md) | Users and Roles lets the Offboarding service disable accounts with a narrow scope | 3 | 2 | 5 |
-| [OFFB-30](OFFB-30.md) | Every participant agent serves the active contract check behind its Tier 2 gateway | 3 | 1 | 4 |
+| [OFFB-30](OFFB-30.md) | Every participant agent serves the active contract check behind its Tier 2 gateway (deferred, ADR-002) | 3 | 1 | 4 |
 | [OFFB-31](OFFB-31.md) | Every connector refuses a participant that is not Active | 9 | 3 | 12 |
 | **Total** | | **171** | **187** | **358** |
+
+Live criteria after ADR-002 (proposed 7 Dec 2026): 308 of 358. The 50 criteria of the six deferred stories (OFFB-16 10, OFFB-17 7, OFFB-21 12, OFFB-23 12, OFFB-24 5, OFFB-30 4; 25 main, 25 corner) are kept and retired by ADR-002 until its option C. The factory's build count does not change: these stories were already stubbed (D102, D117).
 
 ## Coverage: requirements
 

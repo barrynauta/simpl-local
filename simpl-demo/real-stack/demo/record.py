@@ -68,25 +68,56 @@ def act_title(rec):
         ("", "The Onboarding and Off-boarding components were generated from specifications by an AI spec factory."),
         ("", "The rest is the published Simpl-Open R4.1 stack, with IAA, monitoring and logging switched off."),
     ], "", 9)
+    rec.card("term", "What you will see, and what you will not", [
+        ("hd", "BUILT BY THE AI SPEC FACTORY"),
+        ("ok", "The Off-boarding service and its UI: 18 stories, run 4 tests 282 of 308 passed"),
+        ("ok", "The Onboarding service and its UI"),
+        ("", ""),
+        ("hd", "REAL: THE PUBLISHED SIMPL-OPEN R4.1 STACK"),
+        ("ok", "Catalogue, SD tooling, EDC connectors, contract negotiation, data transfer"),
+        ("", ""),
+        ("hd", "STUBBED, NOT BUILT"),
+        ("bad", "The changes off-boarding needs in other components: 13 stories in"),
+        ("bad", "Identity Provider, Catalogue, Contract Manager, Onboarding, Users and Roles,"),
+        ("bad", "and every agent and connector. Listed at the end."),
+        ("", ""),
+        ("hd", "NOT IN THIS DEMO"),
+        ("bad", "Production readiness: SC-1 CI, Helm, integration environments, security review"),
+    ], "This is not the full off-boarding change request.", 17)
     rec.stop()
 
 
 def act_close(rec):
     pg = rec.start("90-close")
     pg.goto("data:text/html,<body style='margin:0'></body>")
-    rec.card("term", "What is real, what is simulated", [
-        ("hd", "REAL"),
-        ("ok", "Onboarding and Off-boarding: the factory builds (UI, backend, checks, status moves)"),
-        ("ok", "Catalogue, SD tooling, EDC connectors, DSP, negotiation, transfer: Simpl-Open R4.1 images"),
-        ("ok", "Every count the off-boarding checks read: computed from the real EDC and the real catalogue"),
-        ("ok", "The connector status check (OFFB-31): real code in connector-be 1.1.3, patched in for this demo, not yet a release"),
+    rec.card("term", "What the factory built, and what is real", [
+        ("hd", "BUILT BY THE AI SPEC FACTORY"),
+        ("ok", "Off-boarding service and UI: 18 stories, run 4 tests 282 of 308 passed (92%)"),
+        ("ok", "Onboarding service and UI"),
         ("", ""),
+        ("hd", "REAL: SIMPL-OPEN R4.1 IMAGES"),
+        ("ok", "Catalogue, SD tooling, EDC connectors, DSP, negotiation, transfer"),
+        ("ok", "Every count the off-boarding checks read: from the real EDC and catalogue"),
+        ("", ""),
+        ("hd", "PATCHED FOR THIS DEMO ONLY"),
+        ("dim", "Connector status check (OFFB-31): a patch in connector-be 1.1.3,"),
+        ("dim", "written for the demo, not built by the factory, not released"),
+    ], "", 13)
+    rec.card("term", "Not built: what off-boarding needs from other components", [
+        ("hd", "STUBBED, NOT BUILT (13 stories)"),
+        ("bad", "Identity Provider: status, refuse new credentials, record agents (OFFB-13 to 17)"),
+        ("bad", "Catalogue: count active offerings, block publishing when not Active (OFFB-21, 22)"),
+        ("bad", "Contract Manager: count active contracts, governance authority only (OFFB-23, 24)"),
+        ("bad", "Onboarding, Users and Roles: record and disable the accounts (OFFB-28, 29)"),
+        ("bad", "Every agent and connector: contract check, refuse non-active (OFFB-30, 31)"),
         ("hd", "SIMULATED"),
-        ("bad", "Identity Provider, Users and Roles, Contract Manager agent, notification targets (WireMock stubs)"),
-        ("bad", "The participant registry the EDCs ask for identity attributes (stands in for the Tier 1 provider)"),
-        ("bad", "The contract ledger that ends agreements (EDC 1.1.3 cannot end one)"),
-        ("bad", "Signature and quality scoring stubs"),
-    ], "", 14)
+        ("bad", "Contract ledger that ends agreements (EDC 1.1.3 cannot end one)"),
+        ("bad", "Identity attribute registry, signature and quality scoring stubs"),
+        ("hd", "ASSUMED"),
+        ("bad", "IAA answers O1, O2, O6, O7: not yet confirmed by the owners"),
+        ("hd", "NOT IN SCOPE"),
+        ("bad", "Production readiness: SC-1 CI, Helm, integration environments, security review"),
+    ], "So this is not the full off-boarding change request.", 20)
     rec.card("text", "Where the code is", [
         ("sub", "simpl-demo, branch offboarding"),
         ("", "real-stack/README.md and PHASE3-LOG.md: what runs, what is simulated, findings"),
