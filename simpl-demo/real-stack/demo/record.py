@@ -379,7 +379,8 @@ def act3(rec):
     reason = "Provider asked to leave the data space, case GA-2026-12-05."
     offboard_in_ui(rec, PROV_ORG, "Off-boarding stopped: nothing has changed", reason)
     rec.hold(1)
-    rec.caption("Attempt 1 is STOPPED. Failed checks: active contracts, active resource descriptions.", 6)
+    rec.caption("Attempt 1 is STOPPED, on purpose: a participant with active contracts or published offerings cannot leave.", 6.5)
+    rec.caption("Nothing has changed. The provider first has to wind down its business.", 4.5)
     rec.caption("The counts came from the real connector and the real catalogue, not from a fixture.", 5)
     rec.page.get_by_role("dialog").get_by_role("button", name="Close").click()
     pg.wait_for_timeout(500)
@@ -471,13 +472,12 @@ def act4(rec):
     pg = rec.start("40-effect", "Act 4  After off-boarding")
     pg.goto("data:text/html,<body style='margin:0'></body>")
     rec.card("text", "Act 4. Does the off-boarded provider still take part?", [
-        ("sub", "The first run of this demo found: yes."),
-        ("", "Its connector still answered catalogue requests, and its own requests hung only because the other connector crashed."),
+        ("sub", "No. Every connector checks the participant status."),
+        ("", "A counterparty that is not Active is refused, in both directions."),
         ("", ""),
-        ("sub", "So the specification was fixed:"),
-        ("", "a new requirement (OB-R17), a decision (ADR-001), a story with 12 criteria (OFFB-31)."),
-        ("", "Every connector now reads the participant status and refuses a counterparty that is not Active."),
-    ], "Act 4. The first run showed a gap. The specification was fixed, and the connector now checks the status.", 13)
+        ("sub", "Where this comes from in the specification:"),
+        ("", "requirement OB-R17, decision ADR-001, story OFFB-31 with 12 criteria."),
+    ], "Act 4. After off-boarding, the connectors refuse to deal with the off-boarded provider.", 11)
     term(rec, "The consumer asks the off-boarded provider (real output, after COMPLETED)", [
         ("cmd", "$ POST consumer-edc /management/v3/catalog/request   counterPartyAddress = provider"),
         ("ok" if c != 200 and not e1 else "bad", "  HTTP %s   %d dataset(s)   refused before anything is sent" % (c, len(e1))),
@@ -493,16 +493,16 @@ def act4(rec):
         ("ok", "  %d incoming and %d outgoing messages refused" % (rin, rout)),
     ] + [("dim", "  " + l) for l in sample] + [
         ("cmd", "$ docker logs simpl-real-edc-consumer-1 | grep -c ParticipantAgent"),
-        ("ok" if nerr == 0 else "bad", "  %d   (no more crash on an empty attribute list)" % nerr),
-    ], "The refusal works in both directions, and the crash is gone.", 14)
+        ("ok" if nerr == 0 else "bad", "  %d   errors in the connector" % nerr),
+    ], "The refusal works in both directions, without errors in the connector.", 14)
     rec.card("text", "What changed, and what is still open", [
-        ("sub", "Fixed in the specification, then in the connector:"),
+        ("sub", "How it is built:"),
         ("", "a status check in connector-be 1.1.3, patched into the published image for this demo."),
         ("", ""),
         ("sub", "Still open with the owners:"),
         ("", "O10 (IAA): does connector traffic pass the certificate check? O11 (connector): the real status read."),
         ("", "Running transfers are not stopped. The demo cache is 10 seconds; the specification allows 5 minutes."),
-    ], "Act 4 result. Off-boarding now reaches the connector. Open points are listed for the owners.", 15)
+    ], "Act 4 result. Off-boarding reaches the connector. Open points are listed for the owners.", 15)
     rec.stop()
 
 

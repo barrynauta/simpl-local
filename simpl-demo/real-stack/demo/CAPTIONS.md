@@ -38,7 +38,8 @@ Burnt in by `record.py` (overlay HTML in the page). Cards show real output read 
 - Act 3. The provider asks to leave. The operator of the data space uses the Off-boarding UI.
 - The list shows every participant and its status. The provider is Active.
 - The operator gives a reason, as the form requires.
-- Attempt 1 is STOPPED. Failed checks: active contracts, active resource descriptions.
+- Attempt 1 is STOPPED, on purpose: a participant with active contracts or published offerings cannot leave.
+- Nothing has changed. The provider first has to wind down its business.
 - The counts came from the real connector and the real catalogue, not from a fixture.
 - Card: where the counts came from. Caption: The service answers from what its agents report. Here the agents report what the real stack holds.
 - Card: the provider withdraws its offering. Caption: The provider revokes its offering. The catalogue no longer shows it.
@@ -47,11 +48,11 @@ Burnt in by `record.py` (overlay HTML in the page). Cards show real output read 
 - Attempt 2 is COMPLETED. Credentials revoked, accounts disabled, e-mail to the participant queued.
 - The participant is now Offboarded.
 
-## Act 4 After off-boarding (cards, about 45 s)
-- First finding. The provider's connector still answers incoming catalogue requests with HTTP 200.
-- The provider's own messages fail: the receiver crashes on the empty attribute list.
-- Act 4 result. The effect of off-boarding is accidental. It needs an explicit enforcement point.
-- Finding card: Off-boarding does not reach the connector by design. The provider still answers incoming requests. Its outgoing messages fail only because the receiving connector crashes on an empty attribute list. That is an accident of null handling, not a decision. Another attribute code would let everything through. The design needs an explicit enforcement point, and a defined state for agreements that are cut off.
+## Act 4 After off-boarding (cards, about 50 s)
+- Card: Does the off-boarded provider still take part? No: every connector checks the participant status (OB-R17, ADR-001, OFFB-31). Caption: Act 4. After off-boarding, the connectors refuse to deal with the off-boarded provider.
+- Card (terminal): the consumer asks the off-boarded provider: catalogue request refused, new negotiation refused (HTTP 502), transfer on the old agreement refused at once. Caption: The consumer's connector refuses to deal with the off-boarded provider, also on the old agreement.
+- Card (terminal): the provider asks the consumer: refused; refusals counted in the log; no connector errors. Caption: The refusal works in both directions, without errors in the connector.
+- Card: how it is built, and what is still open (O10, O11, running transfers). Caption: Act 4 result. Off-boarding reaches the connector. Open points are listed for the owners.
 
 ## Closing cards (about 23 s)
 - What is real, what is simulated (table from the README).
