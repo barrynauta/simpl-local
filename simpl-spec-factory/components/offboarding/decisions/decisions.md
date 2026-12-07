@@ -208,7 +208,7 @@ The 17 owner questions of run 3 (report section 6) became R-038 to R-054, each c
 
 ## Added after run 4 (6 Dec 2026)
 
-The 17 owner questions of run 4 (report section 6) became R-055 to R-071, and the stub fault of the first pass R-072; each is closed by one new decision. D154 and D157 carry an owner question.
+The 17 owner questions of run 4 (report section 6) became R-055 to R-071, and the stub fault of the first pass R-072; each is closed by one new decision. D154 and D157 carried an owner question; the operator approved both as proposed on 7 Dec 2026.
 
 | Id | Topic | Status | Closes |
 |---|---|---|---|
@@ -222,10 +222,10 @@ The 17 owner questions of run 4 (report section 6) became R-055 to R-071, and th
 | D151 | The 255 cut is defence in depth, not a suite case | provisional | R-063 |
 | D152 | Every check runs and shows its own outcome | follows the specs | R-064 |
 | D153 | Order of 401, 403, 404, 405, 415 and 400 | provisional | R-066 |
-| D154 | E114 stands: IATTR_M as a client role of offboarding-be is accepted | provisional | R-067 |
+| D154 | E114 stands: IATTR_M as a client role of offboarding-be is accepted | approved 7 Dec 2026 | R-067 |
 | D155 | Two criteria without a suite scenario | provisional | R-068 |
 | D156 | A confirmation answers the attempt as the schema declares | provisional | R-069 |
-| D157 | Provisional availability, RTO and RPO | provisional | R-070 |
+| D157 | Availability, RTO and RPO | approved 7 Dec 2026 | R-070 |
 | D158 | More platform rules not applicable; CDM style | provisional | R-071 |
 | E122 | Backup and restore run as the schema owner | provisional | R-065 |
 | E123 | Restart time and lock scenarios | provisional | R-059 |
