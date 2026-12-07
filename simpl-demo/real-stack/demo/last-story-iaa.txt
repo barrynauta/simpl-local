@@ -1,0 +1,147 @@
+Simpl-Open R4.1 participant story, run 7a06f4
+
+====================================================================================================
+Step 0. Preflight: simpl-real, simpl-iaa and demo-offboarding are up
+====================================================================================================
+PASS real IAA gateway answers
+PASS Off-boarding stubs answers
+PASS real stack router answers
+PASS provider EDC answers
+PASS federated catalogue answers
+PASS agent credential id read from the Off-boarding agents fixture
+
+====================================================================================================
+ACT 1. Onboarding (REAL Simpl-Open R4.1, simpl-iaa, by script through the Tier 1 gateway): provider and consumer join the data space
+====================================================================================================
+   provider template 01a24fdc-383f-7374-a7e8-3cb05e36b3ef carries identity attributes ['APP_PROVIDER', 'CONSUMER']
+   consumer template 01a24fd9-6658-78aa-b190-3dbe38f11f71 carries identity attributes ['CONSUMER', 'DATA_SEARCHER']
+PASS Provider Org 7a06f4: applicant creates the onboarding request
+PASS Provider Org 7a06f4: statute uploaded
+PASS Provider Org 7a06f4: request submitted
+PASS Provider Org 7a06f4: request is IN_REVIEW
+PASS Provider Org 7a06f4: notary m.t approves
+PASS Provider Org 7a06f4: the real Identity Provider holds participant 01a24fde-3046-70bb-9e2b-291cd1465819 (organisation Provider Org 7a06f4)
+PASS Provider Org 7a06f4: the real Security Attributes Provider assigned ['APP_PROVIDER', 'CONSUMER']
+PASS Consumer Org 7a06f4: applicant creates the onboarding request
+PASS Consumer Org 7a06f4: statute uploaded
+PASS Consumer Org 7a06f4: request submitted
+PASS Consumer Org 7a06f4: request is IN_REVIEW
+PASS Consumer Org 7a06f4: notary m.t approves
+PASS Consumer Org 7a06f4: the real Identity Provider holds participant 01a24fde-31d6-75b6-ae60-18e6bdb15856 (organisation Consumer Org 7a06f4)
+PASS Consumer Org 7a06f4: the real Security Attributes Provider assigned ['CONSUMER', 'DATA_SEARCHER']
+   provider participant id 01a24fde-3046-70bb-9e2b-291cd1465819
+   consumer participant id 01a24fde-31d6-75b6-ae60-18e6bdb15856
+
+====================================================================================================
+LINK. The ids become the identity of the real stack; the registry serves the attributes from the real IAA, the status from the Off-boarding stub
+====================================================================================================
+PASS Identity Provider STATUS stub (Off-boarding build, programmed by the glue for the real id) knows the provider as ACTIVE
+   recreating registry, both EDCs and both adapters with the new identity (about 40 seconds)
+PASS provider EDC adapter reports the real Identity Provider participant id
+PASS registry answers the provider attributes read from the real Identity Provider and SAP: ['APP_PROVIDER', 'CONSUMER']
+PASS registry answers the consumer attributes read from the real Identity Provider and SAP: ['CONSUMER', 'DATA_SEARCHER']
+
+====================================================================================================
+ACT 2a. Real stack, provider side: SD tooling creates the offering, EDC registers it, the catalogue stores it
+====================================================================================================
+PASS sd-tooling finalized (EDC asset, policies, contract definition, hash, shape validation)
+PASS sd-tooling publications (stored in the federated catalogue)
+PASS the SD says providedBy = the provider's Onboarding participant id
+PASS federated catalogue holds 1 active SD of the provider
+PASS sd-tooling registered one contract definition in the provider EDC
+   EDC asset badf63b7-4281-4ad9-878b-7013930fd7db, contract definition 0d9c9a73-ef3b-46dc-bdd2-1e9f3d55b97a
+PASS glue registers a gated offering in the provider EDC (contract policy: consumption eq CONSUMER, evaluated against the counterparty's identity attributes)
+
+====================================================================================================
+ACT 2b. Real stack, consumer side: the consumer finds the offering and negotiates
+====================================================================================================
+PASS consumer catalogue search through the router finds the offering
+PASS consumer negotiates the offering: FINALIZED, agreement 38f5a1c5-357e-4582-a254-02afffb3b621
+PASS provider EDC holds the same agreement (provider id 01a24fde-3046-70bb-9e2b-291cd1465819)
+PASS consumer starts a transfer on the agreement: COMPLETED (process 346df858-3b10-41ce-9484-ef3c58877094)
+FINDING The consumption path (contract-consumption -> edc-connector-adapter 1.19.2) cannot negotiate an offering whose policy uses the edc: prefix (leftOperand edc:consumption): HTTP 400. The adapter rebuilds the ContractRequest with only the @vocab and odrl prefixes and the EDC answers 400. Gated offerings are therefore negotiated here straight at the EDC management API.
+PASS consumer (attribute CONSUMER from the registry) negotiates the GATED offering at its EDC: ('FINALIZED', None)
+PASS provider acting as consumer (its own attributes from the registry) negotiates the GATED offering: ('FINALIZED', None)
+   registry served identity attribute lookups to the EDCs so far: {'provider': 12, 'consumer': 9}
+PASS the EDCs really call the registry (provider and consumer counters above zero)
+
+====================================================================================================
+ACT 3. Off-boarding (factory build): the GA operator off-boards the provider
+====================================================================================================
+
+====================================================================================================
+ACT 3, attempt 1: the real agreement is still active
+====================================================================================================
+   REAL state read by the glue: provider EDC agreements 3 (3 not recorded as ended), non-final negotiations 0, active SDs in the federated catalogue 1
+   HTTP 201 result STOPPED, participant status ACTIVE
+     check ACTIVE_CONTRACTS               FAILED
+     check ACTIVE_RESOURCE_DESCRIPTIONS   FAILED
+     revokedCredentials 0 disabledAccounts 0 notification NOT_APPLICABLE
+PASS attempt 1 is STOPPED because of the active agreement(s) and the published offering
+PASS both checks failed (ACTIVE_CONTRACTS, ACTIVE_RESOURCE_DESCRIPTIONS)
+PASS provider keeps its identity attributes while STOPPED (status still ACTIVE)
+
+====================================================================================================
+ACT 3, wind-down in the real stack: the provider withdraws its offering and the agreements are ended
+====================================================================================================
+PASS provider revokes its self-description local:did:9bd7f1c3-6aa3-49da-82ba-2d8bae96933f in the federated catalogue
+PASS no active SD of the provider is left in the federated catalogue
+   consumer search after the withdrawal: totalCount 1
+PASS the consumer's catalogue search no longer finds the offering of THIS provider
+   EDC 1.1.3 has no way to end an agreement: DELETE contractagreements answered HTTP 405, no terminate operation exists.
+   Deleting the agreed asset is refused too: HTTP 409 [{'message': 'Asset badf63b7-4281-4ad9-878b-7013930fd7db cannot be deleted as it is referenced by at least one contract agreement', 'type': 
+PASS EDC refuses to delete an agreed asset (409)
+FINDING EDC connector-be 1.1.3 cannot end or delete a contract agreement (DELETE gives 405, no terminate), and an asset with an agreement cannot be deleted (409).
+   FALLBACK (simulated): agreements ['6d8cf810-0033-4ed8-a219-c6e9349b59c8', '38f5a1c5-357e-4582-a254-02afffb3b621', '251f8d47-7fd0-49cc-b874-11a4236fa7f5'] are recorded as ended in the glue's Contract Manager ledger. The count the Off-boarding build asks for is
+   'provider EDC agreements not ended in the ledger' plus 'non-final provider negotiations'.
+
+====================================================================================================
+ACT 3, attempt 2: nothing active is left
+====================================================================================================
+   REAL state read by the glue: provider EDC agreements 3 (0 not recorded as ended), non-final negotiations 0, active SDs in the federated catalogue 0
+   HTTP 201 result COMPLETED, participant status OFFBOARDED
+     check ACTIVE_CONTRACTS               PASSED
+     check ACTIVE_RESOURCE_DESCRIPTIONS   PASSED
+     revokedCredentials 1 disabledAccounts 1 notification QUEUED
+PASS attempt 2 is COMPLETED, provider OFFBOARDED
+PASS the recorded attempt can be read back (getOffboarding)
+PASS Identity Provider stub now holds the provider as OFFBOARDED (moved by the Off-boarding service)
+PASS a repeated off-boarding is refused with 409 invalidState
+
+====================================================================================================
+ACT 3, effect in the real stack: what does the off-boarding change?
+====================================================================================================
+PASS participant registry answers NO identity attributes for the off-boarded provider
+PASS participant registry still answers the consumer's attributes
+   (the EDCs read the registry on every outgoing DSP message, so the change is live without a restart)
+
+   OFFB-31 (AD-26 b) is on: both connectors read the participant status and refuse a counterparty that is not Active.
+   E1 catalogue request consumer -> off-boarded provider: HTTP 502, 0 dataset(s)
+PASS OFFB-31 AC3: the consumer's connector refuses a catalogue request to the off-boarded provider
+   E2 new negotiation consumer -> off-boarded provider: HTTP 502 {'type': 'urn:problem-type:simpl:remoteConnectorAdapterError', 'title': 'Remote Connector Adapter Error', 'status': 502, 'detail': 'startContractNegotiation operation failed', 'instance': '/v1/contrac agreement None
+PASS OFFB-31 AC4: a new negotiation with the off-boarded provider does not finish
+   E4 new transfer on the agreement made BEFORE the off-boarding: HTTP 400 {'type': 'urn:problem-type:simpl:remoteConnectorAdapterError', 'title': 'Remote Connector Adapter Error', 'status': 400, 'detail': 'startTransfer operation failed', 'instance': '/v1/transfers', 'issues': [{'detail': '[400] during [POST] to  (process None)
+PASS OFFB-31 AC5: a transfer on the old agreement is refused
+   E1b catalogue request off-boarded provider -> consumer: HTTP 502
+PASS OFFB-31 AC1: the consumer's connector refuses an incoming request from the off-boarded provider
+   Consumer connector log: 1 refusals of incoming messages, 2 of outgoing messages, 0 NullPointerException traces
+PASS OFFB-31: refusals are logged in the consumer's connector
+PASS OFFB-31 AC10: no NullPointerException in the consumer's connector
+FINDING With OFFB-31 the off-boarding reaches the connector: the consumer's connector refuses the off-boarded provider in both directions, also on the agreement made before (1 incoming, 2 outgoing refusals). Running transfers are not covered (step 2 known limit).
+   registry served identity attribute lookups to the EDCs so far: {'provider': 15, 'consumer': 10}
+PASS the EDCs really call the registry (provider and consumer counters above zero)
+
+====================================================================================================
+SUMMARY
+====================================================================================================
+run 7a06f4, 61 seconds
+provider participant id 01a24fde-3046-70bb-9e2b-291cd1465819
+consumer participant id 01a24fde-31d6-75b6-ae60-18e6bdb15856
+first offering agreement 38f5a1c5-357e-4582-a254-02afffb3b621, transfer process 346df858-3b10-41ce-9484-ef3c58877094 (COMPLETED)
+off-boarding attempt 2 id a2fc4d10-f505-4d99-be04-9847bd9aea62
+FINDING The consumption path (contract-consumption -> edc-connector-adapter 1.19.2) cannot negotiate an offering whose policy uses the edc: prefix (leftOperand edc:consumption): HTTP 400. The adapter rebuilds the ContractRequest with only the @vocab and odrl prefixes and the EDC answers 400. Gated offerings are therefore negotiated here straight at the EDC management API.
+FINDING EDC connector-be 1.1.3 cannot end or delete a contract agreement (DELETE gives 405, no terminate), and an asset with an agreement cannot be deleted (409).
+FINDING With OFFB-31 the off-boarding reaches the connector: the consumer's connector refuses the off-boarded provider in both directions, also on the agreement made before (1 incoming, 2 outgoing refusals). Running transfers are not covered (step 2 known limit).
+memory (docker stats, MiB): {'simpl-real': 5614, 'simpl-iaa': 3482, 'demo-offboarding': 1417}, total 10.3 GiB
+57 checks, 0 failed
+STORY PASSED

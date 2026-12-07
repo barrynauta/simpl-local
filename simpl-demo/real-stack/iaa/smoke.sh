@@ -1,6 +1,7 @@
 #!/bin/bash
-# Phase A smoke test: waits for the stack, seeds it, then walks one full onboarding with curl only and reads the
-# result back from the real Identity Provider and the real Security Attributes Provider.
+# Smoke test: waits for the stack, seeds it, then walks full onboardings with curl only and reads the result back from the real
+# Identity Provider and Security Attributes Provider. Flow 1 goes straight to the backends (phase A), flow 2 through the Tier 1
+# gateway (phase B: signature check, RBAC, route prefixes). A forged NOTARY token is refused by the gateway and accepted by a backend.
 # Prints ALL CHECKS PASSED or SOME CHECKS FAILED. Each run onboards a new organisation (name carries the epoch).
 cd "$(dirname "$0")"
 . ./lib.sh
@@ -23,7 +24,7 @@ done
 ./seed.sh >/dev/null || { echo "seed failed"; echo "SOME CHECKS FAILED"; exit 1; }
 
 # 2. health and tokens
-for s in "onboarding-be:$ONB" "identity-provider-be:$IDP" "security-attributes-provider-be:$SAP" "users-roles-be:$UR"; do
+for s in "tier1-gateway:$GW" "onboarding-be:$ONB" "identity-provider-be:$IDP" "security-attributes-provider-be:$SAP" "users-roles-be:$UR"; do
   check "${s%%:*} health UP" eval "curl -fsS -m 5 ${s#*:}/actuator/health | grep -q '\"UP\"'"
 done
 EJ=$(token authority "$MANAGER_USER" "$DEMO_PASSWORD"); MT=$(token authority "$NOTARY_USER" "$DEMO_PASSWORD"); AP=$(token onboarding "$APPLICANT_EMAIL" "$APPLICANT_PASSWORD")
@@ -33,6 +34,7 @@ check "token onboarding/$APPLICANT_EMAIL" nonempty "$AP"
 jwt() { echo "$1" | cut -d. -f2 | tr '_-' '/+' | awk '{l=length($0)%4; if(l==2)$0=$0"=="; if(l==3)$0=$0"="; print}' | base64 -d 2>/dev/null; }
 check "notary token carries role NOTARY in client-roles" eval "jwt '$MT' | jq -e '.\"client-roles\"|index(\"NOTARY\")' >/dev/null"
 check "applicant token carries role APPLICANT in client-roles" eval "jwt '$AP' | jq -e '.\"client-roles\"|index(\"APPLICANT\")' >/dev/null"
+check "token issuer is the gateway URL (http://localhost:51100/auth/realms/authority)" eq "$(jwt "$MT" | jq -r .iss)" "$GW/auth/realms/authority"
 
 # 3. reference data
 check "SAP has the 9 built-in identity attributes" eq "$(curl -fsS "$SAP/tier1/v2/identityAttributes?size=100" | jq .total)" 9
@@ -42,42 +44,66 @@ check "procedure template exists" nonempty "$TPL"
 check "template carries CONSUMER and DATA_SEARCHER" eq \
   "$(curl -fsS -H "Authorization: Bearer $EJ" "$ONB/v1/onboardingProcedureTemplates/$TPL" | jq -r '[.identityAttributes[].code]|sort|join(",")')" "CONSUMER,DATA_SEARCHER"
 
-# 4. the onboarding
-ORG="Smoke Co $(date +%s)"
-R=$(api POST "$ONB/tier1/v2/onboardingRequests" "$AP" "{\"applicant\":{\"firstName\":\"Aliza\",\"lastName\":\"Clay\",\"email\":\"$APPLICANT_EMAIL\"},\"onboardingProcedureTemplate\":{\"id\":\"$TPL\"},\"organization\":\"$ORG\"}")
-check "applicant creates request (201)" eq "$(code "$R")" 201
-REQ=$(body "$R" | jq -r .id); DOC=$(body "$R" | jq -r '.documents[0].id')
-check "request is IN_PROGRESS" eq "$(body "$R" | jq -r .status.value)" IN_PROGRESS
-check "request has no participant id yet" eq "$(body "$R" | jq -r '.participantId // "none"')" none
-check "submit without document is refused (400)" eq "$(code "$(api POST "$ONB/v1/onboardingRequests/$REQ/submit" "$AP")")" 400
-B64=$(printf '%%PDF-1.4 demo extract' | base64)
-UP_BODY="{\"id\":\"$DOC\",\"filename\":\"ValidDoc.pdf\",\"content\":\"$B64\"}"
-U=$(api PATCH "$ONB/v1/onboardingRequests/$REQ/documents" "$AP" "$UP_BODY")
-check "upload ValidDoc.pdf (200)" eq "$(code "$U")" 200
-S=$(api POST "$ONB/v1/onboardingRequests/$REQ/submit" "$AP")
-check "submit (200) gives IN_REVIEW" eq "$(code "$S") $(body "$S" | jq -r .status.value)" "200 IN_REVIEW"
-check "applicant cannot approve in IN_REVIEW (403 Operation not permitted)" eq "$(code "$(api POST "$ONB/v1/onboardingRequests/$REQ/approve" "$AP")")" 403
-check "notary sees the request in the list" eq "$(curl -fsS -H "Authorization: Bearer $MT" "$ONB/v1/onboardingRequests?size=100" | jq --arg r "$REQ" '[.content[]|select(.id==$r)]|length')" 1
-A=$(api POST "$ONB/v1/onboardingRequests/$REQ/approve" "$MT")
-check "notary approves (200) and status is APPROVED" eq "$(code "$A") $(body "$A" | jq -r .status.value)" "200 APPROVED"
-PID=$(body "$A" | jq -r .participantId)
-check "approved request carries a participant id" nonempty "$PID"
-check "second approve is refused (400)" eq "$(code "$(api POST "$ONB/v1/onboardingRequests/$REQ/approve" "$MT")")" 400
+# 4. one onboarding. flow <label> <applicant base> <management base> <identity provider base> <SAP base> <expected approve code for the applicant>
+flow() {
+  local L=$1 AB=$2 MB=$3 IB=$4 SB=$5 ORG R REQ DOC UP_BODY U S A PID P IA B64
+  ORG="Smoke Co $L $(date +%s)"
+  R=$(api POST "$AB/tier1/v2/onboardingRequests" "$AP" "{\"applicant\":{\"firstName\":\"Aliza\",\"lastName\":\"Clay\",\"email\":\"$APPLICANT_EMAIL\"},\"onboardingProcedureTemplate\":{\"id\":\"$TPL\"},\"organization\":\"$ORG\"}")
+  check "[$L] applicant creates request (201)" eq "$(code "$R")" 201
+  REQ=$(body "$R" | jq -r .id); DOC=$(body "$R" | jq -r '.documents[0].id')
+  check "[$L] request is IN_PROGRESS" eq "$(body "$R" | jq -r .status.value)" IN_PROGRESS
+  check "[$L] request has no participant id yet" eq "$(body "$R" | jq -r '.participantId // "none"')" none
+  check "[$L] submit without document is refused (400)" eq "$(code "$(api POST "$AB/v1/onboardingRequests/$REQ/submit" "$AP")")" 400
+  B64=$(printf '%%PDF-1.4 demo extract' | base64)
+  UP_BODY="{\"id\":\"$DOC\",\"filename\":\"ValidDoc.pdf\",\"content\":\"$B64\"}"
+  U=$(api PATCH "$AB/v1/onboardingRequests/$REQ/documents" "$AP" "$UP_BODY")
+  check "[$L] upload ValidDoc.pdf (200)" eq "$(code "$U")" 200
+  S=$(api POST "$AB/v1/onboardingRequests/$REQ/submit" "$AP")
+  check "[$L] submit (200) gives IN_REVIEW" eq "$(code "$S") $(body "$S" | jq -r .status.value)" "200 IN_REVIEW"
+  check "[$L] applicant cannot approve (403)" eq "$(code "$(api POST "$AB/v1/onboardingRequests/$REQ/approve" "$AP")")" 403
+  check "[$L] notary sees the request in the list" eq "$(curl -fsS -H "Authorization: Bearer $MT" "$MB/v1/onboardingRequests?size=100" | jq --arg r "$REQ" '[.content[]|select(.id==$r)]|length')" 1
+  A=$(api POST "$MB/v1/onboardingRequests/$REQ/approve" "$MT")
+  check "[$L] notary approves (200) and status is APPROVED" eq "$(code "$A") $(body "$A" | jq -r .status.value)" "200 APPROVED"
+  PID=$(body "$A" | jq -r .participantId)
+  check "[$L] approved request carries a participant id" nonempty "$PID"
+  check "[$L] second approve is refused (400)" eq "$(code "$(api POST "$MB/v1/onboardingRequests/$REQ/approve" "$MT")")" 400
+  P=$(curl -fsS -H "Authorization: Bearer $MT" "$IB/tier1/v2/participants/$PID")
+  check "[$L] Identity Provider returns the participant by id" eq "$(echo "$P" | jq -r .id)" "$PID"
+  check "[$L] Identity Provider has the organisation" eq "$(echo "$P" | jq -r .organization)" "$ORG"
+  check "[$L] Identity Provider has the applicant e-mail" eq "$(echo "$P" | jq -r .applicantEmail)" "$APPLICANT_EMAIL"
+  check "[$L] participant is not an authority" eq "$(echo "$P" | jq -r .isAuthority)" false
+  check "[$L] participant is in the Identity Provider list" eq "$(curl -fsS -H "Authorization: Bearer $MT" "$IB/tier1/v2/participants?size=200" | jq --arg p "$PID" '[.items[]|select(.id==$p)]|length')" 1
+  IA=$(curl -fsS -H "Authorization: Bearer $MT" "$SB/tier1/v2/participants/$PID/identityAttributes")
+  check "[$L] SAP returns exactly CONSUMER and DATA_SEARCHER" eq "$(echo "$IA" | jq -r '[.[].code]|sort|join(",")')" "CONSUMER,DATA_SEARCHER"
+  check "[$L] SAP attributes are enabled" eq "$(echo "$IA" | jq '[.[]|select(.enabled)]|length')" 2
+  echo "[$L] organisation: $ORG, participant id: $PID, identity attributes: $(echo "$IA" | jq -r '[.[].code]|join(", ")')"
+  LAST_PID=$PID
+}
+flow direct "$ONB" "$ONB" "$IDP" "$SAP"
+flow gateway "$GW/onboardingApplicantApi" "$GW/onboardingManagementApi" "$GW/identityManagementApi" "$GW/sapApi"
 
-# 5. read back from the real Identity Provider and Security Attributes Provider
-P=$(curl -fsS "$IDP/tier1/v2/participants/$PID")
-check "Identity Provider returns the participant by id" eq "$(echo "$P" | jq -r .id)" "$PID"
-check "Identity Provider has the organisation" eq "$(echo "$P" | jq -r .organization)" "$ORG"
-check "Identity Provider has the applicant e-mail" eq "$(echo "$P" | jq -r .applicantEmail)" "$APPLICANT_EMAIL"
-check "participant is not an authority" eq "$(echo "$P" | jq -r .isAuthority)" false
-check "participant is in the Identity Provider list" eq "$(curl -fsS "$IDP/tier1/v2/participants?size=200" | jq --arg p "$PID" '[.items[]|select(.id==$p)]|length')" 1
-IA=$(curl -fsS "$SAP/tier1/v2/participants/$PID/identityAttributes")
-check "SAP returns exactly CONSUMER and DATA_SEARCHER" eq "$(echo "$IA" | jq -r '[.[].code]|sort|join(",")')" "CONSUMER,DATA_SEARCHER"
-check "SAP attributes are enabled" eq "$(echo "$IA" | jq '[.[]|select(.enabled)]|length')" 2
+# 5. gateway: authentication, signature, RBAC
+echo
+check "gateway: no token gives 401" eq "$(curl -s -o /dev/null -w '%{http_code}' "$GW/onboardingManagementApi/v1/onboardingRequests")" 401
+check "gateway: an applicant-realm token is not accepted outside the /onboardingApplicantApi routes (401 on SAP)" eq "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $AP" "$GW/sapApi/tier1/v2/identityAttributes")" 401
+check "gateway: notary token can list SAP identity attributes (200)" eq "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $MT" "$GW/sapApi/tier1/v2/identityAttributes")" 200
+# forged token: the applicant's token with client-roles edited to NOTARY, original signature kept
+H=$(echo "$AP" | cut -d. -f1); PL=$(echo "$AP" | cut -d. -f2); SG=$(echo "$AP" | cut -d. -f3)
+NP=$(jwt "$AP" | jq -c '."client-roles"=["NOTARY"]' | base64 | tr -d '=\n' | tr '/+' '_-')
+FORGED="$H.$NP.$SG"
+check "gateway: forged NOTARY token is refused (401)" eq "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $FORGED" "$GW/onboardingManagementApi/v1/onboardingRequests")" 401
+# a fresh request in IN_REVIEW to try the forged approve on, through the gateway and straight at the backend
+ORG="Smoke Co forged $(date +%s)"
+R=$(api POST "$GW/onboardingApplicantApi/tier1/v2/onboardingRequests" "$AP" "{\"applicant\":{\"firstName\":\"Aliza\",\"lastName\":\"Clay\",\"email\":\"$APPLICANT_EMAIL\"},\"onboardingProcedureTemplate\":{\"id\":\"$TPL\"},\"organization\":\"$ORG\"}")
+REQ=$(body "$R" | jq -r .id); DOC=$(body "$R" | jq -r '.documents[0].id'); B64=$(printf '%%PDF-1.4 demo extract' | base64)
+api PATCH "$GW/onboardingApplicantApi/v1/onboardingRequests/$REQ/documents" "$AP" "{\"id\":\"$DOC\",\"filename\":\"ValidDoc.pdf\",\"content\":\"$B64\"}" >/dev/null
+api POST "$GW/onboardingApplicantApi/v1/onboardingRequests/$REQ/submit" "$AP" >/dev/null
+check "gateway: forged NOTARY approve is refused (401) and the request stays IN_REVIEW" eq \
+  "$(code "$(api POST "$GW/onboardingManagementApi/v1/onboardingRequests/$REQ/approve" "$FORGED")") $(curl -fsS -H "Authorization: Bearer $MT" "$GW/onboardingManagementApi/v1/onboardingRequests/$REQ" | jq -r .status.value)" "401 IN_REVIEW"
+FA=$(api POST "$ONB/v1/onboardingRequests/$REQ/approve" "$FORGED")
+echo "FINDING: the same forged token sent straight to onboarding-be (no gateway) answered HTTP $(code "$FA"); the backend does not verify signatures"
+check "finding: onboarding-be accepts the forged NOTARY token without the gateway (200 APPROVED)" eq "$(code "$FA") $(body "$FA" | jq -r .status.value)" "200 APPROVED"
 
 echo
-echo "organisation: $ORG"
-echo "participant id: $PID"
-echo "identity attributes: $(echo "$IA" | jq -r '[.[].code]|join(", ")')"
 echo "passed $PASS, failed $FAIL"
 if [ "$FAIL" = 0 ]; then echo "ALL CHECKS PASSED"; else echo "SOME CHECKS FAILED"; exit 1; fi

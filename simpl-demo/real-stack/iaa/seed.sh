@@ -23,20 +23,20 @@ H=(-H "Authorization: Bearer $AT")
 
 set_password() { # realm username password
   local id
-  id=$(curl -fsS "${H[@]}" "$KC/admin/realms/$1/users?username=$2&exact=true" | jq -r '.[0].id')
+  id=$(curl -fsS "${H[@]}" "$KCADM/admin/realms/$1/users?username=$2&exact=true" | jq -r '.[0].id')
   curl -fsS -o /dev/null -X PUT "${H[@]}" -H 'Content-Type: application/json' \
-    -d "{\"type\":\"password\",\"value\":\"$3\",\"temporary\":false}" "$KC/admin/realms/$1/users/$id/reset-password"
+    -d "{\"type\":\"password\",\"value\":\"$3\",\"temporary\":false}" "$KCADM/admin/realms/$1/users/$id/reset-password"
 }
 echo "seed: passwords for $MANAGER_USER and $NOTARY_USER in realm authority"
 set_password authority "$MANAGER_USER" "$DEMO_PASSWORD"
 set_password authority "$NOTARY_USER" "$DEMO_PASSWORD"
 
 echo "seed: applicant $APPLICANT_EMAIL in realm onboarding"
-if [ "$(curl -fsS "${H[@]}" "$KC/admin/realms/onboarding/users?username=$APPLICANT_EMAIL&exact=true" | jq length)" = 0 ]; then
+if [ "$(curl -fsS "${H[@]}" "$KCADM/admin/realms/onboarding/users?username=$APPLICANT_EMAIL&exact=true" | jq length)" = 0 ]; then
   # credentials in the create call are ignored (password policy path), so the password is set in a second call
   curl -fsS -o /dev/null -X POST "${H[@]}" -H 'Content-Type: application/json' \
     -d "{\"username\":\"$APPLICANT_EMAIL\",\"email\":\"$APPLICANT_EMAIL\",\"firstName\":\"Aliza\",\"lastName\":\"Clay\",\"enabled\":true,\"emailVerified\":true}" \
-    "$KC/admin/realms/onboarding/users"
+    "$KCADM/admin/realms/onboarding/users"
 fi
 set_password onboarding "$APPLICANT_EMAIL" "$APPLICANT_PASSWORD"
 

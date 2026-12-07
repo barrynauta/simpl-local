@@ -1,5 +1,7 @@
 # Shared helpers for seed.sh and smoke.sh. Source it, do not run it.
-KC=${KC:-http://localhost:51180/auth}
+KC=${KC:-http://localhost:51100/auth}             # tokens come through the Tier 1 gateway, which publishes Keycloak under /auth
+KCADM=${KCADM:-http://localhost:51180}             # Keycloak admin API, direct (the gateway does not route /admin)
+GW=${GW:-http://localhost:51100}
 ONB=${ONB:-http://localhost:51101}
 IDP=${IDP:-http://localhost:51102}
 SAP=${SAP:-http://localhost:51103}
@@ -18,7 +20,7 @@ token() {
 # admin_token -> Keycloak master admin token
 admin_token() {
   curl -fsS -d client_id=admin-cli -d username=admin -d password=admin -d grant_type=password \
-    "$KC/realms/master/protocol/openid-connect/token" | jq -r .access_token
+    "$KCADM/realms/master/protocol/openid-connect/token" | jq -r .access_token
 }
 # api <method> <url> <token> [json body]  -> body on stdout, HTTP code on fd 3 (or ignored)
 api() {

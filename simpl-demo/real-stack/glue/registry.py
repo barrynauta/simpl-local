@@ -9,7 +9,12 @@ Where the answer comes from, read live on every call (no cache of the result):
      identityAttributes (set by the notary) are the attributes served.
   2. Off-boarding build (demo-offboarding): the Identity Provider stub's participant status, which the Off-boarding service itself
      moves with PUT .../participants/{id}/status. Only status ACTIVE gets attributes; OFFBOARDING or OFFBOARDED or unknown gets [].
-Plain stdlib. Config by env: PROVIDER_ID, CONSUMER_ID, ONBOARDING_API, ONBOARDING_KEYCLOAK, OFFBOARDING_IDP."""
+  3. Switch REGISTRY_SOURCE=iaa (default: factory, which is source 1 above): the participant comes from the REAL Simpl-Open R4.1 Identity
+     Provider (GET /tier1/v2/participants/{id}, must exist) and the attributes from the REAL Security Attributes Provider
+     (GET /tier1/v2/participants/{id}/identityAttributes), both through the Tier 1 gateway of the simpl-iaa stack with a notary token.
+     The real Identity Provider has no participant status (R4.1), so the status gate still comes from the Off-boarding build's stub (2).
+Plain stdlib. Config by env: PROVIDER_ID, CONSUMER_ID, ONBOARDING_API, ONBOARDING_KEYCLOAK, OFFBOARDING_IDP,
+REGISTRY_SOURCE (factory|iaa), IAA_GATEWAY, IAA_USER, IAA_PASSWORD."""
 import json, os, sys, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -17,6 +22,10 @@ ROLES = {"provider": os.environ.get("PROVIDER_ID", ""), "consumer": os.environ.g
 OB_API = os.environ.get("ONBOARDING_API", "http://host.docker.internal:28396")
 OB_KC = os.environ.get("ONBOARDING_KEYCLOAK", "http://host.docker.internal:28393")
 IDP = os.environ.get("OFFBOARDING_IDP", "http://host.docker.internal:28480/idp/tier1/v2")
+SOURCE = os.environ.get("REGISTRY_SOURCE", "factory")
+IAA_GW = os.environ.get("IAA_GATEWAY", "http://host.docker.internal:51100")
+IAA_USER = os.environ.get("IAA_USER", "m.t")
+IAA_PASSWORD = os.environ.get("IAA_PASSWORD", "Simpl-demo-1")
 STATS = {"provider": 0, "consumer": 0}
 LAST = {}
 _tok = {"v": None, "exp": 0}
@@ -49,10 +58,46 @@ def notary_token():
     return _tok["v"]
 
 
+_iaa = {"v": None, "exp": 0}
+
+
+def iaa_token():
+    if _iaa["v"] and time.time() < _iaa["exp"]:
+        return _iaa["v"]
+    body = urllib.parse.urlencode({"grant_type": "password", "client_id": "frontend-cli",
+                                   "username": IAA_USER, "password": IAA_PASSWORD}).encode()
+    _, d = http("POST", IAA_GW + "/auth/realms/authority/protocol/openid-connect/token", body)
+    _iaa.update(v=d["access_token"], exp=time.time() + 60)
+    return _iaa["v"]
+
+
+def attributes_from_iaa(pid):
+    """Real Identity Provider and Security Attributes Provider of the simpl-iaa stack, through its Tier 1 gateway."""
+    try:
+        h = {"Authorization": "Bearer " + iaa_token()}
+        http("GET", "%s/identityManagementApi/tier1/v2/participants/%s" % (IAA_GW, pid), None, h)
+        _, ia = http("GET", "%s/sapApi/tier1/v2/participants/%s/identityAttributes" % (IAA_GW, pid), None, h)
+    except Exception as e:
+        return [], "real IAA lookup failed: %s" % e
+    try:
+        _, p = http("GET", "%s/participants/%s" % (IDP, pid))
+    except Exception as e:
+        return [], "status stub has no participant %s (%s)" % (pid, e)
+    if p.get("status") != "ACTIVE":
+        return [], "participant status %s" % p.get("status")
+    out = [{"id": a["id"], "code": a["code"], "name": a["name"], "description": a.get("description") or a["name"],
+            "assignableToRoles": a.get("assignableToRoles", False), "enabled": a.get("enabled", True),
+            "creationTimestamp": a.get("creationTimestamp"), "updateTimestamp": a.get("updateTimestamp")}
+           for a in (ia or []) if a.get("enabled", True)]
+    return out, "real IAA participant and attributes, status ACTIVE"
+
+
 def attributes_for(pid):
     """Returns (list, reason)."""
     if not pid:
         return [], "no participant id configured"
+    if SOURCE == "iaa":
+        return attributes_from_iaa(pid)
     try:
         _, req = http("GET", "%s/v1/onboardingRequests/%s" % (OB_API, pid), None, {"Authorization": "Bearer " + notary_token()})
     except Exception as e:
@@ -93,7 +138,7 @@ class H(BaseHTTPRequestHandler):
         if p == ["health"]:
             return self._send(200, {"status": "UP"})
         if p == ["admin", "stats"]:
-            return self._send(200, {"served": STATS, "last": LAST, "ids": ROLES})
+            return self._send(200, {"served": STATS, "last": LAST, "ids": ROLES, "source": SOURCE})
         if len(p) == 3 and p[0] in ROLES and p[1:] == ["participant", "identityAttributes"]:
             role = p[0]
             attrs, why = attributes_for(ROLES[role])
@@ -105,5 +150,5 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    sys.stderr.write("registry ids %s\n" % ROLES)
+    sys.stderr.write("registry ids %s source %s\n" % (ROLES, SOURCE))
     ThreadingHTTPServer(("0.0.0.0", 8080), H).serve_forever()

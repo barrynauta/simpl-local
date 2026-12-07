@@ -58,8 +58,9 @@ services:
     image: quay.io/keycloak/keycloak:26.4.7
     command: ["start-dev", "--import-realm"]
     environment:
-      KC_HTTP_RELATIVE_PATH: /auth                       # chart serves Keycloak under /auth (application.yaml:108-115)
-      KC_HOSTNAME: http://localhost:51180/auth           # chart: public https URL (application.yaml:110-111); issuer is built from it
+      # Keycloak serves at "/" and the Tier 1 gateway publishes it under /auth (route keycloak, StripPrefix=1).
+      KC_HOSTNAME: http://localhost:51100/auth           # chart: https://<gateway host>/auth (application.yaml:110-111); issuer = this + /realms/<realm>
+      KC_PROXY_HEADERS: xforwarded                       # chart arg --proxy-headers xforwarded (application.yaml:79-80)
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"            # containers use http://keycloak:8080/auth
       KC_HTTP_ENABLED: "true"
       JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics -Xmx384m"   # application.yaml:106-107 plus heap cap
@@ -79,7 +80,7 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /auth/realms/authority/.well-known/openid-configuration HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/authority/.well-known/openid-configuration HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
       interval: 10s
       retries: 40
       start_period: 30s
@@ -94,7 +95,7 @@ services:
       SPRING_DATASOURCE_USERNAME: usersroles
       SPRING_DATASOURCE_PASSWORD: usersroles
       SPRING_CONFIG_IMPORT: /config/kafka.yml                      # configmap.yaml:10, values.yaml:136
-      KEYCLOAK_URL: http://keycloak:8080/auth                      # configmap.yaml:12 (chart: https://<hostT1>/auth)
+      KEYCLOAK_URL: http://keycloak:8080                           # configmap.yaml:12 (chart: https://<hostT1>/auth through the gateway; direct here)
       KEYCLOAK_APP_REALM: authority                                # configmap.yaml:13, app-values/Users-Roles/values.yaml:5
       KEYCLOAK_MASTER_USER: admin                                  # configmap.yaml:14, app-values/Users-Roles/values.yaml:4
       KEYCLOAK_MASTER_PASSWORD: admin                              # configmap.yaml:15
@@ -171,6 +172,34 @@ services:
     mem_limit: 640m
     depends_on:
       postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+
+  tier1-gateway:
+    <<: *spring
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/supporting-security-services/gateway/tier-1-gateway:3.0.5
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics -Xmx256m"      # application.yaml:278-279 plus heap cap
+      SPRING_PROFILES_ACTIVE: authority                            # app-values/tier1-gateway/values.yaml:3-4
+      # The gateway listens on 51100 and builds issuer-uri and jwk-set-uri from gateway.url. With the SAME port inside and outside
+      # the container, http://localhost:51100 means the gateway itself for the host and for the gateway container. Keycloak's
+      # issuer is KC_HOSTNAME = http://localhost:51100/auth, so signature and issuer checks pass without any DNS trick.
+      SERVER_PORT: "51100"
+      GATEWAY_URL: http://localhost:51100                          # tier-1-gateway charts/templates/env-configmap.yaml:21 (chart: https://<hostT1>)
+      KEYCLOAK_URL: http://keycloak:8080                           # env-configmap.yaml:23, application.yaml:269
+      USERSROLES_URL: http://users-roles-be:8080                   # env-configmap.yaml:22, application.yaml:268
+      SAP_URL: http://security-attributes-provider-be:8080         # env-configmap.yaml:13-15, application.yaml:270
+      ONBOARDING_URL: http://onboarding-be:8080                    # env-configmap.yaml:5-7, application.yaml:271
+      IDENTITY_PROVIDER_URL: http://identity-provider-be:8080      # env-configmap.yaml:9-11, application.yaml:273
+      AUTHENTICATION_PROVIDER_URL: http://authentication-provider-be:8080   # env-configmap.yaml:24, not deployed
+      EJBCA_URL: http://ejbca-community-helm:30080                 # env-configmap.yaml:7-9, not deployed
+      CORS_ALLOWED_ORIGINS: "*"                                    # env-configmap.yaml:26 (chart: authority hosts)
+      CORS_ALLOWED_HEADERS: "*"
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_TRUSTED_PROXIES: ".*"    # env-configmap.yaml:29-31, application-local.yml (chart default is 10.x only)
+    volumes:
+      - ./config/gateway.yml:/config/application.yaml:ro           # spring-configmap.yaml
+    ports: ["51100:51100"]
+    mem_limit: 640m
+    depends_on:
       keycloak: {condition: service_healthy}
 
 networks:
