@@ -24,6 +24,8 @@ Note (step 5, U8, U13): the status is information, not an action, so every user 
 
 Note (validation round 2, m11, m33, U20): the detail page status is shown to read-only roles too (m11); the repeat off-boarding action is for role IATTR_M only. The list's padlock (suspend or re-activate, as in the public user manual) follows the same disabled rule as the detail page (U20 proposed, CF19). The status filter lives in the page address (U9); a status in the address that is not known is dropped with a note, so a stale link does not fail (m33).
 
+Note (factory run 1, A32, U22, U23, 5 Dec 2026): the list shows a pager under the table (Previous, Next and "Page n of m", 10 participants per page, the published page size); the page number is kept in the page address with the filter, and changing the filter returns to page 1 (U22). The read-only view is for every user who can read the list but does not hold IATTR_M; NOTARY is an example (U23).
+
 Traces to: OB-R06, OB-R07, OB-R15, AD-02, AD-06, I3, getParticipant, listParticipants
 
 Acceptance criteria: to be written in step 4.

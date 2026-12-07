@@ -1,6 +1,6 @@
 # Off-boarding a participant: shared patterns (step 5)
 
-Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026, U1 open; P9 added after the validation (decision 3, U18 accepted); refined in round 2 of the validation (M20, m28, m32, m33; U19 and U20 proposed). Each pattern is written once; screens in [SCREENS.md](SCREENS.md) and stories name it by its id instead of repeating it. Where a pattern bends for this process, the reason and the decision are named.
+Status: **draft for the designer** (4 Dec 2026); U2 to U17 of [QUESTIONS.md](QUESTIONS.md) accepted 4 Dec 2026, U1 open; P9 added after the validation (decision 3, U18 accepted); refined in round 2 of the validation (M20, m28, m32, m33; U19 and U20 proposed); the answers to factory run 1 (5 Dec 2026) added the label-in-name rule (U21), P10 for the pager (U22) and the type rule of P5 (C29). Each pattern is written once; screens in [SCREENS.md](SCREENS.md) and stories name it by its id instead of repeating it. Where a pattern bends for this process, the reason and the decision are named.
 
 ## P1 Confirmation of a destructive action
 
@@ -58,7 +58,7 @@ Used by: D1.3 (AD-10, A22, OFFB-18 AC8).
 Used by: D1.7, SC1 load error (OFFB-19 AC8 to AC10).
 
 - Errors are RFC 9457 problem details (step 2 D4). The UI chooses its text from the problem `type` (the last part of the URN), never from `title` or `detail`, which are not written for operators and are English only.
-- One text key per problem type (`offb.error.<type>`). An unknown type or an answer without a problem body uses `offb.error.unknown`.
+- One text key per problem type (`offb.error.<type>`). An unknown type or an answer without a problem body uses `offb.error.unknown`. The type decides, not the status: a 400 or 406 whose type is not `invalidInput` or `notAcceptable` also uses `offb.error.unknown` (C29). `methodNotAllowed` (405, A31) has no text of its own and uses `offb.error.unknown`, because the UI never sends a method a path does not declare.
 - The text says what happened and what the user can do next. It does not show HTTP codes.
 - When the problem has an `instance`, it is shown as `offb.error.reference`, so the operator can quote it and the log line can be found (A19).
 - The UI never repeats a failed call by itself (OFFB-19 AC9).
@@ -78,6 +78,15 @@ Used by: SC1, SC2, D1 (OB-R07, OB-R15, OFFB-20).
 
 - Status is a badge with its text (`participants.status.*`); the badge's look may differ per status, but the text always carries the meaning.
 - Offboarded is shown as final; Offboarding is never shown as final: in the list a second line `participants.status.OFFBOARDING.note`, on the detail page the explanation `participants.status.OFFBOARDING.detail`, and always the Repeat off-boarding action for role IATTR_M (OFFB-20 AC5).
+
+## P10 Paged list (U22)
+
+Used by: SC1 (OFFB-20 AC10, A32).
+
+- A pager under the table: Previous and Next buttons with the text `participants.pager.status` ("Page n of m") between them; 10 items per page, as the credential list.
+- The page number lives in the page address next to the status filter (U9), so it survives SC2, D1 and a reload; it is counted from 1 there and on screen, and the call sends the published `page`, counted from 0 (A32).
+- Changing the filter returns to page 1. Previous is disabled on the first page and Next on the last; the page text says where the user is. No pager is shown on an empty list (U24).
+- The buttons are reachable and usable with the keyboard alone (P8).
 
 ## P9 Four eyes on an override
 
@@ -102,6 +111,7 @@ Applies to every new and changed part.
   - after Close, once the screen is read again (P6): on SC1 to the organisation link of the participant's row, which stays focusable whatever its status; on SC2 to the status field heading; when the row is gone (404) to the list heading (`tabindex="-1"`). Never to `body`.
 - **Keyboard** (2.1.1): every action, the filter and its chips can be used with the keyboard alone; Escape closes the confirmation and the result and error states, not the running state.
 - **Names** (4.1.2, 2.4.6): row actions have an accessible name that includes the organisation (`participants.action.offboard.aria`), because the visible text repeats on every row.
+- **Label in name** (2.5.3, U21): the accessible name contains the visible label, so a user who says the visible words reaches the control: "Off-board {organization}" for Off-board, "Repeat off-boarding of {organization}" for Repeat off-boarding, "Review forced off-boarding of {organization}" for Review forced off-boarding.
 - **Status messages** (4.1.3): the running state, the result heading and error texts are announced through a live region; focus stays inside the dialog as above. The list's result count is a polite live region, so a change after filtering is announced (m32).
 - **Names of chips** (4.1.2): the remove button of a filter chip is named `participants.filter.chip.remove.aria`, for example "Remove filter Offboarded" (m32).
 - **Colour** (1.4.1, 1.4.3, 1.4.11): outcome and status never rely on colour alone (P3, P7); text contrast at least 4.5:1, badge and button borders at least 3:1 against their background.

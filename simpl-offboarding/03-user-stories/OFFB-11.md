@@ -26,6 +26,8 @@ Note (validation, decisions 1, 3 and 8): the attempt also holds failedRevocation
 
 Note (validation round 2, M5, m24, m27, m28): the attempt also holds the operator's mandatory reason (V1 proposed) and, when the recovery job closed it, recovered true. It is kept as a start entry and an end entry that are never changed (AD-24, V2 proposed); an attempt still running is not returned (404). The structured log line carries the full record, and the database role of the service cannot update or delete entries (m27). Attempt records follow the configured audit retention; once an e-mail is SENT, its recipient and body are deleted from the outbox entry (m24).
 
+Note (factory run 1, A26, A38, A39, 5 Dec 2026): the structured log line carries the record as a nested JSON object under the member offboarding, every member of the record its own field, never a serialised string (A26, AC15). When the store is lost after changes were made, the answer is 503, not 201, and the recovery job writes the record later as recovered (A38, AC18). A second attempt that reaches the end after the first outlived its lock ends INTERRUPTED with the reason "another attempt completed first" in its record (A39; how the answer shows it is A42).
+
 Traces to: OB-R13, BP-OB.01, BP-OB.02, BP-OB.03, BP-OB.04, BP-OB.05, AD-10, AD-12, I1, I2, offboardParticipant, getOffboarding
 
 Acceptance criteria: to be written in step 4.

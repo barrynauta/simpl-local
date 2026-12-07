@@ -1,0 +1,255 @@
+name: offb-factory-run1
+
+x-backend: &backend
+  build:
+    context: ./backend
+  image: offb-factory-run1/offboarding-be:1.0.0
+  restart: "no"
+  depends_on:
+    postgres: { condition: service_healthy }
+    keycloak: { condition: service_healthy }
+    kafka: { condition: service_healthy }
+    stubs: { condition: service_healthy }
+    agents: { condition: service_healthy }
+    certs: { condition: service_completed_successfully }
+  environment: &backend-env
+    OFFBOARDING_DB_URL: jdbc:postgresql://postgres:5432/offboarding
+    OFFBOARDING_DB_USER: offboarding
+    OFFBOARDING_DB_PASSWORD: ${OFFBOARDING_DB_PASSWORD}
+    OFFBOARDING_DB_OWNER_USER: offboarding_owner
+    OFFBOARDING_DB_OWNER_PASSWORD: ${OFFBOARDING_DB_OWNER_PASSWORD}
+    OFFBOARDING_CLIENT_SECRET: ${OFFBOARDING_CLIENT_SECRET}
+    OFFBOARDING_ISSUER: http://localhost:8483/realms/simpl
+    OFFBOARDING_JWKS_URI: http://keycloak:8180/realms/simpl/protocol/openid-connect/certs
+    OFFBOARDING_TOKEN_URL: http://keycloak:8180/realms/simpl/protocol/openid-connect/token
+    OFFBOARDING_KAFKA_BOOTSTRAP: kafka:9092
+    OFFBOARDING_IDP_BASE_URL: http://stubs:8080/idp/tier1/v2
+    OFFBOARDING_CATALOGUE_BASE_URL: http://stubs:8080/catalogue/v1
+    OFFBOARDING_ONBOARDING_BASE_URL: http://stubs:8080/onboarding/v1
+    OFFBOARDING_USERSROLES_BASE_URL: http://stubs:8080/usersroles
+    OFFBOARDING_ALLOWED_AGENT_SUFFIXES: .example
+    OFFBOARDING_OWN_ADDRESS_RANGES: 172.30.86.0/24
+    OFFBOARDING_AGENT_KEYSTORE: /run/certs/ga-client.p12
+    OFFBOARDING_AGENT_TRUSTSTORE: /run/certs/test-ca.p12
+    OFFBOARDING_AGENT_KEYSTORE_PASSWORD: ${CERT_PASSWORD}
+    OFFBOARDING_AGENT_TRUSTSTORE_PASSWORD: ${CERT_PASSWORD}
+    OFFBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+    OFFBOARDING_RECOVERY_JOB_INTERVAL: PT2S
+    OFFBOARDING_OUTBOX_RELAY_INTERVAL: PT2S
+    OFFBOARDING_TIME_ZONE: Europe/Brussels
+    OFFBOARDING_DATA_SPACE_NAME: Simpl Test Data Space
+    OFFBOARDING_AUTHORITY_NAME: Test Governance Authority
+    OFFBOARDING_AUTHORITY_CONTACT: governance@ga.example
+  volumes:
+    - certs:/run/certs:ro
+  networks: [internal, participants]
+  stop_grace_period: 25s
+  deploy:
+    resources:
+      limits: { cpus: "1.0", memory: 1g }
+
+services:
+  certs:
+    build: ./certs
+    image: offb-factory-run1/certs:1.0.0
+    environment:
+      CERT_PASSWORD: ${CERT_PASSWORD}
+    volumes:
+      - certs:/out
+    network_mode: none
+
+  postgres:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      OFFBOARDING_DB_PASSWORD: ${OFFBOARDING_DB_PASSWORD}
+      OFFBOARDING_DB_OWNER_PASSWORD: ${OFFBOARDING_DB_OWNER_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d offboarding"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [internal]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512m }
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HTTP_PORT: "8180"
+      KC_HOSTNAME: http://localhost:8483
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-test-pw
+      OFFBOARDING_CLIENT_SECRET: ${OFFBOARDING_CLIENT_SECRET}
+      JAVA_OPTS_KC_HEAP: "-Xmx512m"
+    volumes:
+      - ./keycloak/realm-simpl.json:/opt/keycloak/data/import/realm-simpl.json:ro
+    ports: ["8483:8180"]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    networks: [internal]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1g }
+
+  kafka:
+    image: apache/kafka:4.1.1@sha256:0bc1bb2478f45b6cea78864df86acdc11e8df2c5172477819a4d12942cbe5d40
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:8485
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_NUM_PARTITIONS: "1"
+      KAFKA_HEAP_OPTS: "-Xmx384m -Xms128m"
+    ports: ["8485:9094"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic notifications --partitions 1 --replication-factor 1 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 30s
+      retries: 30
+      start_period: 10s
+    networks: [internal]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 768m }
+
+  stubs:
+    image: wiremock/wiremock:3.13.2@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    command: ["--port", "8080", "--global-response-templating", "--disable-banner", "--root-dir", "/home/wiremock/root", "--max-request-journal-entries", "20000"]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    volumes:
+      - type: volume
+        source: certs
+        target: /home/wiremock/root
+        volume: { subpath: stubs }
+    ports: ["8480:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080'"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    networks: [internal]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512m }
+
+  agents:
+    image: wiremock/wiremock:3.13.2@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    command: ["--port", "8080", "--https-port", "443", "--https-keystore", "/certs/agents-server.p12", "--keystore-type", "PKCS12",
+              "--keystore-password", "${CERT_PASSWORD}", "--key-manager-password", "${CERT_PASSWORD}", "--https-require-client-cert",
+              "--https-truststore", "/certs/test-ca.p12", "--truststore-type", "PKCS12", "--truststore-password", "${CERT_PASSWORD}",
+              "--global-response-templating", "--disable-banner", "--root-dir", "/certs/agents"]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    volumes:
+      - certs:/certs
+    ports: ["8481:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/443 && </dev/tcp/127.0.0.1/8080'"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    networks:
+      participants:
+        aliases: [agent-a.example, agent-b.example, agent-c.example, agent-q.example, agent-r.example]
+      internal:
+        aliases: [agent-private.example]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512m }
+
+  agent-untrusted:
+    image: wiremock/wiremock:3.13.2@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    command: ["--port", "8080", "--https-port", "443", "--https-keystore", "/certs/untrusted.p12", "--keystore-type", "PKCS12",
+              "--keystore-password", "${CERT_PASSWORD}", "--key-manager-password", "${CERT_PASSWORD}", "--disable-banner",
+              "--root-dir", "/certs/untrusted"]
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    volumes:
+      - certs:/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/443'"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    networks:
+      participants:
+        aliases: [agent-untrusted.example]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 384m }
+
+  backend:
+    <<: *backend
+    ports: ["8486:8080", "8487:8081"]
+
+  backend-short:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      OFFBOARDING_FORCED_REQUEST_EXPIRY: PT20S
+    ports: ["8484:8080"]
+
+  backend-store-down:
+    <<: *backend
+    profiles: ["store-down"]
+    depends_on:
+      keycloak: { condition: service_healthy }
+      stubs: { condition: service_healthy }
+    environment:
+      <<: *backend-env
+      OFFBOARDING_DB_URL: jdbc:postgresql://store-down.invalid:5432/offboarding
+      SPRING_FLYWAY_ENABLED: "false"
+      MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: readinessState
+    ports: ["8489:8080"]
+
+  ui:
+    build: ./ui
+    image: offb-factory-run1-ui:1.0.0
+    depends_on:
+      backend: { condition: service_healthy }
+      stubs: { condition: service_healthy }
+    environment:
+      OIDC_ISSUER: http://localhost:8483/realms/simpl
+      OIDC_ORIGIN: http://localhost:8483
+      OIDC_CLIENT_ID: offboarding-ui
+      BACKEND_URL: http://backend:8080
+      IDP_URL: http://stubs:8080/idp/tier1/v2/
+    ports: ["4733:8080"]
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128m }
+
+networks:
+  internal:
+    ipam:
+      config: [{ subnet: 172.30.86.0/24 }]
+  participants:
+    ipam:
+      config: [{ subnet: 198.18.0.0/24 }]
+
+volumes:
+  certs:
+  pgdata:

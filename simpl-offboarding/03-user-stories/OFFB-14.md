@@ -22,6 +22,8 @@ Note (step 4, C14): the last rule is reworded to match the OpenAPI: ParticipantS
 
 Note (validation round 2, m14, m16, m19, m22): the operation also answers 406 and 413 in the D4 form; it refuses to set the governance authority itself (isAuthority true) to OFFBOARDING with 409 invalidState (defence in depth for AD-17); the scope participant:offboard is given to the offboarding-be client only; and the status change takes the same lock on the participant record as every operation that issues a credential (OFFB-15).
 
-Traces to: OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus
+Note (IAA assumptions, 5 Dec 2026, O7, m36): the published createParticipant answers 409 for an organisation name that another participant holds; that this is the cause of its 409 is assumed. An OFFBOARDED participant no longer counts, so the organisation can be onboarded again as a new participant (OB-R06), and the old participant and its records stay as they are. A participant in any other status still blocks the name. Names are compared by the existing rule of createParticipant. This is an assumed answer, not an answer of the IAA owners; it is to be checked with them before go-live.
+
+Traces to: OB-R05, OB-R06, OB-R07, OB-R15, BP-OB.05, AD-02, AD-04, I4, updateParticipantStatus, createParticipant, O7
 
 Acceptance criteria: to be written in step 4.

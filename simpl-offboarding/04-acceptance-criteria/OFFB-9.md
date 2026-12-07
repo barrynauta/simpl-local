@@ -22,7 +22,9 @@ Note (step 4, C9): after the participant is set to Offboarding, every error, an 
 
 Note (validation, decisions 4 and 8): right after the Offboarding mark every Valid credential is suspended, so a participant left in Offboarding cannot act while it waits for the repeat (AD-23). Every credential is tried, also after a failure; when any revocation failed, the account step and OFFBOARDED are skipped and the attempt records revokedCredentials and failedRevocations exactly. A repeat first suspends what is still Valid.
 
-Note (validation round 2, M3, M5, m12, m22): the story text above was reworded to cover the Tier 1 accounts (S1, U12) and every error after the mark (C9). C9 is refined by M5: a start entry is written before the Offboarding mark, so after the mark no 503 is given; if the service stops before the end entry, a recovery job closes the attempt from the status read back, marked recovered (AD-24, V2 proposed). A repeat skips the checks only when the store holds a recorded attempt of this participant whose checks passed, or a confirmed forced request; otherwise the checks run (m22). The credential list is read per status with pageSize 100 until a page comes back short (M3).
+Note (validation round 2, M3, M5, m12, m22): the story text above was reworded to cover the Tier 1 accounts (S1, U12) and every error after the mark (C9). C9 is refined by M5: a start entry is written before the Offboarding mark, so after the mark no 503 is given, except the two cases of A38 (factory run 1): the read-back after a failed mark also fails, or the store is lost after changes were made; if the service stops before the end entry, a recovery job closes the attempt from the status read back, marked recovered (AD-24, V2 proposed). A repeat skips the checks only when the store holds a recorded attempt of this participant whose checks passed, or a confirmed forced request; otherwise the checks run (m22). The credential list is read per status with pageSize 100 until a page comes back short (M3).
+
+Note (factory run 1, A25, 5 Dec 2026): the status of each credential is read just before its revocation. One found REVOKED is skipped and counted neither as revoked nor as failed (AC6). A credential counts in revokedCredentials only when it was read as not revoked and the revocation answered 200. A revocation by someone else between the read and the revocation can make the count one too high (step 2 §9).
 
 Traces to: OB-R05, OB-R07, BP-OB.05, AD-04, AD-05, AD-23, I1, I4, I5, I6, offboardParticipant, updateParticipantStatus
 
@@ -71,10 +73,10 @@ Traces to: OB-R07, AD-04, AD-06, m30
 **And** a repeated off-boarding can still complete
 
 **AC6** (corner)
-Traces to: AD-04, m30
-# GIVEN a credential of P was revoked by someone else after the Offboarding service listed it, so the Identity Provider reports it as already revoked\
-**When** the Offboarding service revokes it\
-**Then** this does not make the attempt INTERRUPTED\
+Traces to: AD-04, I6, m30, A25
+# GIVEN a credential of P was revoked by someone else after the Offboarding service listed it\
+**When** the Offboarding service reads the status of that credential just before its revocation and finds it REVOKED\
+**Then** it sends no revocation for it, and this does not make the attempt INTERRUPTED\
 **And** that credential is counted neither in revokedCredentials nor in failedRevocations
 
 **AC7** (corner)
@@ -94,10 +96,11 @@ Traces to: OB-R05, OB-R07, Q5, AD-23, I6, decisions 4 and 8
 **And** a request to reactivate either credential is refused with 409 invalidState (OFFB-15)
 
 **AC9** (corner)
-Traces to: AD-04, AD-23
+Traces to: AD-04, AD-23, A25
 # GIVEN participant P has status OFFBOARDING and one credential of P is still VALID, because its suspension failed in an earlier attempt\
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** the Offboarding service sets that credential to SUSPENDED before it sends its revocation\
+**And** it reads the status of that credential just before the revocation, finds it not REVOKED, and counts it after the revocation answered 200 (A25)\
 **And** I receive result COMPLETED with revokedCredentials 1
 
 **AC10** (corner)

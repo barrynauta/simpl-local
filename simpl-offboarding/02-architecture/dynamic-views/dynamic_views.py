@@ -49,7 +49,7 @@ E.update({
     "f-readp": ("ApplicationFunction", "Read Participant", "Status, roles and agents. Active: run the checks. Offboarding: a repeat, the checks are not run again (AD-04)."),
     "f-getp": ("ApplicationFunction", "Get Participant", ""),
     "p-check": ("ApplicationProcess", "Run Checks", "Every applicable check runs, in parallel, also after a failure (AD-03, C6)."),
-    "f-cc": ("ApplicationFunction", "Check Active Contracts", "One call per agent whose latest credential is Valid or Suspended (C4)."),
+    "f-cc": ("ApplicationFunction", "Check Active Contracts", "One call per agent whose latest credential is Valid (C4, O1 assumed)."),
     "f-crd": ("ApplicationFunction", "Check Active Resource Descriptions", "Providers only (OB-R14)."),
     "p-report": ("ApplicationProcess", "Report Failed Checks", ""),
     "f-rec": ("ApplicationFunction", "Record Attempt", "Writes the attempt record: STOPPED with the failed checks, or INTERRUPTED. Any error after the Offboarding mark ends here as INTERRUPTED (C9)."),

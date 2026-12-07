@@ -9,9 +9,9 @@ Scope: the agreed minimum. It is a new business process for Simpl-Open, written 
 | Step | Who writes | Approver | Status |
 |---|---|---|---|
 | 1 Requirements | People (the agreed minimum), with an AI check | Barry | approved 4 Dec: Q1 to Q10 yes, Q4 drafts can no longer be activated (OB-R10), Q7 changed to an e-mail to the participant (OB-R12); OB-R16 added by the validation decisions |
-| 2 Architecture | AI, following Simpl patterns and API guidelines | Barry | approved 4 Dec; 25 decisions (AD-01 to AD-25) after round 2 of the validation; V1 to V6 proposed, O1 to O7 open with other owners |
+| 2 Architecture | AI, following Simpl patterns and API guidelines | Barry | approved 4 Dec; 25 decisions (AD-01 to AD-25) after round 2 of the validation; V1 to V6 proposed, O1 to O7 open with other owners; answers to O1, O2, O6 and O7 assumed 5 Dec |
 | 3 User stories | AI | Barry | approved 4 Dec; 30 stories after round 2 |
-| 4 Acceptance criteria | People write the main criteria, AI adds the corner cases | Barry | accepted 4 Dec by the operator; 315 criteria after round 2 |
+| 4 Acceptance criteria | People write the main criteria, AI adds the corner cases | Barry | accepted 4 Dec by the operator; 315 criteria after round 2; 322 after the IAA assumptions (5 Dec) |
 | 5 UX and UI | AI | Barry | draft 4 Dec; 156 texts, 24 wireframes after round 2 |
 | 6 to 8 Code, tests, docs | Factory steps 10 to 70 | Gates | not started |
 
@@ -161,3 +161,116 @@ Counts after this round: 16 requirements and 9 process steps (unchanged); 25 dec
 Not carried, and why: duplicate and compound criteria named by m30 were kept to avoid renumbering and are listed under "Not checked" in the step 4 README; re-onboarding of an offboarded organisation has no criterion until the IAA owners answer O7; the JOURNAL sections before this one still name the screens S1 and S2 as they were then.
 
 Approver, 4 Dec 2026: V1 to V6 (step 2), C27 and C28 (step 4), U19 and U20 (step 5) accepted as proposed. The design already follows them; only their status changed. Open with other owners: O1 to O7.
+
+## IAA assumptions carried in (5 Dec 2026)
+
+The IAA owners have not answered O1, O2, O6 and O7. To go on to step 6, the approver asked on 5 Dec 2026 to take the answers one would expect and record them as assumptions: the new section "Assumed answers of the IAA owners (O1, O2, O6, O7), 5 Dec 2026" in `02-architecture/QUESTIONS.md`. They are not answers of the owners. Each one was carried into every step that traces to it, in order 1 to 5. Wherever a text said "to be confirmed with the IAA owners" for these four, it now says "assumed (5 Dec 2026)" and keeps a line that the point is to be checked with the owners before go-live. The open questions O1 to O7 themselves were not rewritten; A2 (step 2) and C4 (step 4) carry "refined by the O1 assumption".
+
+| Question | Assumed answer | What changed | Where |
+|---|---|---|---|
+| O1 | A Suspended certificate does not pass mTLS | The order stays checks, start entry, mark, suspend, revoke; the alternative order of AD-23 is not needed (last sentence of AD-23 rewritten). C4 changes: only agents whose latest credential is Valid are asked; a recorded agent whose latest credential is Suspended cannot be reached, so the contract check is NOT_POSSIBLE and only the forced off-boarding remains | step 2: §4.1 par, §4.5 text, I10, §6 agents asked, AD-09, AD-19, AD-23, §9 (limits on agents and on NOT_POSSIBLE causes; the O1 limit moved to the assumptions), `offboarding-v1.yaml` CheckOutcome.outcome, Tier 1 changes file (agents), dynamic view model (`dynamic_views.py`, `bp-ob-architecture.xml`, README); step 3: OFFB-5 notes; step 4: OFFB-5 notes, AC4 and AC10 rewritten in place, AC12 new (corner: the check comes before any suspension), README rows, C4 refined; step 5: the NOT_POSSIBLE help text of the contract check names a suspended agent, TEXTS.md, wireframes D1-result-stopped-not-possible and D1-result-forced |
+| O2 | The ephemeral proof carries the caller's identity attributes; the built-in, non-assignable GOVERNANCE_AUTHORITY can be held | status wording only | step 2: header, §2 Security Attributes Provider row, I10, AD-07, §9, contract manager OpenAPI (info, `x-simpl-abac`); step 3: OFFB-24 note, README "not covered" row; step 4: OFFB-24 note, README "Not checked" row |
+| O6 | The realm allows standard token exchange (RFC 8693) for offboarding-be, and the Identity Provider accepts the token | status wording only | step 2: §6 role and tokens, §9; step 3 and 4: OFFB-1 note; step 4: README "Not checked" row |
+| O7 | The 409 of createParticipant comes from a unique organisation name; an Offboarded participant no longer counts | The known limit in §9 is replaced by the assumption; the Identity Provider gains this change; six criteria on OFFB-14: re-onboarding with the name of an OFFBOARDED participant gives 201 and leaves the old one unchanged (AC20), the name of an ACTIVE participant still gives 409 (AC21), names compared by the existing rule (AC22), two OFFBOARDED participants with the same name (AC23), the old participant still OFFBOARDING gives 409 until it is OFFBOARDED (AC24), an OFFBOARDED and an ACTIVE participant with the same name give 409 (AC25) | step 1: the m36 known limit became a note; step 2: header, §2 Identity Provider row, §9, §10 OB-R06, Tier 1 changes file (point 13 of the info); step 3: OFFB-14 note and trace; step 4: OFFB-14 note, AC20 to AC25, README (per story, requirements, createParticipant 201 and 409 rows, "Not checked") |
+
+Counts after this round: 16 requirements and 9 process steps (unchanged); 25 decisions (unchanged, AD-23 rewritten); 30 stories (unchanged, notes added); 322 acceptance criteria, 162 main and 160 corner (seven more than the 315 before: OFFB-5 AC12, OFFB-14 AC20 to AC25; OFFB-5 AC4 and AC10 rewritten); 156 texts (one changed); 24 wireframes (two changed). Figures drawn again: the dynamic view model (`dynamic_views.py`, only the documentation of "Check Active Contracts" changed, so the view SVGs are the same and their PNGs were not rendered again) and the wireframes (`wireframes.py --png`; only the two wireframes whose SVG changed were kept, the other PNGs differ only by rendering). The XSD check of the model was skipped (ARCHIMATE_XSD_DIR not set); the change is one documentation string. All YAML and JSON parse.
+
+Not carried, and why: createParticipant is not written out as an operation in the Tier 1 changes file, which only names it in point 13 of its info, because the published request and answers stay as they are; the published createParticipant does not document how it compares organisation names (case, spaces), so OFFB-14 AC22 names "the existing rule" instead of inventing one; the help text of the contract check does not tell a suspended agent apart from the other causes, as U10 decided for the minimum scope.
+
+## Factory run 1 (5 Dec 2026)
+
+First run of the spec factory (steps 20 to 70) on these specs. Report: `../simpl-spec-factory/components/offboarding/runs/run1/report/REPORT.md` (the API-only pass before the harness fix is `REPORT-api-before-harness-fix.md` in the same folder). The decisions the factory took for the build are in `../simpl-spec-factory/components/offboarding/decisions/decisions.md` (D101 to D115, E101 to E110, Q101 to Q108; all provisional or "follows the specs"). This round only adds questions, notes and journal entries. No requirement, decision, story or criterion was changed.
+
+**What was built.** The Offboarding service `offboarding-be` (Java 21, Spring Boot 4.1.3, PostgreSQL 16, Kafka, Keycloak 26.8.2) for stories OFFB-1 to OFFB-12, OFFB-25 and OFFB-26, and its UI (Vue 3, PrimeVue unstyled, Tailwind, nginx) for OFFB-18, OFFB-19, OFFB-20 and OFFB-27 (D102, E109, D111). The neighbours (Identity Provider, Catalogue, Onboarding, Users and Roles, the Contract Managers of the agents) are WireMock stubs. 123 of the 322 criteria were retired from the count by D102, so 199 criteria are live.
+
+**Score.** 275 of 306 scenarios passed (90%): 21 failed, 10 not run (7 `@wip`, 3 `@store-down`). API: 3 of 225 scenarios failed (212 passed, 10 not run), so 222 of 225 had no failure. UI: 63 of 81 passed, 18 failed. 179 of 199 live criteria have every scenario passing (90%); 14 of 33 decisions have every scenario passing. Before the harness fix the same build scored 136 of 301 (45%); the backend code did not change between the two passes. Not measured: load (Q101, Q102), fuzz, the design review of step 70c, mutation score, the restore drill (Q104). Own line coverage is 75.6% against the 80% of Q106. Third-party images hold open HIGH and CRITICAL findings (Kafka 4.1.1 is the largest); the component's own images and dependencies are clean.
+
+**Cost.** 43.01 USD recorded in the run, of which the UI pass was 15.35 USD. The UI test writer's spend is not recorded, so the real figure is higher.
+
+**Harness fixes** (not spec questions): T1 the journal window of the stub requests kept calls from before the start mark (0.5 s slack plus a throwaway request in the Background step); T2 checks that could not tell one participant from another (shared credential id, calls without a participant id); T3 steps that read the `notifications` topic failed on the Kafka reader option; T4 the realm's access-token lifespan made the expiry scenario unrunnable (also asked as O9); T5 a setup mapping of the stub (503 for PATCH REVOKED) stayed active on the repeat of OFFB-9 AC9. The fixes changed no feature file and no expected value.
+
+**Build bugs** (not spec questions; for the build owner):
+1. The UI reads the problem type from the last part after `/` or `#`, but the contract uses URNs with colons (`urn:problem-type:simpl:offboarding:invalidState`), so every 409 shows the unknown-answer text. One fix should clear 9 scenarios (OFFB-19 AC8, AC9, AC16, OFFB-27 AC7).
+2. The review dialog of OFFB-27 does not read the attempt behind `basedOnOffboardingId`, so it cannot list the checks that could not be performed (OFFB-27 AC4).
+3. The attempt record is logged as one escaped JSON string, not as fields (OFFB-11 AC15, Q108). The shape is settled by A26.
+4. The list has no paging control (OFFB-20 AC10, three scenarios). This rests on a spec gap (A32, U22).
+5. Keyboard focus does not reach the Off-board button in the list dialog flow (OFFB-18 AC11, NFR-10). Probable build bug, cause not confirmed.
+6. Small items from the build's own list: coverage below target, no mutation or static analysis, the three local images tagged by version and not by digest, test secrets in `work/.env`, the 405 answer uses a type the contract does not list (A31).
+
+**Questions added** (section "From factory run 1 (5 Dec 2026)" in each file, Approver column empty):
+- Step 2 (`02-architecture/QUESTIONS.md`): A25 to A41 and O8, O9. They cover R-001 (A25), R-003 (A26), R-007 (A27), R-008 (A28), R-009 (A29), R-010 (A30), R-011 (A31), R-006 paging parameters (A32), R-012 (A33), R-013 (A34), R-014 (A35), R-016 (A36), R-017 (A37), R-018 (A38), and from the earlier report the second attempt after a lock expiry (A39), the A18 read (A40) and the participant id in contract calls (A41); D104 (O8); R-002 (O9).
+- Step 3: none. No gap of the run is a story-level gap.
+- Step 4 (`04-acceptance-criteria/QUESTIONS.md`): C29 (R-005, OFFB-19 AC14), C30 (R-015), C31 (the 17 response codes of the forced off-boarding operations and getParticipantStatus without a criterion), C32 (R-020, stub state).
+- Step 5 (`05-ux-ui/QUESTIONS.md`): U21 (R-004, the two aria texts fail WCAG 2.5.3; the other aria texts were checked and pass), U22 (R-006, the pager), U23 (R-019, who sees the read-only list).
+
+**Not placed as a question:** the expired-token scenario's missing evidence (test setup, O9), the retired criteria of stubbed stories (D102, they stay in the specs and are built by their own owners), the Q101 and Q102 measurements (a run 2 task, not a spec gap).
+
+**What the approver must decide before a run 2:**
+1. A25 to A41, O8, O9 (step 2), C29 to C32 (step 4), U21 to U23 (step 5), each yes, changed or no. Those whose answer changes a text of an earlier step are A25, A29, A30, A31, A32, A36, A38, C29, C31, U21, U22. Each is then carried into steps 2 to 5 in order, as in the earlier rounds.
+2. Which of A34, A35 and the criteria they name are recorded as not verifiable black box (OFFB-7 AC4, AC12, AC14; OFFB-4 AC8, AC9; OFFB-3 AC10; OFFB-11 AC11; OFFB-12 AC11), so that run 2 does not count them as failed.
+3. O8 and O9 and the six provisional owner points of the decisions file (D106 to D111) need their owners; the run can continue on the provisional answers.
+4. Whether run 2 includes the neighbours' stories (OFFB-13 to OFFB-17, OFFB-21 to OFFB-24, OFFB-28 to OFFB-30), which D102 left out, and a load, fuzz and design review pass.
+
+## Documentation (step 8, 5 Dec 2026)
+
+Written by the factory's step 80 brief (Sonnet, 1.91 USD) from the specs, decisions and the run 1 build, and checked against the running stack: README, user guide, operator guide, API guide and DOC-CHECK.md. 40 claims checked, all passed. Not checked: the UI screens in a browser, the forced-request success paths, readiness with the store down, crash recovery, restore. 22 differences between the build and the specs (X1 to X22 in DOC-CHECK.md); the guides document the build and name each difference. Most of them are already questions from run 1 (A25 to A41, C29 to C32, U21 to U23). New: the setting `audit-retention` is read but has no effect, and the forced-request call answers 413 on a large body, which the contract does not declare. Awaiting the document owner's review.
+
+## Connector enforcement from the demo finding (5 Dec 2026)
+
+The demo (simpl-demo/real-stack, act 4, IAA bypassed) showed that nothing refuses an Offboarded participant's connector: a catalogue request still got 200, and its own requests hung only because the other connector crashed on the empty identity. The approver chose to fix the spec, with the recommended option. Drafted, not yet validated or built:
+
+- Step 1: OB-R17 (no connector starts anything new with an Offboarded participant, clear refusal, bounded by the proof lifetime), with a note.
+- Step 2: ADR-001 (`02-architecture/adr/`), option B: revocation stays the main lock, plus a membership check in the Simpl policy extension of every connector; AD-26 in §8, a known limit in §9 (agreements stay FINALIZED in EDC 1.1.3), question O10 for the IAA, connector and contract-billing owners.
+- Step 3: OFFB-31, an enabler like OFFB-30, with 9 criteria (5 main, 4 corner).
+
+Next: validation of the three drafts by a second agent, then a partial run 2 for OFFB-31 and a re-recording of act 4.
+
+Revised the same day after the independent review (validation/CONNECTOR-ENFORCEMENT-REVIEW.md, 0 blockers, 8 majors, 8 minors, all handled; see its last table). Main changes: OB-R17 covers Offboarding and Offboarded and has a 5-minute bound; ADR-001 compares five options and prefers B1 (the attribute source returns no attributes for a participant not Active, so no new call on the data path); O10 split into O10 to O12; OFFB-31 now has 13 criteria.
+
+Second revision after the re-check (round 2 of the same review file): the attribute idea (B1) clashed with AD-22, so the connector now reads the participant status through the existing I9 (B2). The Contract Manager change was dropped (O12 is a suggestion to its owners). OFFB-31 has 12 criteria.
+
+## OFFB-31 built into the connector and shown in the demo (5 Dec 2026)
+
+The membership check was written into Simpl's own connector code (connector-be v1.1.3, `SimplIdentityService` plus a new `MembershipGuard`) and patched into the published image (`simpl-demo/real-stack/offb31/`). Re-recorded demo (5:10): act 2 works with the check on; act 4 shows refusals in both directions and no more NullPointerException. Two build findings for O11: the caller sees HTTP 502, not the 403 the spec assumed; and a refused transfer stays REQUESTING while EDC retries, where OB-R17 wants a defined end. AC6, AC7, AC8 and AC11 of OFFB-31 were not run.
+
+Same evening: the REQUESTING transfer fixed. A send refused by the check was retried by EDC 7 times (about two minutes) before the transfer ended TERMINATED. The connector now also checks at start: a transfer or negotiation toward a counterparty that is not Active is refused at once with HTTP 400 and a message naming the reason, and nothing is created. Act 4 re-recorded: "refused at once: HTTP 400, no transfer created". Open for O11: the 400 at start and the 502 seen by callers, against the 403 the spec assumed.
+
+All 12 criteria of OFFB-31 run against the stack (simpl-demo/real-stack/offb31/test_offb31.py, TEST-RESULT.md): 12 of 12 pass. AC6 needed a direct DSP message, because the demo's provider connector cannot start a transfer as a consumer (stays INITIAL also while Active, not caused by the patch). AC6 tests the connector part only: the forced off-boarding flow itself is not involved, the connector sees the same status. Codes seen for O11: 400 at start, 502 at the caller, 404 from the receiver on a refused transfer request.
+
+## Answers to factory run 1 carried (5 Dec 2026)
+
+The approver answered every question of the sections "From factory run 1 (5 Dec 2026)": A25 to A41 (A25, A26 and A38 (b) earlier the same day, the rest later), C29 to C32 and U21 to U23, all accepted as proposed. O8 and O9 are owner questions; their proposals are carried as assumptions, marked "assumed until the owners answer", as O1 and O2 are. None of them had been carried before this entry. Step 1 needed no change. Done by the carrier agent; nothing in the factory project was changed.
+
+**Carried, per step.**
+
+- Step 2 (`02-architecture/`):
+  - ARCHITECTURE.md: status line; §2 Users and Roles row and §4.1 sequence (A27 header `X-Simpl-Operator-Id`; A25 status read before each revocation); §4.9 sequence and text (A30 invalidState before sameOperator, A36 expiry); §5 I5 (A40), I6 (A25), I13 (A27), style paragraph (A31); §6 role and tokens (A27, O9), agents asked (A28, at most 20), outbound calls (A34 keyed by tier2Fqdn, O8, A41), time limits (A34 breaker key), attempt record (A26 nested `offboarding` object, A38 two 503 cases, A35 no fault hook, 405 in the refused list), one attempt at a time (A39), forced off-boarding (A36, A30); §8 AD-04 (A25), AD-09 (A28, A40), AD-10 (405, A38), AD-12 (A26), AD-15 (A31), AD-16 (A39), AD-18 (A41), AD-20 (A36, A30), AD-24 (A38), AD-25 (A34, O8); §9 three new limits (A25, A28, A36) and the assumptions O8 and O9.
+  - `openapi/offboarding-v1.yaml`: info; Problem type enum gains `methodNotAllowed` and a new response `MethodNotAllowed` (405) on all six operations of the five paths (A31); offboardParticipant and ServiceUnavailable (A38, A25); listForcedOffboardingRequests 404 after the participant read (A29); confirmForcedOffboardingRequest and ForcedConflict (A30); createForcedOffboardingRequest, ForcedRequestState and expiresAt (A36); revokedCredentials (A25).
+  - `openapi/identityprovider-tier1-v2-offboarding-changes.yaml`: listParticipants lists the published parameters as unchanged, from `../simpl-spec-factory/components/offboarding/specs/reference/published/identityprovider-tier1-v2.yaml`: page (default 0, minimum 0), pageSize (default 10, minimum 1, maximum 100), sort, organization, publicGatewayUrl, creationTimestampFrom, creationTimestampTo, next to `statuses` (A32). The published file also has publicGatewayUrl, which the question did not name; it is listed because it is published. CredentialId description: the published limit of 64 stays, the hash function is the owners' (O8). Info updated.
+- Step 3 (`03-user-stories/`): notes on OFFB-2 (O9), OFFB-3 (A38, A31), OFFB-4 (A39), OFFB-5 (A28, A40), OFFB-7 (A34, O8), OFFB-9 (A25, A38), OFFB-10 (A27), OFFB-11 (A26, A38, A39), OFFB-12 (C30), OFFB-13 (A32, C31), OFFB-20 (A32, U22, U23), OFFB-25 (A29, A36, C31), OFFB-26 (A30, C31); story text and note of OFFB-29 (A27); README status. The same notes are in the story part of the step 4 files, which stays equal to step 3.
+- Step 4 (`04-acceptance-criteria/`): 24 corner criteria added: OFFB-25 AC10 to AC21 (C31: 404, 406, 500, 503 of create, list and cancel; AC14 is the 404 of A29), OFFB-26 AC10 to AC13 (C31: 400, 404, 406, 500), OFFB-13 AC18 (C31: 406 of getParticipantStatus), OFFB-25 AC22 and AC23 (A36: weekend, end of summer time), OFFB-26 AC14 (A30), OFFB-3 AC15 and OFFB-11 AC18 (A38 (a) and (b)), OFFB-3 AC16 (A31, 405 on all six operations), OFFB-5 AC13 (A28). 16 reworded in place: OFFB-9 AC6, AC9 (A25); OFFB-11 AC4 (A38), AC15 (A26); OFFB-10 AC1, OFFB-29 AC1, OFFB-1 AC7 (A27); OFFB-4 AC9 (A39); OFFB-5 AC6 (A40); OFFB-1 AC1, OFFB-26 AC1, OFFB-12 AC2, AC9 (C30); OFFB-19 AC14 (C29); OFFB-20 AC1 (U23), AC10 (U22). README: per-story table, requirement, process-step and response-code coverage, "Not checked" rows for A34 (OFFB-7 AC4, AC12, AC14), A35 (OFFB-3 AC10, OFFB-4 AC8, AC9, OFFB-11 AC11, OFFB-12 AC11 and the four new 500 criteria), O8, O9 and C32, coverage result. C32 needed no criterion change (stub state is test setup).
+- Step 5 (`05-ux-ui/`): texts.json and TEXTS.md: the two aria texts are now "Repeat off-boarding of {organization}" and "Review forced off-boarding of {organization}" (U21); three new pager texts `participants.pager.previous`, `.next`, `.status` (U22); placeholders and count. PATTERNS: rule "label in name" in P8 (U21), new P10 Paged list (U22), P5 type rule (C29, and methodNotAllowed falls back to the unknown-answer text, A31). SCREENS SC1: who sees it (U23), data (A32), pager element, read-only state, actions; mapping rows OFFB-19 AC14, OFFB-20 AC1, AC10. NAVIGATION: read-only role (U23), pager row. Wireframes: `wireframes.py` draws a pager under the SC1 table; SC1-list-operator, SC1-list-filtered and SC1-list-readonly drawn again (SVG from the script, PNG with headless Chromium, since Playwright for Python is not installed here); no other SVG changed; wireframes README note.
+
+**Questions raised** (Approver column empty):
+- A42 (step 2): A39 wants the reason "another attempt completed first" in the attempt record, but the Offboarding schema allows no extra member. The specs carry it in the stored end entry and the log line only, until the approver decides whether the answer gets a member.
+- C33 (step 4): OFFB-3 AC16 is one criterion for the 405 of all six operations, added so that the new code has a criterion; to be confirmed.
+- U24 (step 5): pager details U22 does not settle (no pager on an empty list; page counted from 1 in the address and on screen while the published `page` counts from 0; Previous and Next disabled at the ends). Carried as proposed.
+
+**Factory component.** Steps 5 to 7 already ran on the earlier specs, so the factory component `../simpl-spec-factory/components/offboarding` needs a new input set from the changed steps 2 to 5 and a new step 30 round before run 2. Answers that touch the factory's decisions file (not changed here): A26 (Q108), A28 (Q103), A33 (E103, D108), A34 (E103), A35 (E108), A36 (D112), A37 (Q102, NFR-12), A41 (E103, D103), O8 (D104), O9 (E101), C32 (E102), U21 (D111). A31 and A38 change what the build answers (the build sends 201 where A38 (b) wants 503, and its 405 type is now declared).
+
+**Checks** (scripts run with prefixes OB-R, BP-OB, AD, OFFB and the criteria folder 04-acceptance-criteria; counts with a scratch config that points the UX folder to 05-ux-ui): check_ids 0 errors, 42 warnings (TR-OPID for operations outside the step 2 files, as before; before the carry it had 17 COV-CODE errors, now 0); check_criteria 0 errors, 93 warnings (AC-FMT, ST-PRIO, ST-TEST on all 31 stories, as before); check_files 0 errors, 0 warnings (before: 2 F-ARIA errors, fixed by U21).
+
+**Counts after this round** (counts.py): 17 requirements, 9 process steps, 26 decisions, 15 interfaces, 22 operations, 31 stories, 358 criteria (171 main, 187 corner; 334 before), 159 texts (156 before), 24 wireframes. Questions open: step 2 A25, A26, A38, A42; step 4 C1, C2, C33; step 5 U1, U24. A25, A26 and A38 are answered: counts.py shows them open because their rows have an extra empty cell (`||`) before the Approver cell; the carrier does not touch the Approver column.
+
+**Not carried, and why.** A33 and A37 change only the factory's decisions file (E103, D108, Q102), so no step text changed. The A39 reason is not a member of the getOffboarding answer until A42 is answered.
+
+## 6 Dec 2026: A42, C33 and U24 answered
+
+Barry accepted the three questions of the 5 Dec carry.
+
+- A42 (step 2): getOffboarding gets the optional member `interruptionReason` (one value, ANOTHER_ATTEMPT_COMPLETED), present only on the attempt that ends INTERRUPTED because another attempt recorded COMPLETED or FORCED first. The proposal in the question kept the reason out of the answer for now and named this member as the option; the answer chosen is the member. The OpenAPI is still 1.0.0-draft, so no new version. Carried into offboarding-v1.yaml (Offboarding), ARCHITECTURE.md (attempt record and CDM diagram), OFFB-4 (note in steps 3 and 4, AC9 gets an And line) and the API guide.
+- C33 (step 4): one criterion, OFFB-3 AC16, for the 405 of all six operations. No text change.
+- U24 (step 5): no pager on an empty list; page counted from 1 in the address and on screen, the UI sends `page` minus 1; Previous and Next disabled at the ends. SCREENS and PATTERNS no longer say "U24 open".
+
+Open after this: step 2 none new; step 4 C1, C2; step 5 U1. The factory decisions file needs A42 too (a new decision for the extra member) in the step 30 round before run 2.
+

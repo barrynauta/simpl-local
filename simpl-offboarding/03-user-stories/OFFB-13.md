@@ -24,6 +24,8 @@ Note (validation, decisions 7 and 10): participantRoles is derived from the part
 
 Note (validation round 2, m8, m14, m15, m23): participantRoles and agents are always present in the answer; an empty agents list means no agent is recorded, and each agent carries the status of its latest credential (credentialStatus). A user with role APPLICANT reads only the participant it onboarded; any other participant answers 403. The scope participant:read is given to the Offboarding service only; the Catalogue uses the new getParticipantStatus, which answers id and status only (V6 proposed). The answer keeps the published required members (tierOnePublicKey, and credential on list items). The list keeps its published 401, 403 and 500 answers.
 
+Note (factory run 1, A32, C31, 5 Dec 2026): listParticipants keeps its published paging parameters (page from 0, pageSize 10 by default and at most 100) next to the new filter statuses (A32). AC18 checks the 406 answer of getParticipantStatus (C31).
+
 Traces to: OB-R06, OB-R15, AD-02, AD-22, I3, I9, getParticipant, listParticipants, getParticipantStatus
 
 Acceptance criteria: to be written in step 4.

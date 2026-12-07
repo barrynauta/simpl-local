@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EmailRenderer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.service</a> &gt; <span class="el_source">EmailRenderer.java</span></div><h1>EmailRenderer.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.service;
+
+import eu.simpl.offboarding.config.OffboardingProperties;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+
+/**
+ * Renders the e-mail notice from the step 5 texts offb.email.* (AD-13, U6, U11, U16); placeholders cleaned of
+ * control characters and cut to 255 characters (m25).
+ */
+@Component
+public class EmailRenderer {
+    static final String SUBJECT = &quot;{organization} has been offboarded from the data space {dataSpaceName}&quot;;
+<span class="fc" id="L18">    static final String[] BODY = {</span>
+        &quot;Dear representative of {organization},&quot;,
+        &quot;On {offboardedAt}, the governance authority {governanceAuthorityName} offboarded {organization} &quot;
+            + &quot;(participant id {participantId}) from the data space {dataSpaceName}.&quot;,
+        &quot;No credential of {organization} is valid any longer. It can no longer obtain credentials or publish &quot;
+            + &quot;resource descriptions, and other agents of the data space stop accepting its earlier credentials &quot;
+            + &quot;within a short time. Any accounts it had on the governance authority agent have been disabled.&quot;,
+        &quot;Off-boarding is final and cannot be undone. To take part in the data space again, {organization} must be &quot;
+            + &quot;onboarded again as a new participant.&quot;,
+        &quot;If you have questions, contact the governance authority at {governanceAuthorityContact}.&quot;,
+        &quot;Reference: {offboardingId}. This message was sent automatically; please do not reply to it.&quot;
+    };
+<span class="fc" id="L30">    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern(&quot;d MMMM yyyy&quot;, Locale.ENGLISH);</span>
+
+    private final OffboardingProperties p;
+
+<span class="fc" id="L34">    public EmailRenderer(OffboardingProperties p) {</span>
+<span class="fc" id="L35">        this.p = p;</span>
+<span class="fc" id="L36">    }</span>
+
+<span class="fc" id="L38">    public record Email(String subject, String message) {</span>
+    }
+
+    public Email render(String organization, UUID participantId, UUID offboardingId, Instant finishedAt) {
+<span class="fc" id="L42">        Map&lt;String, String&gt; v = Map.of(</span>
+<span class="fc" id="L43">                &quot;organization&quot;, clean(organization),</span>
+<span class="fc" id="L44">                &quot;dataSpaceName&quot;, clean(p.dataSpaceName()),</span>
+<span class="fc" id="L45">                &quot;governanceAuthorityName&quot;, clean(p.authorityName()),</span>
+<span class="fc" id="L46">                &quot;governanceAuthorityContact&quot;, clean(p.authorityContact()),</span>
+<span class="fc" id="L47">                &quot;participantId&quot;, participantId.toString(),</span>
+<span class="fc" id="L48">                &quot;offboardingId&quot;, offboardingId.toString(),</span>
+<span class="fc" id="L49">                &quot;offboardedAt&quot;, DATE.format(finishedAt.atZone(p.timeZone())));</span>
+<span class="fc" id="L50">        String subject = fill(SUBJECT, v);</span>
+<span class="fc" id="L51">        StringBuilder body = new StringBuilder();</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        for (String para : BODY) {</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            if (!body.isEmpty()) {</span>
+<span class="fc" id="L54">                body.append(&quot;\n\n&quot;);</span>
+            }
+<span class="fc" id="L56">            body.append(fill(para, v));</span>
+        }
+<span class="fc" id="L58">        return new Email(subject, body.toString());</span>
+    }
+
+    static String clean(String s) {
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        if (s == null) {</span>
+<span class="nc" id="L63">            return &quot;&quot;;</span>
+        }
+<span class="fc" id="L65">        String c = s.replaceAll(&quot;\\p{Cntrl}&quot;, &quot;&quot;).replace(&quot; &quot;, &quot;&quot;).replace(&quot; &quot;, &quot;&quot;);</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        return c.codePointCount(0, c.length()) &gt; 255 ? c.substring(0, c.offsetByCodePoints(0, 255)) : c;</span>
+    }
+
+    private static String fill(String template, Map&lt;String, String&gt; v) {
+<span class="fc" id="L70">        return java.util.regex.Pattern.compile(&quot;\\{(\\w+)}&quot;).matcher(template)</span>
+<span class="fc" id="L71">                .replaceAll(m -&gt; java.util.regex.Matcher.quoteReplacement(v.getOrDefault(m.group(1), m.group())));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,332 @@
+{
+ "definitions": {
+  "ParticipantStatus": {
+   "type": "string",
+   "description": "The life-cycle status of a participant. ACTIVE: may act. OFFBOARDING: no new credentials, off-boarding\nrunning or interrupted, never final. OFFBOARDED: final, every credential revoked. Existing participants\nstart as ACTIVE, with the time of the migration as statusChangeTimestamp (C15).\n",
+   "enum": [
+    "ACTIVE",
+    "OFFBOARDING",
+    "OFFBOARDED"
+   ]
+  },
+  "ParticipantStatusUpdate": {
+   "type": "object",
+   "required": [
+    "status"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "status": {
+     "type": "string",
+     "description": "The new status. ACTIVE cannot be set through this operation.",
+     "enum": [
+      "OFFBOARDING",
+      "OFFBOARDED"
+     ]
+    }
+   }
+  },
+  "PublishedParticipantResponse": {
+   "type": "object",
+   "description": "The published ParticipantResponse (Participant plus its required members), repeated here only so the delta\nbelow can build on it (m14). Unchanged.\n",
+   "required": [
+    "creationTimestamp",
+    "id",
+    "organization",
+    "tierOnePublicKey",
+    "updateTimestamp"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid",
+     "description": "participant unique identifier in the dataspace"
+    },
+    "organization": {
+     "type": "string",
+     "maxLength": 255,
+     "description": "the organization represented by the participant"
+    },
+    "tierOnePublicKey": {
+     "type": "string",
+     "description": "the tier 1 public key of the participant"
+    },
+    "applicantEmail": {
+     "type": "string",
+     "format": "email",
+     "maxLength": 255,
+     "description": "the e-mail address given at onboarding (published, deprecated there in favour of applicantId)"
+    },
+    "isAuthority": {
+     "type": "boolean",
+     "description": "whether the participant is an authority in the dataspace"
+    },
+    "creationTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "participant creation timestamp"
+    },
+    "updateTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "participant last update timestamp"
+    }
+   }
+  },
+  "ParticipantOffboardingDelta": {
+   "type": "object",
+   "description": "The four properties off-boarding adds to the published participant (AD-02, AD-19, AD-22, C15)",
+   "required": [
+    "status",
+    "statusChangeTimestamp",
+    "participantRoles",
+    "agents"
+   ],
+   "properties": {
+    "status": {
+     "$ref": "#/definitions/ParticipantStatus"
+    },
+    "statusChangeTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "when the status last changed (new); for participants that existed before the change, the time of the migration (C15)"
+    },
+    "participantRoles": {
+     "type": "array",
+     "description": "The roles the participant plays (new, S2), derived from its identity attributes in the Security Attributes\nProvider through the mapping table (AD-22, decision 10): DATA_PROVIDER, SERVICE_PROVIDER, APPLICATION_PROVIDER,\nINFRASTRUCTURE_PROVIDER give PROVIDER; DATA_CONSUMER gives CONSUMER. An attribute not in the table, or no\nattribute at all, gives both PROVIDER and CONSUMER, so both checks run. Always present (m8). The name\nparticipantRoles repeats the enclosing object, against API-20; kept so it is not mistaken for the user\nroles of the published API (recorded deviation, m14).\n",
+     "minItems": 1,
+     "maxItems": 2,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "enum": [
+       "PROVIDER",
+       "CONSUMER"
+      ]
+     }
+    },
+    "agents": {
+     "type": "array",
+     "description": "The agents of the participant, as recorded at credential issuance (new, AD-19). One entry per tier2Fqdn,\npointing to the latest credential issued for it (C4). Always present; an empty list means no agent is\nrecorded (m8). The contract check asks only the agents whose credentialStatus is VALID (a suspended\ncertificate is assumed not to pass mTLS, O1, 5 Dec 2026).\nmaxItems 100 is a safety bound for validation, not a business rule: a CSR that would record a 101st agent is\nrefused (m8).\n",
+     "maxItems": 100,
+     "items": {
+      "$ref": "#/definitions/ParticipantAgent"
+     }
+    }
+   }
+  },
+  "ParticipantResponse": {
+   "description": "The published ParticipantResponse plus the four new properties (m14)",
+   "allOf": [
+    {
+     "$ref": "#/definitions/PublishedParticipantResponse"
+    },
+    {
+     "$ref": "#/definitions/ParticipantOffboardingDelta"
+    }
+   ]
+  },
+  "ParticipantDetailResponse": {
+   "description": "The published list item (ParticipantResponse plus its required credential, the credential in use), with the\nfour new properties. Only the members of credential that the examples use are repeated here.\n",
+   "allOf": [
+    {
+     "$ref": "#/definitions/ParticipantResponse"
+    },
+    {
+     "type": "object",
+     "required": [
+      "credential"
+     ],
+     "properties": {
+      "credential": {
+       "type": "object",
+       "description": "As published (the participant's credential in use); unchanged",
+       "properties": {
+        "credentialId": {
+         "$ref": "#/definitions/CredentialId"
+        },
+        "status": {
+         "$ref": "#/definitions/CredentialStatus"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "ParticipantPagedResponse": {
+   "type": "object",
+   "description": "The published paged list of participants (PageResponse members plus items). Each item is a\nParticipantDetailResponse with the new properties. maxItems follows the published maximum pageSize of 100.\n",
+   "required": [
+    "items"
+   ],
+   "properties": {
+    "self": {
+     "type": "string",
+     "format": "uri"
+    },
+    "page": {
+     "type": "integer"
+    },
+    "pageSize": {
+     "type": "integer"
+    },
+    "total": {
+     "type": "integer"
+    },
+    "items": {
+     "type": "array",
+     "maxItems": 100,
+     "items": {
+      "$ref": "#/definitions/ParticipantDetailResponse"
+     }
+    }
+   }
+  },
+  "ParticipantStatusResponse": {
+   "type": "object",
+   "description": "The id and status of a participant, nothing else (getParticipantStatus, m23)",
+   "required": [
+    "id",
+    "status"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "status": {
+     "$ref": "#/definitions/ParticipantStatus"
+    }
+   }
+  },
+  "CredentialId": {
+   "type": "string",
+   "maxLength": 64,
+   "description": "public key hash bound to the credential, as published (M2); multiformat-base58btc, not a UUID. The published limit of 64 characters stays; the hash function is to be named by the Identity Provider owners (O8, assumed until they answer), because a sha384 multihash in base58btc gives 66 or 67 characters"
+  },
+  "CredentialStatus": {
+   "type": "string",
+   "description": "As published",
+   "enum": [
+    "VALID",
+    "EXPIRED",
+    "REVOKED",
+    "SUSPENDED"
+   ]
+  },
+  "ParticipantAgent": {
+   "type": "object",
+   "description": "An agent of a participant, recorded when a credential is issued for it (AD-19)",
+   "required": [
+    "credentialId",
+    "credentialStatus",
+    "tier2Fqdn",
+    "registrationTimestamp"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "credentialId": {
+     "allOf": [
+      {
+       "$ref": "#/definitions/CredentialId"
+      }
+     ],
+     "description": "the latest credential issued for this agent (C4); the published credential id (M2)"
+    },
+    "credentialStatus": {
+     "allOf": [
+      {
+       "$ref": "#/definitions/CredentialStatus"
+      }
+     ],
+     "description": "the status of that credential (m15), so the agents to ask can be picked without a join"
+    },
+    "tier2Fqdn": {
+     "type": "string",
+     "format": "hostname",
+     "maxLength": 253,
+     "description": "the host name of the agent's Tier 2 gateway, from the subjectAltName (dNSName) of the CSR; under an allowed\nsuffix of the data space and not recorded for any other participant (M16)\n"
+    },
+    "registrationTimestamp": {
+     "type": "string",
+     "format": "date-time",
+     "description": "when the agent was recorded"
+    }
+   }
+  },
+  "Problem": {
+   "type": "object",
+   "description": "The published Problem of identityprovider-tier1-v2.yaml, unchanged; repeated here only so the references\nresolve. Additional properties specific to the problem type may be present. Used by every answer that exists\ntoday (decision 7).\n",
+   "properties": {
+    "type": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "status": {
+     "type": "integer",
+     "format": "int32"
+    },
+    "detail": {
+     "type": "string"
+    },
+    "instance": {
+     "type": "string"
+    }
+   }
+  },
+  "D4Problem": {
+   "type": "object",
+   "description": "RFC 9457 problem details with exactly the members of D4, used only by the answers off-boarding adds (decision 7).\ntype is 'urn:problem-type:simpl:identityProvider:' plus one of the listed types. Named D4Problem so it does not\nclash with the published Problem. Aligning the rest of the Identity Provider API to this form is outside\noff-boarding (A1); the Simpl-wide gap in problem types stays a guideline issue.\n",
+   "required": [
+    "type",
+    "title",
+    "status",
+    "detail",
+    "instance"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "type": {
+     "type": "string",
+     "format": "uri",
+     "enum": [
+      "urn:problem-type:simpl:identityProvider:invalidInput",
+      "urn:problem-type:simpl:identityProvider:authenticationRequired",
+      "urn:problem-type:simpl:identityProvider:accessDenied",
+      "urn:problem-type:simpl:identityProvider:resourceNotFound",
+      "urn:problem-type:simpl:identityProvider:notAcceptable",
+      "urn:problem-type:simpl:identityProvider:invalidState",
+      "urn:problem-type:simpl:identityProvider:resourceInUse",
+      "urn:problem-type:simpl:identityProvider:payloadTooLarge",
+      "urn:problem-type:simpl:identityProvider:unsupportedMediaType",
+      "urn:problem-type:simpl:identityProvider:internalError",
+      "urn:problem-type:simpl:identityProvider:dependencyUnavailable"
+     ]
+    },
+    "title": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "status": {
+     "type": "integer",
+     "format": "int32",
+     "minimum": 400,
+     "maximum": 599
+    },
+    "detail": {
+     "type": "string",
+     "maxLength": 1000
+    },
+    "instance": {
+     "type": "string",
+     "format": "uri",
+     "pattern": "^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    }
+   }
+  }
+ }
+}

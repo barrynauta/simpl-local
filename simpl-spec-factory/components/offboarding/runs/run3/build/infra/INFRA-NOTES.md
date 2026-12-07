@@ -1,0 +1,15 @@
+# Infra notes
+
+Written headless, decisions and assumptions:
+
+- Participants subnet: 198.18.3.0/24 (default of PARTICIPANTS_SUBNET). 198.18.0.0/24 and 198.18.2.0/24 are in use by other stacks. Internal subnet is fixed at 172.31.83.0/24 and is the value of OFFBOARDING_OWN_ADDRESS_RANGES. Both were free on this machine when checked.
+- Images (all pinned by digest): postgres:16-alpine, apache/kafka:4.0.0 (latest 4.x tag I pulled), keycloak 26.2, wiremock 3.13.1 (stubs and agents), nginx 1.28-alpine, alpine 3.21 (certgen), maven 3.9 temurin 21 (stubs build stage only). The curl test image was only used for verification and is not part of the stack.
+- The stock WireMock image runs Java 11, so the stubs extension is compiled with release 11 (built by JDK 21). It is compiled against wiremock-standalone, so Jackson imports are the shaded wiremock.com.fasterxml.jackson packages.
+- The extension is both a ResponseTransformerV2 and a StubRequestFilterV2. WireMock does not run response transformers for requests that match no stub, so the request filter answers registered credential reads (list by status, single credential) itself.
+- Keycloak: import files define the built-in client scopes (basic, roles, profile, email, web-origins, acr) explicitly, because defining any clientScopes in the realm JSON suppresses the built-in ones. Audience mappers use included.custom.audience. Users have no default-roles composite, so a user without roles (noroles1) has no realm_access claim at all. The other-aud client still gets aud offboarding-be for operator-clientrole through the audience-resolve mapper (client role of offboarding-be); other users get only some-other-service.
+- Keycloak admin console login: admin / admin. Token exchange V2, client_credentials scope and issuer checks were verified (iss is http://localhost:8483/realms/<realm> from host and from containers).
+- certgen keeps ca.key and ga-client.key in the certs volume, all files world-readable. ca.crt is written last, so its presence means a complete set. untrusted-ca.key is discarded, untrusted-ca.crt is kept. Credential ids are 47 chars. agents mounts the certs volume read-only with root-dir /certs/wiremock-agents.
+- agents-tls: a client without a certificate gets an nginx HTTP 400, not a TLS alert (verify_client on). agent-untrusted.example uses verify_client optional. Unknown SNI names are rejected at handshake. A 127.0.0.1:8080 healthz listener inside the container is used by the healthcheck and is not published.
+- Kafka: the healthcheck creates the notifications topic idempotently, so healthy implies the topic exists. No data volume for kafka (ephemeral); postgres has a named volume pgdata, certs has a named volume certs.
+- backend, backend-short and ui are written but untested, since their Dockerfiles do not exist yet. backend and backend-short both build ./backend to the same image tag offb-factory-run3-backend.
+- compose.store-down.yml uses `extends` of the backend service, profile store-down. stack.sh sets COMPOSE_FILE to both files; `store-down-down` uses `rm -sf`.

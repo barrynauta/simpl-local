@@ -22,7 +22,7 @@ Note: The revocation calls (I5, I6) carry the operator's token (A12); the status
 
 Note (validation, decisions 2 and 4): right after the participant is marked Offboarding, its Valid credentials are suspended in one step, before the first revocation (AD-23). The Tier 1 accounts are disabled with the Offboarding service's own token (scope user:disable), not with the operator's token (AD-21); the revocation keeps the operator's token.
 
-Note (validation round 2, M1, M3, M5, m4, m28): the request carries my mandatory reason, which the attempt keeps (V1 proposed). The credential list is read per status (VALID, then SUSPENDED) with pageSize 100 until a page comes back short, and every suspension and revocation sends the reason the published body requires (M3). A start entry is written before the Offboarding mark (AD-24). The Tier 1 accounts are read and written back whole with enabled false (M1). The revocation calls carry a token exchanged from mine, with me as the subject and the Identity Provider as audience; my own token is not forwarded (m4, O6).
+Note (validation round 2, M1, M3, M5, m4, m28): the request carries my mandatory reason, which the attempt keeps (V1 proposed). The credential list is read per status (VALID, then SUSPENDED) with pageSize 100 until a page comes back short, and every suspension and revocation sends the reason the published body requires (M3). A start entry is written before the Offboarding mark (AD-24). The Tier 1 accounts are read and written back whole with enabled false (M1). The revocation calls carry a token exchanged from mine, with me as the subject and the Identity Provider as audience; my own token is not forwarded (m4, O6, assumed 5 Dec 2026).
 
 Traces to: OB-R01, OB-R05, OB-R06, BP-OB.01, BP-OB.05, AD-01, AD-03, AD-05, AD-10, AD-12, AD-21, AD-23, I1, I3, I4, I5, I6, offboardParticipant, getParticipant, updateParticipantStatus
 
@@ -41,7 +41,7 @@ Traces to: OB-R01, OB-R05, OB-R13, BP-OB.01, BP-OB.05, AD-03, AD-10, AD-21, offb
 **Then** I receive a 201 Created response with an Offboarding body\
 **And** result is COMPLETED, participant.id is P and participant.status is OFFBOARDED\
 **And** checks holds ACTIVE_CONTRACTS with outcome PASSED and ACTIVE_RESOURCE_DESCRIPTIONS with outcome PASSED, both without activeCount\
-**And** revokedCredentials is 3, failedRevocations is 0, disabledAccounts is 1, disabledUserIds is [U1], failedAccounts is 0 and notification is QUEUED\
+**And** revokedCredentials is 3, failedRevocations is 0, disabledAccounts is 1, disabledUserIds is [U1], failedAccounts is 0 and notification is QUEUED or SENT, the state when the answer is built (C30)\
 **And** reason is "Participant asked to leave, case GA-2026-114."
 
 **AC2** (main)
@@ -91,7 +91,7 @@ Traces to: A12, AD-11, AD-21, I4, I5, I6, I10, I13, I14, decision 2, m4
 **When** I invoke POST /v1/participants/{participantId}/offboardings for P\
 **Then** the calls that list, suspend and revoke the credentials of P (I5, I6) carry a token exchanged from mine, whose subject is my user id and whose audience is the Identity Provider, and never my own bearer token (O6)\
 **And** the call to the Contract Manager of agent-a.example (I10) carries no Authorization header\
-**And** the calls that disable its Tier 1 accounts (updateUserById, I13) carry the Offboarding service's own token with scope user:disable and pass my user id for the record, not my token\
+**And** the calls that disable its Tier 1 accounts (updateUserById, I13) carry the Offboarding service's own token with scope user:disable and pass my user id in the request header X-Simpl-Operator-Id (A27), not my token\
 **And** the read of its recorded Tier 1 user ids (I14) carries a service token with scope tier1Users:read\
 **And** the status changes (I4) carry a service token with scope participant:offboard and not my token\
 **And** the attempt completes although I do not hold T1UAR_M

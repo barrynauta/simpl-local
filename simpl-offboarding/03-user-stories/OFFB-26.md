@@ -22,6 +22,8 @@ Note: the same effects as a COMPLETED off-boarding, e-mail included (F4, propose
 
 Note (validation round 2, M5, m28): the forced attempt records the reason of the request as its reason (V1 proposed), and like every attempt it writes a start entry before the Offboarding mark (AD-24, V2 proposed); a repeat after an interrupted forced attempt skips the checks because the confirmed request is recorded.
 
+Note (factory run 1, A30, C31, 5 Dec 2026): a request that is not PENDING answers 409 invalidState, also to its own requester, before the check of who confirms (A30, AC14). AC10 to AC13 check the 400, 404, 406 and 500 answers (C31); AC13 is covered by the service's own tests only (A35).
+
 Traces to: OB-R05, OB-R13, OB-R16, BP-OB.09, BP-OB.05, AD-03, AD-20, AD-21, AD-23, I15, confirmForcedOffboardingRequest
 
 Acceptance criteria: to be written in step 4.

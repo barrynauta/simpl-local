@@ -1,0 +1,120 @@
+server:
+  port: 8080
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    whitelabel:
+      enabled: false
+  tomcat:
+    max-swallow-size: 64KB
+    max-http-form-post-size: 16KB
+
+spring:
+  application:
+    name: offboarding-be
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${OFFBOARDING_DB_URL:jdbc:postgresql://postgres:5432/offboarding}
+    username: ${OFFBOARDING_DB_USER:offboarding}
+    password: ${OFFBOARDING_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 2000
+      initialization-fail-timeout: -1
+  flyway:
+    user: ${OFFBOARDING_DB_OWNER_USER:offboarding_owner}
+    password: ${OFFBOARDING_DB_OWNER_PASSWORD:}
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${OFFBOARDING_KAFKA_BOOTSTRAP:kafka:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        enable.idempotence: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${OFFBOARDING_JWKS_URI:http://keycloak:8180/realms/simpl/protocol/openid-connect/certs}
+
+offboarding:
+  issuer: ${OFFBOARDING_ISSUER:http://localhost:8483/realms/simpl}
+  audience: ${OFFBOARDING_AUDIENCE:offboarding-be}
+  call-timeout: PT10S
+  retry-waits: PT1S,PT2S
+  checks-deadline: PT30S
+  call-deadline: PT60S
+  lock-ttl: PT120S
+  breaker-failures: 5
+  breaker-open: PT60S
+  forced-request-expiry-working-days: 3
+  time-zone: Europe/Brussels
+  audit-retention: P10Y
+  expiry-job-interval: PT1M
+  recovery-job-interval: PT1M
+  outbox-relay-interval: PT5S
+  idp-base-url: http://stubs:8080/idp/tier1/v2
+  catalogue-base-url: http://stubs:8080/catalogue/v1
+  onboarding-base-url: http://stubs:8080/onboarding/v1
+  usersroles-base-url: http://stubs:8080/usersroles
+  token-url: http://keycloak:8180/realms/simpl/protocol/openid-connect/token
+  client-id: offboarding-be
+  client-secret: ${OFFBOARDING_CLIENT_SECRET:}
+  exchange-audience: identity-provider
+  allowed-agent-suffixes: .example
+  blocked-address-ranges: 127.0.0.0/8,::1/128,169.254.0.0/16,fe80::/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,0.0.0.0/8
+  own-address-ranges: ""
+  agent-port: 443
+  agent-contract-path: /contract/v1/activeContractSummary
+  agent-keystore: /run/certs/ga-client.p12
+  agent-keystore-password: ${OFFBOARDING_AGENT_KEYSTORE_PASSWORD:changeit}
+  agent-truststore: /run/certs/test-ca.p12
+  agent-truststore-password: ${OFFBOARDING_AGENT_TRUSTSTORE_PASSWORD:changeit}
+  max-parallel-calls: 21
+  max-body-bytes: 16384
+  kafka-topic: notifications
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+  health:
+    kafka:
+      enabled: false
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
+  level:
+    org.apache.kafka: WARN

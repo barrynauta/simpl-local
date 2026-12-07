@@ -1,6 +1,6 @@
 # Off-boarding a participant: screens and dialogs (step 5)
 
-Status: **draft for the designer** (4 Dec 2026). Written from the approved steps 1 to 4 (`01-requirements/` to `04-acceptance-criteria/`, the UI stories OFFB-18, OFFB-19 and OFFB-20 with their criteria, and OFFB-12 for the e-mail) and the public notes on the Identity Provider frontend and SA03 (credential actions by the governance authority). Nothing here is decided until the designer approves it; open points are in [QUESTIONS.md](QUESTIONS.md) (U1, U19, U20). U2 to U17 were accepted as proposed on 4 Dec 2026 and carried into steps 2 to 4 (see the journal); U1 stays open, so the texts and layout marked "existing (assumed)" are still to be checked against the frontend. The validation decisions of 4 Dec 2026 (`validation/DECISIONS.md`) added the forced off-boarding with four eyes (decision 3: D1.5 action, D1.8 result, dialog D2, SC2 pending state), the exact counts of an interrupted attempt (decision 8, D1.6) and texts for decisions 4 and 9; U18 (how the second operator finds a request) is accepted. Round 2 of the validation (4 Dec 2026) renamed the screens S1 and S2 to SC1 and SC2, so they are not confused with the step 3 questions S1 to S12 (m7), added the mandatory reason to the confirmation (m28, V1 of step 2 proposed; U19), the focus rules of every dialog state (M20), and fixed texts and states named in the validation (m10, m13, m20, m25, m31 to m33, m35); U19 and U20 are proposed in QUESTIONS.md.
+Status: **draft for the designer** (4 Dec 2026). Written from the approved steps 1 to 4 (`01-requirements/` to `04-acceptance-criteria/`, the UI stories OFFB-18, OFFB-19 and OFFB-20 with their criteria, and OFFB-12 for the e-mail) and the public notes on the Identity Provider frontend and SA03 (credential actions by the governance authority). Nothing here is decided until the designer approves it; open points are in [QUESTIONS.md](QUESTIONS.md) (U1, U19, U20). U2 to U17 were accepted as proposed on 4 Dec 2026 and carried into steps 2 to 4 (see the journal); U1 stays open, so the texts and layout marked "existing (assumed)" are still to be checked against the frontend. The validation decisions of 4 Dec 2026 (`validation/DECISIONS.md`) added the forced off-boarding with four eyes (decision 3: D1.5 action, D1.8 result, dialog D2, SC2 pending state), the exact counts of an interrupted attempt (decision 8, D1.6) and texts for decisions 4 and 9; U18 (how the second operator finds a request) is accepted. Round 2 of the validation (4 Dec 2026) renamed the screens S1 and S2 to SC1 and SC2, so they are not confused with the step 3 questions S1 to S12 (m7), added the mandatory reason to the confirmation (m28, V1 of step 2 proposed; U19), the focus rules of every dialog state (M20), and fixed texts and states named in the validation (m10, m13, m20, m25, m31 to m33, m35); U19 and U20 are proposed in QUESTIONS.md. The answers to factory run 1 (5 Dec 2026) added the pager of SC1 (U22, with the published paging parameters of A32), widened the read-only view of SC1 to every user without IATTR_M who can read the list (U23), and changed two accessible names (U21); U24 (pager details) is open.
 
 The process changes one existing screen pair, the participant list and the participant detail of the Identity Provider frontend (route `/identity-provider/participants`, step 2 §2), and adds one dialog and one e-mail. Nothing is redesigned: the new parts sit in the existing layout, next to the existing revoke and suspend actions (A24).
 
@@ -22,11 +22,11 @@ There is no separate result page: the result of the attempt just made is shown i
 
 **Purpose.** Find a participant, see its life-cycle status, and start or repeat its off-boarding.
 
-**Who sees it.** Users who can read the list today: role IATTR_M (all actions) and read-only roles such as NOTARY (no off-boarding action, C20; the status column and filter, U13, OFFB-20 AC1). Other users do not reach it (unchanged).
+**Who sees it.** Users who can read the list today: role IATTR_M (all actions), and every user who can read the list but does not hold IATTR_M, for example NOTARY (the read-only view: the status column and filter, no off-boarding action; C20, U13, U23, OFFB-20 AC1). The rule is "no IATTR_M", so no action is offered without the right. Other users do not reach it (unchanged).
 
 **Reached from.** The Identity Provider frontend's navigation (existing); "Back to participants" on SC2; closing D1 when D1 was opened from SC1.
 
-**Data.** `listParticipants` (`GET /tier1/v2/participants`), with `statuses` when the filter is set (C15). Each item carries `status` and `isAuthority`.
+**Data.** `listParticipants` (`GET /tier1/v2/participants`), with `statuses` when the filter is set (C15), and the published paging parameters `page` (counted from 0) and `pageSize` 10 (A32, U22). Each item carries `status` and `isAuthority`; the answer carries `total`, from which the number of pages is computed.
 
 ### Elements
 
@@ -42,6 +42,7 @@ There is no separate result page: the result of the attempt just made is shown i
 | Column Created on | existing (assumed) | `participants.list.column.created` | |
 | Column Status | new | `participants.list.column.status`; cell: `participants.status.ACTIVE`, `participants.status.OFFBOARDING` with the second line `participants.status.OFFBOARDING.note`, `participants.status.OFFBOARDED` | P7. Offboarding is never shown as final (OFFB-20 AC5). |
 | Column Actions | existing (assumed) | `participants.list.column.actions` | |
+| Pager, under the table | new | `participants.pager.previous`, `participants.pager.status`, `participants.pager.next` | Previous and Next buttons with "Page n of m" between them; 10 participants per page, as the credential list (U22, P10). The page number is kept in the page address with the status filter (U9), counted from 1 there and on screen; changing the filter returns to page 1. Previous is disabled on the first page and Next on the last; no pager on an empty list; the UI sends `page` as the shown page minus 1 (U24). |
 | Revoke, Suspend or Re-activate | existing | `participants.action.revoke`, `participants.action.suspend`, `participants.action.reactivate` | The public user manual shows a padlock per row that suspends or re-activates the credential in use, by its state (U20, CF19). Unchanged for an Active participant. Offboarding: Revoke stays available, Suspend and Re-activate disabled with reason `participants.action.disabled.offboarding` (after the mark the credentials are suspended, AD-23, so the row usually shows Re-activate). Offboarded: all disabled with reason `participants.action.disabled.offboarded` (P2, U8, step 2 AD-06, OFFB-20 AC8, AC9). Shown only to users who hold them today; a read-only role such as NOTARY gets no credential action (A7, m13). |
 | Off-board | new | `participants.action.offboard`; accessible name `participants.action.offboard.aria` | Only for role IATTR_M, status ACTIVE and `isAuthority` present and false (OFFB-18 AC1, AC6, C20, m10): an answer without `isAuthority` shows no Off-board. Not shown otherwise (P2, exception decided by C20). Opens D1 confirmation. |
 | Repeat off-boarding | new | `participants.action.repeatOffboard`; accessible name `participants.action.repeatOffboard.aria` | Only for role IATTR_M and status OFFBOARDING, instead of Off-board (OFFB-18 AC7, OFFB-20 AC5). Opens D1 repeat confirmation. |
@@ -55,7 +56,7 @@ There is no separate result page: the result of the attempt just made is shown i
 | Empty, no filter | `participants.list.empty` |
 | Empty, filter set | `participants.list.emptyFiltered` and `participants.filter.clear` (wireframe SC1-list-empty) |
 | List cannot be loaded | `participants.list.error` and the button `participants.list.retry` (repeats the same `listParticipants` call; unknown status values are already dropped from it, m33) |
-| Read-only role | no Off-board, no Repeat off-boarding, no credential action (wireframe SC1-list-readonly, m13) |
+| Read-only view (any user without IATTR_M who can read the list, U23) | no Off-board, no Repeat off-boarding, no credential action (wireframe SC1-list-readonly, m13) |
 | Disabled actions | existing actions disabled with their reason, shown on hover and keyboard focus (P2, U8) |
 | After D1 closes | the list is read again with the same filter, so every row shows its current status (OFFB-19 AC11, P6); focus returns as P8 says (M20) |
 
@@ -63,7 +64,8 @@ There is no separate result page: the result of the attempt just made is shown i
 
 | Action | API operation | Next |
 |---|---|---|
-| Choose or remove a status, Clear filter | `listParticipants` with `statuses` | SC1, filtered |
+| Choose or remove a status, Clear filter | `listParticipants` with `statuses` | SC1, filtered, page 1 |
+| Previous, Next | `listParticipants` with the same `statuses` and the other `page` | SC1, the previous or next page (U22) |
 | Organisation name | `getParticipant` | SC2 |
 | Off-board | none (OFFB-18 AC3) | D1 confirmation |
 | Repeat off-boarding | none (OFFB-19 AC6) | D1 repeat confirmation |
@@ -415,12 +417,12 @@ Every acceptance criterion of the UI stories (OFFB-18, OFFB-19, OFFB-20), and th
 | OFFB-19 AC11 | Close of D1 reads SC1 or SC2 again (P6) | yes |
 | OFFB-19 AC12 | D1.4, e-mail line `offb.result.notification.NO_ADDRESS` and the counts `offb.result.revokedCredentials`, `offb.result.disabledAccounts` (U7) | yes |
 | OFFB-19 AC13 | D1.7, 401: `offb.error.authenticationRequired`, no status line, Close leads to the existing login (U17) | yes |
-| OFFB-19 AC14 | D1.7, 400, 406, unknown answer: `offb.error.invalidInput`, `offb.error.notAcceptable`, `offb.error.unknown`; status line re-read (U17) | yes |
+| OFFB-19 AC14 | D1.7, 400 invalidInput: `offb.error.invalidInput`; 406 notAcceptable: `offb.error.notAcceptable`; a 400 or 406 of another type and every unknown answer: `offb.error.unknown` (C29); status line re-read (U17) | yes |
 | OFFB-19 AC15 | D1.7, no answer within 75 seconds: `offb.error.noAnswer` with the wait hint; status line re-read (U4, U17, m20) | yes |
 | OFFB-19 AC16 | D1.7, 409 invalidState: text chosen from the re-read participant (U5) | yes |
 | OFFB-19 AC17 | D1.7, re-read status OFFBOARDING: `offb.result.repeat` offered (m33) | yes |
 | OFFB-19 AC18 | D1.5, what-next texts by outcome: `offb.result.stopped.next.failed`, `offb.result.stopped.next.notPossible` (m33) | yes |
-| OFFB-20 AC1 | SC1, Status column, for IATTR_M and read-only roles (U13) | yes |
+| OFFB-20 AC1 | SC1, Status column, for IATTR_M and every user without IATTR_M who can read the list (U13, U23) | yes |
 | OFFB-20 AC2 | SC2, Status field, for IATTR_M and read-only roles (Given widened, m11) | yes |
 | OFFB-20 AC3 | SC1 without filter lists OFFBOARDED rows | yes |
 | OFFB-20 AC4 | SC1 status filter on Offboarded | yes |
@@ -429,7 +431,7 @@ Every acceptance criterion of the UI stories (OFFB-18, OFFB-19, OFFB-20), and th
 | OFFB-20 AC7 | SC1 status filter with two values | yes |
 | OFFB-20 AC8 | SC1 and SC2, OFFBOARDING: Revoke available; Suspend, Re-activate (also the padlock in the list, CF19), Renew disabled with `participants.action.disabled.offboarding` (U8) | yes (U1, U20: Re-activate in the list and Renew in the credentials section are assumed) |
 | OFFB-20 AC9 | SC1 and SC2, OFFBOARDED: Revoke, Suspend, Re-activate, Renew disabled with `participants.action.disabled.offboarded` (U8) | yes (U1, U20, as AC8) |
-| OFFB-20 AC10 | SC1 status filter kept in the page address across SC2 and D1; page 1 when the filter changes (U9) | yes |
+| OFFB-20 AC10 | SC1 status filter and page kept in the page address across SC2 and D1; the pager shows the page; page 1 when the filter changes (U9, U22) | yes |
 | OFFB-20 AC11 | SC1 unknown status in the page address dropped with `participants.filter.invalidDropped` (m33) | yes |
 | OFFB-12 AC10 to AC12, rendering criteria added in round 2 (m31, m25) | E1 subject and body equal the texts with every placeholder filled, the date written out in the governance authority's time zone, control characters removed | yes; every placeholder has a source (U6, m10). OFFB-12 AC1 checks only that one message with the attempt id is published, not the text (corrected, m31) |
 | OFFB-12 AC3 (NO_ADDRESS shown) | D1.4 e-mail line `offb.result.notification.NO_ADDRESS` | yes; checked in the UI by OFFB-19 AC12 (U7) |

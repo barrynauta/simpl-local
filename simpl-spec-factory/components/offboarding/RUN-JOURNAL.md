@@ -1,0 +1,262 @@
+# Offboarding: spec factory run, journal
+
+Started 5 Dec 2026. Operator: Barry Nauta. Engine: ~/src/spec-factory at 8217225 with four local, uncommitted changes (below); project.yaml pins 68e5ac2. Input: the approved steps 1 to 5 of the off-boarding experiment, commit e9fc2ce7 (branch `offboarding`).
+
+Purpose: step 6 (code) of the off-boarding experiment. The specs were written in the experiment and validated by eight reviewers, so this run is the first factory run on a component that was born spec-first: the question is how much of steps 10 to 30 is left to do when the specs are already validated, and how the build goes.
+
+Rule for this preparation (asked by the operator on 5 Dec 2026): be easy on compute. No headless agent steps (12b, 20b to 23b, 30a) and no sub-agents; the script parts run as usual, and the agent parts are done in the main session, short, citing the validation of steps 1 to 5 instead of repeating it. Stop when the gate passes and the dry run prints; the build run (40 to 70) is not started.
+
+## Metrics recorded per step
+
+As in the Onboarding journal: life-cycle step, input, information class, AI role, model, cost, human time, output, generic or specific, noise.
+
+## Question log
+
+| # | Date | Step | Question | Why asked | Answer |
+|---|---|---|---|---|---|
+| Q1 | 5 Dec | all | Agent steps or main session for 12b to 30a? | Cost; steps 1 to 5 already validated | Main session, scripts only; no `claude -p`, no sub-agents (operator, 5 Dec) |
+| Q2 | 5 Dec | 40 to 70 | Cheaper models for the build run? | Cost | sonnet for write_tests (also fix_45b and ui_60), review_45a, design_70c and report_70b; write_code on the default model; at most 10 USD per agent call (build.yaml agents) |
+
+## Step 10: collect
+
+| Metric | Value |
+|---|---|
+| Life-cycle step | 3 and 4 (collection), input of 1, 2 and 5 |
+| Input | 30 story files with 322 criteria, 5 OpenAPI files, 1 AsyncAPI file, the business process, requirements, architecture, UX (24 wireframes, 156 texts), answered questions; 3 published reference files |
+| Information class | Public: the experiment's own specs and public GitLab files; nothing left the machine |
+| AI role | None (git show and a small conversion script) |
+| Cost | 0 calls |
+| Output | `specs/`, 122 files, `SOURCES.json` with sha256 per file |
+
+Notes:
+- The specs are local files, so `collect_specs.py` (GitLab and Jira) could not fetch them. They were copied with `git show e9fc2ce7:<path>`; `sources.yaml` names each source path, and `collect_specs.py --verify` does not apply.
+- Story keys: project.yaml had `story_key: SIMPL`, and the scripts match only that prefix. No component-level setting exists, so the least invasive change was in the engine: `story_key` may now be a list (`[SIMPL, OFFB]`). The other components are unaffected: their stories are all SIMPL.
+- Criteria markup: the step 4 files write each criterion as `**AC1** (main)`, then `# GIVEN ...\`. The parser read every criterion twice (644 criteria, 694 issues): once from the heading, once from the `# GIVEN` line, which it takes as a Jira numbered item. The input set converts only the markup (`**AC1 (main)**`, `**Given** ...`, no line-end backslashes); the words are unchanged. Generic finding: the format the authoring briefs write is not the format the parser reads; one of the two should change.
+- Published contracts the specs reuse unchanged (Identity Provider credential list and change, Users and Roles, the Notification Service message) were not in the experiment's input. They were added for the stubs from public iaa-common (simpl-api-iaa) at 0139dc2, under `specs/reference/published/`, outside `api/` so they are not counted as operations.
+
+## Step 11: rules
+
+Not rerun: the project rules apply as they are. 0 calls.
+
+## Step 12a: inventory (script)
+
+| Metric | Value |
+|---|---|
+| Output | 30 stories, 322 live criteria, 0 incomplete, 0 without criteria; 5 APIs, 22 operations; 1 process, 9 steps (BP-OB.01 to BP-OB.09); 50 issues, all real |
+| Cost | 0 calls, seconds |
+| Compared with Onboarding | Onboarding: 132 stories, 567 criteria, 192 incomplete, 307 issues. Off-boarding: every criterion has Given, When and Then |
+
+Engine change: the business process parser read only numbered ids (`BP02B.01`); BP-OB has a provisional id with letters (`BP-OB.01`). `extract_inventory.py` and `check_bp.py` now also accept `BP-<LETTERS>.<n>`.
+
+## Step 12b: inventory review (main session)
+
+Not run as an agent (Q1). The links were read from the `Traces to:` line each criterion carries, by a small script in the session scratchpad, plus the method and path a criterion names: 709 links, 304 named, 405 inferred (a criterion without a process step of its own gets its story's steps). Every operation and every process step has a criterion. Spot check of 10 stories by script, word for word: all OK. Output `inventory/links.json`, `inventory/inventory-review.md`. Cost: no agent; main session only.
+
+## Steps 20a to 23a: scripted checks
+
+| Step | Output |
+|---|---|
+| 20a criteria | 19 pointers on 19 criteria, 1 info (Onboarding: 541 on 309) |
+| 21a API | 12 findings in 30 places |
+| 22a business process | 9 of 9 steps covered and reaching an operation; 2 findings (BP-03) |
+| 23a domain | 4 findings (DDD-06: no CDM) |
+
+0 calls, seconds each.
+
+## Steps 20b to 23b: reviews (main session)
+
+Not run as agents (Q1). One question per step: what does a one-component factory build still need that the validated specs do not say? Findings the validation already settled are cited (VERIFIED.md, DECISIONS.md), not re-decided.
+
+| Step | Findings (blocker / major / minor) | Main points |
+|---|---|---|
+| 20b criteria | 14 (1 / 9 / 4) | scope of the build (F-001), observing stubs, real-time durations, fault injection, the alert, the six open owner points |
+| 21b API | 5 (1 / 2 / 2) | credentialId function for the certificate binding (P-001), Onboarding tier1Users shape, realm and token exchange |
+| 22b business process | 3 (0 / 1 / 2) | time zone and holidays of the 3 working days |
+| 23b domain | 2 (0 / 1 / 1) | no CDM, the conceptual model holds the names |
+
+Glossary draft: 15 terms, 12 agreed, 3 proposed, 0 open. Compared with Onboarding (146 findings, 22 blockers): 24 findings, 2 blockers. Both blockers are about the factory build, not about the off-boarding design: which stories one build implements, and a function the published Identity Provider never wrote down.
+
+## Step 29: spec feedback (script)
+
+24 findings (2 blocker, 14 major, 8 minor) in `validation/spec-feedback.md`. 0 calls.
+
+## Step 30: decisions (main session) and gate
+
+| Metric | Value |
+|---|---|
+| AI role | Written in the main session from the findings; no 30a agent (Q1) |
+| Output | 33 decisions: D101 to D115 (behaviour and method), E101 to E110 (environment), Q101 to Q108 (quality targets); glossary with every term chosen |
+| Status | 4 follow the specs, 29 provisional, 0 accepted risk |
+| Gate (30b, script) | **Passed**: blockers open 0, terms undecided 0, majors without a default 0, error formats seen 0, findings with several decisions 0, levels valid |
+
+- The decisions of steps 1 to 5 (AD-01 to AD-25, F1 to F6, V1 to V6, C3 to C28, U2 to U20, S1 to S12, the 11 validation decisions, the assumed O1, O2, O6, O7) are referenced in D101, not restated.
+- The open owner points take the design's stated default as provisional decisions: O3 (D106), O4 (D107), O5 (D108), C1 (D109), C2 (D110), U1 (D111). All but U1 touch only stubbed neighbours.
+- Ids start at 101 because E1, Q1 to Q10 and D4, D5, D26 already mean other things in the specs, and verify.py only reads tags D, E and Q with a number.
+- Scope (D102): 123 criteria leave the build's live count through the field `retires` (the 12 stubbed stories and OFFB-1/AC4); 199 stay live.
+- Not run: 30c (no earlier run to compare with).
+
+## Build profile (build.yaml)
+
+Same stack as Onboarding. Host ports 8480, 8481, 8483 to 8487, 8489 and 4733, all free on 5 Dec 2026 (checked with lsof) and clear of the Onboarding ports 8390 to 8399, 4633 and 4634 (the Onboarding run 3 stack is running on those). Compose project `offb-factory-run1`. The lessons of Onboarding runs 1 and 2 are carried over, rewritten for this component where needed (the load data comes from pattern stub mappings, not a database seed). smoke.sh: operator1 off-boards a fresh smoke participant whose stubs say no contracts and no resources, result COMPLETED; other1 gets 403; no token gets 401.
+
+Engine change: `run.py` now merges an `agents` section of build.yaml over project.yaml, so one run can use cheaper models (Q2).
+
+## Dry run
+
+`./factory run offboarding run1 --dry-run` prints the plan: prepare, write (write_tests on sonnet, write_code on the default model), review (45a and 45b on sonnet), stack, suite, ui (sonnet), store_down, scans, fuzz, load, verify, design (sonnet), report (sonnet), export into `components/offboarding/runs/run1`. The run folder is `~/src/spec-factory-runs/simpl-open-offboarding-run1`, next to the Onboarding runs. Schemathesis: Onboarding run 2 stopped on a missing Schemathesis path and needed `SCHEMATHESIS=~/src/spec-factory-runs/_tools/schemathesis/.venv/bin/schemathesis`; since engine fd9546a `fuzz_api.py` finds that copy by itself, and it exists, so the variable is no longer needed (it still wins when set).
+
+## Steps that can be skipped to save cost
+
+| Step | Saves | What is lost |
+|---|---|---|
+| design (70c) | one agent call | the independent design review against the MUST rules |
+| store_down | a second backend and a suite run; no agent | the resilience scenarios with the store down |
+| load | about 10 minutes of stack time; no agent | the check of the Q101 and Q102 targets |
+| fuzz | about 5 minutes; no agent | Schemathesis robustness findings |
+
+Skip with `--only`, for example `./factory run offboarding run1 --only prepare,write,review,stack,suite,ui,scans,verify,report,export`. The agent cost sits in write, review, ui, design and report; store_down, load and fuzz cost time, not tokens.
+
+## Cost of this preparation
+
+| Phase | Agent calls | Notional USD |
+|---|---|---|
+| 10 to 30 | 0 headless agents, 0 sub-agents; main session only | not measured separately (main session) |
+
+## Engine changes (local, not committed)
+
+| File | Change |
+|---|---|
+| `pipeline/project.py` | `story_key` may be a list; one prefix keeps the old behaviour |
+| `pipeline/extract_inventory.py` | process and step ids `BP-<LETTERS>` and `BP-<LETTERS>.<n>` |
+| `pipeline/check_bp.py` | the same id form when mapping links to steps |
+| `pipeline/run.py` | an `agents` section in build.yaml overrides project.yaml per key, models per step merged |
+
+## Open before the build run
+
+- The engine changes above are needed by `./factory` for this component; commit them (and pin the new commit in project.yaml) or keep the working tree as it is.
+- The worktree lives in a session scratchpad under /private/tmp; the export of the run lands in it. Commit or move it before a reboot.
+- The owner questions in `decisions/decisions.md`, above all the credentialId function (D104).
+
+## Run 1, API only (5 December 2026)
+
+Steps run: prepare, write, review, stack, suite, scans, verify, report, export (UI, store-down, fuzz, load and design review skipped to save cost; the user chose API only).
+
+- **Agent cost:** 27.57 USD notional: write_tests 5.99 (Sonnet), write_code 8.55 (default model, stopped at the 10 USD cap per call), review_45a 3.88, fix_45b 8.10, report_70b 1.05 (all Sonnet).
+- **Orchestrator harness fix during the suite:** the first suite pass ran an hour with every scenario failing in its setup. The agent stub's answer lacked `countedAt`, which the Contract Manager contract requires (`additionalProperties: false`), so every contract check ended NOT_POSSIBLE and each scenario waited out the 61 second breaker. Fixed in `tests/work/lib/stubs.py` (one constant added to every answer), suite restarted. Lesson for step 40: the test writer must validate its stub answers against the contracts before handing over.
+- **Result:** 136 of 301 scenarios passed (45%); 90 of 199 live criteria fully passing. 60 of 66 failures are two test defects in the journal checks (T1 timing window, T2 attribution), 13 errors are the harness failing to read Kafka (T3); one build bug (B1, OFFB-11/AC15 log record format), one spec gap (S1, OFFB-9/AC6); owner questions R-001 to R-012 in the report.
+- **UI not built:** the code writer spent its 10 USD cap on the backend, stack and tests. Next: the same code writer session resumed for the UI only (cap 15 USD), then the UI step and a suite rerun with T1 to T3 fixed, reported as an addendum.
+
+## Run 1, UI and harness addendum (5 December 2026)
+
+- **UI built** by the same code writer session, resumed with a 15 USD cap: 15.35 USD. Base image HIGH and CRITICAL findings 27 to 0.
+- **Harness fixes by the orchestrator** (`tests/work/ADDENDUM-HARNESS.md`, every changed file kept as `.orig`): T1 journal window (slack 0.5 s to 0, mark after the probe), T2 attribution where one scenario's window suffices, T3 Kafka client option rejected by kafka-python 3.0.13, T5 OFFB-9/AC9 stub not reinstalled. No expected value or criterion changed.
+- **UI step 60** (Sonnet) and the suite rerun, then verify, report and export. The UI writer's cost was not recorded by the orchestrator (step `ui` keeps no agent record): an engine gap to fix.
+- **Result:** 275 of 306 scenarios passed (90%); 179 of 199 live criteria fully passing. API: 212 passed, 3 failed, 10 not run of 225 (one failure each in OFFB-2 expired token, OFFB-9 spec gap S1, OFFB-11 build bug B1). UI: 18 failures, 9 of them one UI defect (problem type not read from the URN, so every 409 shows the "unexpected answer" text); 3 accessibility scenarios where the decided aria texts fail WCAG 2.5.3 (spec gap); OFFB-19/AC14 a 400 with an unknown problem type (spec gap).
+- **Kept apart:** the first report is `report/REPORT-api-before-harness-fix.md` (136 of 301); the first export is `runs/run1-api`.
+- **Recorded agent cost of run 1:** 43.01 USD notional (write_tests 5.99, write_code 8.55, write_code_ui 15.35, review_45a 3.88, fix_45b 8.10, report_70b 1.13), plus the unrecorded UI writer.
+
+## Run 2 preparation (6 December 2026)
+
+Rule as in run 1: main session for the agent parts of steps 10 to 30, scripts as usual.
+
+- **Step 10, new input set:** `specs/` replaced by the set of 6 Dec 2026 from simpl-local 9c56a293 (the 26 answers to run 1 carried, then A42, C33 and U24). 124 files, 31 stories (OFFB-31 new), 358 criteria (171 main, 187 corner). The criteria markup is no longer converted: the step 12 parser reads the step 4 form since engine bba3ff1. ADR-001 is now under `architecture/adr/`. Run 1's input stays in git history and in `~/src/spec-factory-runs/simpl-open-offboarding-run1/input`.
+- **Engine pin:** project.yaml from e42c0eb to bba3ff1 (the lessons of run 1).
+- **Steps 12a and 20a to 23a (scripts):** 358 live criteria, 0 incomplete, 51 extraction issues of the same kinds as run 1 (path matches after removing a server base). Gate before the new findings: passed.
+- **Step 30, after a run:** the 20 report questions plus two input changes became findings R-001 to R-022 (`validation/run-findings.json`). 7 new decisions (D116 to D119, E111 to E113); 12 earlier ones refined, D104 and E103 overridden. Gate: passed (blockers 0, majors without default 0, findings with several decisions 0). Live criteria: 210 of 358.
+- **Build profile:** compose project offb-factory-run2, same host ports (the run 1 stack is stopped, not removed); test clients of E111 in the environment; agent pool of E112; lessons of Off-boarding run 1 added; max 25 USD per agent call, so write_code can finish the backend and the UI in one call (run 1: 8.55 at the cap of 10, plus 15.35 for the UI).
+- **Run plan:** all steps, including store_down, fuzz, load and the design review (run 1 skipped them).
+
+## Run 2 (6 December 2026)
+
+Ran 10:12 to 12:18, about 2 hours. Agent cost about 33.5 USD (write_code 17.1, write_tests 5.2, fix_45b 5.4, ui_60 3.2, the rest under 2).
+
+- **Scenarios:** 264 passed, 13 failed, 3 not run, of 280 (94%).
+- **Live criteria:** 187 of 210 with all scenarios passing (89%); 204 have a scenario.
+- **Other steps:** fuzzing 0 findings; load: all p95 targets met, 0 errors; dependencies and own images 0 HIGH or CRITICAL.
+- **Failures:** 415 answered as 400 (4), expired token accepted (likely the 60-second default skew), 2 on credential state in OFFB-9, 1 no-body case the specs do not settle, 5 UI gaps.
+- **Not run:** 3, probably suite faults in scenarios step 45 changed.
+- **Design review:** no container limits, correlation id not propagated, no CDM, glossary, threat model or AsyncAPI copy, own HTTP client instead of simpl-http-client.
+- **Feedback:** report section 6 gives 15 owner questions (R-001 to R-015 of run 2) for step 30.
+
+Export in `runs/run2` (223 files). Run 1 after the addendum: 275 of 306 scenarios, 179 of 199 live criteria; not like for like.
+
+## Run 3 preparation (6 December 2026)
+
+The operator asked to fix the run 2 errors. They are fixed the factory way, not by hand in the run 2 build: the report questions go back into step 30 and a new run builds from scratch.
+
+- **Step 30, after run 2:** the 15 report questions became R-023 to R-037 (`validation/run-findings.json`). 15 new decisions, each closing one: D120 (415 before 400, no body is 400), D121 (reads allowed before a refusal), D122 (zero clock skew), D123 (purge role for audit retention), D124 (stack-only rules and the documents to ship, container limits, REUSE lines), D125 (restore and shutdown tested), D126 (breaker failures), D127 (correlation id end to end), D128 (third-party test image findings), D129 (UI counts, with the four UI faults named), E114 (client-role test user), E115 (POSTGRES_CONTAINER), E116 (stub keeps credential state), E117 (test clock on the management port), E118 (configurable participants range). Refined: E101, E104, E111, E112, E113, D112, Q103, Q104, Q107, Q108. Gate: passed, 55 decisions.
+- **Build profile:** compose project offb-factory-run3, same host ports (the run 2 stack is stopped, not removed); POSTGRES_CONTAINER and TEST_CLOCK_URL in the environment; suite lessons and build notes from run 2; compare_with run2.
+
+## Run 3 (6 December 2026)
+
+Ran 12:28 to 14:50. Agent cost about 43 USD (write_code 14.9, fix_45b 10.6, write_tests 9.5, ui_60 3.5, review_45a 2.6, the rest under 2).
+
+- **First pass, not valid:** 196 of 284. During the write step the code writer recreated the agents WireMock; the agents-tls nginx kept the old address (no resolver), so every agent call answered 502 from 12:57. Proxy restarted, smoke passed, then suite, store_down, load, verify, report and export run again with --only (no writer agents). Kept apart: `runs/run3-before-proxy-fix`, `report/REPORT-before-proxy-fix.md`, note `ADDENDUM-STACK.md`.
+- **After the fix:** 272 passed, 12 failed, 0 not run, of 284 (96%). Live criteria 194 of 210 with all scenarios passing (92%). UI 51 of 51, store-down 2 of 2, load targets met.
+- **Run 2 failures:** all gone but OFFB-9/AC6 (REVOKED credential still counted, a reading gap of E116).
+- **Left:** 6 build bugs (OFFB-9/AC6, attempt-table grants of E104, checks not parallel in OFFB-7/AC10, 500 instead of 503 on store loss, two notices from an unlocked relay, suspend and revoke interleaved in OFFB-1/AC3 unless AC3 allows it), 4 test bugs, 2 owner questions. Fuzz: unknown method QUERY gives 400 not 405, a malformed query string gives 500.
+- **Lesson for the stack:** an nginx in front of a container that may be recreated needs a resolver, or must restart with it.
+
+## Run 4 preparation (6 December 2026)
+
+The operator asked for run 4.
+
+- **Step 30, after run 3:** the 17 report questions became R-038 to R-054, each closed by one new decision:
+  - D130 all suspensions before the first revocation (follows the specs);
+  - D131 the forced-request list needs the Identity Provider;
+  - D132 order of status and lock checks per operation (follows the specs);
+  - D133 retry for neighbour writes and reads;
+  - D134 test setup for a failed read-back;
+  - D135 any VALID agent credential of P matches;
+  - D136 a failed credential read counts as a failed revocation;
+  - D137 Location is a path;
+  - D138 only line breaks are removed against header injection;
+  - D139 W3C trace context, log fields and metric names;
+  - D140 every job under a lock, notices with an eventId;
+  - D141 data models delivered in three parts;
+  - D142 405 for any undeclared method;
+  - D143 malformed query strings give 400;
+  - E119 nginx re-resolves its upstreams;
+  - E120 the test clock does not drive token validation;
+  - E121 stack notice values follow OFFB-12/AC10.
+- **Refined:** D119, D120, D124, D127, E107, E117, Q108. Gate: passed, 72 decisions.
+- **Build profile:** compose project offb-factory-run4, same host ports (run 3 stack stopped, not removed); suite lessons and build notes from run 3; compare_with run3.
+
+## Run 4 (6 December 2026)
+
+Ran 15:24 to 17:28, then two reruns with --only (suite, store_down, load, verify, report, export; no writer agents) until 19:00. Agent cost about 42 USD (write_code 18.9, fix_45b 8.3, write_tests 7.6, ui_60 4.0, review_45a 2.0, the rest under 1).
+
+- **First pass, not valid:** 161 of 308. The IdP stub (built for E116) kept each credential status by credential id for the whole stack, and REVOKED stayed. The suite reuses 60 agent hosts with a fixed credential id each, so after the first completed off-boarding later participants on that host showed a REVOKED agent credential and ACTIVE_CONTRACTS was NOT_POSSIBLE without a call. Stub fixed (a new participant gets a reused credential id as fresh). Kept apart: `runs/run4-before-stub-fix`.
+- **Second pass, not valid:** 202 passed, 16 failed, 90 not run. 88 not-run scenarios hit one harness line: `find()` reads `/__admin/requests/find`, whose items have no `request` wrapper. Fixed in one line, as in the run 1 harness addendum. The report agent of this pass returned a note instead of a report (engine gap: 70b output is not checked). Kept apart: `runs/run4-before-harness-fix`. Note `build/ADDENDUM-STACK.md`.
+- **After both fixes:** 282 passed, 26 failed, 0 not run, of 308 (92%). Live criteria 186 of 210 with all scenarios passing (89%). Load targets met, no HIGH or CRITICAL in own code, dependencies or images.
+- **Run 3 failures:** 9 of 12 gone (call order, read-back 503, 504 retry, parallel checks, role grants, one notice, line breaks, PENDING request, 401). Still failing: OFFB-9/AC6 (REVOKED credential counted, third run in a row), 500 instead of 503 when the store is lost (OFFB-11/AC18), forced request while the IdP is down (D131, OFFB-25/AC13 and AC21).
+- **New failures (23):** build bugs: 405 for undeclared methods still 400 (D142, also 5 fuzz findings), 500 on an undeclared Content-Type (D120), one filter button breaks WCAG 2.5.3 on three screens (D129). Test bugs: about 7 (unresolved placeholder, journal not marked after setup, a body not stored, a setup that did not reach OFFBOARDING, pg_dump with the application role). Not determined: 4 (lock timing, two notice cases, fault injection on forced). The rest need an owner answer.
+- **Owner questions:** 17 in report section 6, five of them carried over from the suite review.
+- **Lessons:** stub state must be per test participant when the suite reuses fixtures; a harness reading the WireMock journal must accept both journal formats; step 70b must check that its answer is a report.
+
+## Run 5 preparation (6 December 2026)
+
+The operator asked to prepare run 5.
+
+- **Step 30, after run 4:** the 17 report questions became R-055 to R-071, the stub fault of the first pass R-072. Each is closed by one new decision:
+  - D144 one refused-call counter with operation, status and reason;
+  - D145 agent order for the 20-agent limit is the order of agents[] (follows the specs);
+  - D146 a passed expiresAt shows EXPIRED at once;
+  - D147 the breaker opens after 5 consecutive failures;
+  - D148 an OFFBOARDED participant always answers 409 (follows the specs);
+  - D149 VALID list read once, then the SUSPENDED list (follows the specs);
+  - D150 one exchanged token for all credential lists (follows the specs);
+  - D151 the 255 cut is a unit test, not a suite case;
+  - D152 every check runs and shows its own outcome (follows the specs);
+  - D153 order of 401, 403, 404, 405, 415, 413 and 400; TRACE is 405;
+  - D154 E114 stands, OFFB-2/AC5 retired (owner question);
+  - D155 OFFB-12/AC8 checked by the gate, OFFB-11/AC16 gets a scenario;
+  - D156 a confirmation answers the attempt as the schema declares;
+  - D157 provisional availability 99.5 %, RTO 4 h, RPO 24 h (owner question);
+  - D158 more platform rules not applicable, CDM style;
+  - E122 backup and restore as the schema owner;
+  - E123 backend healthy within 60 s, lock scenarios on the second backend with a 20 s lock;
+  - E124 stub credential state per test participant.
+- **Refined:** D112, D113, D124, D125, D126, D138, D139, D141, D142, E114, E116. Gate: passed, 90 decisions.
+- **Build profile:** compose project offb-factory-run5, same host ports (run 4 stack stopped, not removed); suite lessons and build notes from run 4; compare_with run4.
+- **Engine:** step 70b now refuses an answer that is not a report and asks once more in the same session.

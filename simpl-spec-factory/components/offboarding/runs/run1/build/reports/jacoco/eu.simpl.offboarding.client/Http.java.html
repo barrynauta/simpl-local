@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Http.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.client</a> &gt; <span class="el_source">Http.java</span></div><h1>Http.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.client;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/** Thin wrapper over the JDK HTTP client for the governance authority side neighbours (E110). */
+@Component
+public class Http {
+    /** Answer of one call; status 0 means no answer (timeout or connection failure). */
+<span class="fc" id="L19">    public record Resp(int status, JsonNode body, boolean timeout) {</span>
+        public boolean ok() {
+<span class="pc bpc" id="L21" title="1 of 4 branches missed.">            return status &gt;= 200 &amp;&amp; status &lt; 300;</span>
+        }
+
+        public boolean transientFailure() {
+<span class="pc bpc" id="L25" title="4 of 8 branches missed.">            return status == 0 || status == 502 || status == 503 || status == 504;</span>
+        }
+    }
+
+<span class="fc" id="L29">    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))</span>
+<span class="fc" id="L30">            .followRedirects(HttpClient.Redirect.NEVER).build();</span>
+    private final ObjectMapper json;
+
+<span class="fc" id="L33">    public Http(ObjectMapper json) {</span>
+<span class="fc" id="L34">        this.json = json;</span>
+<span class="fc" id="L35">    }</span>
+
+    public ObjectMapper json() {
+<span class="nc" id="L38">        return json;</span>
+    }
+
+    public Resp send(String method, String url, String bearer, Object body, Duration timeout,
+                     Map&lt;String, String&gt; headers) {
+        try {
+<span class="fc" id="L44">            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(timeout)</span>
+<span class="fc" id="L45">                    .header(&quot;Accept&quot;, &quot;application/json&quot;);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            if (bearer != null) {</span>
+<span class="fc" id="L47">                b.header(&quot;Authorization&quot;, &quot;Bearer &quot; + bearer);</span>
+            }
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            if (headers != null) {</span>
+<span class="fc" id="L50">                headers.forEach(b::header);</span>
+            }
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (body == null) {</span>
+<span class="fc" id="L53">                b.method(method, HttpRequest.BodyPublishers.noBody());</span>
+            } else {
+<span class="fc bfc" id="L55" title="All 2 branches covered.">                String s = body instanceof String str ? str : json.writeValueAsString(body);</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">                b.header(&quot;Content-Type&quot;, body instanceof String ? &quot;application/x-www-form-urlencoded&quot;</span>
+<span class="fc" id="L57">                        : &quot;application/json&quot;);</span>
+<span class="fc" id="L58">                b.method(method, HttpRequest.BodyPublishers.ofString(s));</span>
+            }
+<span class="fc" id="L60">            HttpResponse&lt;String&gt; r = client.send(b.build(), HttpResponse.BodyHandlers.ofString());</span>
+<span class="fc" id="L61">            return new Resp(r.statusCode(), parse(r.body()), false);</span>
+<span class="nc" id="L62">        } catch (HttpTimeoutException e) {</span>
+<span class="nc" id="L63">            return new Resp(0, null, true);</span>
+<span class="nc" id="L64">        } catch (IOException e) {</span>
+<span class="nc" id="L65">            return new Resp(0, null, false);</span>
+<span class="nc" id="L66">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L67">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L68">            return new Resp(0, null, true);</span>
+        }
+    }
+
+    private JsonNode parse(String s) {
+<span class="pc bpc" id="L73" title="1 of 4 branches missed.">        if (s == null || s.isBlank()) {</span>
+<span class="fc" id="L74">            return null;</span>
+        }
+        try {
+<span class="fc" id="L77">            return json.readTree(s);</span>
+<span class="fc" id="L78">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L79">            return null;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ForcedRequestService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.service</a> &gt; <span class="el_source">ForcedRequestService.java</span></div><h1>ForcedRequestService.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.service;
+
+import eu.simpl.offboarding.config.OffboardingProperties;
+import eu.simpl.offboarding.domain.ApiException;
+import eu.simpl.offboarding.domain.Domain.CheckOutcome;
+import eu.simpl.offboarding.domain.Domain.ForcedOffboardingRequest;
+import eu.simpl.offboarding.domain.Domain.Offboarding;
+import eu.simpl.offboarding.domain.Domain.Outcome;
+import eu.simpl.offboarding.domain.Domain.Participant;
+import eu.simpl.offboarding.domain.Domain.ParticipantStatus;
+import eu.simpl.offboarding.domain.Domain.RequestState;
+import eu.simpl.offboarding.domain.Domain.Result;
+import eu.simpl.offboarding.domain.WorkingDays;
+import eu.simpl.offboarding.store.Store;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+
+/** Create, list and cancel forced off-boarding requests (AD-20, D112). Confirmation runs in OffboardingService. */
+@Service
+public class ForcedRequestService {
+    private final OffboardingService offboarding;
+    private final Store store;
+    private final OffboardingProperties p;
+
+<span class="fc" id="L30">    public ForcedRequestService(OffboardingService offboarding, Store store, OffboardingProperties p) {</span>
+<span class="fc" id="L31">        this.offboarding = offboarding;</span>
+<span class="fc" id="L32">        this.store = store;</span>
+<span class="fc" id="L33">        this.p = p;</span>
+<span class="fc" id="L34">    }</span>
+
+    public ForcedOffboardingRequest create(UUID participantId, String reason, String userId) {
+<span class="fc" id="L37">        Participant participant = offboarding.readForAttempt(participantId, Instant.now());</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        if (participant.status() != ParticipantStatus.ACTIVE) {</span>
+<span class="nc" id="L39">            throw ApiException.invalidState(&quot;The participant is not ACTIVE.&quot;);</span>
+        }
+<span class="fc" id="L41">        store.expireRequests(participantId);</span>
+<span class="pc bpc" id="L42" title="1 of 4 branches missed.">        if (store.lockHeld(participantId) || store.hasPending(participantId)) {</span>
+<span class="fc" id="L43">            throw ApiException.inUse(&quot;An off-boarding attempt is running or a forced request is pending.&quot;);</span>
+        }
+<span class="fc" id="L45">        Optional&lt;Offboarding&gt; latest = store.latestEnded(participantId);</span>
+<span class="pc bpc" id="L46" title="1 of 4 branches missed.">        if (latest.isEmpty() || !forceable(latest.get())) {</span>
+<span class="fc" id="L47">            throw ApiException.invalidState(</span>
+                    &quot;The latest attempt did not stop only because a check could not be performed.&quot;);
+        }
+<span class="fc" id="L50">        Instant requestedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);</span>
+<span class="fc" id="L51">        ForcedOffboardingRequest r = new ForcedOffboardingRequest(UUID.randomUUID(), participantId,</span>
+<span class="fc" id="L52">                RequestState.PENDING, reason, latest.get().id(), userId, requestedAt,</span>
+<span class="fc" id="L53">                WorkingDays.expiresAt(requestedAt, p.forcedRequestExpiryWorkingDays(), p.timeZone(),</span>
+<span class="fc" id="L54">                        p.forcedRequestExpiry()), null, null, null);</span>
+        try {
+<span class="fc" id="L56">            store.insertRequest(r);</span>
+<span class="nc" id="L57">        } catch (DuplicateKeyException e) {</span>
+<span class="nc" id="L58">            throw ApiException.inUse(&quot;A forced request is already pending.&quot;);</span>
+<span class="fc" id="L59">        }</span>
+<span class="fc" id="L60">        return r;</span>
+    }
+
+    /** STOPPED with at least one NOT_POSSIBLE and no FAILED check (F2). */
+    static boolean forceable(Offboarding latest) {
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">        List&lt;CheckOutcome&gt; checks = latest.checks() == null ? List.of() : latest.checks();</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">        return latest.result() == Result.STOPPED</span>
+<span class="pc bpc" id="L67" title="2 of 4 branches missed.">                &amp;&amp; checks.stream().anyMatch(c -&gt; c.outcome() == Outcome.NOT_POSSIBLE)</span>
+<span class="pc bpc" id="L68" title="2 of 4 branches missed.">                &amp;&amp; checks.stream().noneMatch(c -&gt; c.outcome() == Outcome.FAILED);</span>
+    }
+
+    public List&lt;ForcedOffboardingRequest&gt; list(UUID participantId, List&lt;RequestState&gt; states) {
+<span class="fc" id="L72">        store.expireRequests(participantId);</span>
+<span class="fc" id="L73">        return store.listRequests(participantId).stream()</span>
+<span class="pc bpc" id="L74" title="3 of 6 branches missed.">                .filter(r -&gt; states == null || states.isEmpty() || states.contains(r.state())).toList();</span>
+    }
+
+    public ForcedOffboardingRequest cancel(UUID participantId, UUID requestId, String userId) {
+<span class="fc" id="L78">        store.expireRequests(participantId);</span>
+<span class="fc" id="L79">        ForcedOffboardingRequest r = store.findRequest(participantId, requestId)</span>
+<span class="pc" id="L80">                .orElseThrow(() -&gt; ApiException.notFound(&quot;No forced off-boarding request with this id.&quot;));</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (r.state() != RequestState.PENDING</span>
+<span class="nc bnc" id="L82" title="All 2 branches missed.">                || !store.updateRequestState(requestId, RequestState.CANCELLED, null, null, userId)) {</span>
+<span class="fc" id="L83">            throw ApiException.invalidState(&quot;The forced off-boarding request is not pending.&quot;);</span>
+        }
+<span class="nc" id="L85">        return store.findRequest(participantId, requestId).orElseThrow();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

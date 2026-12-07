@@ -22,6 +22,8 @@ Note (step 4, C19): the lock is kept in the shared store, so it holds across ins
 
 Note (validation round 2, M6, m18): the whole call ends 60 seconds after it started, the change steps included; a change step still running then ends the attempt INTERRUPTED (V3 proposed). The lock carries an owner token, and only its owner releases it. At most one COMPLETED or FORCED end entry and one e-mail exist per participant. The lock is taken after the participant is read, so 404 and 409 invalidState come before 409 resourceInUse (D5 order).
 
+Note (factory run 1, A39, 5 Dec 2026): when an attempt outlived its lock and a second attempt also reaches the end, the one that cannot record COMPLETED or FORCED ends INTERRUPTED, the participant stays OFFBOARDED, no second e-mail is sent, and its record and log line carry the reason "another attempt completed first" (AC9). The answer of getOffboarding shows it as the member interruptionReason ANOTHER_ATTEMPT_COMPLETED (A42, 6 Dec 2026).
+
 Traces to: OB-R07, BP-OB.01, AD-16, I1, offboardParticipant
 
 Acceptance criteria: to be written in step 4.

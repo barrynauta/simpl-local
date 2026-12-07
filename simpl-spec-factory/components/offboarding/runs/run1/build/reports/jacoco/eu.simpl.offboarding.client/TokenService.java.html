@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TokenService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.client</a> &gt; <span class="el_source">TokenService.java</span></div><h1>TokenService.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.client;
+
+import eu.simpl.offboarding.config.OffboardingProperties;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Component;
+
+/**
+ * Tokens of the Offboarding service (section 6 'Role and tokens'): a service token per scope (client credentials)
+ * and the operator's token exchanged for one with the Identity Provider's audience (RFC 8693, O6).
+ */
+@Component
+public class TokenService {
+<span class="fc" id="L18">    private record Cached(String token, Instant expires) {</span>
+    }
+
+    private final Http http;
+    private final OffboardingProperties p;
+<span class="fc" id="L23">    private final Map&lt;String, Cached&gt; cache = new ConcurrentHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L25">    public TokenService(Http http, OffboardingProperties p) {</span>
+<span class="fc" id="L26">        this.http = http;</span>
+<span class="fc" id="L27">        this.p = p;</span>
+<span class="fc" id="L28">    }</span>
+
+    /** Service token with exactly the given scope; null when Keycloak cannot give one. */
+    public String serviceToken(String scope) {
+<span class="fc" id="L32">        Cached c = cache.get(scope);</span>
+<span class="pc bpc" id="L33" title="1 of 4 branches missed.">        if (c != null &amp;&amp; c.expires().isAfter(Instant.now().plusSeconds(10))) {</span>
+<span class="fc" id="L34">            return c.token();</span>
+        }
+<span class="fc" id="L36">        Http.Resp r = http.send(&quot;POST&quot;, p.tokenUrl(), null,</span>
+<span class="fc" id="L37">                form(&quot;grant_type&quot;, &quot;client_credentials&quot;, &quot;client_id&quot;, p.clientId(), &quot;client_secret&quot;, p.clientSecret(),</span>
+<span class="fc" id="L38">                        &quot;scope&quot;, scope), Duration.ofSeconds(10), null);</span>
+<span class="fc" id="L39">        String token = token(r);</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (token != null) {</span>
+<span class="fc" id="L41">            long ttl = r.body().path(&quot;expires_in&quot;).asLong(60);</span>
+<span class="fc" id="L42">            cache.put(scope, new Cached(token, Instant.now().plusSeconds(ttl)));</span>
+        }
+<span class="fc" id="L44">        return token;</span>
+    }
+
+    /** The operator's token exchanged for one with audience identity-provider and the operator as subject. */
+    public String exchange(String operatorToken) {
+<span class="fc" id="L49">        Http.Resp r = http.send(&quot;POST&quot;, p.tokenUrl(), null,</span>
+<span class="fc" id="L50">                form(&quot;grant_type&quot;, &quot;urn:ietf:params:oauth:grant-type:token-exchange&quot;, &quot;client_id&quot;, p.clientId(),</span>
+<span class="fc" id="L51">                        &quot;client_secret&quot;, p.clientSecret(), &quot;subject_token&quot;, operatorToken,</span>
+                        &quot;subject_token_type&quot;, &quot;urn:ietf:params:oauth:token-type:access_token&quot;,
+                        &quot;requested_token_type&quot;, &quot;urn:ietf:params:oauth:token-type:access_token&quot;,
+<span class="fc" id="L54">                        &quot;audience&quot;, p.exchangeAudience()), Duration.ofSeconds(10), null);</span>
+<span class="fc" id="L55">        return token(r);</span>
+    }
+
+    private static String token(Http.Resp r) {
+<span class="pc bpc" id="L59" title="3 of 6 branches missed.">        if (!r.ok() || r.body() == null || !r.body().path(&quot;access_token&quot;).isString()) {</span>
+<span class="nc" id="L60">            return null;</span>
+        }
+<span class="fc" id="L62">        return r.body().path(&quot;access_token&quot;).asString();</span>
+    }
+
+    private static String form(String... kv) {
+<span class="fc" id="L66">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        for (int i = 0; i &lt; kv.length; i += 2) {</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            if (!sb.isEmpty()) {</span>
+<span class="fc" id="L69">                sb.append('&amp;');</span>
+            }
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">            sb.append(kv[i]).append('=').append(URLEncoder.encode(kv[i + 1] == null ? &quot;&quot; : kv[i + 1],</span>
+                    StandardCharsets.UTF_8));
+        }
+<span class="fc" id="L74">        return sb.toString();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestGuardFilter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">offboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.offboarding.web</a> &gt; <span class="el_source">RequestGuardFilter.java</span></div><h1>RequestGuardFilter.java</h1><pre class="source lang-java linenums">package eu.simpl.offboarding.web;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ReadListener;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * The checks between the role and the body of the D5 order: 413 (body over the limit, Q103), 415 (body not sent
+ * as application/json) and 406 (Accept allows neither application/json nor application/problem+json).
+ * Runs after the security filter chain, so 401 and 403 come first.
+ */
+@Component
+public class RequestGuardFilter extends OncePerRequestFilter {
+<span class="fc" id="L26">    private static final MediaType PROBLEM = MediaType.parseMediaType(&quot;application/problem+json&quot;);</span>
+
+    private final Problems problems;
+    private final long maxBytes;
+
+<span class="fc" id="L31">    public RequestGuardFilter(Problems problems, eu.simpl.offboarding.config.OffboardingProperties p) {</span>
+<span class="fc" id="L32">        this.problems = problems;</span>
+<span class="fc" id="L33">        this.maxBytes = p.maxBodyBytes();</span>
+<span class="fc" id="L34">    }</span>
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+<span class="fc" id="L39">        Problems.correlationId(req);</span>
+<span class="fc" id="L40">        String op = Problems.operationId(req.getMethod(), req.getRequestURI());</span>
+<span class="fc bfc" id="L41" title="All 4 branches covered.">        boolean hasBody = &quot;offboardParticipant&quot;.equals(op) || &quot;createForcedOffboardingRequest&quot;.equals(op);</span>
+<span class="fc" id="L42">        HttpServletRequest effective = req;</span>
+<span class="pc bpc" id="L43" title="2 of 6 branches missed.">        if (&quot;POST&quot;.equals(req.getMethod()) || &quot;PUT&quot;.equals(req.getMethod()) || &quot;PATCH&quot;.equals(req.getMethod())) {</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            if (req.getContentLengthLong() &gt; maxBytes) {</span>
+<span class="fc" id="L45">                problems.write(req, res, 413, &quot;payloadTooLarge&quot;, &quot;The request body is larger than &quot; + maxBytes</span>
+                        + &quot; bytes.&quot;);
+<span class="fc" id="L47">                return;</span>
+            }
+<span class="fc" id="L49">            byte[] body = readLimited(req.getInputStream());</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">            if (body.length &gt; maxBytes) {</span>
+<span class="nc" id="L51">                problems.write(req, res, 413, &quot;payloadTooLarge&quot;, &quot;The request body is larger than &quot; + maxBytes</span>
+                        + &quot; bytes.&quot;);
+<span class="nc" id="L53">                return;</span>
+            }
+<span class="fc" id="L55">            effective = new CachedBody(req, body);</span>
+        }
+<span class="fc bfc" id="L57" title="All 4 branches covered.">        if (hasBody &amp;&amp; !isJson(req.getContentType())) {</span>
+<span class="fc" id="L58">            problems.write(req, res, 415, &quot;unsupportedMediaType&quot;, &quot;The body must be sent as application/json.&quot;);</span>
+<span class="fc" id="L59">            return;</span>
+        }
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (!acceptable(req.getHeader(&quot;Accept&quot;))) {</span>
+<span class="fc" id="L62">            problems.write(req, res, 406, &quot;notAcceptable&quot;,</span>
+                    &quot;Accept must allow application/json or application/problem+json.&quot;);
+<span class="fc" id="L64">            return;</span>
+        }
+<span class="fc" id="L66">        chain.doFilter(effective, res);</span>
+<span class="fc" id="L67">    }</span>
+
+    private byte[] readLimited(InputStream in) throws IOException {
+<span class="fc" id="L70">        return in.readNBytes((int) Math.min(Integer.MAX_VALUE - 1, maxBytes + 1));</span>
+    }
+
+    static boolean isJson(String contentType) {
+<span class="pc bpc" id="L74" title="1 of 2 branches missed.">        if (contentType == null) {</span>
+<span class="nc" id="L75">            return false;</span>
+        }
+        try {
+<span class="fc" id="L78">            MediaType m = MediaType.parseMediaType(contentType);</span>
+<span class="fc" id="L79">            return MediaType.APPLICATION_JSON.equalsTypeAndSubtype(m);</span>
+<span class="nc" id="L80">        } catch (InvalidMediaTypeException e) {</span>
+<span class="nc" id="L81">            return false;</span>
+        }
+    }
+
+    static boolean acceptable(String accept) {
+<span class="pc bpc" id="L86" title="1 of 4 branches missed.">        if (accept == null || accept.isBlank()) {</span>
+<span class="fc" id="L87">            return true;</span>
+        }
+        try {
+<span class="fc" id="L90">            List&lt;MediaType&gt; types = MediaType.parseMediaTypes(accept);</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">            return types.stream().anyMatch(t -&gt; t.getQualityValue() &gt; 0</span>
+<span class="pc bpc" id="L92" title="2 of 4 branches missed.">                    &amp;&amp; (t.includes(MediaType.APPLICATION_JSON) || t.includes(PROBLEM)));</span>
+<span class="nc" id="L93">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L94">            return false;</span>
+        }
+    }
+
+    /** The request with its body read once, so the limit could be checked. */
+    static final class CachedBody extends HttpServletRequestWrapper {
+        private final byte[] body;
+
+        CachedBody(HttpServletRequest req, byte[] body) {
+<span class="fc" id="L103">            super(req);</span>
+<span class="fc" id="L104">            this.body = body;</span>
+<span class="fc" id="L105">        }</span>
+
+        @Override
+        public ServletInputStream getInputStream() {
+<span class="fc" id="L109">            ByteArrayInputStream in = new ByteArrayInputStream(body);</span>
+<span class="fc" id="L110">            return new ServletInputStream() {</span>
+                @Override
+                public boolean isFinished() {
+<span class="nc bnc" id="L113" title="All 2 branches missed.">                    return in.available() == 0;</span>
+                }
+
+                @Override
+                public boolean isReady() {
+<span class="nc" id="L118">                    return true;</span>
+                }
+
+                @Override
+                public void setReadListener(ReadListener l) {
+<span class="nc" id="L123">                    throw new UnsupportedOperationException();</span>
+                }
+
+                @Override
+                public int read() {
+<span class="fc" id="L128">                    return in.read();</span>
+                }
+
+                @Override
+                public int read(byte[] b, int off, int len) {
+<span class="fc" id="L133">                    return in.read(b, off, len);</span>
+                }
+            };
+        }
+
+        @Override
+        public int getContentLength() {
+<span class="nc" id="L140">            return body.length;</span>
+        }
+
+        @Override
+        public long getContentLengthLong() {
+<span class="nc" id="L145">            return body.length;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
