@@ -1,8 +1,25 @@
 # Off-boarding a participant: user stories (step 3)
 
-**Main story ([EPIC.md](EPIC.md), OFFB-0):** as a Governance Authority, I want to off-board a participant, so that it can no longer take part in the data space. The epic lists what that means and which stories deliver each part.
+## Main story (epic OFFB-0)
 
-Format (7 Dec 2026): each story is now three short lines (As a, I want, so that) in plain words; the full technical text of the former "I want" is kept word for word under `### How`, and the notes are a list under `### Notes`. Nothing in the requirements changed.
+**As a** Governance Authority,  
+**I want** to off-board a participant,  
+**so that** it can no longer take part in the data space.
+
+**What that means:**
+
+- the participant is marked **Offboarded** and shows as such in the participant list;
+- its **credentials are revoked** and it cannot get new ones;
+- its **accounts are disabled**, so its users cannot log in;
+- **connectors refuse it**, so no new contracts and no data exchange;
+- the **Catalogue refuses** its resource descriptions;
+- it is **told by e-mail**, and every attempt is **on record**.
+
+**Full epic:** [EPIC.md](EPIC.md), with the stories behind each outcome and all stories grouped by theme.
+
+## About this step
+
+**Format (7 Dec 2026):** each story is now three short lines (As a, I want, so that) in plain words; the full technical text of the former "I want" is kept word for word under `### How`, and the notes are a list under `### Notes`. Nothing in the requirements changed.
 
 Status: **approved** by the product owner (4 Dec 2026), after S1 to S12 were answered and carried back into step 2. Written from the approved requirements and business process (`01-requirements/`) and the approved architecture (`02-architecture/`), in the story format of the Onboarding component. Acceptance criteria are step 4. Open points are in [QUESTIONS.md](QUESTIONS.md) (S1 to S12) with a proposed answer. Writing the acceptance criteria raised C1 to C26 (`04-acceptance-criteria/QUESTIONS.md`); the accepted answers C3 to C26 are carried into the stories as notes marked "step 4", and OFFB-14 is reworded (C14). C1 and C2 stay open with the contract owners. Designing the screens (step 5) raised U1 to U17 (`05-ux-ui/QUESTIONS.md`); the accepted answers U2 to U17 are carried into the stories as notes marked "step 5": OFFB-12 (the e-mail, U6, U11, U16), OFFB-19 (U4, U7, U14, U17), and OFFB-20, whose "As a" now includes read-only users (U13) and which now also covers the existing credential actions of a participant that is not Active (U8). U1 stays open. The validation of steps 1 to 5 ended in 11 decisions (`validation/DECISIONS.md`, 4 Dec 2026); they are carried into the stories as notes marked "validation" (OFFB-1, OFFB-2, OFFB-5, OFFB-6, OFFB-7, OFFB-9 to OFFB-13, OFFB-19, OFFB-21, OFFB-24; OFFB-9 and OFFB-10 reworded), and five stories were added: OFFB-25 to OFFB-27 for the forced off-boarding with four eyes (decision 3), OFFB-28 for Onboarding (decision 1) and OFFB-29 for Users and Roles (decision 2). Round 2 of the validation (the remaining majors and minors, 4 Dec 2026) is carried in as notes marked "validation round 2" (OFFB-1 to OFFB-5, OFFB-7, OFFB-9 to OFFB-17, OFFB-22, OFFB-23, OFFB-26, OFFB-29; OFFB-7, OFFB-9, OFFB-13, OFFB-15, OFFB-22, OFFB-23 and OFFB-29 reworded), and one story was added: OFFB-30, the enabler that puts the active contract check on every participant agent (M15, O5). Design choices of round 2 are V1 to V6 in `02-architecture/QUESTIONS.md`, accepted as proposed on 4 Dec 2026; the step 3 answers they refine (S2, S6, S7, S8) carry "refined by" notes in [QUESTIONS.md](QUESTIONS.md). The answers to factory run 1 (5 Dec 2026) added notes to OFFB-2, OFFB-3, OFFB-4, OFFB-5, OFFB-7, OFFB-9, OFFB-10, OFFB-11, OFFB-12, OFFB-13, OFFB-20, OFFB-25 and OFFB-26, and reworded the story text and a note of OFFB-29 (A27); no story was added or removed.
 
