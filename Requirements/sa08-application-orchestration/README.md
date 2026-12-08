@@ -161,37 +161,10 @@ The Provider can observe the execution status in real time or access historical 
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 32 items in total (1 L0, 6 L1, 9 L2, 9 Epic, 7 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-25628 - A Provider manages application workflows throughout their lifecycle](L1-SIMPL-25628/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25629 - A Provider creates a new version of an application workflow](L1-SIMPL-25629/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25630 - A Provider deletes an application workflow](L1-SIMPL-25630/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25631 - A Provider configures an application workflow to be triggered on application consumption ](L1-SIMPL-25631/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25632 - A Provider triggers workflow execution on application consumption](L1-SIMPL-25632/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25633 - A Provider monitors workflow execution and accesses execution logs](L1-SIMPL-25633/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-25627, which stands for the business process. Under it are 6 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **32 items:** 1 L0, 6 L1, 9 L2, 9 Epic, 7 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-25628](L1-SIMPL-25628/README.md) | A Provider manages application workflows throughout their lifecycle | 8 |
-| [SIMPL-25629](L1-SIMPL-25629/README.md) | A Provider creates a new version of an application workflow | 2 |
-| [SIMPL-25630](L1-SIMPL-25630/README.md) | A Provider deletes an application workflow | 3 |
-| [SIMPL-25631](L1-SIMPL-25631/README.md) | A Provider configures an application workflow to be triggered on application consumption  | 7 |
-| [SIMPL-25632](L1-SIMPL-25632/README.md) | A Provider triggers workflow execution on application consumption | 3 |
-| [SIMPL-25633](L1-SIMPL-25633/README.md) | A Provider monitors workflow execution and accesses execution logs | 2 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-25627</a> <b>L0</b> · SA08 – Application orchestration used by a Participant</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-25628/README.md">SIMPL-25628</a> <b>L1</b> · A Provider manages application workflows throughout their lifecycle</summary>
+<summary><a href="L1-SIMPL-25628/README.md">SIMPL-25628</a> <b>L1</b> · A Provider manages application workflows throughout their lifecycle (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25628/L2-SIMPL-25634/README.md">SIMPL-25634</a> <b>L2</b> · A Provider develop an application workflow</summary>
@@ -220,7 +193,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25629/README.md">SIMPL-25629</a> <b>L1</b> · A Provider creates a new version of an application workflow</summary>
+<summary><a href="L1-SIMPL-25629/README.md">SIMPL-25629</a> <b>L1</b> · A Provider creates a new version of an application workflow (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25629/L2-SIMPL-25638/README.md">SIMPL-25638</a> <b>L2</b> · A Provider updates an application workflows</summary>
@@ -231,7 +204,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25630/README.md">SIMPL-25630</a> <b>L1</b> · A Provider deletes an application workflow</summary>
+<summary><a href="L1-SIMPL-25630/README.md">SIMPL-25630</a> <b>L1</b> · A Provider deletes an application workflow (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25630/L2-SIMPL-25639/README.md">SIMPL-25639</a> <b>L2</b> · A Provider deletes an application workflow</summary>
@@ -247,7 +220,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25631/README.md">SIMPL-25631</a> <b>L1</b> · A Provider configures an application workflow to be triggered on application consumption </summary>
+<summary><a href="L1-SIMPL-25631/README.md">SIMPL-25631</a> <b>L1</b> · A Provider configures an application workflow to be triggered on application consumption  (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25631/L2-SIMPL-25640/README.md">SIMPL-25640</a> <b>L2</b> · A Provider links and configures an application workflow for an application resource</summary>
@@ -267,7 +240,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25632/README.md">SIMPL-25632</a> <b>L1</b> · A Provider triggers workflow execution on application consumption</summary>
+<summary><a href="L1-SIMPL-25632/README.md">SIMPL-25632</a> <b>L1</b> · A Provider triggers workflow execution on application consumption (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25632/L2-SIMPL-25641/README.md">SIMPL-25641</a> <b>L2</b> · A Provider executes the linked workflow on application consumption</summary>
@@ -283,7 +256,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25633/README.md">SIMPL-25633</a> <b>L1</b> · A Provider monitors workflow execution and accesses execution logs</summary>
+<summary><a href="L1-SIMPL-25633/README.md">SIMPL-25633</a> <b>L1</b> · A Provider monitors workflow execution and accesses execution logs (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25633/L2-SIMPL-25642/README.md">SIMPL-25642</a> <b>L2</b> · A Provider monitors workflow execution and retrieves execution logs</summary>
@@ -293,8 +266,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

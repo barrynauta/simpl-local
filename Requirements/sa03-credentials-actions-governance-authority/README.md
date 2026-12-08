@@ -161,27 +161,10 @@ The _Participant_ whose credentials are renewed uploads the issued credentials s
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 116 items in total (1 L0, 1 L1, 3 L2, 10 Epic, 101 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-1292 - Participant management](L1-SIMPL-1292/README.md) (L1 Requirement)
-
-## What this folder holds
-
-The L0 item [SIMPL-10778](README.md) stands for the business process. Under it is 1 high-level requirement (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **116 items:** 1 L0, 1 L1, 3 L2, 10 Epic, 101 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-1292](L1-SIMPL-1292/README.md) | Participant management | 114 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10778</a> <b>L0</b> · SA03 – Credentials actions by the Governance Authority</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-1292/README.md">SIMPL-1292</a> <b>L1</b> · Participant management</summary>
+<summary><a href="L1-SIMPL-1292/README.md">SIMPL-1292</a> <b>L1</b> · Participant management (114 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1292/L2-SIMPL-10572/README.md">SIMPL-10572</a> <b>L2</b> · Governance Authority - Credentials actions</summary>
@@ -351,8 +334,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

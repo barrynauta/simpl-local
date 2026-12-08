@@ -150,39 +150,10 @@ The _Governance Authority_ collects the filtered resource descriptions from its 
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 94 items in total (1 L0, 7 L1, 17 L2, 23 Epic, 46 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-1329 - A Consumer searches resources in the catalogues of a data space](L1-SIMPL-1329/README.md) (L1 Requirement)
-- 🔗 [SIMPL-4492 - A Consumer consults the returned resources of a search request](L1-SIMPL-4492/README.md) (L1 Requirement)
-- 🔗 [SIMPL-23878 - A Governance Authority provides resource descriptions matching a search request from own catalogues](L1-SIMPL-23878/README.md) (L1 Requirement)
-- 🔗 [SIMPL-28853 - A Trusted Governance Authority forwards a search request to a federated data space](L1-SIMPL-28853/README.md) (L1 Requirement)
-- 🔗 [SIMPL-28854 - A Trustor Governance Authority receives a search request from a trusted data space](L1-SIMPL-28854/README.md) (L1 Requirement)
-- 🔗 [SIMPL-28855 - A Trustor Governance Authority provides the results for a search request to a trusted data space](L1-SIMPL-28855/README.md) (L1 Requirement)
-- 🔗 [SIMPL-28856 - A Governance Authority provides resources](L1-SIMPL-28856/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10769, which stands for the business process. Under it are 7 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **94 items:** 1 L0, 7 L1, 17 L2, 23 Epic, 46 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-1329](L1-SIMPL-1329/README.md) | A Consumer searches resources in the catalogues of a data space | 23 |
-| [SIMPL-4492](L1-SIMPL-4492/README.md) | A Consumer consults the returned resources of a search request | 35 |
-| [SIMPL-23878](L1-SIMPL-23878/README.md) | A Governance Authority provides resource descriptions matching a search request from own catalogues | 11 |
-| [SIMPL-28853](L1-SIMPL-28853/README.md) | A Trusted Governance Authority forwards a search request to a federated data space | 3 |
-| [SIMPL-28854](L1-SIMPL-28854/README.md) | A Trustor Governance Authority receives a search request from a trusted data space | 8 |
-| [SIMPL-28855](L1-SIMPL-28855/README.md) | A Trustor Governance Authority provides the results for a search request to a trusted data space | 3 |
-| [SIMPL-28856](L1-SIMPL-28856/README.md) | A Governance Authority provides resources | 3 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10769</a> <b>L0</b> · BP06 – Consumer searches resources in data space catalogues</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-1329/README.md">SIMPL-1329</a> <b>L1</b> · A Consumer searches resources in the catalogues of a data space</summary>
+<summary><a href="L1-SIMPL-1329/README.md">SIMPL-1329</a> <b>L1</b> · A Consumer searches resources in the catalogues of a data space (23 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1329/L2-SIMPL-469/README.md">SIMPL-469</a> <b>L2</b> · A Consumer searches resource descriptions in the catalogues of a data space using quick search</summary>
@@ -238,7 +209,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-4492/README.md">SIMPL-4492</a> <b>L1</b> · A Consumer consults the returned resources of a search request</summary>
+<summary><a href="L1-SIMPL-4492/README.md">SIMPL-4492</a> <b>L1</b> · A Consumer consults the returned resources of a search request (35 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-4492/L2-SIMPL-4497/README.md">SIMPL-4497</a> <b>L2</b> · A Consumer consults the overview of resource descriptions returned from own catalogues by a search request</summary>
@@ -346,7 +317,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-23878/README.md">SIMPL-23878</a> <b>L1</b> · A Governance Authority provides resource descriptions matching a search request from own catalogues</summary>
+<summary><a href="L1-SIMPL-23878/README.md">SIMPL-23878</a> <b>L1</b> · A Governance Authority provides resource descriptions matching a search request from own catalogues (11 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-23878/L2-SIMPL-23882/README.md">SIMPL-23882</a> <b>L2</b> · The Governance Authority provides resource descriptions matching a search request from own catalogues</summary>
@@ -374,7 +345,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-28853/README.md">SIMPL-28853</a> <b>L1</b> · A Trusted Governance Authority forwards a search request to a federated data space</summary>
+<summary><a href="L1-SIMPL-28853/README.md">SIMPL-28853</a> <b>L1</b> · A Trusted Governance Authority forwards a search request to a federated data space (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-28853/L2-SIMPL-27800/README.md">SIMPL-27800</a> <b>L2</b> · A Trusted Governance Authority forwards a search request to a Trustor Governance Authority</summary>
@@ -390,7 +361,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-28854/README.md">SIMPL-28854</a> <b>L1</b> · A Trustor Governance Authority receives a search request from a trusted data space</summary>
+<summary><a href="L1-SIMPL-28854/README.md">SIMPL-28854</a> <b>L1</b> · A Trustor Governance Authority receives a search request from a trusted data space (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-28854/L2-SIMPL-28867/README.md">SIMPL-28867</a> <b>L2</b> · A Governance Authority maps the identity attributes for a search received from a Trusted Governance Authority</summary>
@@ -423,7 +394,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-28855/README.md">SIMPL-28855</a> <b>L1</b> · A Trustor Governance Authority provides the results for a search request to a trusted data space</summary>
+<summary><a href="L1-SIMPL-28855/README.md">SIMPL-28855</a> <b>L1</b> · A Trustor Governance Authority provides the results for a search request to a trusted data space (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-28855/L2-SIMPL-25101/README.md">SIMPL-25101</a> <b>L2</b> · A Trustor Governance Authority provides resource descriptions matching a forwarded search request to a Trusted Governance Authority</summary>
@@ -439,7 +410,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-28856/README.md">SIMPL-28856</a> <b>L1</b> · A Governance Authority provides resources</summary>
+<summary><a href="L1-SIMPL-28856/README.md">SIMPL-28856</a> <b>L1</b> · A Governance Authority provides resources (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-28856/L2-SIMPL-28870/README.md">SIMPL-28870</a> <b>L2</b> · A Governance Authority provides resources descriptions matching a search request to a Consumer</summary>
@@ -454,8 +425,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

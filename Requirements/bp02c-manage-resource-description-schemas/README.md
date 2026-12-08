@@ -137,43 +137,10 @@ Simpl-Open sends a report to the Governance Authority about validation issues of
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 110 items in total (1 L0, 9 L1, 12 L2, 27 Epic, 61 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-11209 - Governance Authority – retrieving schemas and their versions](L1-SIMPL-11209/README.md) (L1 Requirement)
-- 🔗 [SIMPL-11264 - Governance Authority - creating a new schema](L1-SIMPL-11264/README.md) (L1 Requirement)
-- 🔗 [SIMPL-11265 - Governance Authority - creating a new version of an existing schema](L1-SIMPL-11265/README.md) (L1 Requirement)
-- 🔗 [SIMPL-11267 - Governance Authority - revoking and retaining a schema](L1-SIMPL-11267/README.md) (L1 Requirement)
-- 🔗 [SIMPL-11268 - Governance Authority – validating a schema](L1-SIMPL-11268/README.md) (L1 Requirement)
-- 🔗 [SIMPL-11269 - Governance Authority – publishing a schema](L1-SIMPL-11269/README.md) (L1 Requirement)
-- 🔗 [SIMPL-11271 - Governance Authority – notifying Providers about schema changes](L1-SIMPL-11271/README.md) (L1 Requirement)
-- 🔗 [SIMPL-11275 - Governance Authority – receiving feedback about schema validation issues](L1-SIMPL-11275/README.md) (L1 Requirement)
-- 🔗 [SIMPL-36389 - Simpl-Open provides DCAT-AP conformant schemas for resource descriptions](L1-SIMPL-36389/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-18787, which stands for the business process. Under it are 9 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **110 items:** 1 L0, 9 L1, 12 L2, 27 Epic, 61 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-11209](L1-SIMPL-11209/README.md) | Governance Authority – retrieving schemas and their versions | 21 |
-| [SIMPL-11264](L1-SIMPL-11264/README.md) | Governance Authority - creating a new schema | 17 |
-| [SIMPL-11265](L1-SIMPL-11265/README.md) | Governance Authority - creating a new version of an existing schema | 13 |
-| [SIMPL-11267](L1-SIMPL-11267/README.md) | Governance Authority - revoking and retaining a schema | 8 |
-| [SIMPL-11268](L1-SIMPL-11268/README.md) | Governance Authority – validating a schema | 12 |
-| [SIMPL-11269](L1-SIMPL-11269/README.md) | Governance Authority – publishing a schema | 8 |
-| [SIMPL-11271](L1-SIMPL-11271/README.md) | Governance Authority – notifying Providers about schema changes | 6 |
-| [SIMPL-11275](L1-SIMPL-11275/README.md) | Governance Authority – receiving feedback about schema validation issues | 8 |
-| [SIMPL-36389](L1-SIMPL-36389/README.md) | Simpl-Open provides DCAT-AP conformant schemas for resource descriptions | 7 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-18787</a> <b>L0</b> · BP02C - Manage resource description schemas</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-11209/README.md">SIMPL-11209</a> <b>L1</b> · Governance Authority – retrieving schemas and their versions</summary>
+<summary><a href="L1-SIMPL-11209/README.md">SIMPL-11209</a> <b>L1</b> · Governance Authority – retrieving schemas and their versions (21 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-11209/L2-SIMPL-11315/README.md">SIMPL-11315</a> <b>L2</b> · Governance Authority – retrieving schemas and schema versions</summary>
@@ -219,7 +186,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-11264/README.md">SIMPL-11264</a> <b>L1</b> · Governance Authority - creating a new schema</summary>
+<summary><a href="L1-SIMPL-11264/README.md">SIMPL-11264</a> <b>L1</b> · Governance Authority - creating a new schema (17 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-11264/L2-SIMPL-11316/README.md">SIMPL-11316</a> <b>L2</b> · Governance Authority – creating a new schema for a new resource type</summary>
@@ -261,7 +228,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-11265/README.md">SIMPL-11265</a> <b>L1</b> · Governance Authority - creating a new version of an existing schema</summary>
+<summary><a href="L1-SIMPL-11265/README.md">SIMPL-11265</a> <b>L1</b> · Governance Authority - creating a new version of an existing schema (13 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-11265/L2-SIMPL-11318/README.md">SIMPL-11318</a> <b>L2</b> · Governance Authority – creating a new version of an existing schema for a resource type</summary>
@@ -299,7 +266,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-11267/README.md">SIMPL-11267</a> <b>L1</b> · Governance Authority - revoking and retaining a schema</summary>
+<summary><a href="L1-SIMPL-11267/README.md">SIMPL-11267</a> <b>L1</b> · Governance Authority - revoking and retaining a schema (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-11267/L2-SIMPL-11320/README.md">SIMPL-11320</a> <b>L2</b> · Governance Authority – revoking a schema</summary>
@@ -328,7 +295,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-11268/README.md">SIMPL-11268</a> <b>L1</b> · Governance Authority – validating a schema</summary>
+<summary><a href="L1-SIMPL-11268/README.md">SIMPL-11268</a> <b>L1</b> · Governance Authority – validating a schema (12 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-11268/L2-SIMPL-11323/README.md">SIMPL-11323</a> <b>L2</b> · Governance Authority – validating a schema’s syntax, semantics, and default properties</summary>
@@ -361,7 +328,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-11269/README.md">SIMPL-11269</a> <b>L1</b> · Governance Authority – publishing a schema</summary>
+<summary><a href="L1-SIMPL-11269/README.md">SIMPL-11269</a> <b>L1</b> · Governance Authority – publishing a schema (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-11269/L2-SIMPL-11328/README.md">SIMPL-11328</a> <b>L2</b> · Governance Authority - publishing a validated schema</summary>
@@ -386,7 +353,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-11271/README.md">SIMPL-11271</a> <b>L1</b> · Governance Authority – notifying Providers about schema changes</summary>
+<summary><a href="L1-SIMPL-11271/README.md">SIMPL-11271</a> <b>L1</b> · Governance Authority – notifying Providers about schema changes (6 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-11271/L2-SIMPL-11333/README.md">SIMPL-11333</a> <b>L2</b> · Governance Authority – notifying Providers about schema changes</summary>
@@ -405,7 +372,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-11275/README.md">SIMPL-11275</a> <b>L1</b> · Governance Authority – receiving feedback about schema validation issues</summary>
+<summary><a href="L1-SIMPL-11275/README.md">SIMPL-11275</a> <b>L1</b> · Governance Authority – receiving feedback about schema validation issues (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-11275/L2-SIMPL-11334/README.md">SIMPL-11334</a> <b>L2</b> · Governance Authority – receiving feedback and report about schema validation issues</summary>
@@ -426,7 +393,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-36389/README.md">SIMPL-36389</a> <b>L1</b> · Simpl-Open provides DCAT-AP conformant schemas for resource descriptions</summary>
+<summary><a href="L1-SIMPL-36389/README.md">SIMPL-36389</a> <b>L1</b> · Simpl-Open provides DCAT-AP conformant schemas for resource descriptions (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-36389/L2-SIMPL-36390/README.md">SIMPL-36390</a> <b>L2</b> · Simpl-Open provides DCAT-AP conformant baseline schemas</summary>
@@ -449,8 +416,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

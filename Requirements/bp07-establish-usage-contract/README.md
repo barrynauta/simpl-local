@@ -171,41 +171,10 @@ The _Consumer_ verifies the _Provider's_ signature and the signed contract again
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 63 items in total (1 L0, 8 L1, 16 L2, 20 Epic, 18 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-16690 - A Consumer requests a new usage contract offer](L1-SIMPL-16690/README.md) (L1 Requirement)
-- 🔗 [SIMPL-16694 - A Provider verifies the request for a usage contract offer](L1-SIMPL-16694/README.md) (L1 Requirement)
-- 🔗 [SIMPL-16697 - A Provider creates and provides the usage contract offer](L1-SIMPL-16697/README.md) (L1 Requirement)
-- 🔗 [SIMPL-16702 - A Consumer reviews the usage contract offer](L1-SIMPL-16702/README.md) (L1 Requirement)
-- 🔗 [SIMPL-16705 - A Consumer signs, stores and provide the usage contract offer](L1-SIMPL-16705/README.md) (L1 Requirement)
-- 🔗 [SIMPL-16707 - A Provider validates the signed usage contract offer](L1-SIMPL-16707/README.md) (L1 Requirement)
-- 🔗 [SIMPL-16718 - A Provider signs, stores and provides the usage contract to the Consumer](L1-SIMPL-16718/README.md) (L1 Requirement)
-- 🔗 [SIMPL-16721 - A Consumer validates the signed usage contract](L1-SIMPL-16721/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10770, which stands for the business process. Under it are 8 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **63 items:** 1 L0, 8 L1, 16 L2, 20 Epic, 18 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-16690](L1-SIMPL-16690/README.md) | A Consumer requests a new usage contract offer | 4 |
-| [SIMPL-16694](L1-SIMPL-16694/README.md) | A Provider verifies the request for a usage contract offer | 7 |
-| [SIMPL-16697](L1-SIMPL-16697/README.md) | A Provider creates and provides the usage contract offer | 10 |
-| [SIMPL-16702](L1-SIMPL-16702/README.md) | A Consumer reviews the usage contract offer | 8 |
-| [SIMPL-16705](L1-SIMPL-16705/README.md) | A Consumer signs, stores and provide the usage contract offer | 7 |
-| [SIMPL-16707](L1-SIMPL-16707/README.md) | A Provider validates the signed usage contract offer | 5 |
-| [SIMPL-16718](L1-SIMPL-16718/README.md) | A Provider signs, stores and provides the usage contract to the Consumer | 9 |
-| [SIMPL-16721](L1-SIMPL-16721/README.md) | A Consumer validates the signed usage contract | 4 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10770</a> <b>L0</b> · BP07 – Consumer and Provider establish a usage contract for selected catalogue items</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-16690/README.md">SIMPL-16690</a> <b>L1</b> · A Consumer requests a new usage contract offer</summary>
+<summary><a href="L1-SIMPL-16690/README.md">SIMPL-16690</a> <b>L1</b> · A Consumer requests a new usage contract offer (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-16690/L2-SIMPL-16689/README.md">SIMPL-16689</a> <b>L2</b> · A Consumer initiates the request for a usage contract offer</summary>
@@ -222,7 +191,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-16694/README.md">SIMPL-16694</a> <b>L1</b> · A Provider verifies the request for a usage contract offer</summary>
+<summary><a href="L1-SIMPL-16694/README.md">SIMPL-16694</a> <b>L1</b> · A Provider verifies the request for a usage contract offer (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-16694/L2-SIMPL-16692/README.md">SIMPL-16692</a> <b>L2</b> · A Provider verifies the access policies</summary>
@@ -250,7 +219,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-16697/README.md">SIMPL-16697</a> <b>L1</b> · A Provider creates and provides the usage contract offer</summary>
+<summary><a href="L1-SIMPL-16697/README.md">SIMPL-16697</a> <b>L1</b> · A Provider creates and provides the usage contract offer (10 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-16697/L2-SIMPL-16695/README.md">SIMPL-16695</a> <b>L2</b> · A Provider creates the usage contract offer</summary>
@@ -281,7 +250,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-16702/README.md">SIMPL-16702</a> <b>L1</b> · A Consumer reviews the usage contract offer</summary>
+<summary><a href="L1-SIMPL-16702/README.md">SIMPL-16702</a> <b>L1</b> · A Consumer reviews the usage contract offer (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-16702/L2-SIMPL-16700/README.md">SIMPL-16700</a> <b>L2</b> · A Consumer reviews the usage contract offer</summary>
@@ -310,7 +279,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-16705/README.md">SIMPL-16705</a> <b>L1</b> · A Consumer signs, stores and provide the usage contract offer</summary>
+<summary><a href="L1-SIMPL-16705/README.md">SIMPL-16705</a> <b>L1</b> · A Consumer signs, stores and provide the usage contract offer (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-16705/L2-SIMPL-16703/README.md">SIMPL-16703</a> <b>L2</b> · A Consumer signs the usage contract offer</summary>
@@ -334,7 +303,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-16707/README.md">SIMPL-16707</a> <b>L1</b> · A Provider validates the signed usage contract offer</summary>
+<summary><a href="L1-SIMPL-16707/README.md">SIMPL-16707</a> <b>L1</b> · A Provider validates the signed usage contract offer (5 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-16707/L2-SIMPL-16706/README.md">SIMPL-16706</a> <b>L2</b> · A Provider validates the signed usage contract offer</summary>
@@ -356,7 +325,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-16718/README.md">SIMPL-16718</a> <b>L1</b> · A Provider signs, stores and provides the usage contract to the Consumer</summary>
+<summary><a href="L1-SIMPL-16718/README.md">SIMPL-16718</a> <b>L1</b> · A Provider signs, stores and provides the usage contract to the Consumer (9 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-16718/L2-SIMPL-16716/README.md">SIMPL-16716</a> <b>L2</b> · A Provider signs the usage contract offer</summary>
@@ -390,7 +359,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-16721/README.md">SIMPL-16721</a> <b>L1</b> · A Consumer validates the signed usage contract</summary>
+<summary><a href="L1-SIMPL-16721/README.md">SIMPL-16721</a> <b>L1</b> · A Consumer validates the signed usage contract (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-16721/L2-SIMPL-16720/README.md">SIMPL-16720</a> <b>L2</b> · A Consumer validates the signed usage contract</summary>
@@ -406,8 +375,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

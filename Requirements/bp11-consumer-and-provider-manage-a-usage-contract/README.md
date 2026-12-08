@@ -23,37 +23,10 @@ updated: 2026-12-06
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 54 items in total (1 L0, 6 L1, 16 L2, 29 Epic, 2 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-27780 - A Provider and Consumer consult their usage contracts](L1-SIMPL-27780/README.md) (L1 Requirement)
-- 🔗 [SIMPL-27783 - A Provider and Consumer manage the revocation of a usage contract](L1-SIMPL-27783/README.md) (L1 Requirement)
-- 🔗 [SIMPL-27787 - A Provider and Consumer manage the suspension of a usage contract](L1-SIMPL-27787/README.md) (L1 Requirement)
-- 🔗 [SIMPL-27796 - A Provider terminates a usage contract](L1-SIMPL-27796/README.md) (L1 Requirement)
-- 🔗 [SIMPL-28463 - A Participant follows up on the usage contract terms](L1-SIMPL-28463/README.md) (L1 Requirement)
-- 🔗 [SIMPL-28467 - A Participant performs usage contract actions related to the follow-up of usage contract terms](L1-SIMPL-28467/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-27777, which stands for the business process. Under it are 6 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **54 items:** 1 L0, 6 L1, 16 L2, 29 Epic, 2 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-27780](L1-SIMPL-27780/README.md) | A Provider and Consumer consult their usage contracts | 6 |
-| [SIMPL-27783](L1-SIMPL-27783/README.md) | A Provider and Consumer manage the revocation of a usage contract | 5 |
-| [SIMPL-27787](L1-SIMPL-27787/README.md) | A Provider and Consumer manage the suspension of a usage contract | 9 |
-| [SIMPL-27796](L1-SIMPL-27796/README.md) | A Provider terminates a usage contract | 3 |
-| [SIMPL-28463](L1-SIMPL-28463/README.md) | A Participant follows up on the usage contract terms | 11 |
-| [SIMPL-28467](L1-SIMPL-28467/README.md) | A Participant performs usage contract actions related to the follow-up of usage contract terms | 13 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-27777</a> <b>L0</b> · BP11 - Consumer and Provider manage a usage contract</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-27780/README.md">SIMPL-27780</a> <b>L1</b> · A Provider and Consumer consult their usage contracts</summary>
+<summary><a href="L1-SIMPL-27780/README.md">SIMPL-27780</a> <b>L1</b> · A Provider and Consumer consult their usage contracts (6 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-27780/L2-SIMPL-27781/README.md">SIMPL-27781</a> <b>L2</b> · A Provider and Consumer consult an overview of their usage contracts</summary>
@@ -76,7 +49,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-27783/README.md">SIMPL-27783</a> <b>L1</b> · A Provider and Consumer manage the revocation of a usage contract</summary>
+<summary><a href="L1-SIMPL-27783/README.md">SIMPL-27783</a> <b>L1</b> · A Provider and Consumer manage the revocation of a usage contract (5 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-27783/L2-SIMPL-27784/README.md">SIMPL-27784</a> <b>L2</b> · A Provider and Consumer request the revocation of a usage contract</summary>
@@ -94,7 +67,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-27787/README.md">SIMPL-27787</a> <b>L1</b> · A Provider and Consumer manage the suspension of a usage contract</summary>
+<summary><a href="L1-SIMPL-27787/README.md">SIMPL-27787</a> <b>L1</b> · A Provider and Consumer manage the suspension of a usage contract (9 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-27787/L2-SIMPL-27790/README.md">SIMPL-27790</a> <b>L2</b> · A Provider suspends a usage contract by providing a reason</summary>
@@ -120,7 +93,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-27796/README.md">SIMPL-27796</a> <b>L1</b> · A Provider terminates a usage contract</summary>
+<summary><a href="L1-SIMPL-27796/README.md">SIMPL-27796</a> <b>L1</b> · A Provider terminates a usage contract (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-27796/L2-SIMPL-27797/README.md">SIMPL-27797</a> <b>L2</b> · A Provider terminates a usage contract when the termination conditions from the usage contract are met</summary>
@@ -132,7 +105,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-28463/README.md">SIMPL-28463</a> <b>L1</b> · A Participant follows up on the usage contract terms</summary>
+<summary><a href="L1-SIMPL-28463/README.md">SIMPL-28463</a> <b>L1</b> · A Participant follows up on the usage contract terms (11 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-28463/L2-SIMPL-28465/README.md">SIMPL-28465</a> <b>L2</b> · A Provider follows up on the credit status of the usage contract</summary>
@@ -168,7 +141,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-28467/README.md">SIMPL-28467</a> <b>L1</b> · A Participant performs usage contract actions related to the follow-up of usage contract terms</summary>
+<summary><a href="L1-SIMPL-28467/README.md">SIMPL-28467</a> <b>L1</b> · A Participant performs usage contract actions related to the follow-up of usage contract terms (13 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-28467/L2-SIMPL-28468/README.md">SIMPL-28468</a> <b>L2</b> · A Provider performs follow-up actions in case of non-compliance of the credit status of a usage contract</summary>
@@ -201,8 +174,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

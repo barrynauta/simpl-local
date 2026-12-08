@@ -136,41 +136,10 @@ The _Participant_ can observe the execution status in real time or access histor
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 65 items in total (1 L0, 8 L1, 18 L2, 23 Epic, 15 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-19287 - Participant creates a new data orchestration workflow](L1-SIMPL-19287/README.md) (L1 Requirement)
-- 🔗 [SIMPL-19288 - Participant consults their own data orchestration workflows](L1-SIMPL-19288/README.md) (L1 Requirement)
-- 🔗 [SIMPL-19289 - Participant creates a new version of a data orchestration workflow](L1-SIMPL-19289/README.md) (L1 Requirement)
-- 🔗 [SIMPL-19290 - Participant deletes a data orchestration workflow](L1-SIMPL-19290/README.md) (L1 Requirement)
-- 🔗 [SIMPL-19291 - Participant executes a data orchestration workflow](L1-SIMPL-19291/README.md) (L1 Requirement)
-- 🔗 [SIMPL-19292 - Participant monitors and accesses data orchestration workflow execution logs](L1-SIMPL-19292/README.md) (L1 Requirement)
-- 🔗 [SIMPL-30520 - Participant defines used distribution model](L1-SIMPL-30520/README.md) (L1 Requirement)
-- 🔗 [SIMPL-30560 - Participant executes workflow on saved distribution configuration](L1-SIMPL-30560/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-16074, which stands for the business process. Under it are 8 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **65 items:** 1 L0, 8 L1, 18 L2, 23 Epic, 15 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-19287](L1-SIMPL-19287/README.md) | Participant creates a new data orchestration workflow | 2 |
-| [SIMPL-19288](L1-SIMPL-19288/README.md) | Participant consults their own data orchestration workflows | 4 |
-| [SIMPL-19289](L1-SIMPL-19289/README.md) | Participant creates a new version of a data orchestration workflow | 2 |
-| [SIMPL-19290](L1-SIMPL-19290/README.md) | Participant deletes a data orchestration workflow | 4 |
-| [SIMPL-19291](L1-SIMPL-19291/README.md) | Participant executes a data orchestration workflow | 19 |
-| [SIMPL-19292](L1-SIMPL-19292/README.md) | Participant monitors and accesses data orchestration workflow execution logs | 6 |
-| [SIMPL-30520](L1-SIMPL-30520/README.md) | Participant defines used distribution model | 16 |
-| [SIMPL-30560](L1-SIMPL-30560/README.md) | Participant executes workflow on saved distribution configuration | 3 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-16074</a> <b>L0</b> · SA01 – Data orchestration used by a Participant</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-19287/README.md">SIMPL-19287</a> <b>L1</b> · Participant creates a new data orchestration workflow</summary>
+<summary><a href="L1-SIMPL-19287/README.md">SIMPL-19287</a> <b>L1</b> · Participant creates a new data orchestration workflow (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-19287/L2-SIMPL-19311/README.md">SIMPL-19311</a> <b>L2</b> · Participant creates a new data orchestration workflow</summary>
@@ -181,7 +150,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-19288/README.md">SIMPL-19288</a> <b>L1</b> · Participant consults their own data orchestration workflows</summary>
+<summary><a href="L1-SIMPL-19288/README.md">SIMPL-19288</a> <b>L1</b> · Participant consults their own data orchestration workflows (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-19288/L2-SIMPL-19312/README.md">SIMPL-19312</a> <b>L2</b> · Participant consults an overview of their own data orchestration workflows</summary>
@@ -198,7 +167,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-19289/README.md">SIMPL-19289</a> <b>L1</b> · Participant creates a new version of a data orchestration workflow</summary>
+<summary><a href="L1-SIMPL-19289/README.md">SIMPL-19289</a> <b>L1</b> · Participant creates a new version of a data orchestration workflow (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-19289/L2-SIMPL-19315/README.md">SIMPL-19315</a> <b>L2</b> · Participant creates a new version of a data orchestration workflow</summary>
@@ -209,7 +178,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-19290/README.md">SIMPL-19290</a> <b>L1</b> · Participant deletes a data orchestration workflow</summary>
+<summary><a href="L1-SIMPL-19290/README.md">SIMPL-19290</a> <b>L1</b> · Participant deletes a data orchestration workflow (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-19290/L2-SIMPL-19317/README.md">SIMPL-19317</a> <b>L2</b> · Participant deletes a data orchestration workflow</summary>
@@ -226,7 +195,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-19291/README.md">SIMPL-19291</a> <b>L1</b> · Participant executes a data orchestration workflow</summary>
+<summary><a href="L1-SIMPL-19291/README.md">SIMPL-19291</a> <b>L1</b> · Participant executes a data orchestration workflow (19 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-19291/L2-SIMPL-1620/README.md">SIMPL-1620</a> <b>L2</b> · Participant tracks data lineage for processed datasets</summary>
@@ -278,7 +247,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-19292/README.md">SIMPL-19292</a> <b>L1</b> · Participant monitors and accesses data orchestration workflow execution logs</summary>
+<summary><a href="L1-SIMPL-19292/README.md">SIMPL-19292</a> <b>L1</b> · Participant monitors and accesses data orchestration workflow execution logs (6 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-19292/L2-SIMPL-19321/README.md">SIMPL-19321</a> <b>L2</b> · Participant captures data orchestration workflow execution logs</summary>
@@ -297,7 +266,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-30520/README.md">SIMPL-30520</a> <b>L1</b> · Participant defines used distribution model</summary>
+<summary><a href="L1-SIMPL-30520/README.md">SIMPL-30520</a> <b>L1</b> · Participant defines used distribution model (16 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-30520/L2-SIMPL-30521/README.md">SIMPL-30521</a> <b>L2</b> · Participant configures the distributed execution</summary>
@@ -358,7 +327,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-30560/README.md">SIMPL-30560</a> <b>L1</b> · Participant executes workflow on saved distribution configuration</summary>
+<summary><a href="L1-SIMPL-30560/README.md">SIMPL-30560</a> <b>L1</b> · Participant executes workflow on saved distribution configuration (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-30560/L2-SIMPL-30562/README.md">SIMPL-30562</a> <b>L2</b> · Participant executes workflow on saved distribution configuration with pre-dispatch validation</summary>
@@ -369,8 +338,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

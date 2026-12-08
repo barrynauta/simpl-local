@@ -153,33 +153,10 @@ The _Applicant_ is notified that their onboarding request has been rejected.
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 229 items in total (1 L0, 4 L1, 16 L2, 39 Epic, 169 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-1286 - Onboarding of a new data space participant - attribute placement during onboarding](L1-SIMPL-1286/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1287 - Onboarding of a new data space participant - finalizing onboarding](L1-SIMPL-1287/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1288 - Onboarding of a new data space participant - review of the onboarding request](L1-SIMPL-1288/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1291 - Onboarding of a new data space participant - registration of onboarding request](L1-SIMPL-1291/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10765, which stands for the business process. Under it are 4 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **229 items:** 1 L0, 4 L1, 16 L2, 39 Epic, 169 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-1286](L1-SIMPL-1286/README.md) | Onboarding of a new data space participant - attribute placement during onboarding | 13 |
-| [SIMPL-1287](L1-SIMPL-1287/README.md) | Onboarding of a new data space participant - finalizing onboarding | 79 |
-| [SIMPL-1288](L1-SIMPL-1288/README.md) | Onboarding of a new data space participant - review of the onboarding request | 93 |
-| [SIMPL-1291](L1-SIMPL-1291/README.md) | Onboarding of a new data space participant - registration of onboarding request | 39 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10765</a> <b>L0</b> · BP03A – Onboarding of a New Dataspace Participant - Providers (data - application - infrastructure) &amp; Consumers</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-1286/README.md">SIMPL-1286</a> <b>L1</b> · Onboarding of a new data space participant - attribute placement during onboarding</summary>
+<summary><a href="L1-SIMPL-1286/README.md">SIMPL-1286</a> <b>L1</b> · Onboarding of a new data space participant - attribute placement during onboarding (13 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1286/L2-SIMPL-1681/README.md">SIMPL-1681</a> <b>L2</b> · Attribute selection</summary>
@@ -217,7 +194,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-1287/README.md">SIMPL-1287</a> <b>L1</b> · Onboarding of a new data space participant - finalizing onboarding</summary>
+<summary><a href="L1-SIMPL-1287/README.md">SIMPL-1287</a> <b>L1</b> · Onboarding of a new data space participant - finalizing onboarding (79 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1287/L2-SIMPL-1682/README.md">SIMPL-1682</a> <b>L2</b> · Create credential request</summary>
@@ -369,7 +346,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-1288/README.md">SIMPL-1288</a> <b>L1</b> · Onboarding of a new data space participant - review of the onboarding request</summary>
+<summary><a href="L1-SIMPL-1288/README.md">SIMPL-1288</a> <b>L1</b> · Onboarding of a new data space participant - review of the onboarding request (93 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1288/L2-SIMPL-1674/README.md">SIMPL-1674</a> <b>L2</b> · Onboarding request - tracking by applicant</summary>
@@ -551,7 +528,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-1291/README.md">SIMPL-1291</a> <b>L1</b> · Onboarding of a new data space participant - registration of onboarding request</summary>
+<summary><a href="L1-SIMPL-1291/README.md">SIMPL-1291</a> <b>L1</b> · Onboarding of a new data space participant - registration of onboarding request (39 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1291/L2-SIMPL-1672/README.md">SIMPL-1672</a> <b>L2</b> · View the onboarding process documentation and initiate the onboarding</summary>
@@ -622,8 +599,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

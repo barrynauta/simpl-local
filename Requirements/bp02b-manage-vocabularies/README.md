@@ -109,39 +109,10 @@ Simpl-Open sends a report to the Governance Authority highlighting any validatio
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 71 items in total (1 L0, 7 L1, 14 L2, 16 Epic, 33 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-15931 - The Governance Authority consults vocabularies](L1-SIMPL-15931/README.md) (L1 Requirement)
-- 🔗 [SIMPL-15933 - The Governance Authority creates a new vocabulary](L1-SIMPL-15933/README.md) (L1 Requirement)
-- 🔗 [SIMPL-15934 - The Governance Authority creates a new version of a vocabulary](L1-SIMPL-15934/README.md) (L1 Requirement)
-- 🔗 [SIMPL-15935 - The Governance Authority deprecates a vocabulary](L1-SIMPL-15935/README.md) (L1 Requirement)
-- 🔗 [SIMPL-15936 - The Governance Authority validates a new vocabulary or a new version of a vocabulary](L1-SIMPL-15936/README.md) (L1 Requirement)
-- 🔗 [SIMPL-15937 - The Governance Authority publishes a new vocabulary or a new version of a vocabulary](L1-SIMPL-15937/README.md) (L1 Requirement)
-- 🔗 [SIMPL-36391 - Simpl-Open provides the default vocabularies required for schema validation](L1-SIMPL-36391/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-18786, which stands for the business process. Under it are 7 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **71 items:** 1 L0, 7 L1, 14 L2, 16 Epic, 33 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-15931](L1-SIMPL-15931/README.md) | The Governance Authority consults vocabularies | 15 |
-| [SIMPL-15933](L1-SIMPL-15933/README.md) | The Governance Authority creates a new vocabulary | 5 |
-| [SIMPL-15934](L1-SIMPL-15934/README.md) | The Governance Authority creates a new version of a vocabulary | 4 |
-| [SIMPL-15935](L1-SIMPL-15935/README.md) | The Governance Authority deprecates a vocabulary | 10 |
-| [SIMPL-15936](L1-SIMPL-15936/README.md) | The Governance Authority validates a new vocabulary or a new version of a vocabulary | 15 |
-| [SIMPL-15937](L1-SIMPL-15937/README.md) | The Governance Authority publishes a new vocabulary or a new version of a vocabulary | 11 |
-| [SIMPL-36391](L1-SIMPL-36391/README.md) | Simpl-Open provides the default vocabularies required for schema validation | 3 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-18786</a> <b>L0</b> · BP02B - Manage vocabularies</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-15931/README.md">SIMPL-15931</a> <b>L1</b> · The Governance Authority consults vocabularies</summary>
+<summary><a href="L1-SIMPL-15931/README.md">SIMPL-15931</a> <b>L1</b> · The Governance Authority consults vocabularies (15 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-15931/L2-SIMPL-16001/README.md">SIMPL-16001</a> <b>L2</b> · The Governance Authority consults an overview of the existing vocabularies</summary>
@@ -185,7 +156,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-15933/README.md">SIMPL-15933</a> <b>L1</b> · The Governance Authority creates a new vocabulary</summary>
+<summary><a href="L1-SIMPL-15933/README.md">SIMPL-15933</a> <b>L1</b> · The Governance Authority creates a new vocabulary (5 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-15933/L2-SIMPL-16004/README.md">SIMPL-16004</a> <b>L2</b> · The Governance Authority creates a new vocabulary</summary>
@@ -203,7 +174,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-15934/README.md">SIMPL-15934</a> <b>L1</b> · The Governance Authority creates a new version of a vocabulary</summary>
+<summary><a href="L1-SIMPL-15934/README.md">SIMPL-15934</a> <b>L1</b> · The Governance Authority creates a new version of a vocabulary (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-15934/L2-SIMPL-16006/README.md">SIMPL-16006</a> <b>L2</b> · The Governance Authority creates a new version of a vocabulary</summary>
@@ -220,7 +191,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-15935/README.md">SIMPL-15935</a> <b>L1</b> · The Governance Authority deprecates a vocabulary</summary>
+<summary><a href="L1-SIMPL-15935/README.md">SIMPL-15935</a> <b>L1</b> · The Governance Authority deprecates a vocabulary (10 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-15935/L2-SIMPL-16009/README.md">SIMPL-16009</a> <b>L2</b> · The Governance Authority deprecates a vocabulary</summary>
@@ -251,7 +222,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-15936/README.md">SIMPL-15936</a> <b>L1</b> · The Governance Authority validates a new vocabulary or a new version of a vocabulary</summary>
+<summary><a href="L1-SIMPL-15936/README.md">SIMPL-15936</a> <b>L1</b> · The Governance Authority validates a new vocabulary or a new version of a vocabulary (15 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-15936/L2-SIMPL-16011/README.md">SIMPL-16011</a> <b>L2</b> · The Governance Authority validates the syntax of a new vocabulary or a new version of a vocabulary</summary>
@@ -303,7 +274,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-15937/README.md">SIMPL-15937</a> <b>L1</b> · The Governance Authority publishes a new vocabulary or a new version of a vocabulary</summary>
+<summary><a href="L1-SIMPL-15937/README.md">SIMPL-15937</a> <b>L1</b> · The Governance Authority publishes a new vocabulary or a new version of a vocabulary (11 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-15937/L2-SIMPL-16014/README.md">SIMPL-16014</a> <b>L2</b> · The Governance Authority publishes a new vocabulary or a new version of a vocabulary</summary>
@@ -343,7 +314,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-36391/README.md">SIMPL-36391</a> <b>L1</b> · Simpl-Open provides the default vocabularies required for schema validation</summary>
+<summary><a href="L1-SIMPL-36391/README.md">SIMPL-36391</a> <b>L1</b> · Simpl-Open provides the default vocabularies required for schema validation (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-36391/L2-SIMPL-36392/README.md">SIMPL-36392</a> <b>L2</b> · Simpl-Open loads its default vocabulary bundle into Vocabulary Manager at startup</summary>
@@ -358,8 +329,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

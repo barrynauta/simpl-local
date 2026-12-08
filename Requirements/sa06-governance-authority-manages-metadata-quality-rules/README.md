@@ -155,45 +155,10 @@ The _Governance Authority_ notifies all _Participants_ about changes to metadata
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 50 items in total (1 L0, 10 L1, 12 L2, 10 Epic, 17 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-24082 - A Participant consults metadata quality information](L1-SIMPL-24082/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24083 - A Participant consults metadata quality scores](L1-SIMPL-24083/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24084 - The Governance Authority creates a metadata quality rule](L1-SIMPL-24084/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24085 - The Governance Authority updates a metadata quality rule](L1-SIMPL-24085/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24086 - The Governance Authority deletes a metadata quality rule](L1-SIMPL-24086/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24087 - The Governance Authority creates a metadata quality governance rule](L1-SIMPL-24087/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24088 - The Governance Authority updates a metadata quality governance rule](L1-SIMPL-24088/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24089 - The Governance Authority deletes a metadata quality governance rule](L1-SIMPL-24089/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24090 - The Governance Authority calculates and stores the metadata quality scores and classifications](L1-SIMPL-24090/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24091 - The Governance Authority notifies all Participants about changes to metadata quality and governance rules](L1-SIMPL-24091/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-22696, which stands for the business process. Under it are 10 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **50 items:** 1 L0, 10 L1, 12 L2, 10 Epic, 17 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-24082](L1-SIMPL-24082/README.md) | A Participant consults metadata quality information | 7 |
-| [SIMPL-24083](L1-SIMPL-24083/README.md) | A Participant consults metadata quality scores | 8 |
-| [SIMPL-24084](L1-SIMPL-24084/README.md) | The Governance Authority creates a metadata quality rule | 5 |
-| [SIMPL-24085](L1-SIMPL-24085/README.md) | The Governance Authority updates a metadata quality rule | 1 |
-| [SIMPL-24086](L1-SIMPL-24086/README.md) | The Governance Authority deletes a metadata quality rule | 1 |
-| [SIMPL-24087](L1-SIMPL-24087/README.md) | The Governance Authority creates a metadata quality governance rule | 4 |
-| [SIMPL-24088](L1-SIMPL-24088/README.md) | The Governance Authority updates a metadata quality governance rule | 4 |
-| [SIMPL-24089](L1-SIMPL-24089/README.md) | The Governance Authority deletes a metadata quality governance rule | 3 |
-| [SIMPL-24090](L1-SIMPL-24090/README.md) | The Governance Authority calculates and stores the metadata quality scores and classifications | 3 |
-| [SIMPL-24091](L1-SIMPL-24091/README.md) | The Governance Authority notifies all Participants about changes to metadata quality and governance rules | 3 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-22696</a> <b>L0</b> · SA06 - Governance Authority manages metadata quality rules</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-24082/README.md">SIMPL-24082</a> <b>L1</b> · A Participant consults metadata quality information</summary>
+<summary><a href="L1-SIMPL-24082/README.md">SIMPL-24082</a> <b>L1</b> · A Participant consults metadata quality information (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24082/L2-SIMPL-24092/README.md">SIMPL-24092</a> <b>L2</b> · A Participant consults the metadata quality rules</summary>
@@ -221,7 +186,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24083/README.md">SIMPL-24083</a> <b>L1</b> · A Participant consults metadata quality scores</summary>
+<summary><a href="L1-SIMPL-24083/README.md">SIMPL-24083</a> <b>L1</b> · A Participant consults metadata quality scores (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24083/L2-SIMPL-24094/README.md">SIMPL-24094</a> <b>L2</b> · A Participant consults the metadata quality scores of the resources they are associated with</summary>
@@ -250,7 +215,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24084/README.md">SIMPL-24084</a> <b>L1</b> · The Governance Authority creates a metadata quality rule</summary>
+<summary><a href="L1-SIMPL-24084/README.md">SIMPL-24084</a> <b>L1</b> · The Governance Authority creates a metadata quality rule (5 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24084/L2-SIMPL-24096/README.md">SIMPL-24096</a> <b>L2</b> · The Governance Authority defines the logic of a new metadata quality rule</summary>
@@ -268,19 +233,19 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24085/README.md">SIMPL-24085</a> <b>L1</b> · The Governance Authority updates a metadata quality rule</summary>
+<summary><a href="L1-SIMPL-24085/README.md">SIMPL-24085</a> <b>L1</b> · The Governance Authority updates a metadata quality rule (1 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-24085/L2-SIMPL-24097/README.md">SIMPL-24097</a> <b>L2</b> · The Governance Authority updates the logic of a selected metadata quality rule</div>
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24086/README.md">SIMPL-24086</a> <b>L1</b> · The Governance Authority deletes a metadata quality rule</summary>
+<summary><a href="L1-SIMPL-24086/README.md">SIMPL-24086</a> <b>L1</b> · The Governance Authority deletes a metadata quality rule (1 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-24086/L2-SIMPL-24098/README.md">SIMPL-24098</a> <b>L2</b> · The Governance Authority deletes a selected metadata quality rule</div>
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24087/README.md">SIMPL-24087</a> <b>L1</b> · The Governance Authority creates a metadata quality governance rule</summary>
+<summary><a href="L1-SIMPL-24087/README.md">SIMPL-24087</a> <b>L1</b> · The Governance Authority creates a metadata quality governance rule (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24087/L2-SIMPL-24099/README.md">SIMPL-24099</a> <b>L2</b> · The Governance Authority creates a metadata quality governance rule</summary>
@@ -297,7 +262,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24088/README.md">SIMPL-24088</a> <b>L1</b> · The Governance Authority updates a metadata quality governance rule</summary>
+<summary><a href="L1-SIMPL-24088/README.md">SIMPL-24088</a> <b>L1</b> · The Governance Authority updates a metadata quality governance rule (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24088/L2-SIMPL-24100/README.md">SIMPL-24100</a> <b>L2</b> · The Governance Authority updates a selected metadata quality governance rule</summary>
@@ -314,7 +279,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24089/README.md">SIMPL-24089</a> <b>L1</b> · The Governance Authority deletes a metadata quality governance rule</summary>
+<summary><a href="L1-SIMPL-24089/README.md">SIMPL-24089</a> <b>L1</b> · The Governance Authority deletes a metadata quality governance rule (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24089/L2-SIMPL-24101/README.md">SIMPL-24101</a> <b>L2</b> · The Governance Authority deletes a selected metadata quality governance rule</summary>
@@ -330,7 +295,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24090/README.md">SIMPL-24090</a> <b>L1</b> · The Governance Authority calculates and stores the metadata quality scores and classifications</summary>
+<summary><a href="L1-SIMPL-24090/README.md">SIMPL-24090</a> <b>L1</b> · The Governance Authority calculates and stores the metadata quality scores and classifications (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24090/L2-SIMPL-24103/README.md">SIMPL-24103</a> <b>L2</b> · The Governance Authority calculates and stores the metadata quality scores and classifications when the underlying metadata quality rules are changed</summary>
@@ -346,7 +311,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24091/README.md">SIMPL-24091</a> <b>L1</b> · The Governance Authority notifies all Participants about changes to metadata quality and governance rules</summary>
+<summary><a href="L1-SIMPL-24091/README.md">SIMPL-24091</a> <b>L1</b> · The Governance Authority notifies all Participants about changes to metadata quality and governance rules (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24091/L2-SIMPL-24104/README.md">SIMPL-24104</a> <b>L2</b> · The Governance Authority notifies all Participants about changes to metadata quality and governance rules</summary>
@@ -361,8 +326,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

@@ -150,29 +150,10 @@ The _Provider_ regularly checks the credit status of the usage contract (All due
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 12 items in total (1 L0, 2 L1, 4 L2, 5 Epic). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-28470 - A Provider manages the billing process of their usage contract](L1-SIMPL-28470/README.md) (L1 Requirement)
-- 🔗 [SIMPL-28478 - A Consumer keeps track of the billing data of their usage contract](L1-SIMPL-28478/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10775, which stands for the business process. Under it are 2 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **12 items:** 1 L0, 2 L1, 4 L2, 5 Epic.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-28470](L1-SIMPL-28470/README.md) | A Provider manages the billing process of their usage contract | 6 |
-| [SIMPL-28478](L1-SIMPL-28478/README.md) | A Consumer keeps track of the billing data of their usage contract | 3 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10775</a> <b>L0</b> · BP10 – Provider bills Consumer based on resource consumption</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-28470/README.md">SIMPL-28470</a> <b>L1</b> · A Provider manages the billing process of their usage contract</summary>
+<summary><a href="L1-SIMPL-28470/README.md">SIMPL-28470</a> <b>L1</b> · A Provider manages the billing process of their usage contract (6 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-28470/L2-SIMPL-28471/README.md">SIMPL-28471</a> <b>L2</b> · A Provider prepares and stores the billing data</summary>
@@ -195,7 +176,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-28478/README.md">SIMPL-28478</a> <b>L1</b> · A Consumer keeps track of the billing data of their usage contract</summary>
+<summary><a href="L1-SIMPL-28478/README.md">SIMPL-28478</a> <b>L1</b> · A Consumer keeps track of the billing data of their usage contract (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-28478/L2-SIMPL-28479/README.md">SIMPL-28479</a> <b>L2</b> · A Consumer stores the billing data in their Simpl-Open agent</summary>
@@ -206,8 +187,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

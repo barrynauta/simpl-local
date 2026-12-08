@@ -120,29 +120,10 @@ The consent assertion has been successfully reactivated after a previous withdra
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 37 items in total (1 L0, 2 L1, 4 L2, 6 Epic, 24 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-26083 - Data Provider manages consent assertion status changes](L1-SIMPL-26083/README.md) (L1 Requirement)
-- 🔗 [SIMPL-27082 - Data Provider manages consent assertions for shared data resources](L1-SIMPL-27082/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-26074, which stands for the business process. Under it are 2 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **37 items:** 1 L0, 2 L1, 4 L2, 6 Epic, 24 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-26083](L1-SIMPL-26083/README.md) | Data Provider manages consent assertion status changes | 7 |
-| [SIMPL-27082](L1-SIMPL-27082/README.md) | Data Provider manages consent assertions for shared data resources | 27 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-26074</a> <b>L0</b> · SA09 - Data Provider manages consent assertions</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-26083/README.md">SIMPL-26083</a> <b>L1</b> · Data Provider manages consent assertion status changes</summary>
+<summary><a href="L1-SIMPL-26083/README.md">SIMPL-26083</a> <b>L1</b> · Data Provider manages consent assertion status changes (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-26083/L2-SIMPL-27195/README.md">SIMPL-27195</a> <b>L2</b> · Data Provider withdraws and reactivates consent assertions</summary>
@@ -162,7 +143,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-27082/README.md">SIMPL-27082</a> <b>L1</b> · Data Provider manages consent assertions for shared data resources</summary>
+<summary><a href="L1-SIMPL-27082/README.md">SIMPL-27082</a> <b>L1</b> · Data Provider manages consent assertions for shared data resources (27 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-27082/L2-SIMPL-27154/README.md">SIMPL-27154</a> <b>L2</b> · Data Provider creates resource consent assertions for shared data resources</summary>
@@ -221,8 +202,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

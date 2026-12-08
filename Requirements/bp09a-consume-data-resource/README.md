@@ -273,33 +273,10 @@ The _Data Consumer_ consumes the data resource via the channel indicated on the 
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 40 items in total (1 L0, 4 L1, 6 L2, 12 Epic, 17 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-1371 - A Provider transfers a data resource to a Consumer](L1-SIMPL-1371/README.md) (L1 Requirement)
-- 🔗 [SIMPL-5395 - A Consumer requests a data resource](L1-SIMPL-5395/README.md) (L1 Requirement)
-- 🔗 [SIMPL-29381 - A Provider verifies the consumption access policies of a data resource consumption request](L1-SIMPL-29381/README.md) (L1 Requirement)
-- 🔗 [SIMPL-30001 - A Provider verifies the consent status during a data resource consumption request](L1-SIMPL-30001/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10772, which stands for the business process. Under it are 4 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **40 items:** 1 L0, 4 L1, 6 L2, 12 Epic, 17 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-1371](L1-SIMPL-1371/README.md) | A Provider transfers a data resource to a Consumer | 15 |
-| [SIMPL-5395](L1-SIMPL-5395/README.md) | A Consumer requests a data resource | 13 |
-| [SIMPL-29381](L1-SIMPL-29381/README.md) | A Provider verifies the consumption access policies of a data resource consumption request | 2 |
-| [SIMPL-30001](L1-SIMPL-30001/README.md) | A Provider verifies the consent status during a data resource consumption request | 5 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10772</a> <b>L0</b> · BP09A – Consumer consumes a data resource from a Provider</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-1371/README.md">SIMPL-1371</a> <b>L1</b> · A Provider transfers a data resource to a Consumer</summary>
+<summary><a href="L1-SIMPL-1371/README.md">SIMPL-1371</a> <b>L1</b> · A Provider transfers a data resource to a Consumer (15 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1371/L2-SIMPL-1784/README.md">SIMPL-1784</a> <b>L2</b> · A Provider transfers a data resource to a Consumer</summary>
@@ -343,7 +320,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-5395/README.md">SIMPL-5395</a> <b>L1</b> · A Consumer requests a data resource</summary>
+<summary><a href="L1-SIMPL-5395/README.md">SIMPL-5395</a> <b>L1</b> · A Consumer requests a data resource (13 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-5395/L2-SIMPL-5396/README.md">SIMPL-5396</a> <b>L2</b> · A Consumer submits a request for data consumption</summary>
@@ -377,7 +354,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-29381/README.md">SIMPL-29381</a> <b>L1</b> · A Provider verifies the consumption access policies of a data resource consumption request</summary>
+<summary><a href="L1-SIMPL-29381/README.md">SIMPL-29381</a> <b>L1</b> · A Provider verifies the consumption access policies of a data resource consumption request (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-29381/L2-SIMPL-29382/README.md">SIMPL-29382</a> <b>L2</b> · A Provider verifies the consumption access policies of a data resource consumption request</summary>
@@ -388,7 +365,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-30001/README.md">SIMPL-30001</a> <b>L1</b> · A Provider verifies the consent status during a data resource consumption request</summary>
+<summary><a href="L1-SIMPL-30001/README.md">SIMPL-30001</a> <b>L1</b> · A Provider verifies the consent status during a data resource consumption request (5 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-30001/L2-SIMPL-30002/README.md">SIMPL-30002</a> <b>L2</b> · A Provider verifies the resource consent status during a data consumption request</summary>
@@ -409,8 +386,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

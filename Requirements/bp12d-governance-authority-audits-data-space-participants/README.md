@@ -133,41 +133,10 @@ The _Governance Authority_ creates and configures audit alerts based on the audi
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 56 items in total (1 L0, 8 L1, 18 L2, 21 Epic, 8 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-24464 - The Governance Authority manages audit rules](L1-SIMPL-24464/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24470 - A Participant consults audit rules](L1-SIMPL-24470/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24472 - The Governance Authority initiates an ad-hoc audit ](L1-SIMPL-24472/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24474 - A Participant provides audit data to the Governance Authority](L1-SIMPL-24474/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24477 - The Governance Authority persists audit data from Participants](L1-SIMPL-24477/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24479 - The Governance Authority audits the actions of Participants related to audit rules](L1-SIMPL-24479/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24482 - The Governance Authority generates audit alerts about the actions of Participants related to audit rules](L1-SIMPL-24482/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24488 - The Governance Authority creates audit reports about the actions of Participants related to audit rules](L1-SIMPL-24488/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10779, which stands for the business process. Under it are 8 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **56 items:** 1 L0, 8 L1, 18 L2, 21 Epic, 8 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-24464](L1-SIMPL-24464/README.md) | The Governance Authority manages audit rules | 8 |
-| [SIMPL-24470](L1-SIMPL-24470/README.md) | A Participant consults audit rules | 2 |
-| [SIMPL-24472](L1-SIMPL-24472/README.md) | The Governance Authority initiates an ad-hoc audit  | 2 |
-| [SIMPL-24474](L1-SIMPL-24474/README.md) | A Participant provides audit data to the Governance Authority | 11 |
-| [SIMPL-24477](L1-SIMPL-24477/README.md) | The Governance Authority persists audit data from Participants | 3 |
-| [SIMPL-24479](L1-SIMPL-24479/README.md) | The Governance Authority audits the actions of Participants related to audit rules | 6 |
-| [SIMPL-24482](L1-SIMPL-24482/README.md) | The Governance Authority generates audit alerts about the actions of Participants related to audit rules | 11 |
-| [SIMPL-24488](L1-SIMPL-24488/README.md) | The Governance Authority creates audit reports about the actions of Participants related to audit rules | 4 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10779</a> <b>L0</b> · BP12D – Governance Authority audits data space Participants</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-24464/README.md">SIMPL-24464</a> <b>L1</b> · The Governance Authority manages audit rules</summary>
+<summary><a href="L1-SIMPL-24464/README.md">SIMPL-24464</a> <b>L1</b> · The Governance Authority manages audit rules (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24464/L2-SIMPL-24465/README.md">SIMPL-24465</a> <b>L2</b> · The Governance Authority creates a new audit rule</summary>
@@ -196,7 +165,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24470/README.md">SIMPL-24470</a> <b>L1</b> · A Participant consults audit rules</summary>
+<summary><a href="L1-SIMPL-24470/README.md">SIMPL-24470</a> <b>L1</b> · A Participant consults audit rules (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24470/L2-SIMPL-24471/README.md">SIMPL-24471</a> <b>L2</b> · A Participant consults audit rules</summary>
@@ -207,7 +176,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24472/README.md">SIMPL-24472</a> <b>L1</b> · The Governance Authority initiates an ad-hoc audit </summary>
+<summary><a href="L1-SIMPL-24472/README.md">SIMPL-24472</a> <b>L1</b> · The Governance Authority initiates an ad-hoc audit  (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24472/L2-SIMPL-24473/README.md">SIMPL-24473</a> <b>L2</b> · The Governance Authority requests audit data from Participants for ad-hoc audits</summary>
@@ -218,7 +187,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24474/README.md">SIMPL-24474</a> <b>L1</b> · A Participant provides audit data to the Governance Authority</summary>
+<summary><a href="L1-SIMPL-24474/README.md">SIMPL-24474</a> <b>L1</b> · A Participant provides audit data to the Governance Authority (11 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24474/L2-SIMPL-24475/README.md">SIMPL-24475</a> <b>L2</b> · A Participant manages aggregation rules for sharing aggregated logs and metrics to the Governance Authority</summary>
@@ -262,7 +231,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24477/README.md">SIMPL-24477</a> <b>L1</b> · The Governance Authority persists audit data from Participants</summary>
+<summary><a href="L1-SIMPL-24477/README.md">SIMPL-24477</a> <b>L1</b> · The Governance Authority persists audit data from Participants (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24477/L2-SIMPL-24483/README.md">SIMPL-24483</a> <b>L2</b> · The Governance Authority persists audit data</summary>
@@ -278,7 +247,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24479/README.md">SIMPL-24479</a> <b>L1</b> · The Governance Authority audits the actions of Participants related to audit rules</summary>
+<summary><a href="L1-SIMPL-24479/README.md">SIMPL-24479</a> <b>L1</b> · The Governance Authority audits the actions of Participants related to audit rules (6 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24479/L2-SIMPL-24480/README.md">SIMPL-24480</a> <b>L2</b> · The Governance Authority creates and configures custom dashboards for standard auditing</summary>
@@ -297,7 +266,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24482/README.md">SIMPL-24482</a> <b>L1</b> · The Governance Authority generates audit alerts about the actions of Participants related to audit rules</summary>
+<summary><a href="L1-SIMPL-24482/README.md">SIMPL-24482</a> <b>L1</b> · The Governance Authority generates audit alerts about the actions of Participants related to audit rules (11 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24482/L2-SIMPL-24484/README.md">SIMPL-24484</a> <b>L2</b> · The Governance Authority creates and configures audit alerts for standard audits</summary>
@@ -341,7 +310,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24488/README.md">SIMPL-24488</a> <b>L1</b> · The Governance Authority creates audit reports about the actions of Participants related to audit rules</summary>
+<summary><a href="L1-SIMPL-24488/README.md">SIMPL-24488</a> <b>L1</b> · The Governance Authority creates audit reports about the actions of Participants related to audit rules (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24488/L2-SIMPL-24489/README.md">SIMPL-24489</a> <b>L2</b> · The Governance Authority creates audit reports for standard auditing</summary>
@@ -357,8 +326,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

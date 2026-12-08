@@ -291,37 +291,10 @@ The _Application Consumer_ consumes the application resource via the channel ind
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 40 items in total (1 L0, 6 L1, 10 L2, 14 Epic, 9 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-1368 - A Provider verifies the consumption access policies of an application resource consumption request](L1-SIMPL-1368/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25292 - A Consumer requests an application resource](L1-SIMPL-25292/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25298 - A Provider provides access to the application resource](L1-SIMPL-25298/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25301 - A Provider provides the application deployment instructions](L1-SIMPL-25301/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25303 - A Consumer finalises the preparation of the application deployment instructions](L1-SIMPL-25303/README.md) (L1 Requirement)
-- 🔗 [SIMPL-25305 - A Consumer performs the steps from the application deployment instructions](L1-SIMPL-25305/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10773, which stands for the business process. Under it are 6 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **40 items:** 1 L0, 6 L1, 10 L2, 14 Epic, 9 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-1368](L1-SIMPL-1368/README.md) | A Provider verifies the consumption access policies of an application resource consumption request | 3 |
-| [SIMPL-25292](L1-SIMPL-25292/README.md) | A Consumer requests an application resource | 7 |
-| [SIMPL-25298](L1-SIMPL-25298/README.md) | A Provider provides access to the application resource | 8 |
-| [SIMPL-25301](L1-SIMPL-25301/README.md) | A Provider provides the application deployment instructions | 3 |
-| [SIMPL-25303](L1-SIMPL-25303/README.md) | A Consumer finalises the preparation of the application deployment instructions | 3 |
-| [SIMPL-25305](L1-SIMPL-25305/README.md) | A Consumer performs the steps from the application deployment instructions | 9 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10773</a> <b>L0</b> · BP09B – Application Consumer consumes an application resource from Application Provider</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-1368/README.md">SIMPL-1368</a> <b>L1</b> · A Provider verifies the consumption access policies of an application resource consumption request</summary>
+<summary><a href="L1-SIMPL-1368/README.md">SIMPL-1368</a> <b>L1</b> · A Provider verifies the consumption access policies of an application resource consumption request (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1368/L2-SIMPL-6109/README.md">SIMPL-6109</a> <b>L2</b> · A Provider verifies the consumption access policies of an application resource consumption request</summary>
@@ -337,7 +310,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25292/README.md">SIMPL-25292</a> <b>L1</b> · A Consumer requests an application resource</summary>
+<summary><a href="L1-SIMPL-25292/README.md">SIMPL-25292</a> <b>L1</b> · A Consumer requests an application resource (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25292/L2-SIMPL-25293/README.md">SIMPL-25293</a> <b>L2</b> · A Consumer manages credentials lifecycle for deployment delivery</summary>
@@ -365,7 +338,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25298/README.md">SIMPL-25298</a> <b>L1</b> · A Provider provides access to the application resource</summary>
+<summary><a href="L1-SIMPL-25298/README.md">SIMPL-25298</a> <b>L1</b> · A Provider provides access to the application resource (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25298/L2-SIMPL-25299/README.md">SIMPL-25299</a> <b>L2</b> · A Provider provides access to the application code</summary>
@@ -390,7 +363,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25301/README.md">SIMPL-25301</a> <b>L1</b> · A Provider provides the application deployment instructions</summary>
+<summary><a href="L1-SIMPL-25301/README.md">SIMPL-25301</a> <b>L1</b> · A Provider provides the application deployment instructions (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25301/L2-SIMPL-25302/README.md">SIMPL-25302</a> <b>L2</b> · A Provider makes the deployment instructions available to a Consumer</summary>
@@ -402,7 +375,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25303/README.md">SIMPL-25303</a> <b>L1</b> · A Consumer finalises the preparation of the application deployment instructions</summary>
+<summary><a href="L1-SIMPL-25303/README.md">SIMPL-25303</a> <b>L1</b> · A Consumer finalises the preparation of the application deployment instructions (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25303/L2-SIMPL-25304/README.md">SIMPL-25304</a> <b>L2</b> · A Consumer integrates parameters and secrets in the application deployment instructions</summary>
@@ -418,7 +391,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-25305/README.md">SIMPL-25305</a> <b>L1</b> · A Consumer performs the steps from the application deployment instructions</summary>
+<summary><a href="L1-SIMPL-25305/README.md">SIMPL-25305</a> <b>L1</b> · A Consumer performs the steps from the application deployment instructions (9 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-25305/L2-SIMPL-25306/README.md">SIMPL-25306</a> <b>L2</b> · A Consumer initiates the automated deployment execution</summary>
@@ -447,8 +420,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

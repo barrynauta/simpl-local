@@ -166,43 +166,10 @@ No link could be created for 'Obsolete - Logging, Monitoring & Reporting'.
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 133 items in total (1 L0, 9 L1, 21 L2, 48 Epic, 54 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-2881 - A Consumer and Provider log the consumption of infrastructure resources](L1-SIMPL-2881/README.md) (L1 Requirement)
-- 🔗 [SIMPL-2893 -  A Consumer and Provider log the consumption of data and application resources](L1-SIMPL-2893/README.md) (L1 Requirement)
-- 🔗 [SIMPL-2918 - A Participant monitors their Simpl-Open agent usage, consumption of resources, and business actions](L1-SIMPL-2918/README.md) (L1 Requirement)
-- 🔗 [SIMPL-2923 - A Participant checks the health of the application components of their Simpl-Open agent](L1-SIMPL-2923/README.md) (L1 Requirement)
-- 🔗 [SIMPL-2932 - A Participant reports on their Simpl-Open agent usage, consumption of resources, and business actions](L1-SIMPL-2932/README.md) (L1 Requirement)
-- 🔗 [SIMPL-2940 - A Participant logs the usage of Simpl-Open agent components](L1-SIMPL-2940/README.md) (L1 Requirement)
-- 🔗 [SIMPL-2953 - A Participant logs business actions](L1-SIMPL-2953/README.md) (L1 Requirement)
-- 🔗 [SIMPL-3884 - A Participant stores logs and metrics](L1-SIMPL-3884/README.md) (L1 Requirement)
-- 🔗 [SIMPL-20061 - A Participant generates alerts on their Simpl-Open agent usage, consumption of resources, and business actions](L1-SIMPL-20061/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10777, which stands for the business process. Under it are 9 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **133 items:** 1 L0, 9 L1, 21 L2, 48 Epic, 54 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-2881](L1-SIMPL-2881/README.md) | A Consumer and Provider log the consumption of infrastructure resources | 5 |
-| [SIMPL-2893](L1-SIMPL-2893/README.md) |  A Consumer and Provider log the consumption of data and application resources | 10 |
-| [SIMPL-2918](L1-SIMPL-2918/README.md) | A Participant monitors their Simpl-Open agent usage, consumption of resources, and business actions | 22 |
-| [SIMPL-2923](L1-SIMPL-2923/README.md) | A Participant checks the health of the application components of their Simpl-Open agent | 3 |
-| [SIMPL-2932](L1-SIMPL-2932/README.md) | A Participant reports on their Simpl-Open agent usage, consumption of resources, and business actions | 9 |
-| [SIMPL-2940](L1-SIMPL-2940/README.md) | A Participant logs the usage of Simpl-Open agent components | 21 |
-| [SIMPL-2953](L1-SIMPL-2953/README.md) | A Participant logs business actions | 39 |
-| [SIMPL-3884](L1-SIMPL-3884/README.md) | A Participant stores logs and metrics | 2 |
-| [SIMPL-20061](L1-SIMPL-20061/README.md) | A Participant generates alerts on their Simpl-Open agent usage, consumption of resources, and business actions | 12 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10777</a> <b>L0</b> · BP12B - Single node logging &amp; monitoring</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-2881/README.md">SIMPL-2881</a> <b>L1</b> · A Consumer and Provider log the consumption of infrastructure resources</summary>
+<summary><a href="L1-SIMPL-2881/README.md">SIMPL-2881</a> <b>L1</b> · A Consumer and Provider log the consumption of infrastructure resources (5 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-2881/L2-SIMPL-2884/README.md">SIMPL-2884</a> <b>L2</b> · A Consumer and Provider log metrics when infrastructure resources are consumed</summary>
@@ -224,7 +191,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-2893/README.md">SIMPL-2893</a> <b>L1</b> ·  A Consumer and Provider log the consumption of data and application resources</summary>
+<summary><a href="L1-SIMPL-2893/README.md">SIMPL-2893</a> <b>L1</b> ·  A Consumer and Provider log the consumption of data and application resources (10 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-2893/L2-SIMPL-2894/README.md">SIMPL-2894</a> <b>L2</b> · A Consumer and Provider log metrics when data resources are transferred through their agent</summary>
@@ -255,7 +222,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-2918/README.md">SIMPL-2918</a> <b>L1</b> · A Participant monitors their Simpl-Open agent usage, consumption of resources, and business actions</summary>
+<summary><a href="L1-SIMPL-2918/README.md">SIMPL-2918</a> <b>L1</b> · A Participant monitors their Simpl-Open agent usage, consumption of resources, and business actions (22 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-2918/L2-SIMPL-2916/README.md">SIMPL-2916</a> <b>L2</b> · A Participant uses pre-configured dashboards for monitoring</summary>
@@ -310,7 +277,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-2923/README.md">SIMPL-2923</a> <b>L1</b> · A Participant checks the health of the application components of their Simpl-Open agent</summary>
+<summary><a href="L1-SIMPL-2923/README.md">SIMPL-2923</a> <b>L1</b> · A Participant checks the health of the application components of their Simpl-Open agent (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-2923/L2-SIMPL-2924/README.md">SIMPL-2924</a> <b>L2</b> · A Participant performs a health check on the application components of their Simpl-Open agent</summary>
@@ -326,7 +293,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-2932/README.md">SIMPL-2932</a> <b>L1</b> · A Participant reports on their Simpl-Open agent usage, consumption of resources, and business actions</summary>
+<summary><a href="L1-SIMPL-2932/README.md">SIMPL-2932</a> <b>L1</b> · A Participant reports on their Simpl-Open agent usage, consumption of resources, and business actions (9 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-2932/L2-SIMPL-18778/README.md">SIMPL-18778</a> <b>L2</b> · A Participant creates and exports reports</summary>
@@ -352,7 +319,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-2940/README.md">SIMPL-2940</a> <b>L1</b> · A Participant logs the usage of Simpl-Open agent components</summary>
+<summary><a href="L1-SIMPL-2940/README.md">SIMPL-2940</a> <b>L1</b> · A Participant logs the usage of Simpl-Open agent components (21 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-2940/L2-SIMPL-2941/README.md">SIMPL-2941</a> <b>L2</b> · A Participant captures technical logs generated by the (software) components of their Simpl-Open agent</summary>
@@ -418,7 +385,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-2953/README.md">SIMPL-2953</a> <b>L1</b> · A Participant logs business actions</summary>
+<summary><a href="L1-SIMPL-2953/README.md">SIMPL-2953</a> <b>L1</b> · A Participant logs business actions (39 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-2953/L2-SIMPL-2949/README.md">SIMPL-2949</a> <b>L2</b> · A Participant logs business actions when they are performed</summary>
@@ -502,7 +469,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-3884/README.md">SIMPL-3884</a> <b>L1</b> · A Participant stores logs and metrics</summary>
+<summary><a href="L1-SIMPL-3884/README.md">SIMPL-3884</a> <b>L1</b> · A Participant stores logs and metrics (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-3884/L2-SIMPL-2967/README.md">SIMPL-2967</a> <b>L2</b> · A Participant stores logs and metrics in a common standard file format</summary>
@@ -513,7 +480,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-20061/README.md">SIMPL-20061</a> <b>L1</b> · A Participant generates alerts on their Simpl-Open agent usage, consumption of resources, and business actions</summary>
+<summary><a href="L1-SIMPL-20061/README.md">SIMPL-20061</a> <b>L1</b> · A Participant generates alerts on their Simpl-Open agent usage, consumption of resources, and business actions (12 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-20061/L2-SIMPL-2929/README.md">SIMPL-2929</a> <b>L2</b> · A Participant generates and sends alerts </summary>
@@ -549,8 +516,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

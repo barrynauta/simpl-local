@@ -99,31 +99,10 @@ The _Governance Authority_ representative sets up the rules for new applicants d
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 65 items in total (1 L0, 3 L1, 6 L2, 12 Epic, 43 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-10171 - Configure Onboarding Procedure Templates](L1-SIMPL-10171/README.md) (L1 Requirement)
-- 🔗 [SIMPL-10192 - Configure Dataspace Identity Attributes](L1-SIMPL-10192/README.md) (L1 Requirement)
-- 🔗 [SIMPL-31409 - Governance Authority configures onboarding terms and conditions](L1-SIMPL-31409/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-18783, which stands for the business process. Under it are 3 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **65 items:** 1 L0, 3 L1, 6 L2, 12 Epic, 43 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-10171](L1-SIMPL-10171/README.md) | Configure Onboarding Procedure Templates | 44 |
-| [SIMPL-10192](L1-SIMPL-10192/README.md) | Configure Dataspace Identity Attributes | 14 |
-| [SIMPL-31409](L1-SIMPL-31409/README.md) | Governance Authority configures onboarding terms and conditions | 3 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-18783</a> <b>L0</b> · BP02A - Configure ID/Trust security solution</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-10171/README.md">SIMPL-10171</a> <b>L1</b> · Configure Onboarding Procedure Templates</summary>
+<summary><a href="L1-SIMPL-10171/README.md">SIMPL-10171</a> <b>L1</b> · Configure Onboarding Procedure Templates (44 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-10171/L2-SIMPL-3995/README.md">SIMPL-3995</a> <b>L2</b> · Define the onboarding process documentation</summary>
@@ -216,7 +195,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-10192/README.md">SIMPL-10192</a> <b>L1</b> · Configure Dataspace Identity Attributes</summary>
+<summary><a href="L1-SIMPL-10192/README.md">SIMPL-10192</a> <b>L1</b> · Configure Dataspace Identity Attributes (14 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-10192/L2-SIMPL-1610/README.md">SIMPL-1610</a> <b>L2</b> · Defining preconfigured attributes</summary>
@@ -255,7 +234,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-31409/README.md">SIMPL-31409</a> <b>L1</b> · Governance Authority configures onboarding terms and conditions</summary>
+<summary><a href="L1-SIMPL-31409/README.md">SIMPL-31409</a> <b>L1</b> · Governance Authority configures onboarding terms and conditions (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-31409/L2-SIMPL-31410/README.md">SIMPL-31410</a> <b>L2</b> · Governance Authority configures onboarding terms and conditions</summary>
@@ -270,8 +249,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

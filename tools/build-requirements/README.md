@@ -16,7 +16,7 @@ It wipes `Requirements/` and builds it again. It needs Python 3.10+ and Pillow. 
 ## What it changes compared to the export
 
 - The business process folders sit directly under `Requirements/`, named like the `business-processes` folders (`bp03a-onboarding-participant-providers`). For BP11 and SA10, which have no folder there, the name comes from the L0 title.
-- A process folder's `README.md` is the L0 item, followed by the L1 table and the tree. The L1 folders sit directly in it, without an `L0-SIMPL-...` folder.
+- A process folder's `README.md` is the L0 item. Its *Relations* section holds what is under it only once: the export's Children list is replaced by the tree, with the L1 items on top (and their item counts), expandable down to the user stories. The L1 table and the separate Tree section of the export are left out. The L1 folders sit directly in it, without an `L0-SIMPL-...` folder.
 - Next to it: `business-process.md` (the description from `business-processes`), the dynamic view and the step pages, with their pictures in `media/`. Links to processes without requirements point to `business-processes` on code.europa.eu.
 - The non-functional L0 (`SIMPL-10886`) and its 75 items are left out, also from the PBI Browser, the Traceability Tree and the totals.
 - `README.md` is the tile overview of all processes. Processes without items get a grey tile without a link. BP02 has no tile of its own; its subprocesses BP02A to BP02G each have one.

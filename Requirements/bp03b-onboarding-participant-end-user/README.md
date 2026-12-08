@@ -134,40 +134,17 @@ The _Participant_ assigns data space user roles by mapping them with roles retri
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 96 items in total (1 L0, 4 L1, 5 L2, 7 Epic, 79 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-1274 - Access control - end users to agent](L1-SIMPL-1274/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1281 - Federated authentication](L1-SIMPL-1281/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1290 - Manage users and permissions](L1-SIMPL-1290/README.md) (L1 Requirement)
-- 🔗 [SIMPL-6116 - Access control - roles management](L1-SIMPL-6116/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10766, which stands for the business process. Under it are 4 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **96 items:** 1 L0, 4 L1, 5 L2, 7 Epic, 79 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-1274](L1-SIMPL-1274/README.md) | Access control - end users to agent | 2 |
-| [SIMPL-1281](L1-SIMPL-1281/README.md) | Federated authentication | 23 |
-| [SIMPL-1290](L1-SIMPL-1290/README.md) | Manage users and permissions | 31 |
-| [SIMPL-6116](L1-SIMPL-6116/README.md) | Access control - roles management | 35 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10766</a> <b>L0</b> · BP03B – Onboarding of a New Dataspace - Participant End-User</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-1274/README.md">SIMPL-1274</a> <b>L1</b> · Access control - end users to agent</summary>
+<summary><a href="L1-SIMPL-1274/README.md">SIMPL-1274</a> <b>L1</b> · Access control - end users to agent (2 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1274/L2-SIMPL-1744/README.md">SIMPL-1744</a> <b>L2</b> · Ensure RBAC compliance</div>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1274/L2-SIMPL-1748/README.md">SIMPL-1748</a> <b>L2</b> · End user authentication process - api</div>
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-1281/README.md">SIMPL-1281</a> <b>L1</b> · Federated authentication</summary>
+<summary><a href="L1-SIMPL-1281/README.md">SIMPL-1281</a> <b>L1</b> · Federated authentication (23 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1281/L2-SIMPL-1743/README.md">SIMPL-1743</a> <b>L2</b> · Identity provider federation initialisation</summary>
@@ -207,7 +184,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-1290/README.md">SIMPL-1290</a> <b>L1</b> · Manage users and permissions</summary>
+<summary><a href="L1-SIMPL-1290/README.md">SIMPL-1290</a> <b>L1</b> · Manage users and permissions (31 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-1290/L2-SIMPL-1689/README.md">SIMPL-1689</a> <b>L2</b> · Users and roles configuration</summary>
@@ -259,7 +236,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-6116/README.md">SIMPL-6116</a> <b>L1</b> · Access control - roles management</summary>
+<summary><a href="L1-SIMPL-6116/README.md">SIMPL-6116</a> <b>L1</b> · Access control - roles management (35 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-6116/L2-SIMPL-1745/README.md">SIMPL-1745</a> <b>L2</b> · Roles management operations</summary>
@@ -310,8 +287,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

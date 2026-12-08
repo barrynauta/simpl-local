@@ -23,31 +23,10 @@ updated: 2026-12-01
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 20 items in total (1 L0, 3 L1, 3 L2, 3 Epic, 10 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-31412 - Applicant deletes onboarding requests](L1-SIMPL-31412/README.md) (L1 Requirement)
-- 🔗 [SIMPL-31416 - Applicant deletes personal information from onboarding applications](L1-SIMPL-31416/README.md) (L1 Requirement)
-- 🔗 [SIMPL-31419 - Governance Authority deletes onboarding requests](L1-SIMPL-31419/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-31414, which stands for the business process. Under it are 3 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **20 items:** 1 L0, 3 L1, 3 L2, 3 Epic, 10 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-31412](L1-SIMPL-31412/README.md) | Applicant deletes onboarding requests | 8 |
-| [SIMPL-31416](L1-SIMPL-31416/README.md) | Applicant deletes personal information from onboarding applications | 7 |
-| [SIMPL-31419](L1-SIMPL-31419/README.md) | Governance Authority deletes onboarding requests | 1 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-31414</a> <b>L0</b> · SA10 - Onboarding requests actions</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-31412/README.md">SIMPL-31412</a> <b>L1</b> · Applicant deletes onboarding requests</summary>
+<summary><a href="L1-SIMPL-31412/README.md">SIMPL-31412</a> <b>L1</b> · Applicant deletes onboarding requests (8 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-31412/L2-SIMPL-31413/README.md">SIMPL-31413</a> <b>L2</b> · Applicant deletes onboarding requests</summary>
@@ -72,7 +51,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-31416/README.md">SIMPL-31416</a> <b>L1</b> · Applicant deletes personal information from onboarding applications</summary>
+<summary><a href="L1-SIMPL-31416/README.md">SIMPL-31416</a> <b>L1</b> · Applicant deletes personal information from onboarding applications (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-31416/L2-SIMPL-31417/README.md">SIMPL-31417</a> <b>L2</b> · Applicant deletes personal information from onboarding applications</summary>
@@ -92,13 +71,13 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-31419/README.md">SIMPL-31419</a> <b>L1</b> · Governance Authority deletes onboarding requests</summary>
+<summary><a href="L1-SIMPL-31419/README.md">SIMPL-31419</a> <b>L1</b> · Governance Authority deletes onboarding requests (1 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-31419/L2-SIMPL-31420/README.md">SIMPL-31420</a> <b>L2</b> · Governance Authority deletes onboarding requests</div>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

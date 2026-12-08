@@ -115,27 +115,10 @@ The end user is notified that their role request has been approved and is inform
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 31 items in total (1 L0, 1 L1, 4 L2, 4 Epic, 21 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-19628 - Access Control - End-Users Role Request](L1-SIMPL-19628/README.md) (L1 Requirement)
-
-## What this folder holds
-
-The L0 item [SIMPL-19611](README.md) stands for the business process. Under it is 1 high-level requirement (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **31 items:** 1 L0, 1 L1, 4 L2, 4 Epic, 21 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-19628](L1-SIMPL-19628/README.md) | Access Control - End-Users Role Request | 29 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-19611</a> <b>L0</b> · BP03C - End-User Role Request</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-19628/README.md">SIMPL-19628</a> <b>L1</b> · Access Control - End-Users Role Request</summary>
+<summary><a href="L1-SIMPL-19628/README.md">SIMPL-19628</a> <b>L1</b> · Access Control - End-Users Role Request (29 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-19628/L2-SIMPL-19541/README.md">SIMPL-19541</a> <b>L2</b> · End-User Role Request</summary>
@@ -200,8 +183,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

@@ -160,43 +160,10 @@ The Participant (either Provider or Consumer) decides to use data profiling to c
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 76 items in total (1 L0, 9 L1, 14 L2, 21 Epic, 31 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-14170 - Participant - pseudonymises a dataset](L1-SIMPL-14170/README.md) (L1 Requirement)
-- 🔗 [SIMPL-14255 - Participant - anonymises a dataset](L1-SIMPL-14255/README.md) (L1 Requirement)
-- 🔗 [SIMPL-23796 - A Participant performs data analytics and data visualisation](L1-SIMPL-23796/README.md) (L1 Requirement)
-- 🔗 [SIMPL-23799 - A Participant performs data quality checks](L1-SIMPL-23799/README.md) (L1 Requirement)
-- 🔗 [SIMPL-23801 - A Participant aggregates data](L1-SIMPL-23801/README.md) (L1 Requirement)
-- 🔗 [SIMPL-23802 - A Participant curates data](L1-SIMPL-23802/README.md) (L1 Requirement)
-- 🔗 [SIMPL-23803 - A Participant harvests data](L1-SIMPL-23803/README.md) (L1 Requirement)
-- 🔗 [SIMPL-23804 - A Participant processes datasets in standard formats](L1-SIMPL-23804/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24141 - A Participant profiles a dataset](L1-SIMPL-24141/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-16072, which stands for the business process. Under it are 9 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **76 items:** 1 L0, 9 L1, 14 L2, 21 Epic, 31 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-14170](L1-SIMPL-14170/README.md) | Participant - pseudonymises a dataset | 11 |
-| [SIMPL-14255](L1-SIMPL-14255/README.md) | Participant - anonymises a dataset | 18 |
-| [SIMPL-23796](L1-SIMPL-23796/README.md) | A Participant performs data analytics and data visualisation | 2 |
-| [SIMPL-23799](L1-SIMPL-23799/README.md) | A Participant performs data quality checks | 3 |
-| [SIMPL-23801](L1-SIMPL-23801/README.md) | A Participant aggregates data | 3 |
-| [SIMPL-23802](L1-SIMPL-23802/README.md) | A Participant curates data | 9 |
-| [SIMPL-23803](L1-SIMPL-23803/README.md) | A Participant harvests data | 2 |
-| [SIMPL-23804](L1-SIMPL-23804/README.md) | A Participant processes datasets in standard formats | 12 |
-| [SIMPL-24141](L1-SIMPL-24141/README.md) | A Participant profiles a dataset | 6 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-16072</a> <b>L0</b> · SA02 – Data processing services used by a Participant</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-14170/README.md">SIMPL-14170</a> <b>L1</b> · Participant - pseudonymises a dataset</summary>
+<summary><a href="L1-SIMPL-14170/README.md">SIMPL-14170</a> <b>L1</b> · Participant - pseudonymises a dataset (11 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-14170/L2-SIMPL-14257/README.md">SIMPL-14257</a> <b>L2</b> · Participant - configures and applies pseudonymisation techniques to a dataset</summary>
@@ -232,7 +199,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-14255/README.md">SIMPL-14255</a> <b>L1</b> · Participant - anonymises a dataset</summary>
+<summary><a href="L1-SIMPL-14255/README.md">SIMPL-14255</a> <b>L1</b> · Participant - anonymises a dataset (18 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-14255/L2-SIMPL-14260/README.md">SIMPL-14260</a> <b>L2</b> · Participant - configures and applies anonymisation techniques to a dataset</summary>
@@ -275,7 +242,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-23796/README.md">SIMPL-23796</a> <b>L1</b> · A Participant performs data analytics and data visualisation</summary>
+<summary><a href="L1-SIMPL-23796/README.md">SIMPL-23796</a> <b>L1</b> · A Participant performs data analytics and data visualisation (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-23796/L2-SIMPL-23806/README.md">SIMPL-23806</a> <b>L2</b> · A Participant uses data analytics and visualisation tool provided by Simpl-Open</summary>
@@ -286,7 +253,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-23799/README.md">SIMPL-23799</a> <b>L1</b> · A Participant performs data quality checks</summary>
+<summary><a href="L1-SIMPL-23799/README.md">SIMPL-23799</a> <b>L1</b> · A Participant performs data quality checks (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-23799/L2-SIMPL-23807/README.md">SIMPL-23807</a> <b>L2</b> · A Participant performs data quality checks to ensure high-quality data</summary>
@@ -302,7 +269,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-23801/README.md">SIMPL-23801</a> <b>L1</b> · A Participant aggregates data</summary>
+<summary><a href="L1-SIMPL-23801/README.md">SIMPL-23801</a> <b>L1</b> · A Participant aggregates data (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-23801/L2-SIMPL-23812/README.md">SIMPL-23812</a> <b>L2</b> · A Participant aggregates data to produce specific data views</summary>
@@ -318,7 +285,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-23802/README.md">SIMPL-23802</a> <b>L1</b> · A Participant curates data</summary>
+<summary><a href="L1-SIMPL-23802/README.md">SIMPL-23802</a> <b>L1</b> · A Participant curates data (9 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-23802/L2-SIMPL-23813/README.md">SIMPL-23813</a> <b>L2</b> · A Participant cleanses data</summary>
@@ -356,7 +323,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-23803/README.md">SIMPL-23803</a> <b>L1</b> · A Participant harvests data</summary>
+<summary><a href="L1-SIMPL-23803/README.md">SIMPL-23803</a> <b>L1</b> · A Participant harvests data (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-23803/L2-SIMPL-23816/README.md">SIMPL-23816</a> <b>L2</b> · A Participant harvests data for further processing</summary>
@@ -367,7 +334,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-23804/README.md">SIMPL-23804</a> <b>L1</b> · A Participant processes datasets in standard formats</summary>
+<summary><a href="L1-SIMPL-23804/README.md">SIMPL-23804</a> <b>L1</b> · A Participant processes datasets in standard formats (12 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-23804/L2-SIMPL-23817/README.md">SIMPL-23817</a> <b>L2</b> · A Participant processes semi-structured and unstructured dataset types</summary>
@@ -412,7 +379,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24141/README.md">SIMPL-24141</a> <b>L1</b> · A Participant profiles a dataset</summary>
+<summary><a href="L1-SIMPL-24141/README.md">SIMPL-24141</a> <b>L1</b> · A Participant profiles a dataset (6 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24141/L2-SIMPL-1622/README.md">SIMPL-1622</a> <b>L2</b> · A Participant profiles a dataset using statistical and column-based profiling</summary>
@@ -434,8 +401,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

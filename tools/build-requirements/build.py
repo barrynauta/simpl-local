@@ -79,6 +79,36 @@ def front_value(md: str, key: str) -> str:
     return m.group(1).strip().strip('"') if m else ""
 
 
+def merge_relations(rest: str, index: str) -> tuple[str, str]:
+    """One place for what is under the L0 item. The export's Relations list, the L1 table of
+    "What this folder holds" and the top of the Tree named the same L1 items three times. The
+    Children list is replaced by the tree itself (the L1 items at the top, with their item counts,
+    expandable down to the user stories); the table, the Tree heading and the L0 wrapper go."""
+    m = re.search(r"\*\*Children\*\*\n\n(?:- [^\n]*\n?)+", rest)
+    t = index.find("## Tree")
+    if not m or t < 0:
+        return rest, index
+    counts = dict(re.findall(r"\| \[(SIMPL-\d+)\]\([^)]*\) \| [^|]* \| (\d+) \|", index))
+    total = re.search(r"In total \*\*(\d+) items:\*\* ([^\n]*)", index)
+    tree = index[t:].split("\n", 1)[1].lstrip("\n")
+    explain, _, tree = tree.partition("\n\n")
+    # drop the L0 wrapper: this page is the L0 item
+    tree = re.sub(r"\A<details open>\n<summary>[^\n]*<b>L0</b>[^\n]*</summary>\n<blockquote>\n", "", tree)
+    tree = re.sub(r"</blockquote>\n</details>\s*\Z", "", tree.rstrip() + "\n")
+    def count(mo):
+        n = counts.get(mo.group(1))
+        return mo.group(0) + (f" ({n} items)" if n else "")
+    tree = re.sub(r'<summary><a href="[^"]*">(SIMPL-\d+)</a> <b>L1</b> · [^<\n]*(?=</summary>)', count, tree)
+    intro = "**Children**"
+    if total:
+        intro += (f": everything under this L0 item, {total.group(1)} items in total"
+                  f" ({total.group(2).rstrip('. ')}). Expand an item to see what is under it;"
+                  " user stories show how far their development is: Planned, In development or Developed.")
+    rest = rest[:m.start()] + intro + "\n\n" + tree.strip() + "\n" + rest[m.end():]
+    index = ""
+    return rest, index
+
+
 class Build:
     def __init__(self, req: Path, bp: Path, out: Path):
         self.req, self.bp, self.out = req.resolve(), bp.resolve(), out.resolve()
@@ -274,10 +304,12 @@ class Build:
             if see:
                 new_trace += [">", "> **See also:** " + " · ".join(see)]
             rest = re.sub(r"\n---\n\n_Generated automatically\..*\Z", "\n", rest, flags=re.S)
+            rest, index = merge_relations(self.relink(rest, l0_old, new / "README.md"),
+                                          self.relink(index, bp_old, new / "README.md"))
             page = (self.relink(nav, bp_old, new / "README.md") + "\n"
                     + head.strip() + "\n\n# " + p["title"] + "\n\n" + "\n".join(new_trace) + "\n\n"
-                    + self.relink(rest, l0_old, new / "README.md").rstrip() + "\n\n"
-                    + self.relink(index, bp_old, new / "README.md").rstrip() + "\n\n" + FOOTER)
+                    + rest.rstrip() + "\n\n"
+                    + index.rstrip() + "\n\n" + FOOTER)
             self.write(new / "README.md", page)
             # the description, dynamic views and step pages
             if p["narrative"]:

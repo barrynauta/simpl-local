@@ -175,54 +175,17 @@ The Consumer updates the provisioned infrastructure resource based on the instru
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 54 items in total (1 L0, 11 L1, 14 L2, 17 Epic, 11 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-1375 - Mechanisms to configure and provision VMs](L1-SIMPL-1375/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1380 - Catalogue of services](L1-SIMPL-1380/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1384 - Orchestration across multiple cloud and edge service providers](L1-SIMPL-1384/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1385 - Mechanisms to configure and provision infrastructure resources](L1-SIMPL-1385/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1387 - Using infrastructure from a provider - Credential Management](L1-SIMPL-1387/README.md) (L1 Requirement)
-- 🔗 [SIMPL-1388 - A Consumer accesses an infrastructure resource](L1-SIMPL-1388/README.md) (L1 Requirement)
-- 🔗 [SIMPL-6098 - A Consumer requests an infrastructure resource](L1-SIMPL-6098/README.md) (L1 Requirement)
-- 🔗 [SIMPL-27052 - A Provider provides access to the infrastructure resource](L1-SIMPL-27052/README.md) (L1 Requirement)
-- 🔗 [SIMPL-29095 - A Provider verifies the access policies of an infrastructure resource consumption request](L1-SIMPL-29095/README.md) (L1 Requirement)
-- 🔗 [SIMPL-30251 - A Consumer performs the steps from the edge resource deployment instructions](L1-SIMPL-30251/README.md) (L1 Requirement)
-- 🔗 [SIMPL-30273 - An Infrastructure Provider provides the edge resource deployment instructions](L1-SIMPL-30273/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10771, which stands for the business process. Under it are 11 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **54 items:** 1 L0, 11 L1, 14 L2, 17 Epic, 11 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-1375](L1-SIMPL-1375/README.md) | Mechanisms to configure and provision VMs | 0 |
-| [SIMPL-1380](L1-SIMPL-1380/README.md) | Catalogue of services | 1 |
-| [SIMPL-1384](L1-SIMPL-1384/README.md) | Orchestration across multiple cloud and edge service providers | 8 |
-| [SIMPL-1385](L1-SIMPL-1385/README.md) | Mechanisms to configure and provision infrastructure resources | 2 |
-| [SIMPL-1387](L1-SIMPL-1387/README.md) | Using infrastructure from a provider - Credential Management | 0 |
-| [SIMPL-1388](L1-SIMPL-1388/README.md) | A Consumer accesses an infrastructure resource | 0 |
-| [SIMPL-6098](L1-SIMPL-6098/README.md) | A Consumer requests an infrastructure resource | 4 |
-| [SIMPL-27052](L1-SIMPL-27052/README.md) | A Provider provides access to the infrastructure resource | 17 |
-| [SIMPL-29095](L1-SIMPL-29095/README.md) | A Provider verifies the access policies of an infrastructure resource consumption request | 2 |
-| [SIMPL-30251](L1-SIMPL-30251/README.md) | A Consumer performs the steps from the edge resource deployment instructions | 6 |
-| [SIMPL-30273](L1-SIMPL-30273/README.md) | An Infrastructure Provider provides the edge resource deployment instructions | 2 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10771</a> <b>L0</b> · BP08 – Consumer consumes an infrastructure resource from a Provider</summary>
-<blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1375/README.md">SIMPL-1375</a> <b>L1</b> · Mechanisms to configure and provision VMs</div>
 <details>
-<summary><a href="L1-SIMPL-1380/README.md">SIMPL-1380</a> <b>L1</b> · Catalogue of services</summary>
+<summary><a href="L1-SIMPL-1380/README.md">SIMPL-1380</a> <b>L1</b> · Catalogue of services (1 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1380/L2-SIMPL-1739/README.md">SIMPL-1739</a> <b>L2</b> · Triggering Mechanism</div>
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-1384/README.md">SIMPL-1384</a> <b>L1</b> · Orchestration across multiple cloud and edge service providers</summary>
+<summary><a href="L1-SIMPL-1384/README.md">SIMPL-1384</a> <b>L1</b> · Orchestration across multiple cloud and edge service providers (8 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1384/L2-SIMPL-1629/README.md">SIMPL-1629</a> <b>L2</b> · Unified Orchestration Mechanism</div>
 <details>
@@ -247,7 +210,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-1385/README.md">SIMPL-1385</a> <b>L1</b> · Mechanisms to configure and provision infrastructure resources</summary>
+<summary><a href="L1-SIMPL-1385/README.md">SIMPL-1385</a> <b>L1</b> · Mechanisms to configure and provision infrastructure resources (2 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1385/L2-SIMPL-1788/README.md">SIMPL-1788</a> <b>L2</b> · Template and Policy Engine for VM</div>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1385/L2-SIMPL-1789/README.md">SIMPL-1789</a> <b>L2</b> · Integration with Cloud APIs through Crossplane</div>
@@ -256,7 +219,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1387/README.md">SIMPL-1387</a> <b>L1</b> · Using infrastructure from a provider - Credential Management</div>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-1388/README.md">SIMPL-1388</a> <b>L1</b> · A Consumer accesses an infrastructure resource</div>
 <details>
-<summary><a href="L1-SIMPL-6098/README.md">SIMPL-6098</a> <b>L1</b> · A Consumer requests an infrastructure resource</summary>
+<summary><a href="L1-SIMPL-6098/README.md">SIMPL-6098</a> <b>L1</b> · A Consumer requests an infrastructure resource (4 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-6098/L2-SIMPL-6100/README.md">SIMPL-6100</a> <b>L2</b> · A Consumer submits a request for infrastructure consumption</div>
 <details>
@@ -273,7 +236,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-27052/README.md">SIMPL-27052</a> <b>L1</b> · A Provider provides access to the infrastructure resource</summary>
+<summary><a href="L1-SIMPL-27052/README.md">SIMPL-27052</a> <b>L1</b> · A Provider provides access to the infrastructure resource (17 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-27052/L2-SIMPL-27053/README.md">SIMPL-27053</a> <b>L2</b> · A Provider creates and sends an output message with renewal of access details to the Consumer</summary>
@@ -319,7 +282,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-29095/README.md">SIMPL-29095</a> <b>L1</b> · A Provider verifies the access policies of an infrastructure resource consumption request</summary>
+<summary><a href="L1-SIMPL-29095/README.md">SIMPL-29095</a> <b>L1</b> · A Provider verifies the access policies of an infrastructure resource consumption request (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-29095/L2-SIMPL-29096/README.md">SIMPL-29096</a> <b>L2</b> · A Provider verifies the access policies of an infrastructure resource consumption request</summary>
@@ -330,7 +293,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-30251/README.md">SIMPL-30251</a> <b>L1</b> · A Consumer performs the steps from the edge resource deployment instructions</summary>
+<summary><a href="L1-SIMPL-30251/README.md">SIMPL-30251</a> <b>L1</b> · A Consumer performs the steps from the edge resource deployment instructions (6 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-30251/L2-SIMPL-30252/README.md">SIMPL-30252</a> <b>L2</b> · A Consumer integrates the edge environment details in the edge resource deployment instructions</summary>
@@ -353,7 +316,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-30273/README.md">SIMPL-30273</a> <b>L1</b> · An Infrastructure Provider provides the edge resource deployment instructions</summary>
+<summary><a href="L1-SIMPL-30273/README.md">SIMPL-30273</a> <b>L1</b> · An Infrastructure Provider provides the edge resource deployment instructions (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-30273/L2-SIMPL-30249/README.md">SIMPL-30249</a> <b>L2</b> · An Infrastructure Provider provides the edge resource deployment instructions</summary>
@@ -363,8 +326,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

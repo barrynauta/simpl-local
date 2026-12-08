@@ -135,45 +135,10 @@ _The Infrastructure Provider_ deletes a selected output template
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 98 items in total (1 L0, 10 L1, 15 L2, 23 Epic, 49 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-20584 - A Provider consults their own VM templates](L1-SIMPL-20584/README.md) (L1 Requirement)
-- 🔗 [SIMPL-20585 - A Provider consults their own deployment scripts](L1-SIMPL-20585/README.md) (L1 Requirement)
-- 🔗 [SIMPL-20586 - A Provider creates a new VM template](L1-SIMPL-20586/README.md) (L1 Requirement)
-- 🔗 [SIMPL-20594 - A Provider creates a new deployment script](L1-SIMPL-20594/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24707 - A Provider updates a VM template](L1-SIMPL-24707/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24778 - A Provider deactivates a VM template](L1-SIMPL-24778/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24782 - A Provider updates a deployment script](L1-SIMPL-24782/README.md) (L1 Requirement)
-- 🔗 [SIMPL-24784 - A Provider deactivates a deployment script](L1-SIMPL-24784/README.md) (L1 Requirement)
-- 🔗 [SIMPL-27043 - A Provider creates an output template](L1-SIMPL-27043/README.md) (L1 Requirement)
-- 🔗 [SIMPL-27046 - A Provider deletes an output template](L1-SIMPL-27046/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-20583, which stands for the business process. Under it are 10 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **98 items:** 1 L0, 10 L1, 15 L2, 23 Epic, 49 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-20584](L1-SIMPL-20584/README.md) | A Provider consults their own VM templates | 9 |
-| [SIMPL-20585](L1-SIMPL-20585/README.md) | A Provider consults their own deployment scripts | 3 |
-| [SIMPL-20586](L1-SIMPL-20586/README.md) | A Provider creates a new VM template | 23 |
-| [SIMPL-20594](L1-SIMPL-20594/README.md) | A Provider creates a new deployment script | 25 |
-| [SIMPL-24707](L1-SIMPL-24707/README.md) | A Provider updates a VM template | 6 |
-| [SIMPL-24778](L1-SIMPL-24778/README.md) | A Provider deactivates a VM template | 5 |
-| [SIMPL-24782](L1-SIMPL-24782/README.md) | A Provider updates a deployment script | 7 |
-| [SIMPL-24784](L1-SIMPL-24784/README.md) | A Provider deactivates a deployment script | 2 |
-| [SIMPL-27043](L1-SIMPL-27043/README.md) | A Provider creates an output template | 5 |
-| [SIMPL-27046](L1-SIMPL-27046/README.md) | A Provider deletes an output template | 2 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-20583</a> <b>L0</b> · SA04 - Provider manages deployment scripts</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-20584/README.md">SIMPL-20584</a> <b>L1</b> · A Provider consults their own VM templates</summary>
+<summary><a href="L1-SIMPL-20584/README.md">SIMPL-20584</a> <b>L1</b> · A Provider consults their own VM templates (9 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-20584/L2-SIMPL-20588/README.md">SIMPL-20588</a> <b>L2</b> · A Provider consults an overview of their own VM templates</summary>
@@ -203,7 +168,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-20585/README.md">SIMPL-20585</a> <b>L1</b> · A Provider consults their own deployment scripts</summary>
+<summary><a href="L1-SIMPL-20585/README.md">SIMPL-20585</a> <b>L1</b> · A Provider consults their own deployment scripts (3 items)</summary>
 <blockquote>
 <div>&emsp;&thinsp;<a href="L1-SIMPL-20585/L2-SIMPL-20590/README.md">SIMPL-20590</a> <b>L2</b> · A Provider consults an overview of their own deployment scripts</div>
 <details>
@@ -215,7 +180,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-20586/README.md">SIMPL-20586</a> <b>L1</b> · A Provider creates a new VM template</summary>
+<summary><a href="L1-SIMPL-20586/README.md">SIMPL-20586</a> <b>L1</b> · A Provider creates a new VM template (23 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-20586/L2-SIMPL-20592/README.md">SIMPL-20592</a> <b>L2</b> · A Provider creates a new VM template</summary>
@@ -251,7 +216,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-20594/README.md">SIMPL-20594</a> <b>L1</b> · A Provider creates a new deployment script</summary>
+<summary><a href="L1-SIMPL-20594/README.md">SIMPL-20594</a> <b>L1</b> · A Provider creates a new deployment script (25 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-20594/L2-SIMPL-20595/README.md">SIMPL-20595</a> <b>L2</b> · A Provider uploads a new deployment script</summary>
@@ -305,7 +270,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24707/README.md">SIMPL-24707</a> <b>L1</b> · A Provider updates a VM template</summary>
+<summary><a href="L1-SIMPL-24707/README.md">SIMPL-24707</a> <b>L1</b> · A Provider updates a VM template (6 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24707/L2-SIMPL-24776/README.md">SIMPL-24776</a> <b>L2</b> · A Provider updates a VM template</summary>
@@ -332,7 +297,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24778/README.md">SIMPL-24778</a> <b>L1</b> · A Provider deactivates a VM template</summary>
+<summary><a href="L1-SIMPL-24778/README.md">SIMPL-24778</a> <b>L1</b> · A Provider deactivates a VM template (5 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24778/L2-SIMPL-24779/README.md">SIMPL-24779</a> <b>L2</b> · A Provider deactivates a VM template</summary>
@@ -354,7 +319,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24782/README.md">SIMPL-24782</a> <b>L1</b> · A Provider updates a deployment script</summary>
+<summary><a href="L1-SIMPL-24782/README.md">SIMPL-24782</a> <b>L1</b> · A Provider updates a deployment script (7 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24782/L2-SIMPL-24783/README.md">SIMPL-24783</a> <b>L2</b> · A Provider updates a selected deployment script</summary>
@@ -378,7 +343,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-24784/README.md">SIMPL-24784</a> <b>L1</b> · A Provider deactivates a deployment script</summary>
+<summary><a href="L1-SIMPL-24784/README.md">SIMPL-24784</a> <b>L1</b> · A Provider deactivates a deployment script (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-24784/L2-SIMPL-24790/README.md">SIMPL-24790</a> <b>L2</b> · A Provider deactivates a selected deployment script</summary>
@@ -389,7 +354,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-27043/README.md">SIMPL-27043</a> <b>L1</b> · A Provider creates an output template</summary>
+<summary><a href="L1-SIMPL-27043/README.md">SIMPL-27043</a> <b>L1</b> · A Provider creates an output template (5 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-27043/L2-SIMPL-27044/README.md">SIMPL-27044</a> <b>L2</b> ·  A Provider uploads a new output template</summary>
@@ -407,7 +372,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-27046/README.md">SIMPL-27046</a> <b>L1</b> · A Provider deletes an output template</summary>
+<summary><a href="L1-SIMPL-27046/README.md">SIMPL-27046</a> <b>L1</b> · A Provider deletes an output template (2 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-27046/L2-SIMPL-27047/README.md">SIMPL-27047</a> <b>L2</b> · A Provider deletes a selected output template</summary>
@@ -417,8 +382,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 

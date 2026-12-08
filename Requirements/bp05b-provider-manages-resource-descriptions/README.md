@@ -166,43 +166,10 @@ If a resource description is revoked, the _Consumers_ of this resource are infor
 <!-- field: relations -->
 ## Relations
 
-**Children**
+**Children**: everything under this L0 item, 234 items in total (1 L0, 9 L1, 32 L2, 63 Epic, 129 User story). Expand an item to see what is under it; user stories show how far their development is: Planned, In development or Developed.
 
-- 🔗 [SIMPL-12897 - A Provider consults its own Resource descriptions](L1-SIMPL-12897/README.md) (L1 Requirement)
-- 🔗 [SIMPL-14640 - The Governance Authority revokes a resource description](L1-SIMPL-14640/README.md) (L1 Requirement)
-- 🔗 [SIMPL-14687 - The Governance Authority publishes a Resource description](L1-SIMPL-14687/README.md) (L1 Requirement)
-- 🔗 [SIMPL-14688 - A Provider creates a new Resource description](L1-SIMPL-14688/README.md) (L1 Requirement)
-- 🔗 [SIMPL-14699 - A Provider requests the revocation of a Resource description](L1-SIMPL-14699/README.md) (L1 Requirement)
-- 🔗 [SIMPL-14728 - A Provider creates a new version of a Resource description](L1-SIMPL-14728/README.md) (L1 Requirement)
-- 🔗 [SIMPL-14729 - A Provider signs and submits a new Resource description or a new version of a Resource description](L1-SIMPL-14729/README.md) (L1 Requirement)
-- 🔗 [SIMPL-21117 - The Provider notifies Consumers about the revocation of a resource description](L1-SIMPL-21117/README.md) (L1 Requirement)
-- 🔗 [SIMPL-21118 - A Provider notifies Consumers about a new version of a Resource description](L1-SIMPL-21118/README.md) (L1 Requirement)
-
-## What this folder holds
-
-This page is the L0 item SIMPL-10768, which stands for the business process. Under it are 9 high-level requirements (L1), each with its detailed requirements (L2), the Epics that deliver them and the user stories that build them. In total **234 items:** 1 L0, 9 L1, 32 L2, 63 Epic, 129 User story.
-
-| L1 | High-level requirement | Items under it |
-| --- | --- | --- |
-| [SIMPL-12897](L1-SIMPL-12897/README.md) | A Provider consults its own Resource descriptions | 19 |
-| [SIMPL-14640](L1-SIMPL-14640/README.md) | The Governance Authority revokes a resource description | 4 |
-| [SIMPL-14687](L1-SIMPL-14687/README.md) | The Governance Authority publishes a Resource description | 46 |
-| [SIMPL-14688](L1-SIMPL-14688/README.md) | A Provider creates a new Resource description | 91 |
-| [SIMPL-14699](L1-SIMPL-14699/README.md) | A Provider requests the revocation of a Resource description | 4 |
-| [SIMPL-14728](L1-SIMPL-14728/README.md) | A Provider creates a new version of a Resource description | 37 |
-| [SIMPL-14729](L1-SIMPL-14729/README.md) | A Provider signs and submits a new Resource description or a new version of a Resource description | 16 |
-| [SIMPL-21117](L1-SIMPL-21117/README.md) | The Provider notifies Consumers about the revocation of a resource description | 4 |
-| [SIMPL-21118](L1-SIMPL-21118/README.md) | A Provider notifies Consumers about a new version of a Resource description | 3 |
-
-## Tree
-
-Every item, with its level and title. Expand an item to see what is under it. User stories also show how far their development is: Planned, In development or Developed.
-
-<details open>
-<summary><a href="README.md">SIMPL-10768</a> <b>L0</b> · BP05B – Provider manages resource descriptions</summary>
-<blockquote>
 <details>
-<summary><a href="L1-SIMPL-12897/README.md">SIMPL-12897</a> <b>L1</b> · A Provider consults its own Resource descriptions</summary>
+<summary><a href="L1-SIMPL-12897/README.md">SIMPL-12897</a> <b>L1</b> · A Provider consults its own Resource descriptions (19 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-12897/L2-SIMPL-12898/README.md">SIMPL-12898</a> <b>L2</b> · A Provider consults an overview of its Resource descriptions</summary>
@@ -254,7 +221,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-14640/README.md">SIMPL-14640</a> <b>L1</b> · The Governance Authority revokes a resource description</summary>
+<summary><a href="L1-SIMPL-14640/README.md">SIMPL-14640</a> <b>L1</b> · The Governance Authority revokes a resource description (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-14640/L2-SIMPL-14641/README.md">SIMPL-14641</a> <b>L2</b> · The Governance Authority revokes a resource description</summary>
@@ -271,7 +238,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-14687/README.md">SIMPL-14687</a> <b>L1</b> · The Governance Authority publishes a Resource description</summary>
+<summary><a href="L1-SIMPL-14687/README.md">SIMPL-14687</a> <b>L1</b> · The Governance Authority publishes a Resource description (46 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-14687/L2-SIMPL-14689/README.md">SIMPL-14689</a> <b>L2</b> · The Governance Authority validates the schema of a new Resource description or a new version of a Resource Description</summary>
@@ -430,7 +397,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-14688/README.md">SIMPL-14688</a> <b>L1</b> · A Provider creates a new Resource description</summary>
+<summary><a href="L1-SIMPL-14688/README.md">SIMPL-14688</a> <b>L1</b> · A Provider creates a new Resource description (91 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-14688/L2-SIMPL-14730/README.md">SIMPL-14730</a> <b>L2</b> · A provider retrieves a Resource type</summary>
@@ -618,7 +585,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-14699/README.md">SIMPL-14699</a> <b>L1</b> · A Provider requests the revocation of a Resource description</summary>
+<summary><a href="L1-SIMPL-14699/README.md">SIMPL-14699</a> <b>L1</b> · A Provider requests the revocation of a Resource description (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-14699/L2-SIMPL-14639/README.md">SIMPL-14639</a> <b>L2</b> · A Provider requests the revocation of a resource description</summary>
@@ -635,7 +602,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-14728/README.md">SIMPL-14728</a> <b>L1</b> · A Provider creates a new version of a Resource description</summary>
+<summary><a href="L1-SIMPL-14728/README.md">SIMPL-14728</a> <b>L1</b> · A Provider creates a new version of a Resource description (37 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-14728/L2-SIMPL-14738/README.md">SIMPL-14738</a> <b>L2</b> · A Provider updates the common metadata of a new version of a Resource description</summary>
@@ -729,7 +696,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-14729/README.md">SIMPL-14729</a> <b>L1</b> · A Provider signs and submits a new Resource description or a new version of a Resource description</summary>
+<summary><a href="L1-SIMPL-14729/README.md">SIMPL-14729</a> <b>L1</b> · A Provider signs and submits a new Resource description or a new version of a Resource description (16 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-14729/L2-SIMPL-14745/README.md">SIMPL-14745</a> <b>L2</b> · A Provider signs and submits a new Resource description or a new version of a Resource description</summary>
@@ -762,7 +729,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-21117/README.md">SIMPL-21117</a> <b>L1</b> · The Provider notifies Consumers about the revocation of a resource description</summary>
+<summary><a href="L1-SIMPL-21117/README.md">SIMPL-21117</a> <b>L1</b> · The Provider notifies Consumers about the revocation of a resource description (4 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-21117/L2-SIMPL-14642/README.md">SIMPL-14642</a> <b>L2</b> · A Provider notifies Consumers about the revocation of a resource description</summary>
@@ -779,7 +746,7 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </blockquote>
 </details>
 <details>
-<summary><a href="L1-SIMPL-21118/README.md">SIMPL-21118</a> <b>L1</b> · A Provider notifies Consumers about a new version of a Resource description</summary>
+<summary><a href="L1-SIMPL-21118/README.md">SIMPL-21118</a> <b>L1</b> · A Provider notifies Consumers about a new version of a Resource description (3 items)</summary>
 <blockquote>
 <details>
 <summary><a href="L1-SIMPL-21118/L2-SIMPL-14755/README.md">SIMPL-14755</a> <b>L2</b> · A Provider notifies Consumers about a new version of a Resource description</summary>
@@ -794,8 +761,8 @@ Every item, with its level and title. Expand an item to see what is under it. Us
 </details>
 </blockquote>
 </details>
-</blockquote>
-</details>
+
+
 
 ---
 
