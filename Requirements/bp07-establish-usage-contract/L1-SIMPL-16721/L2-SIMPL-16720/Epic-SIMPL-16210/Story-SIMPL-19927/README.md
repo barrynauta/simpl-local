@@ -16,7 +16,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP07 · SIMPL-10770](../../../../README.md) (L0) › [SIMPL-16721](../../../README.md) (L1) › [SIMPL-16720](../../README.md) (L2) › [SIMPL-16210](../README.md) (Epic) › SIMPL-19927 (Story)
 >
-> **Story** · 🟢 **Developed** · Impact on: **Technical** · To Integrate: **Yes**
+> **Story** · 🟢 **Developed** · Impact on: **Technical**
 >
 > Developed means built, not necessarily released.
 

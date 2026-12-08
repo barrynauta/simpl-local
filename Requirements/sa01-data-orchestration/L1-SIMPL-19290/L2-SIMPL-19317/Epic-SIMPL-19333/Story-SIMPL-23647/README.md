@@ -14,7 +14,7 @@ updated: 2026-12-01
 
 > **Trace:** [SA01 · SIMPL-16074](../../../../README.md) (L0) › [SIMPL-19290](../../../README.md) (L1) › [SIMPL-19317](../../README.md) (L2) › [SIMPL-19333](../README.md) (Epic) › SIMPL-23647 (Story)
 >
-> **Story** · 🟢 **Developed** · To Integrate: **Yes**
+> **Story** · 🟢 **Developed**
 >
 > Developed means built, not necessarily released.
 

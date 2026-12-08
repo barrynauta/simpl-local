@@ -274,7 +274,10 @@ class Build:
                 continue
             if self.req not in old.parents:
                 continue
-            self.write(new, self.relink(old.read_text(), old, new))
+            text = self.relink(old.read_text(), old, new)
+            # the export's "To Integrate" flag (a Jira field for SC-1's integration planning) means nothing to readers here
+            text = re.sub(r" · To Integrate: \*\*[^*]*\*\*", "", text)
+            self.write(new, text)
 
     def process_pages(self):
         for p in self.procs.values():

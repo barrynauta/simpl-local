@@ -16,7 +16,7 @@ updated: 2026-12-02
 
 > **Trace:** [BP07 · SIMPL-10770](../../../../README.md) (L0) › [SIMPL-16707](../../../README.md) (L1) › [SIMPL-16706](../../README.md) (L2) › [SIMPL-16206](../README.md) (Epic) › SIMPL-19933 (Story)
 >
-> **Story** · 🟡 **In development** · Impact on: **Technical** · To Integrate: **Yes**
+> **Story** · 🟡 **In development** · Impact on: **Technical**
 
 <!-- field: description -->
 ## Description

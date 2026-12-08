@@ -14,7 +14,7 @@ updated: 2026-12-04
 
 > **Trace:** [BP02C · SIMPL-18787](../../../../README.md) (L0) › [SIMPL-36389](../../../README.md) (L1) › [SIMPL-36390](../../README.md) (L2) › [SIMPL-36368](../README.md) (Epic) › SIMPL-36420 (Story)
 >
-> **Story** · 🟡 **In development** · To Integrate: **Yes**
+> **Story** · 🟡 **In development**
 
 <!-- field: description -->
 ## Description

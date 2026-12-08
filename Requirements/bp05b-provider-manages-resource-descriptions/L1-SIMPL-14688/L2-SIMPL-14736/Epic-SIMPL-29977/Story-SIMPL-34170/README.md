@@ -14,7 +14,7 @@ updated: 2026-12-02
 
 > **Trace:** [BP05B · SIMPL-10768](../../../../README.md) (L0) › [SIMPL-14688](../../../README.md) (L1) › [SIMPL-14736](../../README.md) (L2) › [SIMPL-29977](../README.md) (Epic) › SIMPL-34170 (Story)
 >
-> **Story** · ⚪ **Planned** · To Integrate: **Yes**
+> **Story** · ⚪ **Planned**
 
 <!-- field: description -->
 ## Description

@@ -15,7 +15,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP03A · SIMPL-10765](../../../../README.md) (L0) › [SIMPL-1288](../../../README.md) (L1) › [SIMPL-10489](../../README.md) (L2) › [SIMPL-2199](../README.md) (Epic) › SIMPL-10821 (Story)
 >
-> **Story** · 🟢 **Developed** · Impact on: **Business** · To Integrate: **Yes**
+> **Story** · 🟢 **Developed** · Impact on: **Business**
 >
 > Developed means built, not necessarily released.
 
