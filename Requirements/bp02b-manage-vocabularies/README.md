@@ -20,7 +20,7 @@ updated: 2026-12-01
 >
 > **L0 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional**
 >
-> **See also:** [Business process description](business-process.md) · [Dynamic view](bp02b-dynamic-view.md)
+> **See also:** [Figures and source of the process](business-process.md) · [Dynamic view](bp02b-dynamic-view.md)
 
 <!-- field: description -->
 ## Description

@@ -79,6 +79,32 @@ def front_value(md: str, key: str) -> str:
     return m.group(1).strip().strip('"') if m else ""
 
 
+DROP_SECTIONS = ("Overview", "Actors", "Assumptions", "Prerequisites", "Process steps", "Outcomes",
+                 "High-level requirements")
+
+
+def slim_narrative(text: str) -> str:
+    """business-process.md repeated the process text that the L0 page (README.md) already carries
+    from the export, in an older capture. Keep only what is not on README.md: the canonical source,
+    the figures, the step pages, related links and the source defects."""
+    head, *parts = re.split(r"\n(?=## )", text)
+    keep, figures, steps = [], [], []
+    for part in parts:
+        title = part.split("\n", 1)[0][3:].strip()
+        if title in DROP_SECTIONS:
+            figures += re.findall(r"!\[[^\]]*\]\([^)]*\)\n\*[^\n]*\*", part)
+            steps += [m for m in re.findall(r"\[[^\]]+\]\((?!http)[^)#]+\.md\)", part) if "README.md" not in m]
+        else:
+            keep.append(part.rstrip())
+    out = [head.rstrip()]
+    if figures:
+        out.append("## Figures\n\n" + "\n\n".join(figures))
+    if steps:
+        out.append("## Step pages\n\n" + "\n".join("- " + s for s in dict.fromkeys(steps)))
+    out += keep
+    return "\n\n".join(out) + "\n"
+
+
 def merge_relations(rest: str, index: str) -> tuple[str, str]:
     """One place for what is under the L0 item. The export's Relations list, the L1 table of
     "What this folder holds" and the top of the Tree named the same L1 items three times. The
@@ -300,7 +326,7 @@ class Build:
             trace_lines = [l for l in trace.splitlines() if not l.startswith("> **Trace:**")]
             see = []
             if p["narrative"]:
-                see.append("[Business process description](business-process.md)")
+                see.append("[Figures and source of the process](business-process.md)")
             see += [f"[Dynamic view]({x.name})" for x in dyn]
             new_trace = [f"> **Trace:** [Requirements](../README.md) › {p['id']} · {p['l0_key']} (L0)"]
             new_trace += trace_lines
@@ -317,10 +343,11 @@ class Build:
             # the description, dynamic views and step pages
             if p["narrative"]:
                 text = self.relink(p["narrative"].read_text(), p["narrative"], new / "business-process.md")
-                back = (f"> **Requirements:** [{p['id']} requirements]"
-                        f"(README.md): the L0 item, its L1 requirements and the full tree.\n\n")
+                back = (f"> **The process itself** (overview, actors, steps, outcomes) and its requirements are on the"
+                        f" [{p['id']} page](README.md): that text comes from the Jira export and is the newer version."
+                        f" This page keeps only what that page does not have.\n\n")
                 text = re.sub(r"(\n# [^\n]*\n)", lambda m: m.group(1) + "\n" + back, text, count=1)
-                self.write(new / "business-process.md", text)
+                self.write(new / "business-process.md", slim_narrative(text))
             for x in p["extras"]:
                 self.write(new / x.name, self.relink(x.read_text(), x, new / x.name))
 

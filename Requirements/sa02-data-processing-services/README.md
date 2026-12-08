@@ -21,7 +21,7 @@ updated: 2026-12-06
 >
 > **L0 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · Impact on: **Business**
 >
-> **See also:** [Business process description](business-process.md)
+> **See also:** [Figures and source of the process](business-process.md)
 
 <!-- field: description -->
 ## Description
