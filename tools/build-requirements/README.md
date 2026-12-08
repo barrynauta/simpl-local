@@ -20,6 +20,7 @@ It wipes `Requirements/` and builds it again. It needs Python 3.10+ and Pillow. 
 - Next to it: `business-process.md` (the description from `business-processes`), the dynamic view and the step pages, with their pictures in `media/`. Links to processes without requirements point to `business-processes` on code.europa.eu.
 - The non-functional L0 (`SIMPL-10886`) and its 75 items are left out, also from the PBI Browser, the Traceability Tree and the totals.
 - `README.md` is the tile overview of all processes. Processes without items get a grey tile without a link. BP02 has no tile of its own; its subprocesses BP02A to BP02G each have one.
+- `zz_out_of_scope/` (cancelled PBIs) is left out.
 - The PBI Browser and Traceability Tree are in `pbi-browser.md`; the items by folder are in `all-items.md`.
 
 ## Icons

@@ -12,8 +12,8 @@ What it builds, in Requirements/:
   - business-process.md (the description), the dynamic view and step pages next to it
   - README.md: tile overview of all business processes; grey tiles have no items yet
   - pbi-browser.md (PBI Browser and Traceability Tree), all-items.md (items by folder)
-  - zz_out_of_scope/ as in the export
-The non-functional L0 (SIMPL-10886) and everything under it are left out.
+The non-functional L0 (SIMPL-10886) and everything under it are left out, and so is
+zz_out_of_scope/ (cancelled PBIs).
 
 Run it again after each export: it wipes Requirements/ and rebuilds it.
     python3 tools/build-requirements/build.py [--req DIR] [--bp DIR] [--out DIR]
@@ -141,9 +141,6 @@ class Build:
         M[self.req / "README.md"] = self.out / "README.md"
         M[self.items] = self.out / "all-items.md"
         M[self.items / "README.md"] = self.out / "all-items.md"
-        oos = self.req / "zz_out_of_scope"
-        for f in [oos, *oos.rglob("*")]:
-            M[f] = self.out / f.relative_to(self.req)
         for p in self.procs.values():
             new = p["new"]
             if p.get("items_dir"):
@@ -182,7 +179,7 @@ class Build:
             dest = self.out / "pbi-browser.md"
         elif src in self.map:
             dest = self.map[src]
-        elif src == self.dropped or self.dropped in src.parents:
+        elif any(src == d or d in src.parents for d in (self.dropped, self.req / "zz_out_of_scope")):
             return None
         elif self.bp in src.parents and src.exists():
             rel = src.relative_to(self.bp)
