@@ -16,7 +16,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP08 · SIMPL-10771](../../README.md) (L0) › [SIMPL-1380](../README.md) (L1) › SIMPL-1739 (L2)
 >
-> **L2 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional**
+> **L2 Requirement** · Requirement Type: **Functional**
 
 <!-- field: description -->
 ## Description

@@ -17,7 +17,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP03A · SIMPL-10765](../../README.md) (L0) › [SIMPL-1288](../README.md) (L1) › SIMPL-10497 (L2)
 >
-> **L2 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · In Scope: **TBD**
+> **L2 Requirement** · Requirement Type: **Functional** · In Scope: **TBD**
 
 <!-- field: description -->
 ## Description

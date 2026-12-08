@@ -18,7 +18,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP02C · SIMPL-18787](../README.md) (L0) › SIMPL-11267 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · In Scope: **Y**
+> **L1 Requirement** · Requirement Type: **Functional** · In Scope: **Y**
 
 <!-- field: description -->
 ## Description

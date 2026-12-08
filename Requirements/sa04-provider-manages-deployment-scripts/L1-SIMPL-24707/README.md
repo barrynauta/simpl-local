@@ -16,7 +16,7 @@ updated: 2026-12-01
 
 > **Trace:** [SA04 · SIMPL-20583](../README.md) (L0) › SIMPL-24707 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional**
+> **L1 Requirement** · Requirement Type: **Functional**
 
 <!-- field: description -->
 ## Description

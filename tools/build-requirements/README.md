@@ -21,7 +21,7 @@ It wipes `Requirements/` and builds it again. It needs Python 3.10+ and Pillow. 
 - The non-functional L0 (`SIMPL-10886`) and its 75 items are left out, also from the PBI Browser, the Traceability Tree and the totals.
 - `README.md` is the tile overview of all processes. Processes without items get a grey tile without a link. BP02 has no tile of its own; its subprocesses BP02A to BP02G each have one.
 - `zz_out_of_scope/` (cancelled PBIs) is left out.
-- The export's *To Integrate* flag on item pages (a Jira field for SC-1's integration planning) is left out. The status label stays as the export maps it: *Planned*, *In development* or *Developed* (for example the Jira statuses *Ready for DG Acceptance* and *DevTeam PBI is ready for Implementation check* both show as Developed).
+- Two Jira fields on the status line of item pages are left out: *To Integrate* (SC-1's integration planning) and *PUBLISHED IN WEB SITE* (whether the item is on the public site). The status label stays as the export maps it: *Planned*, *In development* or *Developed* (for example the Jira statuses *Ready for DG Acceptance* and *DevTeam PBI is ready for Implementation check* both show as Developed).
 - The PBI Browser and Traceability Tree are in `pbi-browser.md`; the items by folder are in `all-items.md`.
 
 ## Icons

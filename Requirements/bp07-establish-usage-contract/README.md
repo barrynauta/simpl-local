@@ -19,7 +19,7 @@ updated: 2026-12-06
 
 > **Trace:** [Requirements](../README.md) › BP07 · SIMPL-10770 (L0)
 >
-> **L0 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · Impact on: **Business**
+> **L0 Requirement** · Requirement Type: **Functional** · Impact on: **Business**
 >
 > **See also:** [Figures and source of the process](business-process.md) · [Dynamic view](bp07-dynamic-view.md)
 

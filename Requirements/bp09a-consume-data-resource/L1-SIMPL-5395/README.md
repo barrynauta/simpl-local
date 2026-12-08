@@ -17,7 +17,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP09A · SIMPL-10772](../README.md) (L0) › SIMPL-5395 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · Impact on: **Requirements**
+> **L1 Requirement** · Requirement Type: **Functional** · Impact on: **Requirements**
 
 <!-- field: description -->
 ## Description

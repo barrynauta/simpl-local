@@ -79,6 +79,17 @@ def front_value(md: str, key: str) -> str:
     return m.group(1).strip().strip('"') if m else ""
 
 
+# Jira fields on the export's status line that mean nothing to a reader of these pages:
+# "To Integrate" (SC-1's integration planning) and "PUBLISHED IN WEB SITE" (whether the item is on the public site)
+EXPORT_FLAGS = ("To Integrate", "PUBLISHED IN WEB SITE")
+
+
+def drop_export_flags(text: str) -> str:
+    for f in EXPORT_FLAGS:
+        text = re.sub(r" · " + re.escape(f) + r": \*\*[^*]*\*\*", "", text)
+    return text
+
+
 DROP_SECTIONS = ("Overview", "Actors", "Assumptions", "Prerequisites", "Process steps", "Outcomes",
                  "High-level requirements")
 
@@ -287,6 +298,8 @@ class Build:
 
     def write(self, path: Path, text: str):
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.suffix == ".md":
+            text = drop_export_flags(text)
         path.write_text(text)
 
     # ---------- pages ----------
@@ -300,10 +313,7 @@ class Build:
                 continue
             if self.req not in old.parents:
                 continue
-            text = self.relink(old.read_text(), old, new)
-            # the export's "To Integrate" flag (a Jira field for SC-1's integration planning) means nothing to readers here
-            text = re.sub(r" · To Integrate: \*\*[^*]*\*\*", "", text)
-            self.write(new, text)
+            self.write(new, self.relink(old.read_text(), old, new))
 
     def process_pages(self):
         for p in self.procs.values():

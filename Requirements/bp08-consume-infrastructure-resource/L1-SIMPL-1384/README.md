@@ -16,7 +16,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP08 · SIMPL-10771](../README.md) (L0) › SIMPL-1384 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement priority: **Must**
+> **L1 Requirement** · Requirement priority: **Must**
 
 <!-- field: description -->
 ## Description

@@ -16,7 +16,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP02A · SIMPL-18783](../README.md) (L0) › SIMPL-31409 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **No** · Requirement Type: **Functional**
+> **L1 Requirement** · Requirement Type: **Functional**
 
 <!-- field: relations -->
 ## Relations

@@ -17,7 +17,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP11 · SIMPL-27777](../../README.md) (L0) › [SIMPL-27783](../README.md) (L1) › SIMPL-27784 (L2)
 >
-> **L2 Requirement** · PUBLISHED IN WEB SITE: **No** · Requirement Type: **Functional**
+> **L2 Requirement** · Requirement Type: **Functional**
 
 <!-- field: relations -->
 ## Relations

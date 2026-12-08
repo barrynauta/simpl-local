@@ -18,7 +18,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP12B · SIMPL-10777](../README.md) (L0) › SIMPL-2940 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · In Scope: **Y** · Requirement priority: **Must**
+> **L1 Requirement** · Requirement Type: **Functional** · In Scope: **Y** · Requirement priority: **Must**
 
 <!-- field: description -->
 ## Description

@@ -18,7 +18,7 @@ updated: 2026-12-01
 
 > **Trace:** [Requirements](../README.md) › BP03C · SIMPL-19611 (L0)
 >
-> **L0 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional**
+> **L0 Requirement** · Requirement Type: **Functional**
 >
 > **See also:** [Figures and source of the process](business-process.md) · [Dynamic view](bp03c-dynamic-view.md)
 

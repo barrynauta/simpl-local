@@ -16,7 +16,7 @@ updated: 2026-12-02
 
 > **Trace:** [SA02 · SIMPL-16072](../../README.md) (L0) › [SIMPL-24141](../README.md) (L1) › SIMPL-1622 (L2)
 >
-> **L2 Requirement** · PUBLISHED IN WEB SITE: **Yes**
+> **L2 Requirement**
 
 <!-- field: description -->
 ## Description

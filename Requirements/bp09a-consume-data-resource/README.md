@@ -19,7 +19,7 @@ updated: 2026-12-06
 
 > **Trace:** [Requirements](../README.md) › BP09A · SIMPL-10772 (L0)
 >
-> **L0 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · Impact on: **Business**
+> **L0 Requirement** · Requirement Type: **Functional** · Impact on: **Business**
 >
 > **See also:** [Figures and source of the process](business-process.md) · [Dynamic view](bp09a-dynamic-view.md)
 

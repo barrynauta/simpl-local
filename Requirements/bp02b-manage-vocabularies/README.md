@@ -18,7 +18,7 @@ updated: 2026-12-01
 
 > **Trace:** [Requirements](../README.md) › BP02B · SIMPL-18786 (L0)
 >
-> **L0 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional**
+> **L0 Requirement** · Requirement Type: **Functional**
 >
 > **See also:** [Figures and source of the process](business-process.md) · [Dynamic view](bp02b-dynamic-view.md)
 

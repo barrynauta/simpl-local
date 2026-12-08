@@ -16,7 +16,7 @@ updated: 2026-12-02
 
 > **Trace:** [BP05B · SIMPL-10768](../README.md) (L0) › SIMPL-14699 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Impact on: **Requirements**
+> **L1 Requirement** · Impact on: **Requirements**
 
 <!-- field: description -->
 ## Description

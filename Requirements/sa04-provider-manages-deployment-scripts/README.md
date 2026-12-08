@@ -18,7 +18,7 @@ updated: 2026-12-06
 
 > **Trace:** [Requirements](../README.md) › SA04 · SIMPL-20583 (L0)
 >
-> **L0 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional**
+> **L0 Requirement** · Requirement Type: **Functional**
 >
 > **See also:** [Figures and source of the process](business-process.md)
 

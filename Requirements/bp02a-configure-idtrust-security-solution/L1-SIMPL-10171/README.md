@@ -18,7 +18,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP02A · SIMPL-18783](../README.md) (L0) › SIMPL-10171 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · In Scope: **Y**
+> **L1 Requirement** · Requirement Type: **Functional** · In Scope: **Y**
 
 <!-- field: description -->
 ## Description

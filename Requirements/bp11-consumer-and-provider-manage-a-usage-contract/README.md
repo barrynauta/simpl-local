@@ -18,7 +18,7 @@ updated: 2026-12-06
 
 > **Trace:** [Requirements](../README.md) › BP11 · SIMPL-27777 (L0)
 >
-> **L0 Requirement** · PUBLISHED IN WEB SITE: **No** · Requirement Type: **Functional** · Impact on: **Business**
+> **L0 Requirement** · Requirement Type: **Functional** · Impact on: **Business**
 
 <!-- field: relations -->
 ## Relations

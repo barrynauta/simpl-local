@@ -15,7 +15,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP12B · SIMPL-10777](../README.md) (L0) › SIMPL-2893 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes**
+> **L1 Requirement**
 
 <!-- field: description -->
 ## Description

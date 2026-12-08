@@ -18,7 +18,7 @@ updated: 2026-12-01
 
 > **Trace:** [Requirements](../README.md) › SA10 · SIMPL-31414 (L0)
 >
-> **L0 Requirement** · PUBLISHED IN WEB SITE: **No** · Requirement Type: **Functional**
+> **L0 Requirement** · Requirement Type: **Functional**
 
 <!-- field: relations -->
 ## Relations

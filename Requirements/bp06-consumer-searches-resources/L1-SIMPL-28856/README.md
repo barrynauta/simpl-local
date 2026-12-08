@@ -16,7 +16,7 @@ updated: 2026-12-02
 
 > **Trace:** [BP06 · SIMPL-10769](../README.md) (L0) › SIMPL-28856 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional**
+> **L1 Requirement** · Requirement Type: **Functional**
 
 <!-- field: description -->
 ## Description

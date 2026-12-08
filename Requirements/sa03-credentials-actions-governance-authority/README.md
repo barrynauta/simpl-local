@@ -19,7 +19,7 @@ updated: 2026-12-01
 
 > **Trace:** [Requirements](../README.md) › SA03 · SIMPL-10778 (L0)
 >
-> **L0 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional** · Impact on: **Business**
+> **L0 Requirement** · Requirement Type: **Functional** · Impact on: **Business**
 >
 > **See also:** [Figures and source of the process](business-process.md) · [Dynamic view](sa03-dynamic-view.md)
 

@@ -17,7 +17,7 @@ updated: 2026-12-01
 
 > **Trace:** [BP12D · SIMPL-10779](../README.md) (L0) › SIMPL-24479 (L1)
 >
-> **L1 Requirement** · PUBLISHED IN WEB SITE: **Yes** · Requirement Type: **Functional**
+> **L1 Requirement** · Requirement Type: **Functional**
 
 <!-- field: description -->
 ## Description
