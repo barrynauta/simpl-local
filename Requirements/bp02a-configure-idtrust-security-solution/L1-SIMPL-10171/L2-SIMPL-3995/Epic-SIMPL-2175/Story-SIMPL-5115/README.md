@@ -36,12 +36,12 @@ I can manage the mime types definition
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the T2IAA_M role, and the API endpoint for reading a mime type by its description is available, when the user sends a GET request to /mime-type/{id} with the required parameter, then the response status code is 200 OK, and the response body contains the requested mime type's details.**
-2. **Given that the user is logged in with the T2IAA_M role, and the API endpoint for updating a mime type is available, when the user sends a PUT request to /mime-type/{id} with the required parameters, then the response status code is 200 OK, and the response body contains the updated mime type's details.**
-3. **Given that the user is logged in with the T2IAA_M role, and the API endpoint for deleting a mime type is available, when the user sends a DELETE request to /mime-type/{id} with the required parameter, then the response status code is 204 No Content, and the mime type is removed.**
-4. **Given that the user is logged in with the T2IAA_M role, and the API endpoint for creating a mime type is available, when the user sends a POST request to /mime-type with the required parameters, then the response status code is 201 Created, and the response body contains the newly created mime type's details.**
-5. **Given that the user is logged in with the T2IAA_M role, and the API endpoint for retrieving all mime types is available, when the user sends a GET request to /mime-type, then the response status code is 200 OK, and the response body contains a list of all mime types.**
-6. **Given that the user is logged in without the T2IAA_M role, and the API endpoint is available, when the user sends a request (GET, POST, PUT, or DELETE) to any of the /mime-type endpoints, then the response status code is 403 Forbidden, and the response body contains an error message indicating insufficient permissions.**
+1. Given that the user is logged in with the T2IAA_M role, and the API endpoint for reading a mime type by its description is available, when the user sends a GET request to /mime-type/{id} with the required parameter, then the response status code is 200 OK, and the response body contains the requested mime type's details.
+2. Given that the user is logged in with the T2IAA_M role, and the API endpoint for updating a mime type is available, when the user sends a PUT request to /mime-type/{id} with the required parameters, then the response status code is 200 OK, and the response body contains the updated mime type's details.
+3. Given that the user is logged in with the T2IAA_M role, and the API endpoint for deleting a mime type is available, when the user sends a DELETE request to /mime-type/{id} with the required parameter, then the response status code is 204 No Content, and the mime type is removed.
+4. Given that the user is logged in with the T2IAA_M role, and the API endpoint for creating a mime type is available, when the user sends a POST request to /mime-type with the required parameters, then the response status code is 201 Created, and the response body contains the newly created mime type's details.
+5. Given that the user is logged in with the T2IAA_M role, and the API endpoint for retrieving all mime types is available, when the user sends a GET request to /mime-type, then the response status code is 200 OK, and the response body contains a list of all mime types.
+6. Given that the user is logged in without the T2IAA_M role, and the API endpoint is available, when the user sends a request (GET, POST, PUT, or DELETE) to any of the /mime-type endpoints, then the response status code is 403 Forbidden, and the response body contains an error message indicating insufficient permissions.
 
 ---
 

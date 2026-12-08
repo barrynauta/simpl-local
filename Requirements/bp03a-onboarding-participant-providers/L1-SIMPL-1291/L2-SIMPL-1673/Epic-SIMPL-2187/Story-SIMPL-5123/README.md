@@ -36,9 +36,9 @@ I can launch the onboarding procedure for the applicant dataspace participant
 
 **Acceptance Criteria:**
 
-1. **Given that the user responsible for onboarding an applicant dataspace participant, and the API endpoint for creating an onboarding request is available, when the user sends a POST request to /onboarding-request with the related onboarding procedure template actualized with proper documents, then the response status code is 201 Created.**
+1. Given that the user responsible for onboarding an applicant dataspace participant, and the API endpoint for creating an onboarding request is available, when the user sends a POST request to /onboarding-request with the related onboarding procedure template actualized with proper documents, then the response status code is 201 Created.
 2. -**Given that the user responsible for onboarding an applicant dataspace participant has selected a participant type during the creation of the temporary credentials, and the API endpoint for creating an onboarding request is available, when the user sends a POST request to /onboarding-request, and the request body is not including all the required documents specified by the onboarding procedure template for the selected participant type, then the response status code is 400 Bad Request and the response body includes an error message indicating the missing or incomplete documents.**-
-3. **Given that the user responsible for onboarding an applicant dataspace participant, and the API endpoint for creating an onboarding request is available, when the user sends a POST request to /onboarding-request with the related onboarding procedure template actualized with proper documents, then the onboarding request is created in the database with the correct status and associated with the corresponding participant type and temporary credentials.**
+3. Given that the user responsible for onboarding an applicant dataspace participant, and the API endpoint for creating an onboarding request is available, when the user sends a POST request to /onboarding-request with the related onboarding procedure template actualized with proper documents, then the onboarding request is created in the database with the correct status and associated with the corresponding participant type and temporary credentials.
 
 ---
 

@@ -50,7 +50,7 @@ I can start the process of being onboarded
 
 **Acceptance Criteria:**
 
-1. **An applicant dataspace participant user accessing the registration form, should see input fields for:**
+1. An applicant dataspace participant user accessing the registration form, should see input fields for:
     1.     **Email;**
     2.     **Organization name;**
     3.     **Participant type;**
@@ -59,7 +59,7 @@ I can start the process of being onboarded
     6.     **Username;**
     7.     **Password;**
     8.     **Password confirmation.**
-2. **An applicant dataspace participant user provides the input for all required fields:**
+2. An applicant dataspace participant user provides the input for all required fields:
     1.     **Email - must be a valid email format;**
     2.     **Organization name - an arbitrary string of length greater than 0;**
     3.     **Participant type - a selected element from a combo box composed by Consumer, Application Provider, Data Provider, Infrastructure Provider;**
@@ -76,10 +76,10 @@ I can start the process of being onboarded
         6. **must have at least 1 numeric character (0-9);**
         7. **must have at least 1 special character (!"#$%&'()**+,-./:;\<=>?@\[\]^\_\`{|}~);\*`*`{\*}
     9.     **Password confirmation - must match the password.**
-3. **When an applicant dataspace participant user submits the registration form, should receive a greetings page displaying the login credentials.**
-4. **When an applicant dataspace participant user submits a form with any value that is not following the format description, the submission will be halted and an error message will be displayed.**
-5. **An applicant dataspace participant user receives the login credentials on the greetings page and by clicking on the provided link, he/she should be navigated to the application submission form.**
-6. **Until every fields aren't fulfilled with valid data the "Create Credentials" submit button is disabled, inhibiting the credential creation to be finalized.**
+3. When an applicant dataspace participant user submits the registration form, should receive a greetings page displaying the login credentials.
+4. When an applicant dataspace participant user submits a form with any value that is not following the format description, the submission will be halted and an error message will be displayed.
+5. An applicant dataspace participant user receives the login credentials on the greetings page and by clicking on the provided link, he/she should be navigated to the application submission form.
+6. Until every fields aren't fulfilled with valid data the "Create Credentials" submit button is disabled, inhibiting the credential creation to be finalized.
 
 ---
 

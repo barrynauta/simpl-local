@@ -38,11 +38,11 @@ the CSR is used to generate the credentials to join the dataspace
 
 **Acceptance Criteria:**
 
-1. **Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding an applicant dataspace participant, when I navigate to the approved onboarding request summary page, I should see a field to upload or input a valid CSR (Certificate Signing Request) in accordance with RFC 5967.**
-2. **Given that I am uploading or inputting a CSR, when I submit the CSR, the system should validate the CSR against the RFC 5967 standard.**
-3. **Given that I have uploaded or inputted a valid CSR, when I submit the CSR, the system should use the CSR to generate the credentials to join the dataspace.**
-4. **Given that I upload or input an invalid CSR (e.g., malformed, incomplete, or non-compliant with RFC 5967), when I submit the CSR, the system should display an error message indicating that the CSR is invalid and prevent the generation of credentials.**
-5. **Given that I upload or input a valid CSR, when the system validates it, I should see a confirmation message indicating that the CSR has been successfully validated.**\*\*
+1. Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding an applicant dataspace participant, when I navigate to the approved onboarding request summary page, I should see a field to upload or input a valid CSR (Certificate Signing Request) in accordance with RFC 5967.
+2. Given that I am uploading or inputting a CSR, when I submit the CSR, the system should validate the CSR against the RFC 5967 standard.
+3. Given that I have uploaded or inputted a valid CSR, when I submit the CSR, the system should use the CSR to generate the credentials to join the dataspace.
+4. Given that I upload or input an invalid CSR (e.g., malformed, incomplete, or non-compliant with RFC 5967), when I submit the CSR, the system should display an error message indicating that the CSR is invalid and prevent the generation of credentials.
+5. Given that I upload or input a valid CSR, when the system validates it, I should see a confirmation message indicating that the CSR has been successfully validated.
 
 ---
 

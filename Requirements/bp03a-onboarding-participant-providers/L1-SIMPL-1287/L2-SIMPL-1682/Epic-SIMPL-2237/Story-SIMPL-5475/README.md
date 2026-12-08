@@ -36,13 +36,13 @@ the public/private keypair is stored in my participant agent and I can use it to
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the ONBOARDER_M role, and the API endpoint for keypair import is available locally on the participant's agent, when the user sends a POST request to /keypair/import with the public/private keypair in PEM format in the request body, then the response status code is 200 OK, and the public/private keypair is successfully stored in the participant agent.**
-2. **Given that the user is logged in with the ONBOARDER_M role, when the user sends a request to import the public/private keypair, the request body must include both the public and private keys in PEM-encoded format. If the keys are not in the correct format, the response status code is 400 Bad Request.**
-3. **Given that the user is logged in with the ONBOARDER_M role, when the user sends a request to import the public/private keypair, the request body must include both the public and private keys in PEM-encoded format. If the keypair algorithm is not matching the one selected by the Dataspace Governance Authority, the response status code is 400 Bad Request.**
-4. **Given that the user is logged in without the ONBOARDER_M role, when the user attempts to send a request to /keypair/import, the response status code is 401 Unauthorized.**
-5. **Given that the user is logged in with the ONBOARDER_M role, when the user sends a POST request to /keypair/import, the request body must include two properties: publicKey and privateKey, both base64-encoded. If either key is not base64-encoded, the response status code is 400 Bad Request.**
-6. **If the participant's agent already has a public/private keypair stored, the newer keypair will overwrite the existing one upon successful import.**
-7. **If the participant is already onboarded with a credential installed, importing a new keypair will result in the removal of the existing credential, and the participant will no longer be considered part of the dataspace.**
+1. Given that the user is logged in with the ONBOARDER_M role, and the API endpoint for keypair import is available locally on the participant's agent, when the user sends a POST request to /keypair/import with the public/private keypair in PEM format in the request body, then the response status code is 200 OK, and the public/private keypair is successfully stored in the participant agent.
+2. Given that the user is logged in with the ONBOARDER_M role, when the user sends a request to import the public/private keypair, the request body must include both the public and private keys in PEM-encoded format. If the keys are not in the correct format, the response status code is 400 Bad Request.
+3. Given that the user is logged in with the ONBOARDER_M role, when the user sends a request to import the public/private keypair, the request body must include both the public and private keys in PEM-encoded format. If the keypair algorithm is not matching the one selected by the Dataspace Governance Authority, the response status code is 400 Bad Request.
+4. Given that the user is logged in without the ONBOARDER_M role, when the user attempts to send a request to /keypair/import, the response status code is 401 Unauthorized.
+5. Given that the user is logged in with the ONBOARDER_M role, when the user sends a POST request to /keypair/import, the request body must include two properties: publicKey and privateKey, both base64-encoded. If either key is not base64-encoded, the response status code is 400 Bad Request.
+6. If the participant's agent already has a public/private keypair stored, the newer keypair will overwrite the existing one upon successful import.
+7. If the participant is already onboarded with a credential installed, importing a new keypair will result in the removal of the existing credential, and the participant will no longer be considered part of the dataspace.
 
 ---
 

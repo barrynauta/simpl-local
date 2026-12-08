@@ -35,9 +35,9 @@ I can verify the credential of the participant
 
 **Acceptance Criteria**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, and the API endpoint for retrieving the credential validity of a participant is available, when the user sends a GET request to the API endpoint with the required participant Identifier parameter and the participant has a valid credential, then the response status code is 200 OK, and the response body contains the expiry date of the credential.**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user sends a GET request to the API endpoint with the required participant Identifier parameter and the participant hasn't a valid credential, then the response status code is 404 NOT FOUND.**
-3. **Given that the user is logged in without the IATTR_M role in the Dataspace Governance Authority, when the user sends the request to the API endpoint, the API should return an error with status code 403 (Forbidden) indicating that the user does not have the necessary permissions to perform the action.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, and the API endpoint for retrieving the credential validity of a participant is available, when the user sends a GET request to the API endpoint with the required participant Identifier parameter and the participant has a valid credential, then the response status code is 200 OK, and the response body contains the expiry date of the credential.
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user sends a GET request to the API endpoint with the required participant Identifier parameter and the participant hasn't a valid credential, then the response status code is 404 NOT FOUND.
+3. Given that the user is logged in without the IATTR_M role in the Dataspace Governance Authority, when the user sends the request to the API endpoint, the API should return an error with status code 403 (Forbidden) indicating that the user does not have the necessary permissions to perform the action.
 
 ---
 

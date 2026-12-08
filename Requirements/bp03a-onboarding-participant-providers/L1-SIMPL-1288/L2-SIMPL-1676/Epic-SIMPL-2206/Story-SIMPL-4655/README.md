@@ -36,11 +36,11 @@ I can communicate with the applicant dataspace participant during the onboarding
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with NOTARY role, viewing a specific onboarding request information page, where the onboarding request is not yet approved or rejected, I should see a comment box or text area on the page that allows me to write a rich text comment.**
-2. **Given that I am a dataspace governance authority user with NOTARY role, wanting to write a comment, I should be able to type in the comment box or text area and enter my comment.**
-3. **Given that I am a dataspace governance authority user with NOTARY role, having written a comment, I should be able to save or submit the comment and see it displayed below the comment box or text area.**
-4. **Given that I am a dataspace governance authority user with NOTARY role, having written a comment, I should be able to see the comment should be saved and displayed in the onboarding request information page, with a timestamp and my username.**
-5. **Given that I am a dataspace governance authority user with NOTARY role, having written a comment, I should be able to view the comment history, including all previous comments made by me, other dataspace governance authority NOTARY users and the applicant dataspace participant.**
+1. Given that I am a dataspace governance authority user with NOTARY role, viewing a specific onboarding request information page, where the onboarding request is not yet approved or rejected, I should see a comment box or text area on the page that allows me to write a rich text comment.
+2. Given that I am a dataspace governance authority user with NOTARY role, wanting to write a comment, I should be able to type in the comment box or text area and enter my comment.
+3. Given that I am a dataspace governance authority user with NOTARY role, having written a comment, I should be able to save or submit the comment and see it displayed below the comment box or text area.
+4. Given that I am a dataspace governance authority user with NOTARY role, having written a comment, I should be able to see the comment should be saved and displayed in the onboarding request information page, with a timestamp and my username.
+5. Given that I am a dataspace governance authority user with NOTARY role, having written a comment, I should be able to view the comment history, including all previous comments made by me, other dataspace governance authority NOTARY users and the applicant dataspace participant.
 
 ---
 

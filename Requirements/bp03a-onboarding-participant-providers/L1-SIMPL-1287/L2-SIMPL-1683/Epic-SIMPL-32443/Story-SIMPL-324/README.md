@@ -37,10 +37,10 @@ the credentials are available on the onboarding request status summary page to t
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, when I click the "approve" button on the onboarding request information page, the system initiates the creation of credentials for the onboarded participant.**
-2. **The credential creation process takes into account the participant type of the onboarded participant and encodes it into the credentials.**
-3. **The system generates a unique set of credentials for each onboarded participant, and these credentials are stored and made available to the onboarded dataspace participant responsible for onboarding.**
-4. **The system provides a confirmation or success message to the dataspace governance authority user with the NOTARY role, indicating that the credential creation process has been completed successfully, and the credentials are available for the onboarded participant.**
+1. Given that I am a dataspace governance authority user with the NOTARY role, when I click the "approve" button on the onboarding request information page, the system initiates the creation of credentials for the onboarded participant.
+2. The credential creation process takes into account the participant type of the onboarded participant and encodes it into the credentials.
+3. The system generates a unique set of credentials for each onboarded participant, and these credentials are stored and made available to the onboarded dataspace participant responsible for onboarding.
+4. The system provides a confirmation or success message to the dataspace governance authority user with the NOTARY role, indicating that the credential creation process has been completed successfully, and the credentials are available for the onboarded participant.
 
 ---
 

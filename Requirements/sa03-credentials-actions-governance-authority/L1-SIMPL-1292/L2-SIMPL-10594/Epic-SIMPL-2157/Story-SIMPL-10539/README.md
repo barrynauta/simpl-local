@@ -36,24 +36,24 @@ I know if the credentials are installed, if they are revoked or suspended and wh
 
 **Acceptance Criteria:**
 
-1. **Given that the user is a dataspace participant with the ONBOARDER_M role and the API endpoint for retrieving the credential status is available, when the user sends a `GET` request to the API endpoint, and the participant has a valid credential, then the API returns a 200 OK response with a response body containing:**
+1. Given that the user is a dataspace participant with the ONBOARDER_M role and the API endpoint for retrieving the credential status is available, when the user sends a `GET` request to the API endpoint, and the participant has a valid credential, then the API returns a 200 OK response with a response body containing:
     - **status: `"Valid"`**
     - **expiryDate: the expiration date of the credential**
     - **publicKey: the public key of the credential**
-2. **Given that the user is a dataspace participant with the ONBOARDER_M role, when the user sends a `GET` request to the API endpoint, and the participant's credential has expired, then the API returns a 200 OK response with a response body containing:**
+2. Given that the user is a dataspace participant with the ONBOARDER_M role, when the user sends a `GET` request to the API endpoint, and the participant's credential has expired, then the API returns a 200 OK response with a response body containing:
     - **status: `"Expired"`**
     - **expiryDate: the expiration date of the credential**
     - **publicKey: the public key of the credential**
-3. **Given that the user is a dataspace participant with the ONBOARDER_M role, when the user sends a `GET` request to the API endpoint, and the participant's credential has been revoked, then the API returns a 200 OK response with a response body containing:**
+3. Given that the user is a dataspace participant with the ONBOARDER_M role, when the user sends a `GET` request to the API endpoint, and the participant's credential has been revoked, then the API returns a 200 OK response with a response body containing:
     - **status: `"Revoked"`**
     - **expiryDate: the expiration date of the credential (if available)**
     - **publicKey: the public key of the credential**
-4. **Given that the user is a dataspace participant with the ONBOARDER_M role, when the user sends a `GET` request to the API endpoint, and the participant's credential is temporarily suspended, then the API returns a 200 OK response with a response body containing:**
+4. Given that the user is a dataspace participant with the ONBOARDER_M role, when the user sends a `GET` request to the API endpoint, and the participant's credential is temporarily suspended, then the API returns a 200 OK response with a response body containing:
     - **status: `"Suspended"`**
     - **expiryDate: the expiration date of the credential**
     - **publicKey: the public key of the credential**
-5. **Given that the user is a dataspace participant with the ONBOARDER_M role, when the user sends a `GET` request to the API endpoint, and no credentials are installed in the agent, then the API returns a 404 NOT FOUND response.**
-6. **Given that the user is not authenticated or does not have the ONBOARDER_M role, when they send a `GET` request to the API endpoint, then the API returns a 401 Unauthorized response, indicating insufficient permissions.**
+5. Given that the user is a dataspace participant with the ONBOARDER_M role, when the user sends a `GET` request to the API endpoint, and no credentials are installed in the agent, then the API returns a 404 NOT FOUND response.
+6. Given that the user is not authenticated or does not have the ONBOARDER_M role, when they send a `GET` request to the API endpoint, then the API returns a 401 Unauthorized response, indicating insufficient permissions.
 
 ---
 

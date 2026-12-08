@@ -38,9 +38,9 @@ I know why the onboarding request is rejected
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user responsible for onboarding an applicant dataspace participant, logged in to the Public Dataspace Onboarding Site, navigating to the rejected onboarding request summary page, I should see the onboarding request status as "Rejected".**
-2. **Given that I am a user responsible for onboarding an applicant dataspace participant, viewing the rejected onboarding request summary page, I should see a section displaying the rejection cause written by the dataspace governance authority user.**
-3. **Given that I am a user responsible for onboarding an applicant dataspace participant, viewing the rejected onboarding request summary page, the rejection cause section should also display the timestamp and username of the dataspace governance authority user who rejected the onboarding request.**
+1. Given that I am a user responsible for onboarding an applicant dataspace participant, logged in to the Public Dataspace Onboarding Site, navigating to the rejected onboarding request summary page, I should see the onboarding request status as "Rejected".
+2. Given that I am a user responsible for onboarding an applicant dataspace participant, viewing the rejected onboarding request summary page, I should see a section displaying the rejection cause written by the dataspace governance authority user.
+3. Given that I am a user responsible for onboarding an applicant dataspace participant, viewing the rejected onboarding request summary page, the rejection cause section should also display the timestamp and username of the dataspace governance authority user who rejected the onboarding request.
 
 ---
 

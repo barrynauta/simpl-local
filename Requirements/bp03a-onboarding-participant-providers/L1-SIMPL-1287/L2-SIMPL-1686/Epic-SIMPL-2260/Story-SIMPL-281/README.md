@@ -37,9 +37,9 @@ it will be possible to me to install the credentials from the finalization of th
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user of a not yet onboarded participant with the ONBOARDER_M role, when I access the agent functionality without credentials installed, the system should detect the absence of credentials and prompt me to initialize the credentials installation process.**
-2. **Given the prompt to initialize the credentials installation process, when I proceed, the system should present me with an upload form where I can upload the credentials received from the onboarding procedure.**
-3. **Given the upload form for initializing credentials installation, when I submit the form with the uploaded credentials, the system should validate the credentials and initiate the installation process.**
+1. Given that I am a user of a not yet onboarded participant with the ONBOARDER_M role, when I access the agent functionality without credentials installed, the system should detect the absence of credentials and prompt me to initialize the credentials installation process.
+2. Given the prompt to initialize the credentials installation process, when I proceed, the system should present me with an upload form where I can upload the credentials received from the onboarding procedure.
+3. Given the upload form for initializing credentials installation, when I submit the form with the uploaded credentials, the system should validate the credentials and initiate the installation process.
 
 ---
 

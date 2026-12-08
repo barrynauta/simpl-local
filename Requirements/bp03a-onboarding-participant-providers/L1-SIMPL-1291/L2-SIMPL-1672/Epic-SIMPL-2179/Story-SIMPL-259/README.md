@@ -37,9 +37,9 @@ I cannot login into the restricted to registered users Public Dataspace Onboardi
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user of an applicant dataspace participant without any account in the dataspace governance authority, when I attempt to access the Public Dataspace Onboarding Site, I should be redirected to the keycloak login page configured into the dataspace governance authority agent (Tier 1).**
-2. **Given that I am redirected to the keycloak login page, when I enter an invalid login credentials for the dataspace governance authority, I should not be authenticated successfully.**
-3. **An applicant dataspace participant user login is rejected.**
+1. Given that I am a user of an applicant dataspace participant without any account in the dataspace governance authority, when I attempt to access the Public Dataspace Onboarding Site, I should be redirected to the keycloak login page configured into the dataspace governance authority agent (Tier 1).
+2. Given that I am redirected to the keycloak login page, when I enter an invalid login credentials for the dataspace governance authority, I should not be authenticated successfully.
+3. An applicant dataspace participant user login is rejected.
 
 ---
 

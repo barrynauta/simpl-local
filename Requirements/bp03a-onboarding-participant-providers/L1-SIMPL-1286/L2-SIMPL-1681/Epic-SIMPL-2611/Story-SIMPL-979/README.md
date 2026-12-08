@@ -35,7 +35,7 @@ I view the detail page for the selected participant type
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks on one of the Participant Types sections (Application Provider, Data Provider, Infrastructure Provider, or Consumer) on the Dataspace participant types page, then the system navigates to the corresponding participant type detail page.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks on one of the Participant Types sections (Application Provider, Data Provider, Infrastructure Provider, or Consumer) on the Dataspace participant types page, then the system navigates to the corresponding participant type detail page.
 2. **Given that the user is logged in with the IATTR_M** {\*}role in the Dataspace Governance Authority, when the user clicks on one of the Participant Types sections on the Dataspace participant types page, then the participant type detail page displays the correct title and the list of Identity Attributes assigned to that Participant Type.**\***
 
 ---

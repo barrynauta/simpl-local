@@ -37,9 +37,9 @@ I cannot see into the administration dashboard
 
 **Acceptance Criteria:**
 
-1. **A dataspace governance authority user accesses the keycloak login page for the public dataspace onboarding site by clicking on the login button.**
-2. **A dataspace governance authority user fills the login form composed of username and password**
-3. **A dataspace governance authority user without T2IAA_M role access to the administration panel of the Public Dataspace Onboarding Site is rejected.**
+1. A dataspace governance authority user accesses the keycloak login page for the public dataspace onboarding site by clicking on the login button.
+2. A dataspace governance authority user fills the login form composed of username and password
+3. A dataspace governance authority user without T2IAA_M role access to the administration panel of the Public Dataspace Onboarding Site is rejected.
 
 ---
 

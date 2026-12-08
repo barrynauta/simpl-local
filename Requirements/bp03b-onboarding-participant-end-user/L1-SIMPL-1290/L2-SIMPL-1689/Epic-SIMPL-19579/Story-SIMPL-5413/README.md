@@ -36,9 +36,9 @@ I can create users
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with T1UAR_M role in a dataspace participant, when the user navigates to the Users information page, then a "Create New User" button is displayed above the users table list.**
-2. **Given that the user is logged in with T1UAR_M role in a dataspace participant, when the user clicks on the "Create New User" button, then the user is redirected to the user creation page.**
-3. **Given that the user is logged in with T1UAR_M role in a dataspace participant, when the user navigates to the Users information page, then the "Create New User" button is enabled and clickable, allowing the user to initiate the creation of a new user.**
+1. Given that the user is logged in with T1UAR_M role in a dataspace participant, when the user navigates to the Users information page, then a "Create New User" button is displayed above the users table list.
+2. Given that the user is logged in with T1UAR_M role in a dataspace participant, when the user clicks on the "Create New User" button, then the user is redirected to the user creation page.
+3. Given that the user is logged in with T1UAR_M role in a dataspace participant, when the user navigates to the Users information page, then the "Create New User" button is enabled and clickable, allowing the user to initiate the creation of a new user.
 
 ---
 

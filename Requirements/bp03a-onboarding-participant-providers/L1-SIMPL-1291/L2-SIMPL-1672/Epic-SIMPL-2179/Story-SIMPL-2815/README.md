@@ -46,7 +46,7 @@ I get:
 
 **Acceptance Criteria:**
 
-1. **An applicant dataspace participant user accessing the registration form, should see input fields for:**
+1. An applicant dataspace participant user accessing the registration form, should see input fields for:
     1.     **Email;**
     2.     **Organization name;**
     3.     **Participant type;**
@@ -55,7 +55,7 @@ I get:
     6.     **Username;**
     7.     **Password;**
     8.     **Password confirmation.**
-2. **An applicant dataspace participant user provides the input for all required fields:**
+2. An applicant dataspace participant user provides the input for all required fields:
     1.     **Email - must be a valid email format;**
     2.     **Organization name - an arbitrary string of length greater than 0;**
     3.     **Participant type - a selected element from a combo box composed by Consumer, Application Provider, Data Provider, Infrastructure Provider;**
@@ -65,9 +65,9 @@ I get:
     7.     **Password - must match the password confirmation**
     8.     **Password rules: must be at least 8 characters; must contain at least a capital letter and at least a lowercase letter; must contain at least one number; must contain at least one special character/symbol**
     9.     **Password confirmation - must match the password.**
-3. **When an applicant dataspace participant user submits the registration form, should receive a greetings page displaying the login credentials.**
-4. **When an applicant dataspace participant user submits a form with any value that is not following the format description, the submission will be halted and an error message will be displayed.**
-5. **An applicant dataspace participant user receives the login credentials on the greetings page and by clicking on the provided link, he/she should be navigated to the application submission form.**
+3. When an applicant dataspace participant user submits the registration form, should receive a greetings page displaying the login credentials.
+4. When an applicant dataspace participant user submits a form with any value that is not following the format description, the submission will be halted and an error message will be displayed.
+5. An applicant dataspace participant user receives the login credentials on the greetings page and by clicking on the provided link, he/she should be navigated to the application submission form.
 
 ---
 

@@ -36,7 +36,7 @@ I can re-execute the validations and verify the updated status, in case the temp
 
 **Acceptance Criteria**
 
-1. **GIVEN I am logged in as Tier2 Authorization Operator (NOTARY) AND the onboarding request is in IN REVIEW status AND some validation rule executions have terminated with an ERROR WHEN I navigate to the Documents tab of an onboarding request THEN I should see a "Retry Failed Rules" and by clicking it I should see that the onboarding request goes back to the EVALUATING status AND the failed rules are "IN PROGRESS"**
+1. **GIVEN** I am logged in as Tier2 Authorization Operator (NOTARY) **AND** the onboarding request is in IN REVIEW status **AND** some validation rule executions have terminated with an ERROR **WHEN** I navigate to the Documents tab of an onboarding request **THEN** I should see a "Retry Failed Rules" and by clicking it I should see that the onboarding request goes back to the EVALUATING status **AND** the failed rules are "IN PROGRESS"
 2. **GIVEN I am logged in as Tier2 Authorization Operator (NOTARY) AND the onboarding request is in IN REVIEW status AND all the rules have terminated with SUCCESS or FAULT WHEN I navigate to the Documents tab of an onboarding request THEN I should NOT see the "Retry Failed Rules" button** \*`*`
 3. **GIVEN I am logged in as Tier2 Authorization Operator (NOTARY) AND the onboarding request is in IN REVIEW status AND there are no rules defined for the onboarding request documents WHEN I navigate to the Documents tab of an onboarding request THEN I should NOT see the "Retry Failed Rules" button** \*`*`
 

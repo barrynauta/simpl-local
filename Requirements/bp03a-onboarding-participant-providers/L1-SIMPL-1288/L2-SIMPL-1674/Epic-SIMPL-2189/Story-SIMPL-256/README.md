@@ -37,8 +37,8 @@ I view the onboarding resources/documentation
 
 **Acceptance Criteria:**
 
-1. **A dataspace participant user in the public dataspace onboarding site views a summary of the onboarding procedure**
-2. **A dataspace participant user views a button to register in the public dataspace onboarding site.**
+1. A dataspace participant user in the public dataspace onboarding site views a summary of the onboarding procedure
+2. A dataspace participant user views a button to register in the public dataspace onboarding site.
 
 ---
 

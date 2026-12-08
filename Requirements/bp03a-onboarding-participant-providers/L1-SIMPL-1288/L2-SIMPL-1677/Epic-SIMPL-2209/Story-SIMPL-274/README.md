@@ -45,9 +45,9 @@ I view a paginated list of onboarding requests
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, when I access the onboarding administration dashboard, I should see a table with the following headings: "Status", "Requester Email", "Participant Type", and "Request Date".**
-2. **Given that the onboarding administration dashboard displays a list of onboarding requests, when there are requests present, the table should populate with relevant data for each request, including the status (in progress/accepted/rejected), requester email, participant type, and request date.**
-3. **Given that the onboarding administration dashboard displays a list of onboarding requests, when I navigate to subsequent pages of the paginated list, if pagination is implemented, I should be able to view additional requests on each page, ensuring that all requests are accessible and manageable within the dashboard.**
+1. Given that I am a dataspace governance authority user with the NOTARY role, when I access the onboarding administration dashboard, I should see a table with the following headings: "Status", "Requester Email", "Participant Type", and "Request Date".
+2. Given that the onboarding administration dashboard displays a list of onboarding requests, when there are requests present, the table should populate with relevant data for each request, including the status (in progress/accepted/rejected), requester email, participant type, and request date.
+3. Given that the onboarding administration dashboard displays a list of onboarding requests, when I navigate to subsequent pages of the paginated list, if pagination is implemented, I should be able to view additional requests on each page, ensuring that all requests are accessible and manageable within the dashboard.
 
 ---
 

@@ -37,7 +37,7 @@ the event log table containing comments can lay the groundwork for a notificatio
 **Acceptance Criteria**
 
 1. **When a comment is added to an onboarding request, an event of type COMMENT_INSERTED must be inserted in the event log table described here** \[REDACTED\]
-2. **The COMMENT_INSERTED event must be stored along the initiator user id (provided by the identity provider) , the entity_id (the id of the inserted comment) and creation timestamp. Event details or initiator service must be kept empty.**
+2. The COMMENT_INSERTED event must be stored along the initiator user id (provided by the identity provider) , the entity_id (the id of the inserted comment) and creation timestamp. Event details or initiator service must be kept empty.
 
 ---
 

@@ -35,8 +35,8 @@ I can consult the participants
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, and the API endpoint for reading an onboarded participant is available, when the user sends a GET request to the API endpoint with the required participant Identifier parameter, then the response status code is 200 OK, and the response body contains the requested participant's details, including Participant name, Participant type, Applicant user email, Onboarding date, Public Key and Participant Identifier.**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, and the API endpoint for listing all onboarded participants is available, when the user sends a GET request to the API endpoint, then the response status code is 200 OK, and the response body contains a pagination result of a list of all onboarded participants, including their Participant name, Participant type, Applicant user email, Onboarding date, Public Key and Participant Identifier.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, and the API endpoint for reading an onboarded participant is available, when the user sends a GET request to the API endpoint with the required participant Identifier parameter, then the response status code is 200 OK, and the response body contains the requested participant's details, including Participant name, Participant type, Applicant user email, Onboarding date, Public Key and Participant Identifier.
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, and the API endpoint for listing all onboarded participants is available, when the user sends a GET request to the API endpoint, then the response status code is 200 OK, and the response body contains a pagination result of a list of all onboarded participants, including their Participant name, Participant type, Applicant user email, Onboarding date, Public Key and Participant Identifier.
 
 Note: in the new version of the API (v1) the participant list is obtained via a "GET /participants"
 

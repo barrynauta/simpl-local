@@ -37,9 +37,9 @@ agent installation is completed and the functionalities are available to any par
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user of a not yet onboarded participant with the ONBOARDER_M role, when I access the agent setup process to install the credentials, the system should provide clear instructions on how to proceed with uploading the credentials.**
-2. **Given the instructions provided, when I upload the credentials as instructed, the system should validate the credentials to ensure they are correct and compatible with the agent setup process.**
-3. **Given that the credentials are successfully uploaded and validated, the system should complete the installation process, configuring the agent to enable functionalities for any participant user.**
+1. Given that I am a user of a not yet onboarded participant with the ONBOARDER_M role, when I access the agent setup process to install the credentials, the system should provide clear instructions on how to proceed with uploading the credentials.
+2. Given the instructions provided, when I upload the credentials as instructed, the system should validate the credentials to ensure they are correct and compatible with the agent setup process.
+3. Given that the credentials are successfully uploaded and validated, the system should complete the installation process, configuring the agent to enable functionalities for any participant user.
 
 ---
 

@@ -36,9 +36,9 @@ I can resume the onboarding request process, enabling reviewers to assess the re
 
 **Acceptance Criteria**\*\*
 
-1. **GIVEN that the onboarding application is running WHEN a runtime interval is configured THEN the background service runs periodically according to the configuration**
-2. **Given that an onboarding request is in the *EVALUATING* state, WHEN the system detects that the request has remained in this state beyond the maximum configured timeframe, THEN the status of the onboarding request is updated to *IN REVIEW*, and any rules that did not complete are marked with the *ERROR* status**
-3. **GIVEN that the background service starts according to the runtime interval WHEN it fails for a technical reason THEN the incomplete operations are rolled back AND the operation will be retried in the next iteration**
+1. **GIVEN** that the onboarding application is running **WHEN** a runtime interval is configured **THEN** the background service runs periodically according to the configuration
+2. Given that an onboarding request is in the *EVALUATING* state, **WHEN** the system detects that the request has remained in this state beyond the maximum configured timeframe, **THEN** the status of the onboarding request is updated to *IN REVIEW*, and any rules that did not complete are marked with the *ERROR* status
+3. **GIVEN** that the background service starts according to the runtime interval **WHEN** it fails for a technical reason **THEN** the incomplete operations are rolled back **AND** the operation will be retried in the next iteration
 
 ---
 

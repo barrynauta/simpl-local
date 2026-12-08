@@ -35,9 +35,9 @@ I can manage the assignment of identity attributes to participants
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role, and the API endpoint for creating a connection between an Identity Attribute and an onboarded participant is available, when the user sends a PUT request to the API endpoint with the required parameters, then the response status code is 204, and the response body contains the newly created connection details.**
-2. **Given that the user is logged in with the IATTR_M role, and the API endpoint for retrieving the Identity Attributes connected to an onboarded participant is available, when the user sends a GET request to the API endpoint with the required parameter, then the response status code is 200, and the response body contains a list of all connected Identity Attributes.**
-3. **Given that the user is logged in with the IATTR_M role, and the API endpoint for removing an Identity Attribute connection from an onboarded participant is available, when the user sends a DELETE request to the API endpoint with the required parameters, then the response status code is 204.**\*\*
+1. Given that the user is logged in with the IATTR_M role, and the API endpoint for creating a connection between an Identity Attribute and an onboarded participant is available, when the user sends a PUT request to the API endpoint with the required parameters, then the response status code is 204, and the response body contains the newly created connection details.
+2. Given that the user is logged in with the IATTR_M role, and the API endpoint for retrieving the Identity Attributes connected to an onboarded participant is available, when the user sends a GET request to the API endpoint with the required parameter, then the response status code is 200, and the response body contains a list of all connected Identity Attributes.
+3. Given that the user is logged in with the IATTR_M role, and the API endpoint for removing an Identity Attribute connection from an onboarded participant is available, when the user sends a DELETE request to the API endpoint with the required parameters, then the response status code is 204.
 
 ---
 

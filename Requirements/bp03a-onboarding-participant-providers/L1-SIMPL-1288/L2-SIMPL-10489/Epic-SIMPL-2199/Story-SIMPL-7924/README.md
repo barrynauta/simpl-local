@@ -35,10 +35,10 @@ My onboarding request will be reviewed fully or partially through automated vali
 
 **Acceptance Criteria**
 
-1. **Given that I am a user responsible for onboarding (APPLICANT), and my newly created onboarding request IS in state IN PROGRESS, and at least one rule is set for one of the uploaded document, WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I should receive an OK response with status 200 OK and the onboarding status is updated to EVALUATING**
-2. **Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS in state IN PROGRESS, and a document with linked rules is updated WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I should receive an OK response with status 204 No Content and the onboarding status is updated to EVALUATING**
-3. **Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS NOT in state IN PROGRESS WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I should receive a 400 Bad request error with an "Operation not permitted" error message**
-4. **GIVEN that I am a user responsible for onboarding (APPLICANT) AND a disabled validation rule is linked to a document of the onboarding template for my participant type  WHEN I create the onboarding request THEN  the disabled rule is not linked to the onboarding request documents and will not be evaluated during automated document validation**
+1. Given that I am a user responsible for onboarding (APPLICANT), and my newly created onboarding request IS in state IN PROGRESS, and at least one rule is set for one of the uploaded document, **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I should receive an OK response with status 200 OK and the onboarding status is updated to EVALUATING
+2. Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS in state IN PROGRESS, and a document with linked rules is updated **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I should receive an OK response with status 204 No Content and the onboarding status is updated to EVALUATING
+3. Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS NOT in state IN PROGRESS **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I should receive a 400 Bad request error with an "Operation not permitted" error message
+4. **GIVEN** that I am a user responsible for onboarding (APPLICANT) **AND** a disabled validation rule is linked to a document of the onboarding template for my participant type  **WHEN** I create the onboarding request **THEN**  the disabled rule is not linked to the onboarding request documents and will not be evaluated during automated document validation
 
 ---
 

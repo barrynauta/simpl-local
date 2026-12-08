@@ -38,12 +38,12 @@ I can define custom custom logical conditions and combine multiple validation ch
 
 **Acceptance Criteria**
 
-1. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type COMPOSITE THEN I should be able to insert a name, a description, a validity interval for the rule, a flag to state if the rule is enabled or not**
-2. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type COMPOSITE CHECK THEN I should able to define an "auto-approved" flag that states that if the rule evaluator evaluates the rule positively THEN the onboarding request can be automatically approved**
-3. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type COMPOSITE THEN I should able to flag a "required" field that states that the rule evaluator evaluates the rule negatively, then the onboarding request must be automatically temporarily rejected and resubmitted to the applicant**
-4. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type COMPOSITE THEN I should be able to create an unlimited number of children rules of type CONTENT CHECK, PRESENCE CHECK or COMPOSITE**
-5. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type COMPOSITE and its children rule THEN I should NOT be able to create flag the children rules with the "auto-approved" and "required" flags**
-6. **GIVEN that I am defining an onboarding procedure template WHEN clicking the button to create a rule of type COMPOSITE THEN I should be able to choose a logical strategy ("At least one must be valid" or "All must be valid") to specify whether the composite rule is considered successful when either one or all of its child rules are evaluated successfully.**
+1. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type COMPOSITE **THEN** I should be able to insert a name, a description, a validity interval for the rule, a flag to state if the rule is enabled or not
+2. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type COMPOSITE CHECK **THEN** I should able to define an "auto-approved" flag that states that if the rule evaluator evaluates the rule positively **THEN** the onboarding request can be automatically approved
+3. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type COMPOSITE **THEN** I should able to flag a "required" field that states that the rule evaluator evaluates the rule negatively, then the onboarding request must be automatically temporarily rejected and resubmitted to the applicant
+4. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type COMPOSITE **THEN** I should be able to create an unlimited number of children rules of type CONTENT CHECK, PRESENCE CHECK or COMPOSITE
+5. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type COMPOSITE and its children rule **THEN** I should NOT be able to create flag the children rules with the "auto-approved" and "required" flags
+6. **GIVEN** that I am defining an onboarding procedure template **WHEN** clicking the button to create a rule of type COMPOSITE **THEN** I should be able to choose a logical strategy ("At least one must be valid" or "All must be valid") to specify whether the composite rule is considered successful when either one or all of its child rules are evaluated successfully.
 
 ---
 

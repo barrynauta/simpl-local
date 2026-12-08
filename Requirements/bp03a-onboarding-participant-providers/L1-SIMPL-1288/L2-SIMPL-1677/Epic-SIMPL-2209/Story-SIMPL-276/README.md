@@ -37,10 +37,10 @@ I view only the onboarding requests I'm looking for
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, when I access the onboarding administration dashboard and view the onboarding requests table list, there should be a filter section available.**
-2. **Given the filter section, when I specify a particular status (e.g., "in progress", "accepted", "rejected") and apply the filter, the onboarding requests table list should display only the requests that match the specified status.**
-3. **Given the filter section, when I specify a particular requester email and apply the filter, the onboarding requests table list should display only the requests submitted by the specified requester email.**
-4. **Given the filter section, when I apply multiple filters simultaneously (e.g., status and requester email), the onboarding requests table list should display only the requests that satisfy all specified filter criteria, allowing for more refined search results.**
+1. Given that I am a dataspace governance authority user with the NOTARY role, when I access the onboarding administration dashboard and view the onboarding requests table list, there should be a filter section available.
+2. Given the filter section, when I specify a particular status (e.g., "in progress", "accepted", "rejected") and apply the filter, the onboarding requests table list should display only the requests that match the specified status.
+3. Given the filter section, when I specify a particular requester email and apply the filter, the onboarding requests table list should display only the requests submitted by the specified requester email.
+4. Given the filter section, when I apply multiple filters simultaneously (e.g., status and requester email), the onboarding requests table list should display only the requests that satisfy all specified filter criteria, allowing for more refined search results.
 
 ---
 

@@ -37,9 +37,9 @@ I can manage the onboarding requests
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, when I attempt to access the administration dashboard of the Public Dataspace Onboarding Site, I should be redirected to the keycloak login page configured into my agent (Tier 1).**
-2. **Given that I am redirected to the keycloak login page, when I enter valid login credentials for my agent, I should be authenticated successfully.**
-3. **Given that I am authenticated successfully by my agent, when I attempt to access the administration dashboard of the Public Dataspace Onboarding Site again, I should be granted access and directed to the main page or dashboard of the administration area.**
+1. Given that I am a dataspace governance authority user with the NOTARY role, when I attempt to access the administration dashboard of the Public Dataspace Onboarding Site, I should be redirected to the keycloak login page configured into my agent (Tier 1).
+2. Given that I am redirected to the keycloak login page, when I enter valid login credentials for my agent, I should be authenticated successfully.
+3. Given that I am authenticated successfully by my agent, when I attempt to access the administration dashboard of the Public Dataspace Onboarding Site again, I should be granted access and directed to the main page or dashboard of the administration area.
 
 ---
 

@@ -35,7 +35,7 @@ I can streamline the onboarding of a participant by reducing the manual approval
 
 **Acceptance Criteria**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, waiting for the onboarding auto-approval validation rules to be executed on an onboarding request in the EVALUATING state WHEN an onboarding request is automatically approved thanks to the onboarding validation rules THEN I want the monitoring service to assign the predefined attributes for the related onboarding procedure template**
+1. Given that I am a dataspace governance authority user with the NOTARY role, waiting for the onboarding auto-approval validation rules to be executed on an onboarding request in the EVALUATING state **WHEN** an onboarding request is automatically approved thanks to the onboarding validation rules **THEN** I want the monitoring service to assign the predefined attributes for the related onboarding procedure template
 
 ---
 

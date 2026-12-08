@@ -45,9 +45,9 @@ a short descriptive name can be read and used whenever a pointer to a document m
 
 **Acceptance Criteria**
 
-1. **Given that I am logged in as Dataspace governance authority user with the *Tier 2 authorization manager (T2IAA_M)* when navigating to the Documents tab of an onboarding procedure template I want to create one or more document templates and see a mandatory input field where I can insert a name for each template**
-2. **Given that I am logged in as Dataspace governance authority user with the *Tier 2 authorization manager (T2IAA_M)* when navigating to the Documents tab of an onboarding procedure template I want to update a document template and modify the mandatory input field where I can modify the name for each template**
-3. **Given that I am logged in as Dataspace governance authority user with the *Tier 2 authorization manager (T2IAA_M)* when navigating to the Documents tab of an onboarding procedure template I want to see the list of document templates and for each document template I should see the name attribute**
+1. Given that I am logged in as Dataspace governance authority user with the *Tier 2 authorization manager (T2IAA_M)* when navigating to the Documents tab of an onboarding procedure template I want to create one or more document templates and see a mandatory input field where I can insert a name for each template
+2. Given that I am logged in as Dataspace governance authority user with the *Tier 2 authorization manager (T2IAA_M)* when navigating to the Documents tab of an onboarding procedure template I want to update a document template and modify the mandatory input field where I can modify the name for each template
+3. Given that I am logged in as Dataspace governance authority user with the *Tier 2 authorization manager (T2IAA_M)* when navigating to the Documents tab of an onboarding procedure template I want to see the list of document templates and for each document template I should see the name attribute
 
 ---
 

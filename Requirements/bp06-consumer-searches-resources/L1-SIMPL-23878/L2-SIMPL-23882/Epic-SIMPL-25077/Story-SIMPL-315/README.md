@@ -38,9 +38,9 @@ For the demo create template queries to be used to search in the catalog. The qu
 
 +**Acceptance Criteria:**+
 
-1. **The queries are syntactically correct**
-2. **The queries return the correct Self-Description from the catalog**
-3. **The queries are documented in confluence**
+1. The queries are syntactically correct
+2. The queries return the correct Self-Description from the catalog
+3. The queries are documented in confluence
 
 ---
 

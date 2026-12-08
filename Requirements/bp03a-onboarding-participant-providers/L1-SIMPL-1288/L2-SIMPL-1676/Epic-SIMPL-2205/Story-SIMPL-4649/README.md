@@ -36,10 +36,10 @@ I can analyze the onboarding request and the applicant dataspace participant can
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, viewing the information page of a specific onboarding request that is not yet approved or rejected, when I request additional documents, I should see a form to specify the additional documents required.**
-2. **Given that I am specifying the additional documents required, for each document, I should be able to enter the expected mime type of the document (following [RFC6838](https://datatracker.ietf.org/doc/html/rfc6838)) and a description to explain the purpose of the requested document.**
-3. **Given that I have specified the additional documents required, when I try to submit the form, the system does not permit to finish the action if any of the fields are not filled.**
-4. **Given that I have successfully submitted the request for additional documents, when I view the onboarding request information page, I should see an update to the onboarding request status indicating that additional documents are requested.**
+1. Given that I am a dataspace governance authority user with the NOTARY role, viewing the information page of a specific onboarding request that is not yet approved or rejected, when I request additional documents, I should see a form to specify the additional documents required.
+2. Given that I am specifying the additional documents required, for each document, I should be able to enter the expected mime type of the document (following [RFC6838](https://datatracker.ietf.org/doc/html/rfc6838)) and a description to explain the purpose of the requested document.
+3. Given that I have specified the additional documents required, when I try to submit the form, the system does not permit to finish the action if any of the fields are not filled.
+4. Given that I have successfully submitted the request for additional documents, when I view the onboarding request information page, I should see an update to the onboarding request status indicating that additional documents are requested.
 
 ---
 

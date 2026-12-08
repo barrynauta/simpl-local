@@ -35,10 +35,10 @@ agent installation is completed and the local copy of Identity Attributes is pre
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user of an onboarded participant with the ONBOARDER_M role, when I access the agent setup process to install the credentials, the system should provide clear instructions on how to proceed with uploading the credentials.**
-2. **Given the instructions provided, when I upload the credentials as instructed, the system should validate the credentials to ensure they are correct and compatible with the agent setup process.**
-3. **Given that the credentials are successfully uploaded and validated, the system should complete the installation process, configuring the agent to enable functionalities for any participant user, and initialize the local copy of Identity Attributes by downloading and storing them in the agent's \<User and Roles> component.**
-4. **Given that the installation process is complete, the system should have a local copy of Identity Attributes present in the participant agent's \<User and Roles> component.**
+1. Given that I am a user of an onboarded participant with the ONBOARDER_M role, when I access the agent setup process to install the credentials, the system should provide clear instructions on how to proceed with uploading the credentials.
+2. Given the instructions provided, when I upload the credentials as instructed, the system should validate the credentials to ensure they are correct and compatible with the agent setup process.
+3. Given that the credentials are successfully uploaded and validated, the system should complete the installation process, configuring the agent to enable functionalities for any participant user, and initialize the local copy of Identity Attributes by downloading and storing them in the agent's \<User and Roles> component.
+4. Given that the installation process is complete, the system should have a local copy of Identity Attributes present in the participant agent's \<User and Roles> component.
 
 ---
 

@@ -49,17 +49,17 @@ anytime I manage the onboarding request details and further interactions
 
 **Acceptance Criteria:**
 
-1. **Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding an applicant dataspace participant, when I navigate to the onboarding request summary page, I should see the onboarding request summary page with the following information:**
+1. Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding an applicant dataspace participant, when I navigate to the onboarding request summary page, I should see the onboarding request summary page with the following information:
     1. **Participant type specified**
     2. **Status of the onboarding request ("in progress", "approved", "rejected")**
     3. **Link to the CSR document, if the onboarding request is approved and the user uploaded, with subject information shown for better readability (nothing if is pending, rejected or the CSR is not uploaded)**
     4. **Dataspace Authority username that manages the onboarding request (if any)**
     5. **Last update date of the onboarding request**
     6. **The complete list of additional documents: the ones requested during the onboarding request creation and the ones requested during the onboarding review process**
-2. **Given that I am viewing the onboarding request summary page, if the onboarding request is approved and the CSR is uploaded, I should see a link to download the credentials.**
-3. **Given that I am viewing the onboarding request summary page, if the onboarding request is rejected, I should see the reason for the rejection.**
-4. **Given that I am viewing the onboarding request summary page, I should see a text input field and a submit button to allow me to submit a rich text comment to trace any communication related to the onboarding request.**
-5. **Given that I have submitted a comment, when I save the comment, I should see the comment displayed below the onboarding request details with a timestamp.**
+2. Given that I am viewing the onboarding request summary page, if the onboarding request is approved and the CSR is uploaded, I should see a link to download the credentials.
+3. Given that I am viewing the onboarding request summary page, if the onboarding request is rejected, I should see the reason for the rejection.
+4. Given that I am viewing the onboarding request summary page, I should see a text input field and a submit button to allow me to submit a rich text comment to trace any communication related to the onboarding request.
+5. Given that I have submitted a comment, when I save the comment, I should see the comment displayed below the onboarding request details with a timestamp.
 
 ---
 

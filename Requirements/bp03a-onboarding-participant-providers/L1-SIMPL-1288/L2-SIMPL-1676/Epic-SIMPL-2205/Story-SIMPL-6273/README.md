@@ -36,8 +36,8 @@ the transition between states is enforced by considering the current state and t
 
 **Acceptance Criteria**
 
-1. **the system logic related to approval (SIMPL-5504), rejection (SIMPL-5505), submission (SIMPL-6284), request for revision (SIMPL-6270) of an onboarding request uses the state machine to validate state changes**
-2. **the system keeps track of the timestamp of the latest state change**
+1. the system logic related to approval (SIMPL-5504), rejection (SIMPL-5505), submission (SIMPL-6284), request for revision (SIMPL-6270) of an onboarding request uses the state machine to validate state changes
+2. the system keeps track of the timestamp of the latest state change
 
 ---
 

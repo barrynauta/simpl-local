@@ -36,11 +36,11 @@ Further actions can be addressed by the APPLICANT and if not, stale onboarding r
 
 **Acceptance Criteria**
 
-1. **Given that the user is logged in with the NOTARY role, and the API endpoint for approving an onboarding request is available, when the user sends a POST request to /onboarding-request/{id}/request-revision for an onboarding request with the status IN REVIEW, the response status code is 200 OK, and the onboarding request is updated to the IN PROGRESS status.**
-2. **Given that the user is logged in with the NOTARY role, and the API endpoint for approving an onboarding request is available, when the user sends a POST request to /onboarding-request/{id}/request-revision for an onboarding request with the status different from IN REVIEW, the response status code is 400 Bad Request with a message stating that the operation is not allowed.**
-3. **Given that the user attempting to request information on the onboarding request is not assigned the NOTARY role, when they attempt to send a POST request to request information on the onboarding request, the response status code is 401 Unauthorized.**
+1. Given that the user is logged in with the NOTARY role, and the API endpoint for approving an onboarding request is available, when the user sends a POST request to /onboarding-request/{id}/request-revision for an onboarding request with the status IN REVIEW, the response status code is 200 OK, and the onboarding request is updated to the IN PROGRESS status.
+2. Given that the user is logged in with the NOTARY role, and the API endpoint for approving an onboarding request is available, when the user sends a POST request to /onboarding-request/{id}/request-revision for an onboarding request with the status different from IN REVIEW, the response status code is 400 Bad Request with a message stating that the operation is not allowed.
+3. Given that the user attempting to request information on the onboarding request is not assigned the NOTARY role, when they attempt to send a POST request to request information on the onboarding request, the response status code is 401 Unauthorized.
 4. **Given that the onboarding request had already been approved or rejected, when the user sends a POST request to /onboarding-request/{id}/request-revision`*`**, the response status code is 400 Bad Request.\*
-5. **Given that the specified onboarding request ID does not exist, when the user sends a POST request to /onboarding-request/{id}/request-revision, the response status code is 404 Not Found.**
+5. Given that the specified onboarding request ID does not exist, when the user sends a POST request to /onboarding-request/{id}/request-revision, the response status code is 404 Not Found.
 
 ---
 

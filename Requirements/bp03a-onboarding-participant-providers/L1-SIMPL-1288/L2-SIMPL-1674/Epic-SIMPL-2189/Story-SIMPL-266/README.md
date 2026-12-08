@@ -37,9 +37,9 @@ I see the status of my onboarding request "rejected"
 
 **Acceptance Criteria:**
 
-1. **Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding, when I navigate to the onboarding request status summary page, I should see the onboarding request status summary page.**
-2. **Given that a dataspace governance authority user with NOTARY role has rejected my onboarding request, when I refresh the onboarding request status summary page, the status of my request should be updated to "rejected".**
-3. **Given that my onboarding request is marked as "rejected", when I click on the request details or a specific link associated with it, I should be able to view additional information about the rejection reason provided by the approving authority user, and any relevant timestamps.**
+1. Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding, when I navigate to the onboarding request status summary page, I should see the onboarding request status summary page.
+2. Given that a dataspace governance authority user with NOTARY role has rejected my onboarding request, when I refresh the onboarding request status summary page, the status of my request should be updated to "rejected".
+3. Given that my onboarding request is marked as "rejected", when I click on the request details or a specific link associated with it, I should be able to view additional information about the rejection reason provided by the approving authority user, and any relevant timestamps.
 
 ---
 

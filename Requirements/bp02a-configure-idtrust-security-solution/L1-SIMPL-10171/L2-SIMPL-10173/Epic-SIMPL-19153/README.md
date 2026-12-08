@@ -38,10 +38,10 @@ onboarding requests submitted by users authenticated via eIDAS can be automatica
 
 **Acceptance criteria**
 
-1. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type eIDAS THEN I want to insert a name, a description, a validity interval for the rule, a flag to state if the rule is enabled or not**
-2. **GIVEN that I am defining an onboarding procedure template  WHEN I add a rule of type eIDAS THEN I want to flag an "auto-approved" field that states that if the rule evaluator evaluates the rule positively THEN the onboarding request can be automatically approved**
-3. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type eIDAS THEN I want to flag a "required" field that states that the rule evaluator evaluates the rule negatively, then the onboarding request must be automatically temporarily rejected and resubmitted to the applicant**
-4. **GIVEN that I am defining an onboarding procedure template, WHEN I add a rule of type eIDAS, THEN I want to specify an eIDAS attribute name and either a flag indicating that I only need the attribute to be present or a specific expected value for that attribute.**
+1. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type eIDAS **THEN** I want to insert a name, a description, a validity interval for the rule, a flag to state if the rule is enabled or not
+2. **GIVEN** that I am defining an onboarding procedure template  **WHEN** I add a rule of type eIDAS **THEN** I want to flag an "auto-approved" field that states that if the rule evaluator evaluates the rule positively **THEN** the onboarding request can be automatically approved
+3. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type eIDAS **THEN** I want to flag a "required" field that states that the rule evaluator evaluates the rule negatively, then the onboarding request must be automatically temporarily rejected and resubmitted to the applicant
+4. **GIVEN** that I am defining an onboarding procedure template, **WHEN** I add a rule of type eIDAS, **THEN** I want to specify an eIDAS attribute name and either a flag indicating that I only need the attribute to be present or a specific expected value for that attribute.
 
 *\* If multiple eIDAS attributes are requested, multiple eIDAS rules must be created and then combined using COMPOSITE rules (see SIMPL-10508). See [eIDAS attrbute profile](https://ec.europa.eu/digital-building-blocks/sites/display/DIGITAL/eID+Profile?preview=/467109280/817168535/eIDAS%20SAML%20Attribute%20Profile%20v1.4.1_final.pdf) for an overview of the eIDAS attributes. See [eIDAS dashboard](https://eidas.ec.europa.eu/efda/browse/notification/eid-chapter-contacts) for an overview of the attributes supported by member states.*
 

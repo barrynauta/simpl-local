@@ -37,8 +37,8 @@ The response will show all information contained in my user credentials (Tier1) 
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user of an onboarded participant when I navigate to my agent's "/echo" webpage, the page should load without any errors or issues.**
-2. **Given that I am on the "/echo" webpage of my agent, the page should display all information contained within my identity token like my user credentials (Tier 1), my participant identity attributes (Tier 2), my username and email address.**
+1. Given that I am a user of an onboarded participant when I navigate to my agent's "/echo" webpage, the page should load without any errors or issues.
+2. Given that I am on the "/echo" webpage of my agent, the page should display all information contained within my identity token like my user credentials (Tier 1), my participant identity attributes (Tier 2), my username and email address.
 
 ---
 

@@ -36,13 +36,13 @@ the public/private keypair is stored in my participant agent and I can use it to
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the ONBOARDER_M role, and the API endpoint for keypair generation is available locally on the participant's agent, when the user sends a POST request to /keypair/generate, then the response status code is 204 No Content.**
-2. **Given that the API for keypair generation is locally exposed in the participant's agent environment, when the user sends a request from within the local environment, then the request is successfully processed, and the keypair is stored locally within the participant agent.**
-3. **Given that the user is logged in with the ONBOARDER_M role, when they attempt to send a request to /keypair/generate, the public/private keypair algorithm is selected from the configuration provided during the setup phase.**
-4. **Given that the user is logged in without the ONBOARDER_M role, when they attempt to send a request to /keypair/generate, then the response status code is 403 Unauthorized.**
-5. **Given that the public/private keypair is successfully generated, storing it in a keystore, the private key is stored locally in the participant agent.**
-6. **If the participant's agent already has a public/private keypair stored, the newer keypair will overwrite the existing one upon successful import.**
-7. **If the participant is already onboarded with a credential installed, creating a new keypair will result in the removal of the existing credential, and the participant will no longer be considered part of the dataspace.**
+1. Given that the user is logged in with the ONBOARDER_M role, and the API endpoint for keypair generation is available locally on the participant's agent, when the user sends a POST request to /keypair/generate, then the response status code is 204 No Content.
+2. Given that the API for keypair generation is locally exposed in the participant's agent environment, when the user sends a request from within the local environment, then the request is successfully processed, and the keypair is stored locally within the participant agent.
+3. Given that the user is logged in with the ONBOARDER_M role, when they attempt to send a request to /keypair/generate, the public/private keypair algorithm is selected from the configuration provided during the setup phase.
+4. Given that the user is logged in without the ONBOARDER_M role, when they attempt to send a request to /keypair/generate, then the response status code is 403 Unauthorized.
+5. Given that the public/private keypair is successfully generated, storing it in a keystore, the private key is stored locally in the participant agent.
+6. If the participant's agent already has a public/private keypair stored, the newer keypair will overwrite the existing one upon successful import.
+7. If the participant is already onboarded with a credential installed, creating a new keypair will result in the removal of the existing credential, and the participant will no longer be considered part of the dataspace.
 
 ---
 

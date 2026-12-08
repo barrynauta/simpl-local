@@ -36,8 +36,8 @@ the selected participant is blocked and no longer can interact with the other da
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority and is viewing the onboarded participants table list in the Participants Management page, when the user selects a participant from the table list and clicks on the "Revoke Access" button, then the API request to revoke the participant's credential is sent with the correct participant Identifier parameter and the participant's credential is deleted, then a success message is displayed to the user and the participant is removed from the table list making no longer visible to the user.**
-2. **Given that the user is logged in without the IATTR_M role in the Dataspace Governance Authority trying to access the page, then I'm going to be redirected to a 401 Landing Page because I do not have the necessary permissions to perform the action.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority and is viewing the onboarded participants table list in the Participants Management page, when the user selects a participant from the table list and clicks on the "Revoke Access" button, then the API request to revoke the participant's credential is sent with the correct participant Identifier parameter and the participant's credential is deleted, then a success message is displayed to the user and the participant is removed from the table list making no longer visible to the user.
+2. Given that the user is logged in without the IATTR_M role in the Dataspace Governance Authority trying to access the page, then I'm going to be redirected to a 401 Landing Page because I do not have the necessary permissions to perform the action.
 
 ---
 

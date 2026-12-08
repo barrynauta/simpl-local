@@ -87,7 +87,25 @@ EXPORT_FLAGS = ("To Integrate", "PUBLISHED IN WEB SITE")
 def drop_export_flags(text: str) -> str:
     for f in EXPORT_FLAGS:
         text = re.sub(r" · " + re.escape(f) + r": \*\*[^*]*\*\*", "", text)
-    return text
+    return unbold_criteria(text)
+
+
+GHERKIN = re.compile(r"(?<![\w*])(GIVEN|WHEN|THEN|AND|BUT)(?![\w*])")
+
+
+def unbold_criteria(text: str) -> str:
+    """Some stories have each acceptance criterion in bold from start to end, which makes them hard
+    to read. Such a numbered line loses the outer bold; in a GIVEN, WHEN, THEN criterion only the
+    keywords stay bold, the house style of the other stories. Lines with bold inside are left alone."""
+    def fix(m):
+        num, body, tail = m.group(1), m.group(2), m.group(3)
+        if "**" in body:
+            return m.group(0)
+        if re.search(r"\bGIVEN\b|\bWHEN\b|\bTHEN\b", body):
+            body = GHERKIN.sub(r"**\1**", body)
+        return f"{num}{body.rstrip()}"
+    # the export sometimes leaves stray escaped asterisks after the closing bold ("**  \\*\\*"): dropped
+    return re.sub(r"(?m)^(\d+\. )\*\*(.+?)\*\*((?:[ \t\u00a0]|\\\*)*)$", fix, text)
 
 
 DROP_SECTIONS = ("Overview", "Actors", "Assumptions", "Prerequisites", "Process steps", "Outcomes",

@@ -35,11 +35,11 @@ I can assign the same Identity Attributes to that local role
 
 **Acceptance Criteria**:
 
-1. **Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user sends a POST request to the API to copy Identity Attributes from a source local role to a target local role, then the system returns a successful response code (e.g. 200 OK).**
-2. **Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user sends a POST request to the API to copy Identity Attributes from a source local role to a target local role, then the system copies all Identity Attributes assigned to the source local role to the target local role.**
-3. **Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user sends a POST request to the API to copy Identity Attributes from a source local role to a target local role, then the system does not return any errors or exceptions.**
-4. **Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user verifies the assignment of Identity Attributes to the target local role after sending the POST request, then the system shows the copied Identity Attributes assigned to the target local role.**
-5. **Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user verifies the assignment of Identity Attributes to the source local role after sending the POST request, then the system shows the same assignment of Identity Attributes as before the copy operation.**
+1. Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user sends a POST request to the API to copy Identity Attributes from a source local role to a target local role, then the system returns a successful response code (e.g. 200 OK).
+2. Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user sends a POST request to the API to copy Identity Attributes from a source local role to a target local role, then the system copies all Identity Attributes assigned to the source local role to the target local role.
+3. Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user sends a POST request to the API to copy Identity Attributes from a source local role to a target local role, then the system does not return any errors or exceptions.
+4. Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user verifies the assignment of Identity Attributes to the target local role after sending the POST request, then the system shows the copied Identity Attributes assigned to the target local role.
+5. Given that the user is logged in with the T1UAR_M role in the Dataspace Governance Authority, when the user verifies the assignment of Identity Attributes to the source local role after sending the POST request, then the system shows the same assignment of Identity Attributes as before the copy operation.
 
 ---
 

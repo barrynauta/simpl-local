@@ -35,11 +35,11 @@ the Identity Attribute is no longer assigned to the participant
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the participant detail information page, then each row in the Identity Attributes table list displays a "Delete" button.**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks on the "Delete" button for an Identity Attribute, then a confirmation dialog is displayed, asking the user to confirm the removal of the Identity Attribute.**
-3. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user confirms the removal of an Identity Attribute, then the system removes the Identity Attribute from the list and updates the table list accordingly.**
-4. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user cancels the removal of an Identity Attribute from the confirmation dialog, then the system does not remove the Identity Attribute and the table list remains unchanged.**
-5. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the system removes an Identity Attribute, then a success message is displayed indicating that the Identity Attribute was removed successfully.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the participant detail information page, then each row in the Identity Attributes table list displays a "Delete" button.
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks on the "Delete" button for an Identity Attribute, then a confirmation dialog is displayed, asking the user to confirm the removal of the Identity Attribute.
+3. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user confirms the removal of an Identity Attribute, then the system removes the Identity Attribute from the list and updates the table list accordingly.
+4. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user cancels the removal of an Identity Attribute from the confirmation dialog, then the system does not remove the Identity Attribute and the table list remains unchanged.
+5. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the system removes an Identity Attribute, then a success message is displayed indicating that the Identity Attribute was removed successfully.
 
 ---
 

@@ -40,10 +40,10 @@ I view the paginated list of defined onboarded participants in the dataspace
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Participants Management page, then the page displays an empty table with the correct column headings: "Participant name", "Participant Type", "Applicant user email", and "Onboarding date".**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Participants Management page and there are onboarded participants defined, then the table displays a paginated list of onboarded participants with their corresponding values for "Participant name", "Participant Type", "Applicant user email", and "Onboarding date".**
-3. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Participants Management page, then the table displays a pagination control that allows the user to navigate through the list of onboarded participants.**
-4. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Participants Management page, then the table displays a consistent and readable format for dates in the "Onboarding date" column.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Participants Management page, then the page displays an empty table with the correct column headings: "Participant name", "Participant Type", "Applicant user email", and "Onboarding date".
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Participants Management page and there are onboarded participants defined, then the table displays a paginated list of onboarded participants with their corresponding values for "Participant name", "Participant Type", "Applicant user email", and "Onboarding date".
+3. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Participants Management page, then the table displays a pagination control that allows the user to navigate through the list of onboarded participants.
+4. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Participants Management page, then the table displays a consistent and readable format for dates in the "Onboarding date" column.
 
 ---
 

@@ -39,10 +39,10 @@ the system does not contain stale and possibly sensitive data for participant wh
 
 **Acceptance Criteria**
 
-1. **The background service runs periodically (configurable frequency via cron expression) and detects all the onboarding requests that are in the REJECTED state and where no state changes have been registered for a configurable amount of time.**
-2. **Onboarding requests that meet the criteria are automatically deleted along with the related comments, uploaded documents and the user's temporary credentials.**
-3. **The system must prevent concurrent executions of the same job in a clustered environment.**
-4. **If a batch job fails, the system logs an ERROR-level message containing details about the error.**
+1. The background service runs periodically (configurable frequency via cron expression) and detects all the onboarding requests that are in the REJECTED state and where no state changes have been registered for a configurable amount of time.
+2. Onboarding requests that meet the criteria are automatically deleted along with the related comments, uploaded documents and the user's temporary credentials.
+3. The system must prevent concurrent executions of the same job in a clustered environment.
+4. If a batch job fails, the system logs an ERROR-level message containing details about the error.
 
 ---
 

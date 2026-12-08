@@ -35,14 +35,14 @@ I view an ordered paginated list of Identity Attributes based on the selected fi
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user logged in with the IATTR_M role in the Dataspace Governance Authority, when I access the participant detail information page and view the Identity Attributes table list, I should see options to select the sort order by "Name", "Code", or "Last update date" columns in ascending or descending direction.**
-2. **Given that I have selected "Name" as the sort criterion, when I choose the ascending direction, the Identity Attributes table list should be sorted in alphabetical order by Name in ascending order.**
-3. **Given that I have selected "Name" as the sort criterion, when I choose the descending direction, the Identity Attributes table list should be sorted in alphabetical order by Name in descending order.**
-4. **Given that I have selected "Code" as the sort criterion, when I choose the ascending direction, the Identity Attributes table list should be sorted in alphabetical order by Code in ascending order.**
-5. **Given that I have selected "Code" as the sort criterion, when I choose the descending direction, the Identity Attributes table list should be sorted in alphabetical order by Code in descending order.**
-6. **Given that I have selected "Last update date" as the sort criterion, when I choose the ascending direction, the Identity Attributes table list should be sorted in chronological order by Last update date in ascending order.**
-7. **Given that I have selected "Last update date" as the sort criterion, when I choose the descending direction, the Identity Attributes table list should be sorted in reverse chronological order by Last update date in descending order.**
-8. **Given that I have sorted the Identity Attributes table list based on the selected column and direction, when I navigate through the paginated list, the sorting order should be maintained consistently across all pages, ensuring that the selected sort criterion applies uniformly to all displayed Identity Attributes.**
+1. Given that I am a user logged in with the IATTR_M role in the Dataspace Governance Authority, when I access the participant detail information page and view the Identity Attributes table list, I should see options to select the sort order by "Name", "Code", or "Last update date" columns in ascending or descending direction.
+2. Given that I have selected "Name" as the sort criterion, when I choose the ascending direction, the Identity Attributes table list should be sorted in alphabetical order by Name in ascending order.
+3. Given that I have selected "Name" as the sort criterion, when I choose the descending direction, the Identity Attributes table list should be sorted in alphabetical order by Name in descending order.
+4. Given that I have selected "Code" as the sort criterion, when I choose the ascending direction, the Identity Attributes table list should be sorted in alphabetical order by Code in ascending order.
+5. Given that I have selected "Code" as the sort criterion, when I choose the descending direction, the Identity Attributes table list should be sorted in alphabetical order by Code in descending order.
+6. Given that I have selected "Last update date" as the sort criterion, when I choose the ascending direction, the Identity Attributes table list should be sorted in chronological order by Last update date in ascending order.
+7. Given that I have selected "Last update date" as the sort criterion, when I choose the descending direction, the Identity Attributes table list should be sorted in reverse chronological order by Last update date in descending order.
+8. Given that I have sorted the Identity Attributes table list based on the selected column and direction, when I navigate through the paginated list, the sorting order should be maintained consistently across all pages, ensuring that the selected sort criterion applies uniformly to all displayed Identity Attributes.
 
 ---
 

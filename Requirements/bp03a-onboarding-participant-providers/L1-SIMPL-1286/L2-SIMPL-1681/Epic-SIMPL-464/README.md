@@ -40,8 +40,8 @@ I can identify, for the new participant, its access to functionalities and asset
 
 **Acceptance Criteria**
 
-1. **Given that I want to approve the onboarding request of a participant WHEN I open the attribute list of the onboarding request THEN I should see the list of all the identity attributes of the dataspace and only the predefined attributes of the corresponding participant type**
-2. **Given that I want to approve the onboarding request of a participant WHEN I open the attribute list of the onboarding request THEN I should be able to select or deselect any dataspace identity attribute, regardless of the preselected attributes**
+1. Given that I want to approve the onboarding request of a participant **WHEN** I open the attribute list of the onboarding request **THEN** I should see the list of all the identity attributes of the dataspace and only the predefined attributes of the corresponding participant type
+2. Given that I want to approve the onboarding request of a participant **WHEN** I open the attribute list of the onboarding request **THEN** I should be able to select or deselect any dataspace identity attribute, regardless of the preselected attributes
 
 ---
 

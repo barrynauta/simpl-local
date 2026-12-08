@@ -36,12 +36,12 @@ the onboarding of the applicant dataspace participant is not permitted via the r
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the NOTARY role, and the API endpoint for rejecting an onboarding request is available, when the user sends a POST request to /onboarding-request/{id}/reject with the required rejection cause and the onboarding request has the status new, the response status code is 200 OK, and the onboarding request is updated to the rejected status with the rejection cause recorded.**
-2. **Given that the user with the NOTARY role is rejecting an onboarding request, the rejection cause must be provided in the request body. If the rejection cause is missing, the response status code is 400 Bad Request.**
-3. **Given that the user attempting to reject the onboarding request does not have the NOTARY role, when they send a POST request to reject the request, the response status code is 403 Forbidden.**
-4. **Given that the onboarding request has already been rejected or approved, when the user sends a POST request to reject the request, the response status code is 400 Bad Request.**
-5. **Given that the specified onboarding request ID does not exist, when the user sends a POST request to /onboarding-request/{id}/reject, the response status code is 404 Not Found.**
-6. **Given that the onboarding request is rejected, no further changes can be made to its status. The response status code is 200 OK.**
+1. Given that the user is logged in with the NOTARY role, and the API endpoint for rejecting an onboarding request is available, when the user sends a POST request to /onboarding-request/{id}/reject with the required rejection cause and the onboarding request has the status new, the response status code is 200 OK, and the onboarding request is updated to the rejected status with the rejection cause recorded.
+2. Given that the user with the NOTARY role is rejecting an onboarding request, the rejection cause must be provided in the request body. If the rejection cause is missing, the response status code is 400 Bad Request.
+3. Given that the user attempting to reject the onboarding request does not have the NOTARY role, when they send a POST request to reject the request, the response status code is 403 Forbidden.
+4. Given that the onboarding request has already been rejected or approved, when the user sends a POST request to reject the request, the response status code is 400 Bad Request.
+5. Given that the specified onboarding request ID does not exist, when the user sends a POST request to /onboarding-request/{id}/reject, the response status code is 404 Not Found.
+6. Given that the onboarding request is rejected, no further changes can be made to its status. The response status code is 200 OK.
 
 ---
 

@@ -31,8 +31,8 @@ Integrate and test the SD Creation Wizard API to create a new self-description 
 
 +**Acceptance Criteria:**+
 
-1. **A service provider can query the available shapes**
-2. **The frontend should be able to get the JSON form of a shape**
+1. A service provider can query the available shapes
+2. The frontend should be able to get the JSON form of a shape
 
 ---
 

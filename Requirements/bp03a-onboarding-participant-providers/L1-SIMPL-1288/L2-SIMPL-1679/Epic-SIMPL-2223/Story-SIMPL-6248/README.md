@@ -36,11 +36,11 @@ Stale onboarding requests are automatically rejected without requiring an action
 
 **Acceptance Criteria**
 
-1. **The background service runs periodically (configurable frequency via cron expression) and detects all the onboarding requests that are in the IN PROGRESS state and where no state changes have been registered before the expired timeframe. The expiration time is calculated by adding the onboarding request expiration_timeframe (expressed in seconds) to the time of the last state change of the onboarding request (see SIMPL-6273).**
-2. **Onboarding requests that meet the criteria are automatically transitioned to the REJECTED state.**
-3. **The background service adds a rejection cause (SIMPL-4697) informing that the onboarding request has been closed due to inactivity.**
-4. **The system must prevent concurrent executions of the same job in a clustered environment.**
-5. **If a batch job fails, the system logs an ERROR-level message containing details about the error.**
+1. The background service runs periodically (configurable frequency via cron expression) and detects all the onboarding requests that are in the IN PROGRESS state and where no state changes have been registered before the expired timeframe. The expiration time is calculated by adding the onboarding request expiration_timeframe (expressed in seconds) to the time of the last state change of the onboarding request (see SIMPL-6273).
+2. Onboarding requests that meet the criteria are automatically transitioned to the REJECTED state.
+3. The background service adds a rejection cause (SIMPL-4697) informing that the onboarding request has been closed due to inactivity.
+4. The system must prevent concurrent executions of the same job in a clustered environment.
+5. If a batch job fails, the system logs an ERROR-level message containing details about the error.
 
 ---
 

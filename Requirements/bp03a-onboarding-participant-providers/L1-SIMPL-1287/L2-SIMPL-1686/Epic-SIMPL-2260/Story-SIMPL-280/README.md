@@ -37,8 +37,8 @@ I'm denied to use the agent.
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user of a not yet onboarded participant without the ONBOARDER_M role, when I attempt to access any agent functionality, the system should detect the absence of installed credentials.**
-2. **Given the absence of installed credentials, when I try to use any agent functionality, the system should display a clear and informative message indicating that the agent credentials are not installed.**\*\*
+1. Given that I am a user of a not yet onboarded participant without the ONBOARDER_M role, when I attempt to access any agent functionality, the system should detect the absence of installed credentials.
+2. Given the absence of installed credentials, when I try to use any agent functionality, the system should display a clear and informative message indicating that the agent credentials are not installed.
 
 ---
 

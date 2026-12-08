@@ -35,12 +35,12 @@ I view an ordered paginated list of participants based on the selected filter
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user logged in with IATTR_M role in the Dataspace Governance Authority, when I access the Participants Management page and view the onboarded participants table list, I should see options to select the sort order by "Participant Type" or "Onboarding date" columns in ascending or descending direction.**
-2. **Given that I have selected "Participant Type" as the sort criterion, when I choose the ascending direction, the onboarded participants table list should be sorted in alphabetical order by Participant Type in ascending order.**
-3. **Given that I have selected "Participant Type" as the sort criterion, when I choose the descending direction, the onboarded participants table list should be sorted in reverse alphabetical order by Participant Type in descending order.**
-4. **Given that I have selected "Onboarding date" as the sort criterion, when I choose the ascending direction, the onboarded participants table list should be sorted in chronological order by Onboarding date in ascending order.**
-5. **Given that I have selected "Onboarding date" as the sort criterion, when I choose the descending direction, the onboarded participants table list should be sorted in reverse chronological order by Onboarding date in descending order.**
-6. **Given that I have sorted the onboarded participants table list based on the selected column and direction, when I navigate through the paginated list, the sorting order should be maintained consistently across all pages, ensuring that the selected sort criterion applies uniformly to all displayed participants.**
+1. Given that I am a user logged in with IATTR_M role in the Dataspace Governance Authority, when I access the Participants Management page and view the onboarded participants table list, I should see options to select the sort order by "Participant Type" or "Onboarding date" columns in ascending or descending direction.
+2. Given that I have selected "Participant Type" as the sort criterion, when I choose the ascending direction, the onboarded participants table list should be sorted in alphabetical order by Participant Type in ascending order.
+3. Given that I have selected "Participant Type" as the sort criterion, when I choose the descending direction, the onboarded participants table list should be sorted in reverse alphabetical order by Participant Type in descending order.
+4. Given that I have selected "Onboarding date" as the sort criterion, when I choose the ascending direction, the onboarded participants table list should be sorted in chronological order by Onboarding date in ascending order.
+5. Given that I have selected "Onboarding date" as the sort criterion, when I choose the descending direction, the onboarded participants table list should be sorted in reverse chronological order by Onboarding date in descending order.
+6. Given that I have sorted the onboarded participants table list based on the selected column and direction, when I navigate through the paginated list, the sorting order should be maintained consistently across all pages, ensuring that the selected sort criterion applies uniformly to all displayed participants.
 
 ---
 

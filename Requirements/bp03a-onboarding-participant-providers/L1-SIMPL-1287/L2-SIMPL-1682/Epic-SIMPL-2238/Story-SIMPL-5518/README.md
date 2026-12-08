@@ -36,15 +36,15 @@ I can download it and then use it for requesting the credentials to join the dat
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the ONBOARDER_M role and has navigated to the participant agent settings page, when the public/private keypair is stored in the agent, a button labeled "Generate CSR" should be visible and enabled.**
-2. **Given that there is no public/private keypair stored in the participant agent, the "Generate CSR" button should be disabled, and a message should be displayed, "Public/Private keypair is required to generate a CSR."**
-3. **Given that the user is logged in with the ONBOARDER_M role and the public/private keypair is stored in the participant agent, when the user clicks the "Generate CSR" button, the system should open a form where the user can input the necessary Distinguished Name (DN) mandatory fields: CN (Common Name), O (Organization), OU (Organizational Unit), C (Country).**
-4. **Given that the user fills out the DN fields, when they click the "Submit" button, the UI should send a POST request to the /csr/generate API endpoint with the DN fields.**
-5. **Given that the CSR generation API request is successful, when the response is received, the UI should automatically trigger the download of the CSR file in PEM format.**
-6. **Given that the CSR has been generated successfully, the UI should display a confirmation message, "CSR successfully generated and downloaded."**
-7. **Given that the user submits invalid Distinguished Name (DN) parameters (e.g., missing required fields), when the API request is processed, the UI should display an error message based on the API response, "Invalid DN parameters. Please ensure all fields are correctly filled."**
-8. **Given that the user does not have the ONBOARDER_M role and tries to access the CSR generation form, the UI should display an error message, and the "Generate CSR" button should not be visible.**
-9. **Given that the user clicks the "Generate CSR" button and the API request is processing, the UI should display a loading spinner or message, "Generating CSR..." to indicate the process is ongoing.**
+1. Given that the user is logged in with the ONBOARDER_M role and has navigated to the participant agent settings page, when the public/private keypair is stored in the agent, a button labeled "Generate CSR" should be visible and enabled.
+2. Given that there is no public/private keypair stored in the participant agent, the "Generate CSR" button should be disabled, and a message should be displayed, "Public/Private keypair is required to generate a CSR."
+3. Given that the user is logged in with the ONBOARDER_M role and the public/private keypair is stored in the participant agent, when the user clicks the "Generate CSR" button, the system should open a form where the user can input the necessary Distinguished Name (DN) mandatory fields: CN (Common Name), O (Organization), OU (Organizational Unit), C (Country).
+4. Given that the user fills out the DN fields, when they click the "Submit" button, the UI should send a POST request to the /csr/generate API endpoint with the DN fields.
+5. Given that the CSR generation API request is successful, when the response is received, the UI should automatically trigger the download of the CSR file in PEM format.
+6. Given that the CSR has been generated successfully, the UI should display a confirmation message, "CSR successfully generated and downloaded."
+7. Given that the user submits invalid Distinguished Name (DN) parameters (e.g., missing required fields), when the API request is processed, the UI should display an error message based on the API response, "Invalid DN parameters. Please ensure all fields are correctly filled."
+8. Given that the user does not have the ONBOARDER_M role and tries to access the CSR generation form, the UI should display an error message, and the "Generate CSR" button should not be visible.
+9. Given that the user clicks the "Generate CSR" button and the API request is processing, the UI should display a loading spinner or message, "Generating CSR..." to indicate the process is ongoing.
 
 ---
 

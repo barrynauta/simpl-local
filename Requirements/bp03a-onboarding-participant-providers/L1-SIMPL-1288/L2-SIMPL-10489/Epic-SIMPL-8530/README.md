@@ -38,10 +38,10 @@ the information helps me to understand if further actions have to be addressed o
 
 **Acceptance Criteria**
 
-1. **GIVEN that I have submitted my onboarding request with validation rules defined and rule evaluation is running WHEN I open the page showing the onboarding request THEN I should see that the onboarding request is in EVALUATING status and no actions can be taken until rule evaluation completes**
-2. **GIVEN that the onboarding request rule evaluation has been completed and all rules have been executed successfully, WHEN I open the onboarding request, THEN I should see a list of executed rules for each document along with their successful status.**
-3. **GIVEN that the onboarding request rule evaluation has been completed and some rules have resulted in an unexpected technical error, WHEN I open the page displaying the onboarding request, THEN I should see an indication that some rules have been completed with an error.**
-4. **GIVEN that the onboarding request rule evaluation has been completed and some rules have resulted in a validation error, WHEN I open the page displaying the onboarding request, THEN I should see an indication that some rules have been completed with a validation error and see the details about the validation error.** \*\*
+1. **GIVEN** that I have submitted my onboarding request with validation rules defined and rule evaluation is running **WHEN** I open the page showing the onboarding request **THEN** I should see that the onboarding request is in EVALUATING status and no actions can be taken until rule evaluation completes
+2. **GIVEN** that the onboarding request rule evaluation has been completed and all rules have been executed successfully, **WHEN** I open the onboarding request, **THEN** I should see a list of executed rules for each document along with their successful status.
+3. **GIVEN** that the onboarding request rule evaluation has been completed and some rules have resulted in an unexpected technical error, **WHEN** I open the page displaying the onboarding request, **THEN** I should see an indication that some rules have been completed with an error.
+4. **GIVEN** that the onboarding request rule evaluation has been completed and some rules have resulted in a validation error, **WHEN** I open the page displaying the onboarding request, **THEN** I should see an indication that some rules have been completed with a validation error and see the details about the validation error.
 
 ---
 

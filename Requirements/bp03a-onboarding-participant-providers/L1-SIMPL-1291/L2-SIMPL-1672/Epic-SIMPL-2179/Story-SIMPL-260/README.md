@@ -37,9 +37,9 @@ I access the Public Dataspace Onboarding Site
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user of an applicant dataspace participant with an account in the dataspace governance authority, when I attempt to access the Public Dataspace Onboarding Site, I should be redirected to the keycloak login page configured into the dataspace governance authority agent (Tier 1).**
-2. **Given that I am redirected to the keycloak login page, when I enter valid login credentials for the dataspace governance authority, I should be authenticated successfully.**
-3. **Given that I am authenticated successfully by the dataspace governance authority, when I attempt to access the Public Dataspace Onboarding Site again, I should be granted access and directed to the onboarding procedure form.**
+1. Given that I am a user of an applicant dataspace participant with an account in the dataspace governance authority, when I attempt to access the Public Dataspace Onboarding Site, I should be redirected to the keycloak login page configured into the dataspace governance authority agent (Tier 1).
+2. Given that I am redirected to the keycloak login page, when I enter valid login credentials for the dataspace governance authority, I should be authenticated successfully.
+3. Given that I am authenticated successfully by the dataspace governance authority, when I attempt to access the Public Dataspace Onboarding Site again, I should be granted access and directed to the onboarding procedure form.
 
 ---
 

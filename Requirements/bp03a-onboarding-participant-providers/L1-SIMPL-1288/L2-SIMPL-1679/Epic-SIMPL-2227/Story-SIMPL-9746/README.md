@@ -44,9 +44,9 @@ I can easily define and read the Onboarding procedure template expiration timefr
 
 **Acceptance Criteria**
 
-1. **GIVEN that I am a dataspace governance authority user with the *Tier 2 authorization manager* (T2IAA_M) role navigating to the page for configuring a new onboarding procedure templates for a participant type WHEN I click on "Define Onboarding Procedure" THEN I want to be prompted a mandatory select input field that allows me to select a time Unit (HOURS, DAYS)**
-2. **GIVEN that I am a dataspace governance authority user with the *Tier 2 authorization manager* (T2IAA_M) role navigating to the page for configuring an onboarding procedure template for a participant type WHEN I click the save button THEN I want the Onboarding Procedure Template to be saved with the selected timeframe**
-3. **GIVEN that I am a dataspace governance authority user with the *Tier 2 authorization manager* (T2IAA_M) role navigating to the page for editing an onboarding procedure template for a participant type WHEN I open the procedure details page THEN I want to see the selected timeframe along with the time unit**
+1. **GIVEN** that I am a dataspace governance authority user with the *Tier 2 authorization manager* (T2IAA_M) role navigating to the page for configuring a new onboarding procedure templates for a participant type **WHEN** I click on "Define Onboarding Procedure" **THEN** I want to be prompted a mandatory select input field that allows me to select a time Unit (HOURS, DAYS)
+2. **GIVEN** that I am a dataspace governance authority user with the *Tier 2 authorization manager* (T2IAA_M) role navigating to the page for configuring an onboarding procedure template for a participant type **WHEN** I click the save button **THEN** I want the Onboarding Procedure Template to be saved with the selected timeframe
+3. **GIVEN** that I am a dataspace governance authority user with the *Tier 2 authorization manager* (T2IAA_M) role navigating to the page for editing an onboarding procedure template for a participant type **WHEN** I open the procedure details page **THEN** I want to see the selected timeframe along with the time unit
 
 ---
 

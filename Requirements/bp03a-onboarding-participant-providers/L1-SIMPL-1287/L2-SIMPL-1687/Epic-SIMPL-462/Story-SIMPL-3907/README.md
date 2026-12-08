@@ -35,7 +35,7 @@ I can ensure that the security is provided by mTLS connection and hence my conne
 
 **Acceptance Criteria**:
 
-1. **Given that I am an onboarded participant user without a specific role and that I am navigating to the "/echo" service, then I should see an indicator showing that the connection to the dataspace governance authority is secured by an mTLS connection**
+1. Given that I am an onboarded participant user without a specific role and that I am navigating to the "/echo" service, then I should see an indicator showing that the connection to the dataspace governance authority is secured by an mTLS connection
 
 ---
 

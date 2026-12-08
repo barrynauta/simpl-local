@@ -37,9 +37,9 @@ I'm able to install the credentials in my agent
 
 **Acceptance Criteria:**
 
-1. **Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding, and the onboarding request associated with my participant has been approved by a dataspace governance authority user with NOTARY role, when I navigate to the onboarding request status summary page, I should see a button or link labeled "Download Credentials Archive" next to the approved request.**
-2. **Given that I locate the "Download Credentials Archive" button/link associated with the approved onboarding request, when I click on it, a download should be initiated immediately, providing me with a compressed archive containing the necessary credentials.**
-3. **Given that I have downloaded the credentials archive successfully, when I extract the contents of the archive, I should find all required credentials and related files.**
+1. Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding, and the onboarding request associated with my participant has been approved by a dataspace governance authority user with NOTARY role, when I navigate to the onboarding request status summary page, I should see a button or link labeled "Download Credentials Archive" next to the approved request.
+2. Given that I locate the "Download Credentials Archive" button/link associated with the approved onboarding request, when I click on it, a download should be initiated immediately, providing me with a compressed archive containing the necessary credentials.
+3. Given that I have downloaded the credentials archive successfully, when I extract the contents of the archive, I should find all required credentials and related files.
 
 ---
 

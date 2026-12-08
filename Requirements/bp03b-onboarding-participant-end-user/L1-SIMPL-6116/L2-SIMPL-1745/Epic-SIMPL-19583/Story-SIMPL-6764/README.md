@@ -36,10 +36,10 @@ I view the detail page for the selected role
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the T1UAR_M role in the participant's agent when the user clicks on one of the roles on the roles table list, then the system navigates to the corresponding participant type detail page.**
-2. **Given that the user is logged in with the T1UAR_M role in the participant's agent in the role detail page, then I will see the summary page containing the details for the roles ("Name" and "Description") and the modifiable list of identity attributes with the actual assigned attributes to the role.**
-3. **Given that the user is logged in without the T1UAR_M role in the participant, when the user navigates to the Agent roles information page, then the user is redirected to a 401 landing page stating that the resource is unavailable.**
-4. **Given that the user is not logged in to the participant, when the user navigates to the Agent roles information page, then the user is redirected to the keycloak login page.**\*\*
+1. Given that the user is logged in with the T1UAR_M role in the participant's agent when the user clicks on one of the roles on the roles table list, then the system navigates to the corresponding participant type detail page.
+2. Given that the user is logged in with the T1UAR_M role in the participant's agent in the role detail page, then I will see the summary page containing the details for the roles ("Name" and "Description") and the modifiable list of identity attributes with the actual assigned attributes to the role.
+3. Given that the user is logged in without the T1UAR_M role in the participant, when the user navigates to the Agent roles information page, then the user is redirected to a 401 landing page stating that the resource is unavailable.
+4. Given that the user is not logged in to the participant, when the user navigates to the Agent roles information page, then the user is redirected to the keycloak login page.
 
 ---
 

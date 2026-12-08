@@ -37,11 +37,11 @@ mock up docu
 
 **Acceptance Criteria:**
 
-1. **A service provider can see the fields in the UI.**
-2. **A service provider can see if a field is mandatory or not.**
-3. **A service provider can see if a field has constraints.**
-4. **Three different types of Service Offerings (APP, Data and Infra)**
-5. **The UI is changed if the YAML Configuration of the schema changes.**
+1. A service provider can see the fields in the UI.
+2. A service provider can see if a field is mandatory or not.
+3. A service provider can see if a field has constraints.
+4. Three different types of Service Offerings (APP, Data and Infra)
+5. The UI is changed if the YAML Configuration of the schema changes.
 
 ---
 

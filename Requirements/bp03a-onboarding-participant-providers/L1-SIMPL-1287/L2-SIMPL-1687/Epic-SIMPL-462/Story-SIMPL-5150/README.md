@@ -36,10 +36,10 @@ I'm aware of the issue on the Dataspace Governance Authority
 
 **Acceptance Criteria:**
 
-1. **Given that the Dataspace Governance Authority is down, and the user is navigating on the "/echo" service, when the user sends a request to the API used by the "/echo" service, then the response status code is 503 Service Unavailable.**
-2. **Given that the Dataspace Governance Authority is down, and the user is navigating on the "/echo" service, when the user sends a request to the API used by the "/echo" service, then the response body includes an error message indicating that the Dataspace Governance Authority is currently unavailable.**
-3. **Given that the Dataspace Governance Authority is not responding after an applicative timeout of 2 minutes, and the user is navigating on the "/echo" service, when the user sends a request to the API used by the "/echo" service, then the response status code is 504 Gateway Timeout.**
-4. **Given that the connection to the Dataspace Governance Authority is refused, and the user is navigating on the "/echo" service, when the user sends a request to the API used by the "/echo" service, then the response status code is 502 Bad Gateway.**
+1. Given that the Dataspace Governance Authority is down, and the user is navigating on the "/echo" service, when the user sends a request to the API used by the "/echo" service, then the response status code is 503 Service Unavailable.
+2. Given that the Dataspace Governance Authority is down, and the user is navigating on the "/echo" service, when the user sends a request to the API used by the "/echo" service, then the response body includes an error message indicating that the Dataspace Governance Authority is currently unavailable.
+3. Given that the Dataspace Governance Authority is not responding after an applicative timeout of 2 minutes, and the user is navigating on the "/echo" service, when the user sends a request to the API used by the "/echo" service, then the response status code is 504 Gateway Timeout.
+4. Given that the connection to the Dataspace Governance Authority is refused, and the user is navigating on the "/echo" service, when the user sends a request to the API used by the "/echo" service, then the response status code is 502 Bad Gateway.
 
 ---
 

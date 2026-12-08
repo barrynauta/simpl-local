@@ -35,9 +35,9 @@ I view the selected participant detail information page
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user is viewing the onboarded participants table list, then each row in the table is clickable.**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks on a row in the onboarded participants table list, then the system navigates to the Participant detail information page for the selected participant.**
-3. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user is on the Participant detail information page, then the page displays the detailed information of the selected participant, including Participant name, Participant type, Applicant user email, Onboarding date and Participant Identifier.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user is viewing the onboarded participants table list, then each row in the table is clickable.
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks on a row in the onboarded participants table list, then the system navigates to the Participant detail information page for the selected participant.
+3. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user is on the Participant detail information page, then the page displays the detailed information of the selected participant, including Participant name, Participant type, Applicant user email, Onboarding date and Participant Identifier.
 
 ---
 

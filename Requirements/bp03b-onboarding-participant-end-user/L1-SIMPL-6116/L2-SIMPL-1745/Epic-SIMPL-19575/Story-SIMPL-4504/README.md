@@ -39,12 +39,12 @@ I view the paginated list of roles defined by the participant's agent.
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page, then the page displays a table list of roles with the correct column headings: "Name" and "Description".**
-2. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page and there are roles defined by the participant's agent, then the table displays a paginated list of roles with their corresponding values for "Name" and "Description".**
-3. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page, then the table displays a pagination control that allows the user to navigate through the list of roles defined by the participant's agent.**
-4. **Given that the user is logged in without the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page, then the user is redirected to a 403 landing page stating that the resource is unavailable.**
-5. **Given that the user is not logged in to the participant's agent, when the user navigates to the Roles information page, then the user is redirected to the keycloak login page.**
-6. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page and there are no roles defined by the participant's agent, then the page displays an empty table list with the column headings: "Name" and "Description".**
+1. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page, then the page displays a table list of roles with the correct column headings: "Name" and "Description".
+2. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page and there are roles defined by the participant's agent, then the table displays a paginated list of roles with their corresponding values for "Name" and "Description".
+3. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page, then the table displays a pagination control that allows the user to navigate through the list of roles defined by the participant's agent.
+4. Given that the user is logged in without the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page, then the user is redirected to a 403 landing page stating that the resource is unavailable.
+5. Given that the user is not logged in to the participant's agent, when the user navigates to the Roles information page, then the user is redirected to the keycloak login page.
+6. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user navigates to the Roles information page and there are no roles defined by the participant's agent, then the page displays an empty table list with the column headings: "Name" and "Description".
 
 ---
 

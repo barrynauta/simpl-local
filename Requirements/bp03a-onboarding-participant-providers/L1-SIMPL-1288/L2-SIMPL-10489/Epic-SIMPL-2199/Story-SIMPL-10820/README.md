@@ -36,10 +36,10 @@ My onboarding request will again be reviewed fully or partially through automate
 
 **Acceptance Criteria**
 
-1. **Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS in state IN PROGRESS after a rejection, and a document with linked rules is updated WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I should receive an OK response with status 204 No Content and the onboarding status is updated to EVALUATING**
-2. **Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS in state IN PROGRESS after a rejection, and at least one document has completed the rule validation with ERROR or FAULT outcome WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I SHOULD receive an OK response with status 204 No Content and the onboarding status is updated to EVALUATING**
-3. **Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS in state IN PROGRESS after a rejection, and all uploaded documents have completed the rule validation with SUCCESS outcome, and no document is updated WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I SHOULD receive an OK response with status 204 No Content and the onboarding status is updated to IN REVIEW**
-4. **Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS NOT in state IN PROGRESS WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I should receive a 400 Bad request error with an "Operation not permitted" error message**
+1. Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS in state IN PROGRESS after a rejection, and a document with linked rules is updated **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I should receive an OK response with status 204 No Content and the onboarding status is updated to EVALUATING
+2. Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS in state IN PROGRESS after a rejection, and at least one document has completed the rule validation with ERROR or FAULT outcome **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I SHOULD receive an OK response with status 204 No Content and the onboarding status is updated to EVALUATING
+3. Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS in state IN PROGRESS after a rejection, and all uploaded documents have completed the rule validation with SUCCESS outcome, and no document is updated **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I SHOULD receive an OK response with status 204 No Content and the onboarding status is updated to IN REVIEW
+4. Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS NOT in state IN PROGRESS **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I should receive a 400 Bad request error with an "Operation not permitted" error message
 
 ---
 

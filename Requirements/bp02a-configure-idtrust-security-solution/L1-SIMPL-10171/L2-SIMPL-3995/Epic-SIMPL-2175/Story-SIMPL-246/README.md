@@ -37,9 +37,9 @@ I access the administration panel
 
 **Acceptance Criteria:**
 
-1. **A dataspace governance authority user accesses the login page for the public dataspace onboarding site by clicking on the Keycloak login button.**
-2. **A dataspace governance authority user fills the login form composed of username and password.**
-3. **A dataspace governance authority user, with the T2IAA_M role, enters into the administration panel of the public dataspace onboarding site. ^(1)^**
+1. A dataspace governance authority user accesses the login page for the public dataspace onboarding site by clicking on the Keycloak login button.
+2. A dataspace governance authority user fills the login form composed of username and password.
+3. A dataspace governance authority user, with the T2IAA_M role, enters into the administration panel of the public dataspace onboarding site. ^(1)^
 
 **^(1) As of 30/06/2025 The T2IAA_M role can access only the pages to manage onboarding procedures /onboarding/administration/management/onboarding-procedures^**
 

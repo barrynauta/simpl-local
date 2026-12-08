@@ -36,9 +36,9 @@ I'm able to download them and review
 
 **Acceptance Criteria:**
 
-1. **Given that I am a user responsible for onboarding an applicant dataspace participant, logged in to the Public Dataspace Onboarding Site, navigating to the onboarding request summary page, I should see a section on the page that displays all the documents attached to the onboarding request.**
-2. **Given that I am a user responsible for onboarding an applicant dataspace participant, logged in to the Public Dataspace Onboarding Site, wanting to download a document, I should be able to click on a download link or button and download the document to my local machine.**
-3. **Given that I am a user responsible for onboarding an applicant dataspace participant, logged in to the Public Dataspace Onboarding Site, wanting to download a document, the system should provide the document in its original format and with its original contents.**
+1. Given that I am a user responsible for onboarding an applicant dataspace participant, logged in to the Public Dataspace Onboarding Site, navigating to the onboarding request summary page, I should see a section on the page that displays all the documents attached to the onboarding request.
+2. Given that I am a user responsible for onboarding an applicant dataspace participant, logged in to the Public Dataspace Onboarding Site, wanting to download a document, I should be able to click on a download link or button and download the document to my local machine.
+3. Given that I am a user responsible for onboarding an applicant dataspace participant, logged in to the Public Dataspace Onboarding Site, wanting to download a document, the system should provide the document in its original format and with its original contents.
 
 ---
 

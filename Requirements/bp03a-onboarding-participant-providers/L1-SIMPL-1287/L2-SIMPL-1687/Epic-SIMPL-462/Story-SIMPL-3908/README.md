@@ -35,9 +35,9 @@ I can ensure that the security is provided by mTLS connection and hence my conne
 
 **Acceptance Criteria**:
 
-1. **Given that I am an onboarded participant user with the ONBOARDER_M role and that I am navigating to the "/echo" service, then I should see an indicator showing that the connection to the dataspace governance authority is secured by an mTLS connection**
-2. **Given that I am an onboarded participant user with the ONBOARDER_M role and that I am navigating to the "/echo" service, then I should see the identity attributes assigned by the dataspace governance authority.**
-3. **Given that I am an onboarded participant user with the ONBOARDER_M role and that I am navigating to the "/echo" service, then I should see the correct credential details (e.g., OU, CN and assigned identity attributes) displayed.**
+1. Given that I am an onboarded participant user with the ONBOARDER_M role and that I am navigating to the "/echo" service, then I should see an indicator showing that the connection to the dataspace governance authority is secured by an mTLS connection
+2. Given that I am an onboarded participant user with the ONBOARDER_M role and that I am navigating to the "/echo" service, then I should see the identity attributes assigned by the dataspace governance authority.
+3. Given that I am an onboarded participant user with the ONBOARDER_M role and that I am navigating to the "/echo" service, then I should see the correct credential details (e.g., OU, CN and assigned identity attributes) displayed.
 
 ---
 

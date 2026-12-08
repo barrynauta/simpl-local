@@ -35,9 +35,9 @@ I can manage the assignment between Identity Attributes and participant
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the participant detail information page, then the system displays an "Add" button.**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks the "Add" button and filters for an Identity Attribute, then the system allows the user to select the desired Identity Attribute from the filter results.**
-3. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user selects an Identity Attribute from the filter results and clicks the "Add" button, then the system adds the selected Identity Attribute to the list of assigned Identity Attributes for the selected Participant.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the participant detail information page, then the system displays an "Add" button.
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks the "Add" button and filters for an Identity Attribute, then the system allows the user to select the desired Identity Attribute from the filter results.
+3. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user selects an Identity Attribute from the filter results and clicks the "Add" button, then the system adds the selected Identity Attribute to the list of assigned Identity Attributes for the selected Participant.
 
 ---
 

@@ -40,8 +40,8 @@ My onboarding request will be reviewed manually by the NOTARY
 
 **Acceptance Criteria**
 
-1. **Given that I am a user responsible for onboarding (APPLICANT), and my newly created onboarding request IS in state IN PROGRESS, and no rules are set for onboarding request documents, WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I should receive an OK response with status 204 No Content and the onboarding status is updated to IN REVIEW**
-2. **Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS NOT in state IN PROGRESS WHEN I POST \`/onboardingRequests/{id}/submit\` THEN I should receive a 400 Bad request error with an "Operation not permitted" error message**
+1. Given that I am a user responsible for onboarding (APPLICANT), and my newly created onboarding request IS in state IN PROGRESS, and no rules are set for onboarding request documents, **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I should receive an OK response with status 204 No Content and the onboarding status is updated to IN REVIEW
+2. Given that I am a user responsible for onboarding (APPLICANT), and my onboarding request IS NOT in state IN PROGRESS **WHEN** I POST \`/onboardingRequests/{id}/submit\` **THEN** I should receive a 400 Bad request error with an "Operation not permitted" error message
 
 ---
 

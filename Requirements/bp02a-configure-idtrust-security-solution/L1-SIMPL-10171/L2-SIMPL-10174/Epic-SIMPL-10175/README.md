@@ -52,8 +52,8 @@ when a participant applies by selecting a participant type, the corresponding id
 
 **Acceptance Criteria**
 
-1. **GIVEN that I am defining an onboarding procedure template for a participant type WHEN I open the Identity Attributes section THEN I should see the list of all the identity attributes of the data space**
-2. **GIVEN that I am defining an onboarding procedure template WHEN I open the Identity Attributes section THEN I should be able to select one or more identity attributes and mark them as default for all the onboarding requests referencing the template**
+1. **GIVEN** that I am defining an onboarding procedure template for a participant type **WHEN** I open the Identity Attributes section **THEN** I should see the list of all the identity attributes of the data space
+2. **GIVEN** that I am defining an onboarding procedure template **WHEN** I open the Identity Attributes section **THEN** I should be able to select one or more identity attributes and mark them as default for all the onboarding requests referencing the template
 
 ---
 

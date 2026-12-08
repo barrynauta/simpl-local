@@ -36,12 +36,12 @@ I view an ordered paginated list of roles on the selected filter
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user views the Roles information page and views the roles table list, then options to select the sort order by "Name" or "Description" columns in ascending or descending direction are displayed.**
-2. **Given that the user has selected "Name" as the sort criterion, when the user chooses the ascending direction, then the roles table list is sorted in alphabetical order by Name in ascending order.**
-3. **Given that the user has selected "Description" as the sort criterion, when the user chooses the ascending direction, then the roles table list is sorted in alphabetical order by Description in ascending order.**
-4. **Given that the user has selected "Name" as the sort criterion, when the user chooses the descending direction, then the roles table list is sorted in alphabetical order by Name in descending order.**
-5. **Given that the user has selected "Description" as the sort criterion, when the user chooses the descending direction, then the roles table list is sorted in alphabetical order by Description in descending order.**
-6. **Given that the user has sorted the roles table list based on the selected column and direction, when the user navigates through the paginated list, then the sorting order is maintained consistently across all pages, ensuring that the selected sort criterion applies uniformly to all displayed roles.**
+1. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user views the Roles information page and views the roles table list, then options to select the sort order by "Name" or "Description" columns in ascending or descending direction are displayed.
+2. Given that the user has selected "Name" as the sort criterion, when the user chooses the ascending direction, then the roles table list is sorted in alphabetical order by Name in ascending order.
+3. Given that the user has selected "Description" as the sort criterion, when the user chooses the ascending direction, then the roles table list is sorted in alphabetical order by Description in ascending order.
+4. Given that the user has selected "Name" as the sort criterion, when the user chooses the descending direction, then the roles table list is sorted in alphabetical order by Name in descending order.
+5. Given that the user has selected "Description" as the sort criterion, when the user chooses the descending direction, then the roles table list is sorted in alphabetical order by Description in descending order.
+6. Given that the user has sorted the roles table list based on the selected column and direction, when the user navigates through the paginated list, then the sorting order is maintained consistently across all pages, ensuring that the selected sort criterion applies uniformly to all displayed roles.
 
 ---
 

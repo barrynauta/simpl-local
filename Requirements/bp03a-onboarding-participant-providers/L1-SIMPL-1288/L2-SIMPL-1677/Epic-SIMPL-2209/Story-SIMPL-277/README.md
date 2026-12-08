@@ -37,9 +37,9 @@ I view the requested detailed information page
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, when I access the onboarding administration dashboard and view the onboarding requests table list, each row in the table should be interactive, allowing me to click on them.**
-2. **Given that I click on a row in the onboarding requests table list, the system should navigate me to a detailed information page specific to the selected request, displaying comprehensive information about that particular onboarding request.**
-3. **Given that I am viewing the detailed information page for a specific onboarding request, I should be able to see relevant details such as requester email, participant type, request date and status.**
+1. Given that I am a dataspace governance authority user with the NOTARY role, when I access the onboarding administration dashboard and view the onboarding requests table list, each row in the table should be interactive, allowing me to click on them.
+2. Given that I click on a row in the onboarding requests table list, the system should navigate me to a detailed information page specific to the selected request, displaying comprehensive information about that particular onboarding request.
+3. Given that I am viewing the detailed information page for a specific onboarding request, I should be able to see relevant details such as requester email, participant type, request date and status.
 
 ---
 

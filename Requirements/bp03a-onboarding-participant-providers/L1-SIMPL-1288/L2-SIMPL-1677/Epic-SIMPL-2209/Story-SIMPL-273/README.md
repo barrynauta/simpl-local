@@ -45,8 +45,8 @@ I view an empty paginated list of onboarding requests
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, when I access the onboarding administration dashboard, I should see a table with the following headings: "Status", "Requester Email", "Participant Type", and "Request Date".**
-2. **Given that I am viewing the onboarding administration dashboard, when there are no onboarding requests present, the table should display a message indicating that there are no requests available, ensuring clarity for the user.**
+1. Given that I am a dataspace governance authority user with the NOTARY role, when I access the onboarding administration dashboard, I should see a table with the following headings: "Status", "Requester Email", "Participant Type", and "Request Date".
+2. Given that I am viewing the onboarding administration dashboard, when there are no onboarding requests present, the table should display a message indicating that there are no requests available, ensuring clarity for the user.
 
 ---
 

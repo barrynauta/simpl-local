@@ -31,11 +31,11 @@ The UI Frontend for the SD-Tool should support the user in specifying the self-d
 
 **Acceptance Criteria:**
 
-1. **A service provider can only input numbers if the field is numerical.**
+1. A service provider can only input numbers if the field is numerical.
 2. -**A service provider can use a date picker for fields that contain date information.**-
-3. **Supports DATA, -APP, Infrastructure-**
+3. Supports DATA, -APP, Infrastructure-
 4. -**A service provider is provided feedback if he reaches the maximum length for a text field.**-
-5. **It is possible to use tab to jump to the next input field.**
+5. It is possible to use tab to jump to the next input field.
 
 ---
 

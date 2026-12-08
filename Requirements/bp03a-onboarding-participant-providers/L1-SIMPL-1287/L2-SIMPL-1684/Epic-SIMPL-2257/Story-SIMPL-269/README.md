@@ -38,7 +38,7 @@ check that I am not able to download a credentials archive
 **Acceptance Criteria:**
 
 1.  **Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding with any role, and the onboarding request associated with my participant has been rejected by a dataspace governance authority user with NOTARY role, when I navigate to the onboarding request status summary page, I should not see any option or indication to download a credentials archive for the rejected request.**
-2. **Given that I attempt to locate the option to download credentials archive for the rejected onboarding request, when I search through the request details and available actions on the status summary page, I should not find any such option presented to me.**
+2. Given that I attempt to locate the option to download credentials archive for the rejected onboarding request, when I search through the request details and available actions on the status summary page, I should not find any such option presented to me.
 
 ---
 

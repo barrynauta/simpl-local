@@ -36,11 +36,11 @@ the participant agent can continue to operate in the data space
 
 **Acceptance Criteria**
 
-1. **Given that the user is logged in with the IATTR_M \_\_ role and viewing the Participant detail information page, then a "Renew Credentials" button is visible, allowing the user to initiate the credential renewal process.**
-2. **Given that the user is logged in with the IATTR_M role and the participant has previously created credentials (i.e., the Certificate Signing Request has been submitted), then the "Renew Credentials" button is enabled for the user to click.**
-3. **Given that the user is logged in with the IATTR_M role but the participant has not created any credentials (i.e., no Certificate Signing Request was submitted), then the "Renew Credentials" button is disabled, indicating that renewal is not possible.**
-4. **Given that the user is logged in with the IATTR_M role and the "Renew Credentials" button is enabled, when the user clicks the "Renew Credentials" button, then the system sends a POST request to the /credential/renew API endpoint with the required participant identifier, and upon successful renewal, a success message is displayed on the UI and the credentials are updated in the system, showing that the operation was completed.**
-5. **Given that the user clicks the "Renew Credentials" button, then the UI shows a loading spinner or progress indicator while the system processes the credential renewal request. Once completed, the loading indicator disappears, showing either a success or failure message.**
+1. Given that the user is logged in with the IATTR_M \_\_ role and viewing the Participant detail information page, then a "Renew Credentials" button is visible, allowing the user to initiate the credential renewal process.
+2. Given that the user is logged in with the IATTR_M role and the participant has previously created credentials (i.e., the Certificate Signing Request has been submitted), then the "Renew Credentials" button is enabled for the user to click.
+3. Given that the user is logged in with the IATTR_M role but the participant has not created any credentials (i.e., no Certificate Signing Request was submitted), then the "Renew Credentials" button is disabled, indicating that renewal is not possible.
+4. Given that the user is logged in with the IATTR_M role and the "Renew Credentials" button is enabled, when the user clicks the "Renew Credentials" button, then the system sends a POST request to the /credential/renew API endpoint with the required participant identifier, and upon successful renewal, a success message is displayed on the UI and the credentials are updated in the system, showing that the operation was completed.
+5. Given that the user clicks the "Renew Credentials" button, then the UI shows a loading spinner or progress indicator while the system processes the credential renewal request. Once completed, the loading indicator disappears, showing either a success or failure message.
 
 ---
 

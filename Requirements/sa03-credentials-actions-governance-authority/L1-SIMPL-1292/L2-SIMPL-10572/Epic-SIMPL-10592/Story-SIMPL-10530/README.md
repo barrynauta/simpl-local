@@ -36,9 +36,9 @@ I can identify revoked participants and not mistakenly attempt to revoke an alre
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority and is viewing the onboarded participants table list on the Participants Management page, when the user revokes a participant's credentials using the "Revoke Credentials" button, then the participant remains visible in the table list but with the status cell updated to "Revoked".**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority and is viewing the onboarded participants table list, when a participant has a "Revoked" status, then the "Revoke Credentials" button is disabled, preventing further revocation attempts.**
-3. **Given that the user is logged in without the IATTR_M role in the Dataspace Governance Authority and tries to access the Participants Management page, then the system should redirect them to a 401 Landing Page, preventing unauthorized access.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority and is viewing the onboarded participants table list on the Participants Management page, when the user revokes a participant's credentials using the "Revoke Credentials" button, then the participant remains visible in the table list but with the status cell updated to "Revoked".
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority and is viewing the onboarded participants table list, when a participant has a "Revoked" status, then the "Revoke Credentials" button is disabled, preventing further revocation attempts.
+3. Given that the user is logged in without the IATTR_M role in the Dataspace Governance Authority and tries to access the Participants Management page, then the system should redirect them to a 401 Landing Page, preventing unauthorized access.
 
 ---
 

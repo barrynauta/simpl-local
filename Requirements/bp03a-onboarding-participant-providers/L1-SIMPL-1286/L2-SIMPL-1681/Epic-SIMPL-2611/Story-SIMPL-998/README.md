@@ -35,11 +35,11 @@ I can change the assignment between Identity Attributes and Participant types
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user views the participant type detail page, then the system displays the correct list of Identity Attributes assigned to the selected Participant Type.**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks the "Add" button and filters for an Identity Attribute, then the system allows the user to select the desired Identity Attribute from the filter results.**
-3. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user selects an Identity Attribute from the filter results and clicks the "Add" button, then the system adds the selected Identity Attribute to the list of assigned Identity Attributes for the selected Participant Type.**
-4. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks the "x" next to an assigned Identity Attribute, then the system ask the user if he want to remove the identity Attribute for the selected Participant Type.**
-5. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks the "x" next to an assigned Identity Attribute and the user confirm the action, the system remove the identity Attribute for the selected Participant Type.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user views the participant type detail page, then the system displays the correct list of Identity Attributes assigned to the selected Participant Type.
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks the "Add" button and filters for an Identity Attribute, then the system allows the user to select the desired Identity Attribute from the filter results.
+3. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user selects an Identity Attribute from the filter results and clicks the "Add" button, then the system adds the selected Identity Attribute to the list of assigned Identity Attributes for the selected Participant Type.
+4. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks the "x" next to an assigned Identity Attribute, then the system ask the user if he want to remove the identity Attribute for the selected Participant Type.
+5. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user clicks the "x" next to an assigned Identity Attribute and the user confirm the action, the system remove the identity Attribute for the selected Participant Type.
 
 ---
 

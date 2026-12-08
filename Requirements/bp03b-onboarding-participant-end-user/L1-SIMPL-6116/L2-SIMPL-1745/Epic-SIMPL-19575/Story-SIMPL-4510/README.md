@@ -36,11 +36,11 @@ I view only the roles I'm looking for
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user views the Roles information page, then a filter section is displayed above the roles table list, containing input fields for "Name" and "Description" filters.**
-2. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user enters a value in the "Name" filter input field and clicks the "Apply" button, then the system filters the roles table list to display only the roles whose name contains the entered value.**
-3. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user enters a value in the "Description" filter input field and clicks the "Apply" button, then the system filters the roles table list to display only the roles whose description contains the entered value.**
-4. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user applies a filter, then the system updates the paginated list of roles to reflect the filtered results, and the pagination control is updated accordingly.**
-5. **Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user clears the filter input fields and clicks the "Apply" button, then the system resets the roles table list to display all roles, and the pagination control is updated accordingly.**
+1. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user views the Roles information page, then a filter section is displayed above the roles table list, containing input fields for "Name" and "Description" filters.
+2. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user enters a value in the "Name" filter input field and clicks the "Apply" button, then the system filters the roles table list to display only the roles whose name contains the entered value.
+3. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user enters a value in the "Description" filter input field and clicks the "Apply" button, then the system filters the roles table list to display only the roles whose description contains the entered value.
+4. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user applies a filter, then the system updates the paginated list of roles to reflect the filtered results, and the pagination control is updated accordingly.
+5. Given that the user is logged in with the T1UAR_M role in the participant's agent, when the user clears the filter input fields and clicks the "Apply" button, then the system resets the roles table list to display all roles, and the pagination control is updated accordingly.
 
 ---
 

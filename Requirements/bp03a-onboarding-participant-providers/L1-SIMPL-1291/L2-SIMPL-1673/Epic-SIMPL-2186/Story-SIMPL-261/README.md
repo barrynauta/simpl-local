@@ -37,10 +37,10 @@ it can be handled by the DS Governance Authority and I can view the details and 
 
 **Acceptance Criteria:**
 
-1. **Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding, when I access the predefined onboarding request form, I should see all required fields clearly labeled and accessible.**
-2. **Given that I am filling out the predefined onboarding request form, when I input valid information into all required fields and submit the form, the onboarding request should be successfully submitted to the system.**
-3. **Given that I have submitted the onboarding request form successfully, when the submission process is complete, I should be redirected automatically to the application status summary page.**
-4. **Given that I am redirected to the application status summary page after submitting the onboarding request form, I should see the newly submitted request listed with relevant details, confirming that it has been successfully recorded in the system.**
+1. Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding, when I access the predefined onboarding request form, I should see all required fields clearly labeled and accessible.
+2. Given that I am filling out the predefined onboarding request form, when I input valid information into all required fields and submit the form, the onboarding request should be successfully submitted to the system.
+3. Given that I have submitted the onboarding request form successfully, when the submission process is complete, I should be redirected automatically to the application status summary page.
+4. Given that I am redirected to the application status summary page after submitting the onboarding request form, I should see the newly submitted request listed with relevant details, confirming that it has been successfully recorded in the system.
 
 ---
 

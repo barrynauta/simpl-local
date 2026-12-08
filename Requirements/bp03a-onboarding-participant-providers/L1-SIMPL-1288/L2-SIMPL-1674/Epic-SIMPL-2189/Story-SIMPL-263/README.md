@@ -37,9 +37,9 @@ I see the status of my onboarding request "in progress"
 
 **Acceptance Criteria:**
 
-1. **Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding, when I navigate to the onboarding request status summary page, I should see the onboarding request status summary page.**
-2. **Given that I am viewing the onboarding request status summary page its status should be clearly displayed as "in progress".**
-3. **Given that my onboarding request is marked as "in progress", when I click on the request details or a specific link associated with it, I should be able to view additional information about the request, such as submission date.**
+1. Given that I am logged in to the Public Dataspace Onboarding Site as a user responsible for onboarding, when I navigate to the onboarding request status summary page, I should see the onboarding request status summary page.
+2. Given that I am viewing the onboarding request status summary page its status should be clearly displayed as "in progress".
+3. Given that my onboarding request is marked as "in progress", when I click on the request details or a specific link associated with it, I should be able to view additional information about the request, such as submission date.
 
 ---
 

@@ -36,11 +36,11 @@ the applicant participant is able to conclude the onboarding of his/her agent
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the NOTARY role, and the API endpoint for approving an onboarding request is available, when the user sends a POST request to /onboarding-request/{id}/approve for an onboarding request with the status new, the response status code is 200 OK, and the onboarding request is updated to the approved status.**
-2. **Given that the user attempting to approve the onboarding request is not assigned the NOTARY role, when they attempt to send a POST request to approve the request, the response status code is 403 Forbidden.**
-3. **Given that the onboarding request had already been approved or rejected, when the user sends a POST request to approve the request, the response status code is 400 Bad Request.**
-4. **Given that the specified onboarding request ID does not exist, when the user sends a POST request to /onboarding-request/{id}/approve, the response status code is 404 Not Found.**
-5. **Given that the onboarding request is approved, no further changes can be made to its status. The response status code is 200 OK.**
+1. Given that the user is logged in with the NOTARY role, and the API endpoint for approving an onboarding request is available, when the user sends a POST request to /onboarding-request/{id}/approve for an onboarding request with the status new, the response status code is 200 OK, and the onboarding request is updated to the approved status.
+2. Given that the user attempting to approve the onboarding request is not assigned the NOTARY role, when they attempt to send a POST request to approve the request, the response status code is 403 Forbidden.
+3. Given that the onboarding request had already been approved or rejected, when the user sends a POST request to approve the request, the response status code is 400 Bad Request.
+4. Given that the specified onboarding request ID does not exist, when the user sends a POST request to /onboarding-request/{id}/approve, the response status code is 404 Not Found.
+5. Given that the onboarding request is approved, no further changes can be made to its status. The response status code is 200 OK.
 
 ---
 

@@ -37,8 +37,8 @@ I view which Identity Attributes are available to be distributed to the applican
 **Acceptance Criteria:**
 
 1.  **Given that the user is logged in with the NOTARY role, and is viewing a specific onboarding request information page not yet approved or rejected, then the system displays a paginated table list of enabled Identity Attributes assignable to the selected applicant participant (driven by the applicant participant selected Participant Type).**
-2. **Given that the paginated table list of Identity Attributes is displayed, when the user navigates through the pagination, then the system loads the next set of Identity Attributes assignable to the applicant participant, and displays them in the table list.**
-3. **Given that the paginated table list of Identity Attributes is displayed, then each row in the table list contains the following information: Identity Attribute Identifier, Code, and a boolean indicator showing whether the Identity Attribute is assignable to a participant's local role.**
+2. Given that the paginated table list of Identity Attributes is displayed, when the user navigates through the pagination, then the system loads the next set of Identity Attributes assignable to the applicant participant, and displays them in the table list.
+3. Given that the paginated table list of Identity Attributes is displayed, then each row in the table list contains the following information: Identity Attribute Identifier, Code, and a boolean indicator showing whether the Identity Attribute is assignable to a participant's local role.
 
 ---
 

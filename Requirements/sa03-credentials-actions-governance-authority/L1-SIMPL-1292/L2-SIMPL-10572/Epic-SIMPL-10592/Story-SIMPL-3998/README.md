@@ -35,9 +35,9 @@ I can block all the interactions for that participant in dataspace
 
 **Acceptance Criteria**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, and the API endpoint for revoking the credential of a participant is available, when the user sends a DELETE request to the API endpoint with the required participant Identifier parameter and the participant has a valid credential, then the participant's credentials are deleted and a response status code is 200 OK.**
-2. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user sends a DELETE request to the API endpoint with the required participant Identifier parameter and the participant and the credential is not found, then the response status code is 404 NOT FOUND.**
-3. **Given that the user is logged in without the IATTR_M role in the Dataspace Governance Authority, when the user sends the request to the API endpoint, the API should return an error with status code 401 (Unauthorized) indicating that the user does not have the necessary permissions to perform the action.**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, and the API endpoint for revoking the credential of a participant is available, when the user sends a DELETE request to the API endpoint with the required participant Identifier parameter and the participant has a valid credential, then the participant's credentials are deleted and a response status code is 200 OK.
+2. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user sends a DELETE request to the API endpoint with the required participant Identifier parameter and the participant and the credential is not found, then the response status code is 404 NOT FOUND.
+3. Given that the user is logged in without the IATTR_M role in the Dataspace Governance Authority, when the user sends the request to the API endpoint, the API should return an error with status code 401 (Unauthorized) indicating that the user does not have the necessary permissions to perform the action.
 
 ---
 

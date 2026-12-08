@@ -38,9 +38,9 @@ the output displays my session information and the credentials information insta
 
 **Acceptance Criteria:**
 
-1. **Given that I am an onboarded participant user without a specific role, navigating to the "/echo" service, then I should see an indicator showing that the connection to the dataspace governance authority is secured by an mTLS connection.**
-2. **Given that I am an onboarded participant user without a specific role, navigating to the "/echo" service, then I should see the session information displayed, including my username, email, and participant type.**
-3. **Given that I am an onboarded participant user without a specific role, navigating to the "/echo" service, then I should see the assigned identity attributes (in addition to username, email, and participant type) displayed in the Tier1 information.**
+1. Given that I am an onboarded participant user without a specific role, navigating to the "/echo" service, then I should see an indicator showing that the connection to the dataspace governance authority is secured by an mTLS connection.
+2. Given that I am an onboarded participant user without a specific role, navigating to the "/echo" service, then I should see the session information displayed, including my username, email, and participant type.
+3. Given that I am an onboarded participant user without a specific role, navigating to the "/echo" service, then I should see the assigned identity attributes (in addition to username, email, and participant type) displayed in the Tier1 information.
 
 ---
 

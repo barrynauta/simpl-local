@@ -40,7 +40,7 @@ I view the page with these participant types
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Dataspace participant types page, then the page displays four sections labelled "Application Provider", "Data Provider", "Infrastructure Provider", and "Consumer".**
+1. Given that the user is logged in with the IATTR_M role in the Dataspace Governance Authority, when the user navigates to the Dataspace participant types page, then the page displays four sections labelled "Application Provider", "Data Provider", "Infrastructure Provider", and "Consumer".
 
 ---
 

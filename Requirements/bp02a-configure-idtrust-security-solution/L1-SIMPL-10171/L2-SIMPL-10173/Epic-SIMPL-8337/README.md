@@ -38,10 +38,10 @@ I can validate document content by integrating custom logic through external ser
 
 **Acceptance Criteria**
 
-1. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type CONTENT CHECK THEN I should be able to insert a name, a description, a validity interval for the rule, a flag to state if the rule is enabled or not, and select one of the documents defined for the onboarding procedure template**
+1. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type CONTENT CHECK **THEN** I should be able to insert a name, a description, a validity interval for the rule, a flag to state if the rule is enabled or not, and select one of the documents defined for the onboarding procedure template
 2. **GIVEN that I am defining an onboarding procedure template**\*`*` \*\* **WHEN I add a rule of type CONTENT CHECK THEN I should able to flag an "auto-approved" field that states that if the rule evaluator evaluates the rule positively THEN the onboarding request can be automatically approved**
-3. **GIVEN that I am defining an onboarding procedure template WHEN I add a rule of type CONTENT CHECK THEN I should able to flag a "required" field that states that the rule evaluator evaluates the rule negatively, then the onboarding request must be automatically temporarily rejected and resubmitted to the applicant**
-4. **GIVEN that I am defining an onboarding procedure template WHEN  I add a rule of type CONTENT CHECK THEN I should be able to insert a URL parameter pointing to an external validation engine used to validate the document content that implements a well-defined API contract**
+3. **GIVEN** that I am defining an onboarding procedure template **WHEN** I add a rule of type CONTENT CHECK **THEN** I should able to flag a "required" field that states that the rule evaluator evaluates the rule negatively, then the onboarding request must be automatically temporarily rejected and resubmitted to the applicant
+4. **GIVEN** that I am defining an onboarding procedure template **WHEN**  I add a rule of type CONTENT CHECK **THEN** I should be able to insert a URL parameter pointing to an external validation engine used to validate the document content that implements a well-defined API contract
 
 ---
 

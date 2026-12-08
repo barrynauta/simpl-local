@@ -32,7 +32,7 @@ Recorded so this mirror can be reconciled when the source page is corrected.
 
 1. **Step SA09.01 is truncated**, beginning mid-sentence at "T,". The definition of the two assertion types is lost from the step text (it survives in the Overview section).
 2. **Step SA09.02 is truncated**, reading "The *Data Provide*  a consent assertion by changing its status to WITHDRAWN."
-3. **The "Consent assertion configured" outcome has no body text.**
+3. The "Consent assertion configured" outcome has no body text.
 4. **The requirement text says "Simpl" rather than "Simpl-Open"** throughout 9.1, 9.2 and their detailed requirements, unlike every other supporting activity.
 
 > **Note:** SA09 was added to the [supporting activities overview page](https://simpl-programme.ec.europa.eu/documentation/requirements/supporting-activities-overview) during the afternoon of 8 September 2026. It was absent from that page earlier the same day, so any inventory taken from it before then is short by one supporting activity.

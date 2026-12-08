@@ -48,9 +48,9 @@ I can finetune the access to functionalities and assets of the participant once 
 
 **Acceptance Criteria**
 
-1. **GIVEN that an applicant has submitted an onboarding request for approval WHEN I review the onboarding request THEN I should be able to consult the predefined attributes from the corresponding onboarding procedure template (SIMPL-10175)**
-2. **GIVEN that an applicant has submitted an onboarding request for approval WHEN I review the identity attributes associated with the onboarding request THEN I should be able to select or deselect any dataspace identity attribute, regardless of the preselected attributes**
-3. **GIVEN that I have selected the Identity attributes while reviewing the onboarding request, WHEN I approve the request THEN the selected Identity Attributes are assigned to the participant**
+1. **GIVEN** that an applicant has submitted an onboarding request for approval **WHEN** I review the onboarding request **THEN** I should be able to consult the predefined attributes from the corresponding onboarding procedure template (SIMPL-10175)
+2. **GIVEN** that an applicant has submitted an onboarding request for approval **WHEN** I review the identity attributes associated with the onboarding request **THEN** I should be able to select or deselect any dataspace identity attribute, regardless of the preselected attributes
+3. **GIVEN** that I have selected the Identity attributes while reviewing the onboarding request, **WHEN** I approve the request **THEN** the selected Identity Attributes are assigned to the participant
 
 ---
 

@@ -36,9 +36,9 @@ I decide what are the ABAC permissions for the applicant participant
 
 **Acceptance Criteria:**
 
-1. **Given that the user is logged in with the NOTARY role, and is viewing the paginated table list of Identity Attributes available to be distributed to the applicant participant, when the user unselects a subset of the shown Identity Attributes, then the system updates the selection status of the unselected Identity Attributes to "not selected".**
-2. **Given that the user unselects a subset of the shown Identity Attributes, then the system updates the display of the selected Identity Attributes to reflect the changes, and ensures that only the selected Identity Attributes are displayed as "selected" to the applicant participant.**
-3. **Given that the user unselects o select back a subset of the shown Identity Attributes, and clicks on "Approve" button, then the system assign the selected Identity Attributes to the applicant participant**
+1. Given that the user is logged in with the NOTARY role, and is viewing the paginated table list of Identity Attributes available to be distributed to the applicant participant, when the user unselects a subset of the shown Identity Attributes, then the system updates the selection status of the unselected Identity Attributes to "not selected".
+2. Given that the user unselects a subset of the shown Identity Attributes, then the system updates the display of the selected Identity Attributes to reflect the changes, and ensures that only the selected Identity Attributes are displayed as "selected" to the applicant participant.
+3. Given that the user unselects o select back a subset of the shown Identity Attributes, and clicks on "Approve" button, then the system assign the selected Identity Attributes to the applicant participant
 
 ---
 

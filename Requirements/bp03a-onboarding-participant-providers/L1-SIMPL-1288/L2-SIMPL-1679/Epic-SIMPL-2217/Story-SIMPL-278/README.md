@@ -37,12 +37,12 @@ the updated status is provided when displaying the onboarding request (for DS Go
 
 **Acceptance Criteria:**
 
-1. **Given that I am a dataspace governance authority user with the NOTARY role, when I am viewing the detailed information page for a specific onboarding request in the onboarding administration dashboard, there should be two buttons displayed, labeled "Approve" and "Reject".**
-2. **Given the presence of the "Approve" and "Reject" buttons, when I click on the "Approve" button, the system should prompt me to confirm the approval action before proceeding.**
-3. **Given that I confirm the approval action by clicking on the "Approve" button the system should process the approval of the onboarding request and update the status of the request accordingly.**
-4. **Given the presence of the "Approve" and "Reject" buttons, when I click on the "Reject" button, the system should prompt me to confirm the rejection action before proceeding.**
-5. **Given that I confirm the rejection action by clicking on the "Reject" button, the system should process the rejection of the onboarding request and update the status of the request accordingly.**
-6. **Given that I have either approved or rejected the onboarding request, the system should provide clear feedback confirming the action taken and display the updated status of the request on the detailed information page.**
+1. Given that I am a dataspace governance authority user with the NOTARY role, when I am viewing the detailed information page for a specific onboarding request in the onboarding administration dashboard, there should be two buttons displayed, labeled "Approve" and "Reject".
+2. Given the presence of the "Approve" and "Reject" buttons, when I click on the "Approve" button, the system should prompt me to confirm the approval action before proceeding.
+3. Given that I confirm the approval action by clicking on the "Approve" button the system should process the approval of the onboarding request and update the status of the request accordingly.
+4. Given the presence of the "Approve" and "Reject" buttons, when I click on the "Reject" button, the system should prompt me to confirm the rejection action before proceeding.
+5. Given that I confirm the rejection action by clicking on the "Reject" button, the system should process the rejection of the onboarding request and update the status of the request accordingly.
+6. Given that I have either approved or rejected the onboarding request, the system should provide clear feedback confirming the action taken and display the updated status of the request on the detailed information page.
 
 ---
 
