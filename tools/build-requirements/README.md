@@ -24,4 +24,4 @@ It wipes `Requirements/` and builds it again. It needs Python 3.10+ and Pillow. 
 
 ## Icons
 
-`icons/` holds the icons that `business-processes/media` does not have: BP02E, BP02F, BP02G and BP10 from the [public index page](https://simpl-programme.ec.europa.eu/documentation/requirements/business-processes-overview), and BP02A, BP02B and BP02C, drawn by `make_icons.py` in the same style. BP11 and SA10 have no icon yet: put a `bp11-icon.png` or `sa10-icon.png` (128 x 128) in `icons/` and run the build.
+`icons/` holds the icons that `business-processes/media` does not have: BP02E, BP02F, BP02G and BP10 from the [public index page](https://simpl-programme.ec.europa.eu/documentation/requirements/business-processes-overview), and BP02A, BP02B, BP02C, BP11 and SA10, drawn by `make_icons.py` in the same style. To replace one, put a 128 x 128 PNG named like `bp11-icon.png` in `icons/` and run the build.

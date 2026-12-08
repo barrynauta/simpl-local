@@ -415,7 +415,7 @@ Grey tiles have no published requirements yet. {with_items} of {len(ids)} proces
 ## Full list
 
 {self.full_list(ids)}
-> **About the tiles.** The icons are the ones published on the [public index page](https://simpl-programme.ec.europa.eu/documentation/requirements/business-processes-overview). BP02A, BP02B and BP02C have no icon there and got one drawn in the same style; BP11 and SA10 have none yet. BP02 itself has no tile: its subprocesses (BP02A to BP02G) each have their own.
+> **About the tiles.** The icons are the ones published on the [public index page](https://simpl-programme.ec.europa.eu/documentation/requirements/business-processes-overview). BP02A, BP02B, BP02C, BP11 and SA10 have no icon there and got one drawn in the same style. BP02 itself has no tile: its subprocesses (BP02A to BP02G) each have their own.
 
 {self.intro.strip()}
 

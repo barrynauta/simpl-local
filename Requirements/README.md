@@ -135,6 +135,7 @@ Grey tiles have no published requirements yet. 24 of 34 processes have requireme
 </td>
 <td align="center" valign="top" width="200">
 <a href="./bp11-consumer-and-provider-manage-a-usage-contract/README.md">
+<img src="media/icons/bp11-icon.png" width="96" /><br>
 <b>BP11</b><br>
 <sub>Manage a usage contract</sub>
 </a>
@@ -239,6 +240,7 @@ Grey tiles have no published requirements yet. 24 of 34 processes have requireme
 </td>
 <td align="center" valign="top" width="200">
 <a href="./sa10-onboarding-requests-actions/README.md">
+<img src="media/icons/sa10-icon.png" width="96" /><br>
 <b>SA10</b><br>
 <sub>Onboarding request actions</sub>
 </a>
@@ -299,7 +301,7 @@ Grey tiles have no published requirements yet. 24 of 34 processes have requireme
 | SA11 | Participant's configuration of the monetisation model is modified | - | [description](https://code.europa.eu/simpl/simpl-open/foundations/business-processes/-/blob/main/sa11-participants-configuration-monetisation-model-modified/README.md) (business-processes) |  |
 | SA12 | The Governance Authority publishes the data space AI services in the DOME Marketplace | - | [description](https://code.europa.eu/simpl/simpl-open/foundations/business-processes/-/blob/main/sa12-governance-authority-publishes-data-space-ai-services-dome-marketplace/README.md) (business-processes) |  |
 
-> **About the tiles.** The icons are the ones published on the [public index page](https://simpl-programme.ec.europa.eu/documentation/requirements/business-processes-overview). BP02A, BP02B and BP02C have no icon there and got one drawn in the same style; BP11 and SA10 have none yet. BP02 itself has no tile: its subprocesses (BP02A to BP02G) each have their own.
+> **About the tiles.** The icons are the ones published on the [public index page](https://simpl-programme.ec.europa.eu/documentation/requirements/business-processes-overview). BP02A, BP02B, BP02C, BP11 and SA10 have no icon there and got one drawn in the same style. BP02 itself has no tile: its subprocesses (BP02A to BP02G) each have their own.
 
 ## What you find here
 
