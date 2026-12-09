@@ -18,3 +18,19 @@ Where the published file and a decision differ, the decision wins. These are the
 Not changed any more (dropped 8 December as beyond upstream and the requirements): array and text length limits of D16, the 17 problem types, the D15 caps, https-only and the host allow list for validation URIs, case-insensitive MIME uniqueness.
 
 APIs that Onboarding **calls** (not serves) are in `specs/consumed-api/`: the Document Validation API v1 (D22, with a client-credentials token from the service account `onboarding-sa`) and the Identity Provider tier 1 v2 (participant creation on approval; CSR upload and credentials for D78).
+
+## Added 9 December 2026 (journal O52, run 4 questions)
+
+| Where | Published OpenAPI | Build | Basis |
+|---|---|---|---|
+| PUT /mimeTypes/{id}, PUT /onboardingProcedureTemplates/{id} | not stated | PUT replaces the whole resource: an absent `value` is refused (400), absent `applicationInstructions` are cleared | upstream `MimeTypeServiceImpl.updateBy` (whole DTO mapped), D4, D57 |
+| POST /onboardingProcedureTemplates `identityAttributes` | required | required; an empty list is valid | upstream `CreateOnboardingTemplateArgs` (`@NotNull`, no size rule), D17 |
+| Removing a document template that a rule uses | not stated | 422 unprocessableEntity | upstream, SIMPL-24176, D21 as amended |
+| evaluateFaultRules outside IN_REVIEW, and the other illegal status moves | not stated | 400 ("Operation not permitted") | upstream `transitionForbidden()`, D7 as amended |
+| DELETE /onboardingRequests/{id} by a user with neither APPLICANT nor NOTARY | not stated | 403 from the backend (business role branch on the decoded claims) | upstream `OnboardingRequestControllerV1.deleteOnboardingRequest`, D26 as amended |
+| credentialId on PATCH | no status rule | allowed in any status; format check stays | upstream, SIMPL-22405 AC1, D18 as amended |
+| Error answers | no 400, 404 or 409 listed on templates, rules and MIME types; no gateway 403 | the codes of D4, D5 and D21 as amended; the gateway's own 403 body; the problem body allows `traceId`; `participantType` is the closed list of D33 | D4, D5, D21, D33 |
+
+The Tier 1 gateway route table that decides roles under E2 is now an input: `specs/environment/iaa-slice/routes-authority-3.0.5.yml` (tier-1-gateway v3.0.5). Where D26 and the table differ, the table wins (D26 as amended).
+
+The Security Attributes Provider contract is in `specs/consumed-api/securityattributesprovider/`.
