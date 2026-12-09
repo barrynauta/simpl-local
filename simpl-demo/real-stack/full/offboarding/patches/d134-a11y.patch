@@ -1,0 +1,29 @@
+Applied by hand on 9 Dec 2026 to the run 5 build source
+(~/src/spec-factory-runs/simpl-open-offboarding-run5/build/work).
+
+1. D134, OFFB-11/AC15: backend/src/main/java/eu/simpl/offboarding/jobs/Jobs.java
+   The recovery job wrote only a plain line; it now also logs the attempt record (with "recovered":true)
+   through the same Audit component as every other attempt.
+
++import eu.simpl.offboarding.service.Audit;
++import eu.simpl.offboarding.service.AttemptJson;
+...
++  private final Audit audit;
+...
+-      MeterRegistry registry) {
++      MeterRegistry registry, Audit audit) {
+     this.store = store;
++    this.audit = audit;
+...
+     LOG.info("attempt {} closed by the recovery job with result {}", open.id(), result);
++    // D134, OFFB-11/AC15: every attempt record goes in the log, also the one the recovery job closes
++    store.find(open.participantId(), open.id())
++        .ifPresent(row -> audit.recorded(AttemptJson.of(row), "recovery"));
+     return true;
+
+2. a11y, NFR-10, D129 (axe label-content-name-mismatch, WCAG 2.5.3): ui/src/components/StatusFilter.vue
+   The arrow of #status-filter-toggle was the letter "v", text inside the button that is not in its accessible name.
+
+-      <span aria-hidden="true">v</span>
++      <!-- a drawn chevron, not the letter "v": text inside the button must be part of its accessible name (WCAG 2.5.3, D129) -->
++      <svg aria-hidden="true" focusable="false" width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>

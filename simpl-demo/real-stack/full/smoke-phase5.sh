@@ -4,6 +4,7 @@
 #   P1 API, normal flow: STOPPED while the SD is active, SD revoked in the real fc-service, COMPLETED, real IdP/EJBCA/UR effects, where Tier 2 refuses, repeat answers 409
 #   P2 browser (Playwright, screenshots screens/phase5/): list, detail, off-board dialog, result
 #   P3 API, forced flow (P5_FORCED=1, default): contract manager unavailable -> NOT_POSSIBLE -> forced request (m.m) -> confirmation (e.j) -> timing of the confirmation
+#   P4 recovery (P5_RECOVERY=1, default): shim faults leave an attempt without an end; the recovery job closes it as INTERRUPTED and logs the record (D134)
 # The run ends with a fresh ACTIVE provider (ensure-provider.sh), so phases 3 and 4 can be run again.
 cd "$(dirname "$0")"
 . ./lib.sh
@@ -113,8 +114,6 @@ check "catalogue: the offering is gone from the consumer search (SDs revoked in 
 R3=$(hc offboarding.simpl.test -o $W/r3.json -w '%{http_code}' -X POST https://offboarding.simpl.test:8443/v1/participants/$PID/offboardings -H "Authorization: Bearer $OPM" -H 'Content-Type: application/json' -d "{\"reason\":\"$REASON Repeat.\"}")
 check "repeat off-boarding of the OFFBOARDED provider answers 409 (invalidState)" eq "$R3" 409
 
-echo "--- run 5 known failures against the real stack"
-echo "     D134 recovery job log: needs a crash of offboarding-be in the middle of an attempt; not exercised here (see PHASE-5-LOG.md)"
 
 if [ "${P5_UI:-1}" = 1 ]; then
 echo "--- P2: the same through the Off-boarding UI (Playwright, screenshots in screens/phase5/)"
@@ -122,6 +121,7 @@ fresh
 mkdir -p screens/phase5
 check "Playwright venv is available ($PWVENV)" test -x "$PWVENV/bin/python"
 if "$PWVENV/bin/python" smoke-helpers/phase5_ui.py "$PWD" "$PID"; then PASS=$((PASS+1)); echo "ok   browser: all UI steps passed"; else FAIL=$((FAIL+1)); echo "FAIL browser: a UI step failed"; fi
+check "a11y: axe (WCAG 2.1 A and AA) finds no violation on the participant list (run 5 defect on #status-filter-toggle fixed)" "$PWVENV/bin/python" smoke-helpers/phase5_axe.py "$PWD"
 check "after the UI off-boarding the shim status of the provider is OFFBOARDED" eq "$(shimget /idp/tier1/v2/participants/$PID/status | jq -r .status)" OFFBOARDED
 fi
 
@@ -144,6 +144,24 @@ FCR=$(ob "$OPM" GET /v1/participants/$PID/offboardings/$(jq -r .id <<<"$FC") | j
 check "D156: requestedAt of the confirmation answer equals the read ($FCR)" test "$(jq -r .requestedAt <<<"$FC")" = "$FCR"
 
 curl -s -X DELETE $WM/__admin/mappings/00000000-0000-0000-0000-0000000000f5 >/dev/null
+fi
+
+if [ "${P5_RECOVERY:-1}" = 1 ]; then
+echo "--- P4: an attempt without an end (status written, answer and read-back lost): the recovery job closes it and logs the attempt record (D134)"
+fresh
+OPM=$(optoken m.m)
+shimfault() { docker exec simpl-full-offboarding-shim-1 wget -qO- --post-data "$1" --header 'Content-Type: application/json' http://127.0.0.1:8080/__shim/fault >/dev/null; }
+LOGSINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+shimfault '{"mark":true,"readback":true}'
+R5=$(ob "$OPM" POST /v1/participants/$PID/offboardings "{\"reason\":\"$REASON Recovery test.\"}")
+shimfault '{"mark":false,"readback":false}'
+echo "     answer with the faults on: $(jq -c '{status,type,title}' <<<"$R5" 2>/dev/null | cut -c1-160)"
+check "the participant is left OFFBOARDING in the shim (status written, answer lost)" eq "$(shimget /idp/tier1/v2/participants/$PID/status | jq -r .status)" OFFBOARDING
+REC=""; for i in $(seq 1 30); do REC=$(docker logs --since "$LOGSINCE" simpl-full-offboarding-be-1 2>&1 | grep '"recovered":true' | grep "$PID" | tail -1); [ -n "$REC" ] && break; sleep 10; done
+RID=$(grep -oE '"id":"[0-9a-f-]{36}"' <<<"$REC" | head -1 | cut -d'"' -f4)
+check "D134: the recovery job logged the attempt record with recovered true (after $(( i * 10 )) s at most)" test -n "$REC"
+RR=$(ob "$OPM" GET /v1/participants/$PID/offboardings/$RID)
+check "the recovered attempt reads INTERRUPTED with recovered true ($RID)" test "$(jq -r '.result + " " + (.recovered|tostring)' <<<"$RR")" = "INTERRUPTED true"
 fi
 
 echo "--- leaving the stack with a fresh ACTIVE provider"

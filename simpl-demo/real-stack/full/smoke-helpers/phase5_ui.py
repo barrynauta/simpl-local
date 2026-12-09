@@ -2,7 +2,7 @@
 """Phase 5 UI smoke test with Playwright (Python). Called by smoke-phase5.sh: phase5_ui.py <fulldir> <participantId>. One line per step "ok|FAIL <step>".
 Drives the Off-boarding UI (run 5 build, keycloak-js PKCE login of the authority operator m.m) against the real stack: list of participants (the shim table over the REAL IdP),
 detail of the provider participant, the off-board dialog (reason of 20 to 2000 characters), the result. Screenshots in screens/phase5/. Also records the accessible name of
-#status-filter-toggle (the a11y defect of run 5 is NOT fixed, this only shows whether it appears). Same browser setup as phase4_ui.py."""
+#status-filter-toggle (the axe check itself is smoke-helpers/phase5_axe.py). Same browser setup as phase4_ui.py."""
 import base64, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     def a11y():
         name = pg.evaluate("""() => { const e = document.querySelector('#status-filter-toggle'); if (!e) return null;
             const ids = (e.getAttribute('aria-labelledby')||'').split(/\\s+/); return ids.map(i => (document.getElementById(i)||{}).textContent||'').join(' | ') }""")
-        print(f"     a11y (run 5 defect, not fixed): #status-filter-toggle labelled by '{name}'", flush=True)
+        print(f"     a11y: #status-filter-toggle labelled by '{name}'", flush=True)
         assert name is not None
     step("a11y probe of #status-filter-toggle recorded", a11y)
 
