@@ -1,0 +1,142 @@
+spring:
+  application:
+    name: offboarding-be
+  main:
+    banner-mode: off
+  autoconfigure:
+    # The Tier 1 gateway header codec of the Simpl starter is not used: the service validates tokens itself (E101).
+    exclude:
+      - eu.europa.ec.simpl.common.autoconfigurations.AuthServiceAutoConfiguration
+  threads:
+    virtual:
+      enabled: false
+  datasource:
+    url: ${OFFBOARDING_DB_URL:jdbc:postgresql://localhost:5432/offboarding}
+    username: ${OFFBOARDING_DB_USER:offboarding}
+    password: ${OFFBOARDING_DB_PASSWORD:offboarding-pw}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 2000
+      initialization-fail-timeout: -1
+  jpa:
+    open-in-view: false
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate.boot.allow_jdbc_metadata_access: false
+  liquibase:
+    enabled: ${OFFBOARDING_DB_MIGRATE:true}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    user: ${OFFBOARDING_DB_OWNER_USER:offboarding_owner}
+    password: ${OFFBOARDING_DB_OWNER_PASSWORD:offboarding_owner-pw}
+  kafka:
+    bootstrap-servers: ${OFFBOARDING_KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 9000
+        enable.idempotence: false
+  mvc:
+    dispatch-trace-request: true
+    problemdetails:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+server:
+  port: 8080
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    whitelabel:
+      enabled: false
+  tomcat:
+    threads:
+      max: 100
+    max-swallow-size: 32KB
+    accept-count: 100
+    reject-illegal-header: true
+  servlet:
+    encoding:
+      force: false
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  tracing:
+    sampling:
+      probability: 1.0
+    propagation:
+      type: w3c
+  observations:
+    key-values:
+      application: offboarding-be
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+logging:
+  config: classpath:log4j2-spring.xml
+offboarding:
+  call-timeout: ${OFFBOARDING_CALL_TIMEOUT:PT10S}
+  retry-waits: ${OFFBOARDING_RETRY_WAITS:PT1S,PT2S}
+  checks-deadline: ${OFFBOARDING_CHECKS_DEADLINE:PT30S}
+  call-deadline: ${OFFBOARDING_CALL_DEADLINE:PT60S}
+  lock-ttl: ${OFFBOARDING_LOCK_TTL:PT120S}
+  breaker-failures: ${OFFBOARDING_BREAKER_FAILURES:5}
+  breaker-open: ${OFFBOARDING_BREAKER_OPEN:PT60S}
+  forced-request-expiry-working-days: ${OFFBOARDING_FORCED_REQUEST_EXPIRY_WORKING_DAYS:3}
+  forced-request-expiry: ${OFFBOARDING_FORCED_REQUEST_EXPIRY:}
+  time-zone: ${OFFBOARDING_TIME_ZONE:Europe/Brussels}
+  expiry-job-interval: ${OFFBOARDING_EXPIRY_JOB_INTERVAL:PT1M}
+  recovery-job-interval: ${OFFBOARDING_RECOVERY_JOB_INTERVAL:PT1M}
+  outbox-relay-interval: ${OFFBOARDING_OUTBOX_RELAY_INTERVAL:PT5S}
+  retention-job-interval: ${OFFBOARDING_RETENTION_JOB_INTERVAL:PT1H}
+  audit-retention: ${OFFBOARDING_AUDIT_RETENTION:P3650D}
+  data-space-name: ${OFFBOARDING_DATA_SPACE_NAME:}
+  authority-name: ${OFFBOARDING_AUTHORITY_NAME:}
+  authority-contact: ${OFFBOARDING_AUTHORITY_CONTACT:}
+  max-agents: ${OFFBOARDING_MAX_AGENTS:20}
+  max-body-bytes: 16384
+  idp-base-url: ${OFFBOARDING_IDP_BASE_URL:http://localhost:8480/idp/tier1/v2}
+  catalogue-base-url: ${OFFBOARDING_CATALOGUE_BASE_URL:http://localhost:8480/catalogue/v1}
+  onboarding-base-url: ${OFFBOARDING_ONBOARDING_BASE_URL:http://localhost:8480/onboarding/v1}
+  usersroles-base-url: ${OFFBOARDING_USERSROLES_BASE_URL:http://localhost:8480/usersroles}
+  agent-port: ${OFFBOARDING_AGENT_PORT:443}
+  allowed-agent-suffixes: ${OFFBOARDING_ALLOWED_AGENT_SUFFIXES:.example}
+  blocked-address-ranges: ${OFFBOARDING_BLOCKED_ADDRESS_RANGES:127.0.0.0/8,::1/128,169.254.0.0/16,fe80::/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,0.0.0.0/8}
+  own-address-ranges: ${OFFBOARDING_OWN_ADDRESS_RANGES:}
+  tls-ca: ${OFFBOARDING_TLS_CA:}
+  tls-client-cert: ${OFFBOARDING_TLS_CLIENT_CERT:}
+  tls-client-key: ${OFFBOARDING_TLS_CLIENT_KEY:}
+  kafka-topic: ${OFFBOARDING_KAFKA_TOPIC:notifications}
+  test-clock: ${OFFBOARDING_TEST_CLOCK:false}
+  audience: ${OFFBOARDING_AUDIENCE:offboarding-be}
+  idp-audience: ${OFFBOARDING_IDP_AUDIENCE:identity-provider}
+  issuer-uri: ${OFFBOARDING_ISSUER_URI:http://localhost:8483/realms/simpl}
+  jwks-uri: ${OFFBOARDING_JWKS_URI:http://localhost:8483/realms/simpl/protocol/openid-connect/certs}
+  token-uri: ${OFFBOARDING_TOKEN_URI:http://localhost:8483/realms/simpl/protocol/openid-connect/token}
+  client-id: ${OFFBOARDING_CLIENT_ID:offboarding-be}
+  client-secret: ${OFFBOARDING_CLIENT_SECRET:}
+  retention-user: ${OFFBOARDING_DB_RETENTION_USER:offboarding_retention}
+  retention-password: ${OFFBOARDING_DB_RETENTION_PASSWORD:offboarding_retention-pw}
