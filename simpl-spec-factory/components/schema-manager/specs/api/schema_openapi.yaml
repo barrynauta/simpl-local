@@ -12,7 +12,7 @@ info:
     url: https://simpl-programme.ec.europa.eu/
   title: Schema Management API
   description: This API allows the Governance authority to manage Resource Description Schemas.
-  version: 1.1.0
+  version: 1.36.3
 servers:
   - url: "https://schema-manager.dev.simpl-europe.eu/v1"
     description: Generated server
@@ -153,6 +153,14 @@ paths:
       tags:
         - Schema management
       summary: Create a new resource description schema.
+      description: |
+        The schema status is assigned automatically and is not supplied in the request.
+
+        For `schemaType=RESOURCE` (the default), status is evaluated for the requested `resourceType`. On successful creation, if no RESOURCE schema for that resource type is PUBLISHED, the new schema is PUBLISHED. If one is already PUBLISHED, the new schema is REVOKED and the existing schema remains PUBLISHED. When all existing RESOURCE schemas for that resource type are REVOKED, the new schema is PUBLISHED.
+
+        A `SEARCH` schema has no `resourceType` (its stored value is null). On successful creation, it is PUBLISHED when no other SEARCH schema is PUBLISHED. At most one SEARCH schema may be PUBLISHED globally, regardless of name; creating another while one is PUBLISHED returns 409.
+
+        A 409 is also returned when the name is already in use for the same schema type; legacy categories without a stored type count as RESOURCE. Revoked schema categories and their version history remain addressable, and their names remain reserved within that schema type and cannot be reused there. The same name may be used across RESOURCE and SEARCH types. The SEARCH publication conflict is distinct from a same-name conflict.
       requestBody:
         content:
           multipart/form-data:
@@ -200,18 +208,7 @@ paths:
                 detail: Server cannot produce a response matching the list of acceptable values defined in the request's
                 instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
         '409':
-          description: Conflict
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                type: urn:problem-type:simpl:conflict
-                href: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/409
-                title: Conflict
-                status: 409
-                detail: Schema with name 'Application shape' already exists
-                instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+          $ref: '#/components/responses/SchemaConflictResponse'
         '415':
           description: Unsupported Media Type
           content:
@@ -345,7 +342,9 @@ paths:
         schemaType defaults to RESOURCE; legacy categories without a stored type
         are treated as RESOURCE. resourceType can further filter RESOURCE
         categories. Ordering is deterministic by version-subject URI, pagination
-        applies to complete subjects, and an empty page returns 404.
+        applies to complete subjects, and an empty page returns 404. Revoked
+        categories remain addressable through this endpoint and retain their
+        version history.
       parameters:
         - name: schemaName
           in: path
@@ -1488,7 +1487,7 @@ paths:
                 $ref: '#/components/schemas/ActiveMetadataQualityProfileResponsePayload'
               example:
                 '@context':
-                  simpl: https://simpl-programme.ec.europa.eu/simpl/mqp/
+                  simpl: https://ec.europa.eu/simpl/mqp/
                   dqv: http://www.w3.org/ns/dqv#
                   dcterms: http://purl.org/dc/terms/
                   xsd: http://www.w3.org/2001/XMLSchema#
@@ -1811,6 +1810,8 @@ components:
               - code: localReferenceUnavailable
                 description: Local namespace does not match any known vocabulary namespace.
                 location: namespace 'https://authority.example/vocabulary-manager/content/UnknownVocabulary'
+    SchemaConflictResponse:
+      $ref: ./common/common-components.yaml#/components/responses/SchemaConflictResponse
     SchemaNotFoundResponse:
       description: Resource Not Found
       content:
@@ -1995,7 +1996,7 @@ components:
         resourceType:
           type: string
           example: Application
-          description: What resource type this schema applies to. Must be in PascalCase, alphanumeric.
+          description: For RESOURCE schemas, the resource type this schema applies to and the scope used to assign its status. Omit for SEARCH schemas; SEARCH categories store resourceType as null. Must be in PascalCase, alphanumeric.
           minLength: 3
           maxLength: 64
           pattern: '^[A-Z][a-zA-Z0-9]*$'
@@ -2006,7 +2007,7 @@ components:
             - SEARCH
           default: RESOURCE
           example: RESOURCE
-          description: Type of the schema being created. Optional for backward compatibility; defaults to RESOURCE.
+          description: Type of the schema being created. Optional for backward compatibility; defaults to RESOURCE. RESOURCE status is assigned per resourceType; SEARCH has no resourceType and allows only one PUBLISHED schema globally.
 
     CreateNewSchemaVersionPayload:
       type: object
