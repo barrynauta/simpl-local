@@ -1,3 +1,51 @@
-# Build profile of the Schema Manager for the spec factory engine (run 2). Draft, 9 Dec 2026.
+# Build profile of the Schema Manager for steps 40 to 70 (run 2, the first engine run; 9 Dec 2026).
+# Run 1 (28 Oct 2026) was made by hand, before the engine. Ports are new, so they do not collide with the other components.
 component: schema-manager
-technology_stack: guidelines/technology-stack-schema-manager.yaml
+compose_project: sm-factory-run2
+technology_stack: guidelines/technology-stack-schema-manager.yaml   # outer layer of the specs; check_stack.py checks it in step 70
+start: bash stack.sh up
+stack:
+  backend: as the technology stack (Java 21, Spring Boot 3.5.14 with spring-boot-starter-parent, Maven with mvnw, Apache Jena 6.3.0); one project
+  store: Apache Jena Fuseki, dataset 'schemas'; no relational database (the technology stack excludes PostgreSQL, Flyway and Liquibase; this replaces the store choice of D40)
+  identity_provider: Keycloak with the realm, clients and users of D39, imported at startup; password grant enabled for a public test client 'schema-tests'; roles in realm_access.roles
+  mail: Mailpit as the SMTP stub of D41 (SMTP 1025 inside the stack, HTTP API on the mail port below)
+  vocabulary_registry: the JSON fixture of D42 (no Vocabulary Manager service)
+  ui: as the technology stack (Vue 3, Vite, TypeScript, PrimeVue, TailwindCSS); served by nginx that also proxies the API
+ports:            # host ports; only these may be exposed
+  api: 8296       # API base http://localhost:8296/v1 (D38 gives the path, the host port is this one; PUBLIC_BASE_URL is http://localhost:8296/v1)
+  ui: 4533
+  keycloak: 8293  # token endpoint http://localhost:8293/realms/simpl/protocol/openid-connect/token
+  mail: 8295      # Mailpit HTTP API (D41 names a MailHog-compatible API; Mailpit serves /api/v1)
+  api_store_down: 8299   # second backend with an unreachable store (stack.sh store-down-up)
+  webhook_receiver: 8298 # run by the tests on the host (D43); the backend reaches it as http://host.docker.internal:8298
+tests:
+  harness: Python 3, behave, requests; Playwright for Python for the UI steps of step 60
+  environment:
+    API_URL: http://localhost:8296/v1
+    TOKEN_URL: http://localhost:8293/realms/simpl/protocol/openid-connect/token
+    TOKEN_CLIENT: schema-tests
+    UI_URL: http://localhost:4533
+    MAIL_API_URL: http://localhost:8295/api/v1
+    WEBHOOK_RECEIVER_PORT: "8298"
+    WEBHOOK_RECEIVER_URL_FROM_STACK: http://host.docker.internal:8298
+    STORE_DOWN_API_URL: http://localhost:8299/v1
+  users: from D39 (ga-admin, ga-viewer, ga-norole, participant; password 'Password1!')
+  reset: "tests may not reset the store; every scenario creates its own data with a unique run id, including its own resource type, so the one-published rules (global per resource type, D7, D53) do not cross scenarios. SEARCH schemas are global (D8): those scenarios are tagged @serial and run one at a time."
+  backend_env:    # values the stack sets so the tests can reach every path
+    WEBHOOK_ALLOWED_HOSTS: host.docker.internal
+    WEBHOOK_ALLOW_HTTP: "true"
+finish_line:
+  - the start command succeeds from a clean state
+  - smoke.sh: token for ga-admin, create a RESOURCE schema, create a new version, list, get the latest content, revoke; ga-viewer gets 403 on create; no token gets 401
+  - mvn verify green, with a JaCoCo report
+  - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)
+  - leave the stack running
+compare_with:
+  run: "run1 (28 Oct 2026, by hand, before the engine), components/schema-manager/generated/run1, own suite 291 of 291 API and 36 of 36 UI, technology stack 5 of 43; run 1.2 (4 Nov 2026) 293 of 293 API, PSO suite 23 of 27"
+fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
+  openapi: specs/api/schema_openapi.yaml
+  user: ga-admin
+  password: Password1!
+  max_examples: 30
+  seed: 1
+  max_time: 300
