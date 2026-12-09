@@ -32,4 +32,4 @@ Escalations (upstream lacks it or it is a security weakness; not built):
 
 Owner choice:
 
-4. **Q6a.** The eIDAS link on the login page needs an eIDAS identity provider in the test realm. Upstream's realm has none. Options: add a stub eIDAS OIDC provider to the slice (beyond upstream), or mark the three link scenarios @manual. Recommendation: @manual, as upstream.
+4. **Q6a.** The eIDAS link on the login page needs an eIDAS identity provider in the test realm. Upstream's realm has none. Options: add a stub eIDAS OIDC provider to the slice (beyond upstream), or mark the three link scenarios @manual. Recommendation: @manual, as upstream. **Answered 9 Dec 2026 (O53): manual.**
