@@ -35,7 +35,7 @@ Revoking through `PATCH /tier1/v2/credentials/{id}` with REVOKED does revoke at 
 
 | Item | Shows against the real stack | How |
 |---|---|---|
-| D156 (answer differs from the read) | Yes | POST answer `requestedAt` ...131902707Z against the read ...131903Z. Also on the forced confirmation answer. Reported as KNOWN in the smoke, not fixed. |
+| D156 (answer differs from the read) | Yes, FIXED 9 Dec 2026 (see below) | POST answer `requestedAt` ...131902707Z against the read ...131903Z. Also on the forced confirmation answer. Reported as KNOWN in the smoke, not fixed. |
 | D134 (recovery job does not log the attempt record) | Not exercised | needs a crash of offboarding-be in the middle of an attempt (an open attempt without end entry); the recovery code path is independent of the neighbours. Shim fault hooks (`POST /__shim/fault` mark, readback) exist for a later test. |
 | a11y defect (StatusFilter) | Yes, the markup is the same | `#status-filter-toggle` is labelled by `aria-labelledby="status-filter-aria status-filter-text"`, read back as 'Filter participants by status | All statuses'. The real stack does not change it. |
 | Slow confirmForcedOffboardingRequest | Yes | 4.72 s measured against the real Tier 2 gateways and real IdP (run 5 reports about 3 s against stubs): the checks run again and the unavailable contract manager costs the retries PT1S and PT2S plus the real call time. |
@@ -67,3 +67,8 @@ Re-onboarding a fresh provider (`offboarding/reonboard-provider.sh`, key pair, C
 ## What Barry must do
 
 Nothing is blocking. To run: `./smoke-phase5.sh` (about 7 minutes). The UI: `https://offboarding-ui.simpl.test:8443` (login m.m / Simpl-demo-1 after the two steps of `BARRY-SUDO-STEPS.md`; the second operator is e.j / Simpl-demo-1). The stack is left running with an ACTIVE provider.
+
+## D156 fixed (9 Dec 2026)
+
+Barry asked to fix D156. One line in the run 5 source: `DomainClock.now()` truncates to microseconds, the precision of PostgreSQL `timestamptz`, so every domain time (requestedAt, expiresAt, finishedAt) is the same in the answer and in a later read. The change is in `offboarding/patches/d156-domainclock.patch`; it is applied in the run 5 build folder, which `build-images.sh` copies, so a rebuild keeps it. It is a fix on top of run 5, not part of the run's own numbers; a run 6 regenerates it from the decision.
+`smoke-phase5.sh` now counts D156 as two checks (create answer and confirmation answer against the read) instead of reporting it as KNOWN: 45 of 45 passed (9 Dec 2026, answer and read both `...05:33.905146Z` and `...02:12.916562Z`).

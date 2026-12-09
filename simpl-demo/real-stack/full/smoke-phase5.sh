@@ -74,9 +74,7 @@ check "off-boarding with an active SD STOPS: result STOPPED, RD check FAILED, st
 check "nothing was revoked by the stopped attempt (real IdP credential still VALID)" bash -c "[ \"\$(curl -s 'localhost:52102/tier1/v2/participants/$PID/credentials?status=VALID&pageSize=10' | jq '.items|length')\" = 1 ]"
 # D156: the answer must equal the read
 RD=$(ob "$OPM" GET /v1/participants/$PID/offboardings/$A1)
-# D156 is a known run 5 bug that Barry wants to SEE, not to fix: reported as KNOWN, not counted as a failure
-if [ "$(jq -r .requestedAt <<<"$R1")" = "$(jq -r .requestedAt <<<"$RD")" ]; then echo "ok   D156: requestedAt of the POST answer equals the GET read (the bug does not show)"; else echo "KNOWN D156 shows: requestedAt of the POST answer differs from the GET read (nanoseconds against microseconds), run 5 bug not fixed on purpose"; fi
-echo "     D156 values: answer $(jq -r .requestedAt <<<"$R1") read $(jq -r .requestedAt <<<"$RD")"
+check "D156: requestedAt of the POST answer equals the GET read ($(jq -r .requestedAt <<<"$R1"))" test "$(jq -r .requestedAt <<<"$R1")" = "$(jq -r .requestedAt <<<"$RD")"
 echo "     the provider revokes its self-descriptions in the real fc-service: $(revoke_sds "$JR")"
 check "real fc-service: no ACTIVE self-description left, REVOKED ones exist" bash -c "[ \"$(sdcount ACTIVE)\" = 0 ] && [ \"$(sdcount REVOKED)\" -ge 1 ]"
 T1S=$(date +%s.%N)
@@ -116,7 +114,6 @@ R3=$(hc offboarding.simpl.test -o $W/r3.json -w '%{http_code}' -X POST https://o
 check "repeat off-boarding of the OFFBOARDED provider answers 409 (invalidState)" eq "$R3" 409
 
 echo "--- run 5 known failures against the real stack"
-echo "     D156 timestamp precision: see the check above (answer with nanoseconds against the read with microseconds)"
 echo "     D134 recovery job log: needs a crash of offboarding-be in the middle of an attempt; not exercised here (see PHASE-5-LOG.md)"
 
 if [ "${P5_UI:-1}" = 1 ]; then
@@ -143,7 +140,8 @@ FC=$(ob "$OPE" POST /v1/participants/$PID/forcedOffboardingRequests/$FID/confirm
 TC1=$(date +%s.%N); CT=$(printf '%.2f' "$(echo "$TC1 - $TC0" | bc)")
 check "confirmation by e.j: result FORCED, participant OFFBOARDED" bash -c "echo '$FC' | jq -e '.result==\"FORCED\" and .participant.status==\"OFFBOARDED\"'"
 echo "     confirmForcedOffboardingRequest took $CT s (run 5 reports about 3 s because the checks run again with retries PT1S, PT2S)"
-echo "     D156 on confirmation: answer $(jq -r .requestedAt <<<"$FC") read $(ob "$OPM" GET /v1/participants/$PID/offboardings/$(jq -r .id <<<"$FC") | jq -r .requestedAt)"
+FCR=$(ob "$OPM" GET /v1/participants/$PID/offboardings/$(jq -r .id <<<"$FC") | jq -r .requestedAt)
+check "D156: requestedAt of the confirmation answer equals the read ($FCR)" test "$(jq -r .requestedAt <<<"$FC")" = "$FCR"
 
 curl -s -X DELETE $WM/__admin/mappings/00000000-0000-0000-0000-0000000000f5 >/dev/null
 fi

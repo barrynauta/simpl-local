@@ -25,7 +25,7 @@ Nothing in a Simpl image was changed. Nothing was pushed or committed.
     ./smoke-phase2.sh          # prints ALL CHECKS PASSED (CA constraint, UIs, mail, 16 Playwright steps, screenshots in screens/phase2/; needs /private/tmp/pwvenv or PWVENV=...)
     ./smoke-phase3.sh          # prints ALL CHECKS PASSED (47 checks: both agents, plugin login, mTLS towards the authority Tier 2, credential flow through the UIs, screenshots in screens/phase3/)
     ./smoke-phase4.sh          # prints ALL CHECKS PASSED (84 checks: catalogue chain, schema flow, publish, search, negotiation FINALIZED, transfer COMPLETED over real mTLS, stubs-min log, gated offering, 5 Playwright steps, screenshots in screens/phase4/)
-    ./smoke-phase5.sh          # prints ALL CHECKS PASSED (43 checks, about 7 minutes: Off-boarding run 5 on the real stack, the provider is off-boarded three times (API, UI, forced), a fresh provider is onboarded before each, screenshots in screens/phase5/)
+    ./smoke-phase5.sh          # prints ALL CHECKS PASSED (45 checks, about 7 minutes: Off-boarding run 5 on the real stack, the provider is off-boarded three times (API, UI, forced), a fresh provider is onboarded before each, screenshots in screens/phase5/)
     ./offboarding/reonboard-provider.sh   # onboards a fresh provider (about 2 minutes); ./offboarding/ensure-provider.sh does it only when the provider is not ACTIVE (smoke-phase3.sh and smoke-phase4.sh call it)
     ./offboarding/build-images.sh         # builds simpl-full-offboarding-be:run5 and -ui:run5 from the run 5 source, writes state/offboarding-build.txt
     ./catalogue/set-ids.sh     # sets the EDC participant ids to the AP ids (smoke-phase4.sh calls it; needed after smoke-phase3.sh onboarded a new consumer, D50)
