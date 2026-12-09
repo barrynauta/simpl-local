@@ -2,6 +2,8 @@
 
 Date: 9 December 2026. Status: draft, for Barry. Nothing here is a decision.
 
+**A hypothesis, not a plan (Barry, 9 Dec 2026):** the generated code will not become upstream. The question this file answers is whether the specifications, with the technology stack as part of them, are complete enough that a build could meet the bar of the Simpl source base. Run 6 tests that hypothesis on the stack (decision D160).
+
 ## 1. Purpose and sources
 
 Purpose: list what Simpl-Open asks of a component that enters its source base (code.europa.eu), and compare it with what the off-boarding build and its documents have today. The aim is to see how far the factory-built component is from being considered by PSO.
