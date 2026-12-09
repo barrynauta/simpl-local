@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JsonBody.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.web</a> &gt; <span class="el_source">JsonBody.java</span></div><h1>JsonBody.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.web;
+
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Strict reader of JSON request bodies against the decided schemas (D5 step 6, D31, OWT-A05): types are never
+ * coerced, unknown properties and duplicate keys answer 400, and every message names the property.
+ */
+public final class JsonBody {
+
+<span class="fc" id="L25">    private static final ObjectMapper MAPPER = JsonMapper.builder()</span>
+<span class="fc" id="L26">            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)</span>
+<span class="fc" id="L27">            .build();</span>
+<span class="fc" id="L28">    private static final Pattern EMAIL =</span>
+<span class="fc" id="L29">            Pattern.compile(&quot;^[A-Za-z0-9.!#$%&amp;'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?&quot;</span>
+                    + &quot;(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$&quot;);
+
+    private final JsonNode node;
+    private final String path;
+
+<span class="fc" id="L35">    private JsonBody(JsonNode node, String path) {</span>
+<span class="fc" id="L36">        this.node = node;</span>
+<span class="fc" id="L37">        this.path = path;</span>
+<span class="fc" id="L38">    }</span>
+
+    /** Parses a request body that must be a JSON object. */
+    public static JsonBody object(byte[] body) {
+<span class="fc" id="L42">        JsonNode node = parse(body);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (!node.isObject()) {</span>
+<span class="fc" id="L44">            throw ApiException.invalid(&quot;The request body must be a JSON object&quot;);</span>
+        }
+<span class="fc" id="L46">        return new JsonBody(node, &quot;&quot;);</span>
+    }
+
+    /** Parses a request body that must be a JSON array. */
+    public static List&lt;JsonBody&gt; array(byte[] body, int maxItems) {
+<span class="fc" id="L51">        JsonNode node = parse(body);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (!node.isArray()) {</span>
+<span class="fc" id="L53">            throw ApiException.invalid(&quot;The request body must be a JSON array&quot;);</span>
+        }
+<span class="fc" id="L55">        return new JsonBody(node, &quot;&quot;).items(maxItems);</span>
+    }
+
+    private static JsonNode parse(byte[] body) {
+<span class="pc bpc" id="L59" title="1 of 4 branches missed.">        if (body == null || body.length == 0) {</span>
+<span class="fc" id="L60">            throw ApiException.invalid(&quot;A request body is required&quot;);</span>
+        }
+        try {
+<span class="fc" id="L63">            JsonNode node = MAPPER.readTree(body);</span>
+<span class="pc bpc" id="L64" title="3 of 6 branches missed.">            if (node == null || node.isMissingNode() || node.isNull()) {</span>
+<span class="nc" id="L65">                throw ApiException.invalid(&quot;A request body is required&quot;);</span>
+            }
+<span class="fc" id="L67">            return node;</span>
+<span class="fc" id="L68">        } catch (JacksonException e) {</span>
+<span class="fc" id="L69">            throw ApiException.invalid(&quot;The request body is not valid JSON&quot;);</span>
+        }
+    }
+
+    /** Refuses any property outside the allowed set (D31). */
+    public JsonBody only(String... allowed) {
+<span class="fc" id="L75">        Set&lt;String&gt; names = Set.of(allowed);</span>
+<span class="fc" id="L76">        List&lt;String&gt; unknown = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L77">        node.propertyNames().forEach(n -&gt; {</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (!names.contains(n)) {</span>
+<span class="fc" id="L79">                unknown.add(name(n));</span>
+            }
+<span class="fc" id="L81">        });</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (!unknown.isEmpty()) {</span>
+<span class="fc" id="L83">            throw ApiException.invalid(&quot;Unknown properties: &quot; + String.join(&quot;, &quot;, unknown));</span>
+        }
+<span class="fc" id="L85">        return this;</span>
+    }
+
+    public boolean has(String field) {
+<span class="fc" id="L89">        return node.has(field);</span>
+    }
+
+    public boolean isEmptyObject() {
+<span class="pc bpc" id="L93" title="2 of 4 branches missed.">        return node.isObject() &amp;&amp; node.isEmpty();</span>
+    }
+
+    /** True when the property is present with a non-null value. */
+    public boolean present(String field) {
+<span class="fc bfc" id="L98" title="All 4 branches covered.">        return node.has(field) &amp;&amp; !node.get(field).isNull();</span>
+    }
+
+    public String name(String field) {
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        return path.isEmpty() ? field : path + &quot;.&quot; + field;</span>
+    }
+
+    public Optional&lt;String&gt; string(String field, int min, int max) {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (!present(field)) {</span>
+<span class="fc" id="L107">            return Optional.empty();</span>
+        }
+<span class="fc" id="L109">        JsonNode v = node.get(field);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (!v.isString()) {</span>
+<span class="fc" id="L111">            throw ApiException.invalid(&quot;Property &quot; + name(field) + &quot; must be a string&quot;);</span>
+        }
+<span class="fc" id="L113">        String s = v.stringValue();</span>
+<span class="fc" id="L114">        int length = s.codePointCount(0, s.length());</span>
+<span class="pc bpc" id="L115" title="1 of 4 branches missed.">        if (length &lt; min || length &gt; max) {</span>
+<span class="fc" id="L116">            throw ApiException.invalid(</span>
+<span class="fc" id="L117">                    &quot;Property &quot; + name(field) + &quot; must have between &quot; + min + &quot; and &quot; + max + &quot; characters&quot;);</span>
+        }
+<span class="fc" id="L119">        return Optional.of(s);</span>
+    }
+
+    public String requiredString(String field, int min, int max) {
+<span class="fc" id="L123">        return string(field, min, max).orElseThrow(() -&gt; missing(field));</span>
+    }
+
+    public Optional&lt;String&gt; pattern(String field, int min, int max, Pattern pattern) {
+<span class="fc" id="L127">        Optional&lt;String&gt; s = string(field, min, max);</span>
+<span class="fc" id="L128">        s.ifPresent(v -&gt; {</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">            if (!pattern.matcher(v).find()) {</span>
+<span class="fc" id="L130">                throw ApiException.invalid(&quot;Property &quot; + name(field) + &quot; has an invalid format&quot;);</span>
+            }
+<span class="fc" id="L132">        });</span>
+<span class="fc" id="L133">        return s;</span>
+    }
+
+    public Optional&lt;String&gt; email(String field, int max) {
+<span class="fc" id="L137">        Optional&lt;String&gt; s = string(field, 1, max);</span>
+<span class="fc" id="L138">        s.ifPresent(v -&gt; {</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            if (!EMAIL.matcher(v).matches()) {</span>
+<span class="fc" id="L140">                throw ApiException.invalid(&quot;Property &quot; + name(field) + &quot; must be a valid e-mail address&quot;);</span>
+            }
+<span class="fc" id="L142">        });</span>
+<span class="fc" id="L143">        return s;</span>
+    }
+
+    public Optional&lt;UUID&gt; uuid(String field) {
+<span class="fc" id="L147">        return string(field, 0, 100).map(v -&gt; parseUuid(v, name(field)));</span>
+    }
+
+    public UUID requiredUuid(String field) {
+<span class="pc" id="L151">        return uuid(field).orElseThrow(() -&gt; missing(field));</span>
+    }
+
+    public Optional&lt;Boolean&gt; bool(String field) {
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        if (!present(field)) {</span>
+<span class="fc" id="L156">            return Optional.empty();</span>
+        }
+<span class="fc" id="L158">        JsonNode v = node.get(field);</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">        if (!v.isBoolean()) {</span>
+<span class="fc" id="L160">            throw ApiException.invalid(&quot;Property &quot; + name(field) + &quot; must be a boolean&quot;);</span>
+        }
+<span class="fc" id="L162">        return Optional.of(v.booleanValue());</span>
+    }
+
+    public boolean requiredBool(String field) {
+<span class="pc" id="L166">        return bool(field).orElseThrow(() -&gt; missing(field));</span>
+    }
+
+    public Optional&lt;Long&gt; integer(String field, long min, long max) {
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">        if (!present(field)) {</span>
+<span class="nc" id="L171">            return Optional.empty();</span>
+        }
+<span class="fc" id="L173">        JsonNode v = node.get(field);</span>
+<span class="pc bpc" id="L174" title="2 of 4 branches missed.">        if (!v.isIntegralNumber() || !v.canConvertToLong()) {</span>
+<span class="nc" id="L175">            throw ApiException.invalid(&quot;Property &quot; + name(field) + &quot; must be an integer&quot;);</span>
+        }
+<span class="fc" id="L177">        long value = v.longValue();</span>
+<span class="pc bpc" id="L178" title="1 of 4 branches missed.">        if (value &lt; min || value &gt; max) {</span>
+<span class="fc" id="L179">            throw ApiException.invalid(&quot;Property &quot; + name(field) + &quot; must be between &quot; + min + &quot; and &quot; + max);</span>
+        }
+<span class="fc" id="L181">        return Optional.of(value);</span>
+    }
+
+    public &lt;E extends Enum&lt;E&gt;&gt; Optional&lt;E&gt; enumValue(String field, Class&lt;E&gt; type) {
+<span class="fc" id="L185">        return string(field, 0, 100)</span>
+<span class="fc" id="L186">                .map(v -&gt; Arrays.stream(type.getEnumConstants())</span>
+<span class="fc" id="L187">                        .filter(c -&gt; c.name().equals(v))</span>
+<span class="fc" id="L188">                        .findFirst()</span>
+<span class="fc" id="L189">                        .orElseThrow(() -&gt; ApiException.invalid(&quot;Property &quot; + name(field) + &quot; has an invalid value&quot;)));</span>
+    }
+
+    public &lt;E extends Enum&lt;E&gt;&gt; E requiredEnum(String field, Class&lt;E&gt; type) {
+<span class="pc" id="L193">        return enumValue(field, type).orElseThrow(() -&gt; missing(field));</span>
+    }
+
+    public Optional&lt;OffsetDateTime&gt; dateTime(String field) {
+<span class="fc" id="L197">        return string(field, 0, 64).map(v -&gt; parseDateTime(v, name(field)));</span>
+    }
+
+    public Optional&lt;JsonBody&gt; object(String field) {
+<span class="fc bfc" id="L201" title="All 2 branches covered.">        if (!present(field)) {</span>
+<span class="fc" id="L202">            return Optional.empty();</span>
+        }
+<span class="fc" id="L204">        JsonNode v = node.get(field);</span>
+<span class="pc bpc" id="L205" title="1 of 2 branches missed.">        if (!v.isObject()) {</span>
+<span class="nc" id="L206">            throw ApiException.invalid(&quot;Property &quot; + name(field) + &quot; must be an object&quot;);</span>
+        }
+<span class="fc" id="L208">        return Optional.of(new JsonBody(v, name(field)));</span>
+    }
+
+    public JsonBody requiredObject(String field) {
+<span class="fc" id="L212">        return object(field).orElseThrow(() -&gt; missing(field));</span>
+    }
+
+    public Optional&lt;List&lt;JsonBody&gt;&gt; array(String field, int maxItems) {
+<span class="pc bpc" id="L216" title="1 of 2 branches missed.">        if (!present(field)) {</span>
+<span class="nc" id="L217">            return Optional.empty();</span>
+        }
+<span class="fc" id="L219">        JsonNode v = node.get(field);</span>
+<span class="pc bpc" id="L220" title="1 of 2 branches missed.">        if (!v.isArray()) {</span>
+<span class="nc" id="L221">            throw ApiException.invalid(&quot;Property &quot; + name(field) + &quot; must be an array&quot;);</span>
+        }
+<span class="fc" id="L223">        return Optional.of(new JsonBody(v, name(field)).items(maxItems));</span>
+    }
+
+    public List&lt;JsonBody&gt; requiredArray(String field, int maxItems) {
+<span class="pc" id="L227">        return array(field, maxItems).orElseThrow(() -&gt; missing(field));</span>
+    }
+
+    private List&lt;JsonBody&gt; items(int maxItems) {
+<span class="fc bfc" id="L231" title="All 2 branches covered.">        if (node.size() &gt; maxItems) {</span>
+<span class="fc" id="L232">            throw ApiException.invalid(</span>
+<span class="pc bpc" id="L233" title="1 of 2 branches missed.">                    (path.isEmpty() ? &quot;The list&quot; : &quot;Property &quot; + path) + &quot; must have at most &quot; + maxItems + &quot; items&quot;);</span>
+        }
+<span class="fc" id="L235">        List&lt;JsonBody&gt; out = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L236">        int i = 0;</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        for (JsonNode item : node) {</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">            String itemPath = (path.isEmpty() ? &quot;&quot; : path) + &quot;[&quot; + i++ + &quot;]&quot;;</span>
+<span class="pc bpc" id="L239" title="1 of 2 branches missed.">            if (!item.isObject()) {</span>
+<span class="nc" id="L240">                throw ApiException.invalid(&quot;Item &quot; + itemPath + &quot; must be an object&quot;);</span>
+            }
+<span class="fc" id="L242">            out.add(new JsonBody(item, itemPath));</span>
+<span class="fc" id="L243">        }</span>
+<span class="fc" id="L244">        return out;</span>
+    }
+
+    public &lt;T&gt; T map(Function&lt;JsonBody, T&gt; f) {
+<span class="nc" id="L248">        return f.apply(this);</span>
+    }
+
+    public ApiException missing(String field) {
+<span class="fc" id="L252">        return ApiException.invalid(&quot;Property &quot; + name(field) + &quot; is required&quot;);</span>
+    }
+
+    public static UUID parseUuid(String value, String what) {
+        try {
+<span class="fc bfc" id="L257" title="All 2 branches covered.">            if (value.length() != 36) {</span>
+<span class="fc" id="L258">                throw new IllegalArgumentException(&quot;length&quot;);</span>
+            }
+<span class="fc" id="L260">            return UUID.fromString(value);</span>
+<span class="fc" id="L261">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L262">            throw ApiException.invalid(what + &quot; must be a UUID&quot;);</span>
+        }
+    }
+
+    public static OffsetDateTime parseDateTime(String value, String what) {
+        try {
+<span class="fc" id="L268">            return OffsetDateTime.parse(value);</span>
+<span class="fc" id="L269">        } catch (DateTimeParseException e) {</span>
+<span class="fc" id="L270">            throw ApiException.invalid(what + &quot; must be an RFC 3339 date-time&quot;);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

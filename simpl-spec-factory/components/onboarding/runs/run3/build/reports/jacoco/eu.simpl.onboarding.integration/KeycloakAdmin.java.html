@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KeycloakAdmin.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.integration</a> &gt; <span class="el_source">KeycloakAdmin.java</span></div><h1>KeycloakAdmin.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.integration;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import java.net.URLEncoder;
+import java.net.http.HttpRequest;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import javax.net.ssl.SSLContext;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Keycloak admin API through the onboarding-be service account (E1, D72): put an applicant in the 'applicants' group
+ * (which carries the APPLICANT role), list the NOTARY users for e-mail, and delete an applicant account.
+ */
+@Component
+public class KeycloakAdmin {
+
+<span class="fc" id="L22">    private static final Map&lt;String, String&gt; JSON = Map.of(&quot;Accept&quot;, &quot;application/json&quot;);</span>
+
+    private final OnboardingProperties.Keycloak config;
+    private final Dependency keycloak;
+    private String token;
+<span class="fc" id="L27">    private Instant tokenExpiry = Instant.EPOCH;</span>
+    private String groupId;
+
+<span class="fc" id="L30">    public KeycloakAdmin(OnboardingProperties props, SSLContext dependencySsl) {</span>
+<span class="fc" id="L31">        this.config = props.keycloak();</span>
+<span class="fc" id="L32">        this.keycloak = new Dependency(&quot;Keycloak admin API&quot;, dependencySsl);</span>
+<span class="fc" id="L33">    }</span>
+
+    /** A recipient of a role e-mail. */
+<span class="fc" id="L36">    public record UserContact(String email, String firstName) {}</span>
+
+    private String adminBase() {
+<span class="fc" id="L39">        return config.adminUrl() + &quot;/admin/realms/&quot; + config.realm();</span>
+    }
+
+    private synchronized String token() {
+<span class="pc bpc" id="L43" title="1 of 4 branches missed.">        if (token != null &amp;&amp; Instant.now().isBefore(tokenExpiry)) {</span>
+<span class="fc" id="L44">            return token;</span>
+        }
+<span class="fc" id="L46">        String form = &quot;grant_type=client_credentials&amp;client_id=&quot; + enc(config.clientId()) + &quot;&amp;client_secret=&quot;</span>
+<span class="fc" id="L47">                + enc(config.clientSecret());</span>
+<span class="fc" id="L48">        HttpRequest request = Dependency.request(</span>
+<span class="fc" id="L49">                        config.adminUrl() + &quot;/realms/&quot; + config.realm() + &quot;/protocol/openid-connect/token&quot;,</span>
+<span class="fc" id="L50">                        Map.of(&quot;Content-Type&quot;, &quot;application/x-www-form-urlencoded&quot;))</span>
+<span class="fc" id="L51">                .POST(HttpRequest.BodyPublishers.ofString(form))</span>
+<span class="fc" id="L52">                .build();</span>
+<span class="fc" id="L53">        Dependency.Answer answer = keycloak.call(request, true);</span>
+<span class="fc" id="L54">        JsonNode node = Json.tryParse(answer.body());</span>
+<span class="pc bpc" id="L55" title="3 of 6 branches missed.">        if (!answer.ok() || node == null || !node.path(&quot;access_token&quot;).isString()) {</span>
+<span class="nc" id="L56">            throw keycloak.unusable(answer);</span>
+        }
+<span class="fc" id="L58">        token = node.path(&quot;access_token&quot;).stringValue();</span>
+<span class="fc" id="L59">        long seconds = Math.max(10, node.path(&quot;expires_in&quot;).asLong(60) - 10);</span>
+<span class="fc" id="L60">        tokenExpiry = Instant.now().plusSeconds(seconds);</span>
+<span class="fc" id="L61">        return token;</span>
+    }
+
+    private HttpRequest.Builder authorized(String url) {
+<span class="fc" id="L65">        return Dependency.request(url, JSON).header(&quot;Authorization&quot;, &quot;Bearer &quot; + token());</span>
+    }
+
+    private synchronized String applicantsGroupId() {
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (groupId != null) {</span>
+<span class="fc" id="L70">            return groupId;</span>
+        }
+<span class="fc" id="L72">        String url = adminBase() + &quot;/groups?exact=true&amp;search=&quot; + enc(config.applicantsGroup());</span>
+<span class="fc" id="L73">        Dependency.Answer answer = keycloak.call(authorized(url).GET().build(), true);</span>
+<span class="fc" id="L74">        JsonNode node = Json.tryParse(answer.body());</span>
+<span class="pc bpc" id="L75" title="3 of 6 branches missed.">        if (!answer.ok() || node == null || !node.isArray()) {</span>
+<span class="nc" id="L76">            throw keycloak.unusable(answer);</span>
+        }
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        for (JsonNode group : node) {</span>
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">            if (config.applicantsGroup().equals(group.path(&quot;name&quot;).asString(&quot;&quot;))) {</span>
+<span class="fc" id="L80">                groupId = group.path(&quot;id&quot;).asString();</span>
+<span class="fc" id="L81">                return groupId;</span>
+            }
+<span class="nc" id="L83">        }</span>
+<span class="nc" id="L84">        throw keycloak.unusable(answer);</span>
+    }
+
+    /** Gives the user the APPLICANT role through membership of the applicants group (D14, D72). */
+    public void grantApplicantRole(String userId) {
+<span class="fc" id="L89">        String url = adminBase() + &quot;/users/&quot; + enc(userId) + &quot;/groups/&quot; + applicantsGroupId();</span>
+<span class="fc" id="L90">        Dependency.Answer answer = keycloak.call(</span>
+<span class="fc" id="L91">                authorized(url).PUT(HttpRequest.BodyPublishers.noBody()).build(), true);</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">        if (!answer.ok()) {</span>
+<span class="nc" id="L93">            throw keycloak.unusable(answer);</span>
+        }
+<span class="fc" id="L95">    }</span>
+
+    /** Users holding the role directly or through a group, with their e-mail. */
+    public List&lt;UserContact&gt; usersWithRole(String role) {
+<span class="fc" id="L99">        List&lt;UserContact&gt; contacts = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L100">        int first = 0;</span>
+        while (true) {
+<span class="fc" id="L102">            String url =</span>
+<span class="fc" id="L103">                    adminBase() + &quot;/roles/&quot; + enc(role) + &quot;/users?briefRepresentation=true&amp;first=&quot; + first + &quot;&amp;max=100&quot;;</span>
+<span class="fc" id="L104">            Dependency.Answer answer = keycloak.call(authorized(url).GET().build(), true);</span>
+<span class="fc" id="L105">            JsonNode node = Json.tryParse(answer.body());</span>
+<span class="pc bpc" id="L106" title="3 of 6 branches missed.">            if (!answer.ok() || node == null || !node.isArray()) {</span>
+<span class="nc" id="L107">                throw keycloak.unusable(answer);</span>
+            }
+<span class="fc bfc" id="L109" title="All 2 branches covered.">            for (JsonNode user : node) {</span>
+<span class="fc" id="L110">                String email = user.path(&quot;email&quot;).asString(&quot;&quot;);</span>
+<span class="pc bpc" id="L111" title="2 of 4 branches missed.">                if (!email.isBlank() &amp;&amp; user.path(&quot;enabled&quot;).asBoolean(true)) {</span>
+<span class="fc" id="L112">                    contacts.add(new UserContact(email, user.path(&quot;firstName&quot;).asString(&quot;&quot;)));</span>
+                }
+<span class="fc" id="L114">            }</span>
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">            if (node.size() &lt; 100) {</span>
+<span class="fc" id="L116">                return contacts;</span>
+            }
+<span class="nc" id="L118">            first += 100;</span>
+<span class="nc" id="L119">        }</span>
+    }
+
+    /** Deletes the account; an account that is already gone counts as deleted (D13). */
+    public void deleteUser(String userId) {
+<span class="fc" id="L124">        String url = adminBase() + &quot;/users/&quot; + enc(userId);</span>
+<span class="fc" id="L125">        Dependency.Answer answer = keycloak.call(authorized(url).DELETE().build(), true);</span>
+<span class="pc bpc" id="L126" title="3 of 4 branches missed.">        if (!answer.ok() &amp;&amp; answer.status() != 404) {</span>
+<span class="nc" id="L127">            throw keycloak.unusable(answer);</span>
+        }
+<span class="fc" id="L129">    }</span>
+
+    private static String enc(String value) {
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        return URLEncoder.encode(value == null ? &quot;&quot; : value, StandardCharsets.UTF_8);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

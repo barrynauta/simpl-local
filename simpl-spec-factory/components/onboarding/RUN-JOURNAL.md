@@ -62,6 +62,21 @@ Every question to Barry, why it was asked, and the answer.
 | O32 | 3 Dec | 30a (run 2) | R-024 Which text shows that additional documents were requested (D10, SIMPL-4649/AC4)? | Status does not change | A badge "Additional documents requested" in list and detail, next to the unchanged status |
 | O33 | 3 Dec | 30a (run 2) | R-025 Load test: how to reach Q1's 10,000 requests with D15's limit of 10 per applicant? | Run 1 store held far fewer | Seed straight into PostgreSQL before the load test; app limits untouched, no test-only switch |
 | O34 | 4 Dec | run 2 findings | R2-001 Does a comment show the author's username or display name (run 2: build display name, tests username)? | Published example 'Aliza Clay' | Username (preferred_username), in API and UI: D77 |
+| O35 | 8 Dec | after run 3 | Add the Confluence page 'Onboarding Request State Machine' (id 25329978, v55), which five stories link to, to the input set? | Runs 1 to 3 built D7 from the criteria only; owner questions for D7 refer to the page | Yes, as a dated addition to the frozen set of 2 Dec, used from run 4: specs/functional/confluence-onboarding-request-state-machine/. Compared with D7 and D8 in decisions/review-confluence-state-machine.md; owner questions D7 and D8 rewritten; the decisions themselves unchanged (provisional) |
+| O36 | 8 Dec | decision review | Which decisions does Barry confirm (review of the owner questions, run rule O8)? | All 77 provisional | Confirmed: D5, D6, D9, D10, D13, D18, D20, D26. D20 with a change: e-mails go through the Simpl notification service, which uses Apprise (as upstream). D8 was confirmed from memory and withdrawn the same day: it goes to the owners, because the composite precedence differs from the Confluence page. The other decisions stay provisional |
+| O37 | 8 Dec | decision review | D7 and D13 against the Confluence diagram; D2? | Confluence V2 has an applicant Abort, the build only delete (review-confluence-state-machine.md) | Follow the diagram: abort IN_PROGRESS -> REJECTED added (D7), 'temporarily rejected' as the word; applicant delete of SIMPL-31515 kept, as the newer story and not a state change (withdrawn in O38). D2 confirmed: replaced stories are ignored, no Jira change asked |
+| O38 | 8 Dec | decision review | Barry: 'Always follow the latest information.' | The Confluence diagrams date from 18 Mar 2025 (attachments), the page from 12 Mar 2026 | Rule added to D1. Applied: no abort (SIMPL-31515, Aug 2026, is newer: applicant delete), D13 back as confirmed in O36; 'temporarily rejected' stays (SIMPL-19833, Oct 2025); D8 composite precedence now REJECTED over FAULT (diagram newer than SIMPL-8499/8500, Dec 2024), D8 stays provisional for the owners |
+| O39 | 8 Dec | decision review | Barry's review, part 3 | | Confirmed D11, D15, D19, D21. D11: Barry wants a malware scan (see O41). D3: leans yes, not sure, left to the owners. D2: Barry cannot change Jira statuses; the build takes the Jira status as it is |
+| O40 | 8 Dec | decision review | D22: is there a contract for the external validation service? | D22 invented a format; specs had none | Yes: Document Validation API v1 in iaa-common (7a4b390f), used by upstream. Added to the specs (specs/api/documentvalidator/), D22 follows it. Malware scan (D11): no story, NFR or upstream code does it; a missing requirement. Authentication to the validator stays an owner question |
+| O41 | 8 Dec | decision review | Build the malware scan Barry wants (D11)? | No story, NFR or upstream code asks for it | No. Barry escalated it internally as a missing requirement. Rule: the build replicates upstream and the requirements; no new features until they are requirements |
+| O42 | 8 Dec | decision review | Which open decisions go beyond upstream and the requirements? | Checked each against stories, OpenAPI, Confluence and upstream onboarding-be 6b7b9d1 | Barry: ignore them. Dropped: D16, D23, D31, D55, D59, D60, D61, D69, D70, D71, D72, D73, D76, Q1, Q2, Q3, Q4, Q5, Q6, Q7, Q8. Narrowed: D17, D14, D22, D30, D56. D36 and D65 (contract differences) to be regenerated in run 4 |
+| O43 | 8 Dec | decision review | D25: plain text or rich text (SIMPL-4637, 4655)? | Upstream: plain textarea, label says rich text allowed, no sanitiser | Barry: follow upstream. Plain text, no control-character 400; rich text not built |
+| O44 | 8 Dec | decision review | Barry: spec-driven; where the spec is unclear, upstream code closes the gap | 41 open decisions checked against specs and upstream onboarding-be (decisions/review-against-upstream.md); 77 unexplained test failures read (experiments/upstream/other-77.md) | A 29 (upstream decides), B 7 (spec clear, build follows spec), C 4 (spec document fix asked), D 1 (D75). 40 settled, D75 open; sub-questions open: D22 authentication, D36 major lifetime, E6 test clock, E2 run the real gateway or copy its role table. D23 and D55 corrected: 503 as upstream (SIMPL-23296 covers only GET /user). Conflict to put to Barry: D14 (one request per organisation, SIMPL-24286) vs D15 as confirmed (10 requests, 20 submits) |
+| O45 | 8 Dec | decision review | D15 caps; E2 gateway or copied role table? | No story or upstream code asks for the caps; upstream validates tokens only in the gateway | Barry: remove the caps from D15; E2: run the real Tier 1 gateway in front in the test environment |
+| O46 | 9 Dec | step 1 vs upstream | What did the run 3 suite on upstream onboarding-be 3.0.4 show? | Runs of 8 Dec, gateway and direct (experiments/upstream/) | Report: experiments/upstream/REPORT.md. Gateway run 120 passed, 622 failed, 69 error, 269 skipped; 395 of 691 from D4 alone; 7 upstream bugs confirmed in v3.2.2+3. Upstream backend checks no token or role (gateway does). Next: run 4, then the suite on upstream again, then swap test and migration |
+| O47 | 9 Dec | scope | Which of the 19 agent-credential stories (O5) does upstream build in Onboarding? | Upstream onboarding-fe, identity-provider, authentication-provider read (decisions/review-agent-credential-scope.md) | One feature: CSR upload and credential download on an APPROVED request, 9 stories (SIMPL-4636, 17944, 5488, 15726, 268, 5594, 17945, 22408, 17750), calling the Identity Provider. SIMPL-269 not in upstream; SIMPL-324 in the Identity Provider; 8 in the agent. Barry (9 Dec): yes. Added to sources.yaml (stories.added_run4, Identity Provider tier 1 v2 contract at 6b1a2366, four operations). Story texts to be collected and their criteria checked against the upstream UI in run 4 preparation |
+| O48 | 9 Dec | security | Threat model (SEC-01, OWASP-05) and the eIDAS revocation finding of run 3 | Upstream eIDAS is EIDAS_DEMO only: reads the JSON envelope, no signature check; the build's DSS check came from D69, dropped in O42 | Draft: security/THREAT-MODEL-DRAFT.md (20 threats, status per row). Revocation question gone with D69. Escalate as missing requirements: eIDAS verification (S3), malware scan (T3), encryption at rest (I2); Barry (9 Dec): yes, escalates S3 and I2 as he did T3. Run 4 design step takes the draft over. Not reviewed by a security owner |
+| O49 | 9 Dec | owner answers | The three owner questions of the 8 Dec mail (D75 text, D22 authentication, API major lifetime) | Relayed by Barry | D75: confirmed, 'Additional documents requested' (SIMPL-4649/AC4; no text in upstream). D22: yes, onboarding authenticates; proposed client: client credentials with onboarding-be's own service account (scheme oauth2ClientCredentials of the API), realm and audience from the validator owners; client confirmed by Barry the same day. D36: two major versions supported side by side; no effect on run 4 (one major per API today). All 77 decisions now settled or confirmed |
 
 ## Sources found before step 10 (2 Dec 2026)
 
@@ -403,3 +418,36 @@ Barry agreed the run 2 harness fixes.
   - A new finish_line item: smoke.sh passes against the finished build, with documents whose content matches their MIME type.
   - compare_with points to run 2.
 - Still open before run 3: the comment author owner question (D10 and D31: username or display name).
+
+## Run 3 started (4 Dec 2026)
+
+Started with `./factory run onboarding run3`. The output goes to logs/run3.log. The run 2 stack was stopped first.
+- Engine: onboarding-run2 branch at 26dcf13 (project.yaml still pins 68e5ac2).
+- Inputs: decisions D1 to D77 with levels, and the build profile for run 3 (LOAD_PSQL, lessons_from_run2, the smoke test item).
+- Baseline: run 2.
+
+## Run 3 stopped at step 60 (4 Dec 2026)
+
+Steps 40 to 55 and the API suite ran; the UI writer (60) stopped on the monthly spend limit. Resume with: ./factory run onboarding run3 --from ui
+
+## Run 3 results (4 Dec 2026)
+
+Resumed from the UI step after the usage reset and finished (exit 0). Agent cost of the resumed part: about 107 USD. Report: runs/run3/report/REPORT.md.
+
+| Measure | Run 2 | Run 3 |
+|---|---|---|
+| Scenarios | 760 of 802 (95%) | 1009 of 1080 (93%) |
+| API | 521 of 527 (99%) | 778 of 810 (96%); 797 of 810 (98.4%) without the log reader cause |
+| UI | 233 of 245 (95%) | 222 of 239 (93%) |
+| Live criteria with a passing scenario | 446 of 495 (90%) | 447 of 495 (90%); 434 pass fully |
+| Load | 0 s in the pipeline; Q2 pass and one 409 by hand | all targets pass in the pipeline, 20.1 rps, 0 errors |
+| Fuzz | 0 server errors, 9 findings | 1 server error (POST /mimeTypes, NUL byte), 8 findings |
+| Trivy | | 0 HIGH or CRITICAL in shipped images |
+
+- The run 2 harness fixes worked: the load step ran for real and passed.
+- 19 API failures share one test harness cause: obtest/logs.py reads the D60 network sidecar (ob-factory-run3-backend-net-1) instead of the backend. The backend's stdout holds the decided events. Fix: name the log container in the build profile (LOGS_CMD); D29 does not say which container.
+- Spec gap: where a request's rule snapshot can be read before the first submit (6 scenarios, D8 and D52). Owner question.
+- Build bugs: whitespace-only rejection cause accepted, empty PATCH accepted (SIMPL-22405/AC4, AC8), NUL byte gives a 500, and 7 UI bugs (axe aria-valid-attr-value, Submit stays after a template load failure, review upload text, Retry Failed Rules hangs, document template delete, eIDAS label, saved attributes not shown).
+- Test bugs: escaped whitespace in an examples cell, eIDAS-off setup, tampering a JAdES document (eIDAS document format not decided).
+- Design review (70c): in-house parts missing from REUSE.md, no threat model, eIDAS revocation checks off in code, trace id breaks at the evaluation pool, 7 methods over the Q6 limit of 50 lines.
+- More scenarios than run 2 (1080 against 802), so the percentages are not like for like.

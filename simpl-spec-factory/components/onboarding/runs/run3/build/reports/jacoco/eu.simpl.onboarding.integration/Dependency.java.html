@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Dependency.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.integration</a> &gt; <span class="el_source">Dependency.java</span></div><h1>Dependency.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.integration;
+
+import eu.simpl.onboarding.web.ApiException;
+import eu.simpl.onboarding.web.ProblemType;
+import eu.simpl.onboarding.web.TraceContext;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.core.IntervalFunction;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.Map;
+import java.util.function.Supplier;
+import javax.net.ssl.SSLContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * One outgoing dependency of D23: connect timeout 2 s, read timeout 5 s, idempotent calls retried twice (200 ms, 400
+ * ms), and a circuit breaker that opens at 50 percent failures over 20 calls and half-opens after 30 s. A timeout
+ * answers 504 dependencyTimeout; an unreachable or failing dependency, or an open breaker, answers 503.
+ */
+public class Dependency {
+
+<span class="fc" id="L32">    private static final Logger LOG = LoggerFactory.getLogger(Dependency.class);</span>
+<span class="fc" id="L33">    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);</span>
+<span class="fc" id="L34">    static final Duration READ_TIMEOUT = Duration.ofSeconds(5);</span>
+
+    private final String name;
+    private final HttpClient client;
+    private final CircuitBreaker breaker;
+    private final Retry retry;
+
+<span class="fc" id="L41">    public Dependency(String name, SSLContext ssl) {</span>
+<span class="fc" id="L42">        this.name = name;</span>
+<span class="fc" id="L43">        this.client = HttpClient.newBuilder()</span>
+<span class="fc" id="L44">                .connectTimeout(CONNECT_TIMEOUT)</span>
+<span class="fc" id="L45">                .followRedirects(HttpClient.Redirect.NEVER)</span>
+<span class="fc" id="L46">                .sslContext(ssl)</span>
+<span class="fc" id="L47">                .build();</span>
+<span class="fc" id="L48">        this.breaker = CircuitBreaker.of(</span>
+                name,
+<span class="fc" id="L50">                CircuitBreakerConfig.custom()</span>
+<span class="fc" id="L51">                        .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)</span>
+<span class="fc" id="L52">                        .slidingWindowSize(20)</span>
+<span class="fc" id="L53">                        .minimumNumberOfCalls(20)</span>
+<span class="fc" id="L54">                        .failureRateThreshold(50)</span>
+<span class="fc" id="L55">                        .waitDurationInOpenState(Duration.ofSeconds(30))</span>
+<span class="pc" id="L56">                        .recordException(e -&gt; e instanceof DependencyFailure)</span>
+<span class="fc" id="L57">                        .build());</span>
+<span class="fc" id="L58">        this.retry = Retry.of(</span>
+                name,
+<span class="fc" id="L60">                RetryConfig.custom()</span>
+<span class="fc" id="L61">                        .maxAttempts(3)</span>
+<span class="fc" id="L62">                        .intervalFunction(IntervalFunction.ofExponentialBackoff(Duration.ofMillis(200), 2.0))</span>
+<span class="pc bnc" id="L63" title="All 4 branches missed.">                        .retryOnException(e -&gt; e instanceof DependencyFailure f &amp;&amp; !f.timeout)</span>
+<span class="fc" id="L64">                        .build());</span>
+<span class="fc" id="L65">    }</span>
+
+    /** An HTTP answer: status and raw body. */
+<span class="fc" id="L68">    public record Answer(int status, byte[] body) {</span>
+        public boolean ok() {
+<span class="pc bpc" id="L70" title="2 of 4 branches missed.">            return status &gt;= 200 &amp;&amp; status &lt; 300;</span>
+        }
+    }
+
+    /** A failed call: unreachable, a 5xx answer or a timeout. */
+    static final class DependencyFailure extends RuntimeException {
+        final boolean timeout;
+
+        DependencyFailure(String message, boolean timeout, Throwable cause) {
+<span class="nc" id="L79">            super(message, cause);</span>
+<span class="nc" id="L80">            this.timeout = timeout;</span>
+<span class="nc" id="L81">        }</span>
+    }
+
+    public static HttpRequest.Builder request(String url, Map&lt;String, String&gt; headers) {
+<span class="fc" id="L85">        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url)).timeout(READ_TIMEOUT);</span>
+<span class="fc" id="L86">        builder.header(&quot;traceparent&quot;, TraceContext.outgoingTraceparent());</span>
+<span class="fc" id="L87">        headers.forEach(builder::header);</span>
+<span class="fc" id="L88">        return builder;</span>
+    }
+
+    /**
+     * Sends a request; 5xx answers, I/O errors and timeouts count as failures, 4xx answers are returned to the
+     * caller. Idempotent calls are retried.
+     */
+    public Answer call(HttpRequest request, boolean idempotent) {
+<span class="fc" id="L96">        Supplier&lt;Answer&gt; attempt = CircuitBreaker.decorateSupplier(breaker, () -&gt; send(request));</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">        if (idempotent) {</span>
+<span class="fc" id="L98">            attempt = Retry.decorateSupplier(retry, attempt);</span>
+        }
+        try {
+<span class="fc" id="L101">            return attempt.get();</span>
+<span class="nc" id="L102">        } catch (CallNotPermittedException e) {</span>
+<span class="nc" id="L103">            LOG.warn(&quot;Circuit breaker of {} is open&quot;, name);</span>
+<span class="nc" id="L104">            throw new ApiException(ProblemType.DEPENDENCY_UNAVAILABLE, &quot;The &quot; + name + &quot; is unavailable&quot;, e);</span>
+<span class="nc" id="L105">        } catch (DependencyFailure e) {</span>
+<span class="nc" id="L106">            LOG.warn(&quot;Call to {} failed: {}&quot;, name, e.getMessage());</span>
+<span class="nc bnc" id="L107" title="All 2 branches missed.">            if (e.timeout) {</span>
+<span class="nc" id="L108">                throw new ApiException(ProblemType.DEPENDENCY_TIMEOUT, &quot;The &quot; + name + &quot; did not answer in time&quot;, e);</span>
+            }
+<span class="nc" id="L110">            throw new ApiException(ProblemType.DEPENDENCY_UNAVAILABLE, &quot;The &quot; + name + &quot; is unavailable&quot;, e);</span>
+        }
+    }
+
+    private Answer send(HttpRequest request) {
+        try {
+<span class="fc" id="L116">            HttpResponse&lt;byte[]&gt; response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">            if (response.statusCode() &gt;= 500) {</span>
+<span class="nc" id="L118">                throw new DependencyFailure(&quot;status &quot; + response.statusCode(), false, null);</span>
+            }
+<span class="fc" id="L120">            return new Answer(response.statusCode(), response.body());</span>
+<span class="nc" id="L121">        } catch (HttpTimeoutException e) {</span>
+<span class="nc" id="L122">            throw new DependencyFailure(&quot;timeout&quot;, true, e);</span>
+<span class="nc" id="L123">        } catch (IOException e) {</span>
+<span class="nc" id="L124">            throw new DependencyFailure(e.getClass().getSimpleName(), false, e);</span>
+<span class="nc" id="L125">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L126">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L127">            throw new DependencyFailure(&quot;interrupted&quot;, false, e);</span>
+        }
+    }
+
+    /** Raises 503 for an answer the component cannot use. */
+    public ApiException unusable(Answer answer) {
+<span class="nc" id="L133">        LOG.warn(&quot;Unexpected answer from {}: status {}&quot;, name, answer.status());</span>
+<span class="nc" id="L134">        return new ApiException(ProblemType.DEPENDENCY_UNAVAILABLE, &quot;The &quot; + name + &quot; gave an invalid answer&quot;);</span>
+    }
+
+    public String name() {
+<span class="nc" id="L138">        return name;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

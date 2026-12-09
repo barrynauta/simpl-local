@@ -1,0 +1,260 @@
+# Onboarding stack (build profile ob-factory-run3). Test credentials only; never use these values in production.
+name: ob-factory-run3
+
+x-limits: &limits
+  cpus: "1.0"
+  mem_limit: 1g
+
+x-backend-env: &backend-env
+  ONBOARDING_DB_URL: jdbc:postgresql://postgres:5432/onboarding
+  ONBOARDING_DB_USER: onboarding
+  ONBOARDING_DB_PASSWORD: onboarding-test-pw
+  ONBOARDING_TOKEN_ISSUER: http://localhost:8393/realms/simpl
+  ONBOARDING_JWK_SET_URI: http://keycloak:8180/realms/simpl/protocol/openid-connect/certs
+  ONBOARDING_TOKEN_AUDIENCES: onboarding-be
+  ONBOARDING_KEYCLOAK_ADMIN_URL: http://keycloak:8180
+  ONBOARDING_KEYCLOAK_CLIENT_ID: onboarding-be
+  ONBOARDING_KEYCLOAK_CLIENT_SECRET: onboarding-be-test-secret
+  ONBOARDING_IDP_URL: http://wiremock:8090/idp
+  ONBOARDING_SAP_URL: http://wiremock:8090/sap
+  ONBOARDING_USERSROLES_URL: http://wiremock:8090/usersroles
+  ONBOARDING_T1AUTH_URL: http://wiremock:8090/t1auth
+  ONBOARDING_EXTRA_TRUSTED_CA_FILE: /etc/onboarding/test-ca.pem
+  ONBOARDING_EIDAS_TRUST_LIST_FILE: /etc/onboarding/eidas-trust-list.pem
+  ONBOARDING_VALIDATION_ALLOWED_HOSTS: localhost
+  ONBOARDING_SMTP_HOST: mailpit
+  ONBOARDING_SMTP_PORT: "1025"
+  ONBOARDING_UI_BASE_URL: http://localhost:4633
+  ONBOARDING_EXPIRY_HOUR_LENGTH: PT1S
+  ONBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+  ONBOARDING_STUCK_JOB_INTERVAL: PT2S
+  ONBOARDING_EVALUATION_TIMEOUT: PT30S
+  ONBOARDING_RETENTION_JOB_INTERVAL: PT2S
+  ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL: PT2S
+  ONBOARDING_MAIL_JOB_INTERVAL: PT2S
+  ONBOARDING_EIDAS_ENABLED: "true"
+
+x-backend-volumes: &backend-volumes
+  - ./stack/tls/test-ca.pem:/etc/onboarding/test-ca.pem:ro
+  - ./stack/eidas/trust-list.pem:/etc/onboarding/eidas-trust-list.pem:ro
+
+x-backend-health: &backend-health
+  test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health/readiness"]
+  interval: 5s
+  timeout: 3s
+  retries: 40
+  start_period: 20s
+
+# A socat sidecar owns each backend's network namespace, so the backend reaches the https validation stub as
+# localhost:8443 without any host override in the code (D60).
+x-netns: &netns
+  image: ob-factory-run3-socat:local
+  build: ./stack/images/socat
+  command: ["-d", "TCP-LISTEN:8443,fork,reuseaddr,bind=127.0.0.1", "TCP:wiremock:8443"]
+  cpus: "0.25"
+  mem_limit: 64m
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: ob-factory-run3-postgres:local
+    build: ./stack/images/postgres
+    environment:
+      POSTGRES_DB: onboarding
+      POSTGRES_USER: onboarding
+      POSTGRES_PASSWORD: onboarding-test-pw
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onboarding -d onboarding"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    <<: *limits
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-test-pw
+      KC_HOSTNAME: http://localhost:8393
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_LOG_LEVEL: ${KC_LOG_LEVEL:-info}
+      KC_HTTP_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65"
+    volumes:
+      - ./stack/keycloak/realm-simpl.json:/opt/keycloak/data/import/realm-simpl.json:ro
+    ports:
+      - "8393:8180"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+    cpus: "1.0"
+    mem_limit: 1g
+
+  mailpit:
+    image: ob-factory-run3-mailpit:local
+    build: ./stack/images/mailpit
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "5000"
+    ports:
+      - "8395:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    cpus: "0.5"
+    mem_limit: 256m
+
+  wiremock:
+    image: ob-factory-run3-wiremock:local
+    build: ./stack/images/wiremock
+    command: ["--port", "8090", "--https-port", "8443", "--https-keystore", "/home/wiremock/tls/localhost.p12",
+              "--keystore-type", "PKCS12", "--keystore-password", "changeit", "--key-manager-password", "changeit",
+              "--global-response-templating", "--disable-banner", "--async-response-enabled", "true"]
+    volumes:
+      - ./stack/wiremock/mappings:/home/wiremock/mappings:ro
+      - ./stack/wiremock/__files:/home/wiremock/__files:ro
+      - ./stack/tls/localhost.p12:/home/wiremock/tls/localhost.p12:ro
+    ports:
+      - "8390:8090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/__admin/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    cpus: "0.5"
+    mem_limit: 512m
+
+  backend-net:
+    <<: *netns
+    ports:
+      - "8396:8080"
+      - "8397:8081"
+    depends_on:
+      wiremock:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    image: ob-factory-run3-backend:local
+    network_mode: "service:backend-net"
+    environment:
+      <<: *backend-env
+    volumes: *backend-volumes
+    depends_on:
+      backend-net:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck: *backend-health
+    restart: unless-stopped
+    <<: *limits
+
+  backend-eidas-off-net:
+    <<: *netns
+    ports:
+      - "8394:8080"
+    depends_on:
+      wiremock:
+        condition: service_healthy
+
+  backend-eidas-off:
+    image: ob-factory-run3-backend:local
+    network_mode: "service:backend-eidas-off-net"
+    environment:
+      <<: *backend-env
+      ONBOARDING_EIDAS_ENABLED: "false"
+      ONBOARDING_UI_BASE_URL: http://localhost:4634
+    volumes: *backend-volumes
+    depends_on:
+      backend:
+        condition: service_healthy
+      backend-eidas-off-net:
+        condition: service_started
+    healthcheck: *backend-health
+    restart: unless-stopped
+    <<: *limits
+
+  ui:
+    build: ./ui
+    image: ob-factory-run3-ui:local
+    environment:
+      API_UPSTREAM: http://backend-net:8080
+      KEYCLOAK_URL: http://localhost:8393
+      KEYCLOAK_REALM: simpl
+      KEYCLOAK_CLIENT_ID: onboarding-fe
+      IDENTITY_ATTRIBUTES_UPSTREAM: http://wiremock:8090/sap/identityAttributes
+      ONBOARDING_EIDAS_ENABLED: "true"
+    ports:
+      - "4633:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+      wiremock:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    cpus: "0.5"
+    mem_limit: 128m
+
+  ui-eidas-off:
+    image: ob-factory-run3-ui:local
+    environment:
+      API_UPSTREAM: http://backend-eidas-off-net:8080
+      KEYCLOAK_URL: http://localhost:8393
+      KEYCLOAK_REALM: simpl
+      KEYCLOAK_CLIENT_ID: onboarding-fe
+      IDENTITY_ATTRIBUTES_UPSTREAM: http://wiremock:8090/sap/identityAttributes
+      ONBOARDING_EIDAS_ENABLED: "false"
+    ports:
+      - "4634:8080"
+    depends_on:
+      ui:
+        condition: service_healthy
+      backend-eidas-off:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    cpus: "0.5"
+    mem_limit: 128m
+
+  # Second backend with an unreachable store (D55), started by 'stack.sh store-down-up'.
+  backend-store-down:
+    image: ob-factory-run3-backend:local
+    profiles: ["store-down"]
+    environment:
+      <<: *backend-env
+      ONBOARDING_DB_URL: jdbc:postgresql://127.0.0.1:5999/onboarding
+      ONBOARDING_DB_MIGRATE: "false"
+    volumes: *backend-volumes
+    ports:
+      - "8399:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health/liveness"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    <<: *limits
+
+volumes:
+  pgdata:

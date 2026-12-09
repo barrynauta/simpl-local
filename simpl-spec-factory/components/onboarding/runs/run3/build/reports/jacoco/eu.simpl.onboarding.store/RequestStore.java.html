@@ -1,0 +1,675 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.store</a> &gt; <span class="el_source">RequestStore.java</span></div><h1>RequestStore.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.store;
+
+import eu.simpl.onboarding.domain.CompositeStrategy;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.EidasCondition;
+import eu.simpl.onboarding.domain.EidasPersonType;
+import eu.simpl.onboarding.domain.ExecutionStatus;
+import eu.simpl.onboarding.domain.ExpirationTimeUnit;
+import eu.simpl.onboarding.domain.ParticipantType;
+import eu.simpl.onboarding.domain.RequestStatus;
+import eu.simpl.onboarding.domain.RuleType;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** Onboarding requests with their documents, comments, identity attributes, rule snapshot and executions. */
+@Repository
+public class RequestStore {
+
+    /** One onboarding request. The applicant fields are the snapshot taken at creation (D14). */
+<span class="fc" id="L30">    public record RequestRow(</span>
+            UUID id,
+            String ownerSub,
+            String ownerUsername,
+            String ownerFirstName,
+            String ownerLastName,
+            String ownerEmail,
+            String organization,
+            String contactEmail,
+            ParticipantType participantType,
+            UUID templateId,
+            RequestStatus status,
+            String rejectionCause,
+            int expirationTimeframe,
+            ExpirationTimeUnit expirationUnit,
+            String credentialId,
+            UUID participantId,
+            int submitCount,
+            Instant createdAt,
+            Instant updatedAt,
+            Instant lastStatusUpdateAt,
+            long version) {}
+
+    /** One document slot of a request; the content is read separately. */
+<span class="fc" id="L54">    public record DocumentRow(</span>
+            UUID id,
+            UUID requestId,
+            int position,
+            UUID documentTemplateId,
+            String templateName,
+            String templateDescription,
+            Instant templateCreatedAt,
+            Instant templateUpdatedAt,
+            String description,
+            boolean mandatory,
+            UUID mimeTypeId,
+            String mimeValue,
+            String mimeDescription,
+            DocumentType type,
+            boolean requestedByNotary,
+            String filename,
+            long filesize,
+            String contentHash,
+            Boolean signatureVerified,
+            Instant createdAt,
+            Instant updatedAt) {
+
+        public boolean hasContent() {
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            return filesize &gt; 0;</span>
+        }
+    }
+
+    /** One comment. */
+<span class="fc" id="L83">    public record CommentRow(</span>
+            UUID id, UUID requestId, String author, String content, Instant createdAt, Instant updatedAt) {}
+
+    /** One rule of the request's snapshot (D8). */
+<span class="fc" id="L87">    public record SnapshotRule(</span>
+            UUID id,
+            UUID requestId,
+            UUID sourceRuleId,
+            UUID rootId,
+            UUID parentId,
+            int position,
+            RuleType type,
+            String name,
+            String description,
+            boolean required,
+            boolean forApproval,
+            UUID documentId,
+            String validationUri,
+            CompositeStrategy strategy,
+            EidasPersonType personType,
+            String eidasAttributeUri,
+            EidasCondition condition,
+            String eidasValue) {}
+
+    /** One execution of a top-level snapshot rule. */
+<span class="fc" id="L108">    public record ExecutionRow(</span>
+            UUID id,
+            UUID requestId,
+            UUID requestRuleId,
+            ExecutionStatus status,
+            String remarks,
+            Instant executionStart,
+            Instant executionEnd,
+            String fingerprint,
+            UUID attempt) {}
+
+    /** Filters of GET /onboardingRequests (D34). */
+<span class="fc" id="L120">    public record SearchFilter(</span>
+            String ownerSub,
+            RequestStatus status,
+            String organization,
+            String email,
+            Instant creationFrom,
+            Instant creationTo,
+            Instant updateFrom,
+            Instant updateTo,
+            Instant lastStatusFrom,
+            Instant lastStatusTo) {}
+
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L134">    public RequestStore(JdbcClient jdbc) {</span>
+<span class="fc" id="L135">        this.jdbc = jdbc;</span>
+<span class="fc" id="L136">    }</span>
+
+    private static &lt;E extends Enum&lt;E&gt;&gt; E en(Class&lt;E&gt; type, String value) {
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        return value == null ? null : Enum.valueOf(type, value);</span>
+    }
+
+    private static String name(Enum&lt;?&gt; value) {
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        return value == null ? null : value.name();</span>
+    }
+
+    public static String organizationKey(String organization) {
+<span class="fc" id="L147">        return organization.trim().toLowerCase(Locale.ROOT);</span>
+    }
+
+    private static RequestRow mapRequest(ResultSet rs, int n) throws SQLException {
+<span class="fc" id="L151">        return new RequestRow(</span>
+<span class="fc" id="L152">                Db.uuid(rs, &quot;id&quot;),</span>
+<span class="fc" id="L153">                rs.getString(&quot;owner_sub&quot;),</span>
+<span class="fc" id="L154">                rs.getString(&quot;owner_username&quot;),</span>
+<span class="fc" id="L155">                rs.getString(&quot;owner_first_name&quot;),</span>
+<span class="fc" id="L156">                rs.getString(&quot;owner_last_name&quot;),</span>
+<span class="fc" id="L157">                rs.getString(&quot;owner_email&quot;),</span>
+<span class="fc" id="L158">                rs.getString(&quot;organization&quot;),</span>
+<span class="fc" id="L159">                rs.getString(&quot;contact_email&quot;),</span>
+<span class="fc" id="L160">                ParticipantType.valueOf(rs.getString(&quot;participant_type&quot;)),</span>
+<span class="fc" id="L161">                Db.uuid(rs, &quot;template_id&quot;),</span>
+<span class="fc" id="L162">                RequestStatus.valueOf(rs.getString(&quot;status&quot;)),</span>
+<span class="fc" id="L163">                rs.getString(&quot;rejection_cause&quot;),</span>
+<span class="fc" id="L164">                rs.getInt(&quot;expiration_timeframe&quot;),</span>
+<span class="fc" id="L165">                ExpirationTimeUnit.valueOf(rs.getString(&quot;expiration_unit&quot;)),</span>
+<span class="fc" id="L166">                rs.getString(&quot;credential_id&quot;),</span>
+<span class="fc" id="L167">                Db.uuid(rs, &quot;participant_id&quot;),</span>
+<span class="fc" id="L168">                rs.getInt(&quot;submit_count&quot;),</span>
+<span class="fc" id="L169">                Db.instant(rs, &quot;created_at&quot;),</span>
+<span class="fc" id="L170">                Db.instant(rs, &quot;updated_at&quot;),</span>
+<span class="fc" id="L171">                Db.instant(rs, &quot;last_status_update_at&quot;),</span>
+<span class="fc" id="L172">                rs.getLong(&quot;version&quot;));</span>
+    }
+
+    private static final String DOC_COLUMNS = &quot;id, request_id, position, document_template_id, template_name, &quot;
+            + &quot;template_description, template_created_at, template_updated_at, description, mandatory, mime_type_id, &quot;
+            + &quot;mime_value, mime_description, doc_type, requested_by_notary, filename, filesize, content_hash, &quot;
+            + &quot;signature_verified, created_at, updated_at&quot;;
+
+    private static DocumentRow mapDocument(ResultSet rs, int n) throws SQLException {
+<span class="fc" id="L181">        return new DocumentRow(</span>
+<span class="fc" id="L182">                Db.uuid(rs, &quot;id&quot;),</span>
+<span class="fc" id="L183">                Db.uuid(rs, &quot;request_id&quot;),</span>
+<span class="fc" id="L184">                rs.getInt(&quot;position&quot;),</span>
+<span class="fc" id="L185">                Db.uuid(rs, &quot;document_template_id&quot;),</span>
+<span class="fc" id="L186">                rs.getString(&quot;template_name&quot;),</span>
+<span class="fc" id="L187">                rs.getString(&quot;template_description&quot;),</span>
+<span class="fc" id="L188">                Db.instant(rs, &quot;template_created_at&quot;),</span>
+<span class="fc" id="L189">                Db.instant(rs, &quot;template_updated_at&quot;),</span>
+<span class="fc" id="L190">                rs.getString(&quot;description&quot;),</span>
+<span class="fc" id="L191">                rs.getBoolean(&quot;mandatory&quot;),</span>
+<span class="fc" id="L192">                Db.uuid(rs, &quot;mime_type_id&quot;),</span>
+<span class="fc" id="L193">                rs.getString(&quot;mime_value&quot;),</span>
+<span class="fc" id="L194">                rs.getString(&quot;mime_description&quot;),</span>
+<span class="fc" id="L195">                DocumentType.valueOf(rs.getString(&quot;doc_type&quot;)),</span>
+<span class="fc" id="L196">                rs.getBoolean(&quot;requested_by_notary&quot;),</span>
+<span class="fc" id="L197">                rs.getString(&quot;filename&quot;),</span>
+<span class="fc" id="L198">                rs.getLong(&quot;filesize&quot;),</span>
+<span class="fc" id="L199">                rs.getString(&quot;content_hash&quot;),</span>
+<span class="fc" id="L200">                Db.bool(rs, &quot;signature_verified&quot;),</span>
+<span class="fc" id="L201">                Db.instant(rs, &quot;created_at&quot;),</span>
+<span class="fc" id="L202">                Db.instant(rs, &quot;updated_at&quot;));</span>
+    }
+
+    private static CommentRow mapComment(ResultSet rs, int n) throws SQLException {
+<span class="fc" id="L206">        return new CommentRow(</span>
+<span class="fc" id="L207">                Db.uuid(rs, &quot;id&quot;),</span>
+<span class="fc" id="L208">                Db.uuid(rs, &quot;request_id&quot;),</span>
+<span class="fc" id="L209">                rs.getString(&quot;author&quot;),</span>
+<span class="fc" id="L210">                rs.getString(&quot;content&quot;),</span>
+<span class="fc" id="L211">                Db.instant(rs, &quot;created_at&quot;),</span>
+<span class="fc" id="L212">                Db.instant(rs, &quot;updated_at&quot;));</span>
+    }
+
+    private static SnapshotRule mapRule(ResultSet rs, int n) throws SQLException {
+<span class="fc" id="L216">        return new SnapshotRule(</span>
+<span class="fc" id="L217">                Db.uuid(rs, &quot;id&quot;),</span>
+<span class="fc" id="L218">                Db.uuid(rs, &quot;request_id&quot;),</span>
+<span class="fc" id="L219">                Db.uuid(rs, &quot;source_rule_id&quot;),</span>
+<span class="fc" id="L220">                Db.uuid(rs, &quot;root_id&quot;),</span>
+<span class="fc" id="L221">                Db.uuid(rs, &quot;parent_id&quot;),</span>
+<span class="fc" id="L222">                rs.getInt(&quot;position&quot;),</span>
+<span class="fc" id="L223">                RuleType.valueOf(rs.getString(&quot;rule_type&quot;)),</span>
+<span class="fc" id="L224">                rs.getString(&quot;name&quot;),</span>
+<span class="fc" id="L225">                rs.getString(&quot;description&quot;),</span>
+<span class="fc" id="L226">                rs.getBoolean(&quot;required&quot;),</span>
+<span class="fc" id="L227">                rs.getBoolean(&quot;for_approval&quot;),</span>
+<span class="fc" id="L228">                Db.uuid(rs, &quot;document_id&quot;),</span>
+<span class="fc" id="L229">                rs.getString(&quot;validation_uri&quot;),</span>
+<span class="fc" id="L230">                en(CompositeStrategy.class, rs.getString(&quot;strategy&quot;)),</span>
+<span class="fc" id="L231">                en(EidasPersonType.class, rs.getString(&quot;eidas_person_type&quot;)),</span>
+<span class="fc" id="L232">                rs.getString(&quot;eidas_attribute_uri&quot;),</span>
+<span class="fc" id="L233">                en(EidasCondition.class, rs.getString(&quot;eidas_condition&quot;)),</span>
+<span class="fc" id="L234">                rs.getString(&quot;eidas_value&quot;));</span>
+    }
+
+    private static ExecutionRow mapExecution(ResultSet rs, int n) throws SQLException {
+<span class="fc" id="L238">        return new ExecutionRow(</span>
+<span class="fc" id="L239">                Db.uuid(rs, &quot;id&quot;),</span>
+<span class="fc" id="L240">                Db.uuid(rs, &quot;request_id&quot;),</span>
+<span class="fc" id="L241">                Db.uuid(rs, &quot;request_rule_id&quot;),</span>
+<span class="fc" id="L242">                ExecutionStatus.valueOf(rs.getString(&quot;status&quot;)),</span>
+<span class="fc" id="L243">                rs.getString(&quot;remarks&quot;),</span>
+<span class="fc" id="L244">                Db.instant(rs, &quot;execution_start&quot;),</span>
+<span class="fc" id="L245">                Db.instant(rs, &quot;execution_end&quot;),</span>
+<span class="fc" id="L246">                rs.getString(&quot;input_fingerprint&quot;),</span>
+<span class="fc" id="L247">                Db.uuid(rs, &quot;attempt&quot;));</span>
+    }
+
+    // Requests
+
+    public Optional&lt;RequestRow&gt; find(UUID id) {
+<span class="fc" id="L253">        return jdbc.sql(&quot;SELECT * FROM onboarding_request WHERE id = ?&quot;)</span>
+<span class="fc" id="L254">                .param(id)</span>
+<span class="fc" id="L255">                .query(RequestStore::mapRequest)</span>
+<span class="fc" id="L256">                .optional();</span>
+    }
+
+    /** Reads and row-locks the request (serialises additive writes without the optimistic lock, D61). */
+    public Optional&lt;RequestRow&gt; lock(UUID id) {
+<span class="fc" id="L261">        return jdbc.sql(&quot;SELECT * FROM onboarding_request WHERE id = ? FOR UPDATE&quot;)</span>
+<span class="fc" id="L262">                .param(id)</span>
+<span class="fc" id="L263">                .query(RequestStore::mapRequest)</span>
+<span class="fc" id="L264">                .optional();</span>
+    }
+
+    public List&lt;RequestRow&gt; findAll(Collection&lt;UUID&gt; ids) {
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        if (ids.isEmpty()) {</span>
+<span class="fc" id="L269">            return List.of();</span>
+        }
+<span class="fc" id="L271">        return jdbc.sql(&quot;SELECT * FROM onboarding_request WHERE id IN (:ids)&quot;)</span>
+<span class="fc" id="L272">                .param(&quot;ids&quot;, ids)</span>
+<span class="fc" id="L273">                .query(RequestStore::mapRequest)</span>
+<span class="fc" id="L274">                .list();</span>
+    }
+
+    public void insert(RequestRow r, String organizationKey) {
+<span class="fc" id="L278">        jdbc.sql(&quot;INSERT INTO onboarding_request (id, owner_sub, owner_username, owner_first_name, owner_last_name, &quot;</span>
+                        + &quot;owner_email, organization, organization_key, contact_email, participant_type, template_id, &quot;
+                        + &quot;status, rejection_cause, expiration_timeframe, expiration_unit, credential_id, &quot;
+                        + &quot;participant_id, submit_count, created_at, updated_at, last_status_update_at, version) &quot;
+                        + &quot;VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)&quot;)
+<span class="fc" id="L283">                .params(</span>
+<span class="fc" id="L284">                        r.id(),</span>
+<span class="fc" id="L285">                        r.ownerSub(),</span>
+<span class="fc" id="L286">                        r.ownerUsername(),</span>
+<span class="fc" id="L287">                        r.ownerFirstName(),</span>
+<span class="fc" id="L288">                        r.ownerLastName(),</span>
+<span class="fc" id="L289">                        r.ownerEmail(),</span>
+<span class="fc" id="L290">                        r.organization(),</span>
+                        organizationKey,
+<span class="fc" id="L292">                        r.contactEmail(),</span>
+<span class="fc" id="L293">                        r.participantType().name(),</span>
+<span class="fc" id="L294">                        r.templateId(),</span>
+<span class="fc" id="L295">                        r.status().name(),</span>
+<span class="fc" id="L296">                        r.rejectionCause(),</span>
+<span class="fc" id="L297">                        r.expirationTimeframe(),</span>
+<span class="fc" id="L298">                        r.expirationUnit().name(),</span>
+<span class="fc" id="L299">                        r.credentialId(),</span>
+<span class="fc" id="L300">                        r.participantId(),</span>
+<span class="fc" id="L301">                        r.submitCount(),</span>
+<span class="fc" id="L302">                        Db.ts(r.createdAt()),</span>
+<span class="fc" id="L303">                        Db.ts(r.updatedAt()),</span>
+<span class="fc" id="L304">                        Db.ts(r.lastStatusUpdateAt()),</span>
+<span class="fc" id="L305">                        r.version())</span>
+<span class="fc" id="L306">                .update();</span>
+<span class="fc" id="L307">    }</span>
+
+    public long countOfOwner(String ownerSub) {
+<span class="fc" id="L310">        return jdbc.sql(&quot;SELECT count(*) FROM onboarding_request WHERE owner_sub = ?&quot;)</span>
+<span class="fc" id="L311">                .param(ownerSub)</span>
+<span class="fc" id="L312">                .query(Long.class)</span>
+<span class="fc" id="L313">                .single();</span>
+    }
+
+    public boolean organizationTaken(String ownerSub, String organizationKey) {
+<span class="fc" id="L317">        return jdbc.sql(&quot;SELECT EXISTS (SELECT 1 FROM onboarding_request WHERE owner_sub = ? AND organization_key = ?)&quot;)</span>
+<span class="fc" id="L318">                .params(ownerSub, organizationKey)</span>
+<span class="fc" id="L319">                .query(Boolean.class)</span>
+<span class="fc" id="L320">                .single();</span>
+    }
+
+    /**
+     * Status change under the optimistic lock (D61): true when the row still had the expected version and status.
+     */
+    public boolean changeStatus(
+            RequestRow r, RequestStatus to, String rejectionCause, UUID participantId, Instant when) {
+<span class="fc" id="L328">        return jdbc.sql(&quot;UPDATE onboarding_request SET status = ?, rejection_cause = ?, participant_id = ?, &quot;</span>
+                                + &quot;last_status_update_at = ?, updated_at = ?, version = version + 1 &quot;
+                                + &quot;WHERE id = ? AND version = ? AND status = ?&quot;)
+<span class="fc" id="L331">                        .params(</span>
+<span class="fc" id="L332">                                to.name(),</span>
+                                rejectionCause,
+                                participantId,
+<span class="fc" id="L335">                                Db.ts(when),</span>
+<span class="fc" id="L336">                                Db.ts(when),</span>
+<span class="fc" id="L337">                                r.id(),</span>
+<span class="fc" id="L338">                                r.version(),</span>
+<span class="fc" id="L339">                                r.status().name())</span>
+<span class="pc bpc" id="L340" title="1 of 2 branches missed.">                        .update()</span>
+                == 1;
+    }
+
+    public void incrementSubmitCount(UUID id) {
+<span class="fc" id="L345">        jdbc.sql(&quot;UPDATE onboarding_request SET submit_count = submit_count + 1 WHERE id = ?&quot;)</span>
+<span class="fc" id="L346">                .param(id)</span>
+<span class="fc" id="L347">                .update();</span>
+<span class="fc" id="L348">    }</span>
+
+    /** Changes of PATCH /onboardingRequests/{id} under the optimistic lock. */
+    public boolean updateFields(
+            RequestRow r, int timeframe, ExpirationTimeUnit unit, String credentialId, Instant when) {
+<span class="fc" id="L353">        return jdbc.sql(</span>
+                                &quot;UPDATE onboarding_request SET expiration_timeframe = ?, expiration_unit = ?, &quot;
+                                        + &quot;credential_id = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?&quot;)
+<span class="fc" id="L356">                        .params(timeframe, unit.name(), credentialId, Db.ts(when), r.id(), r.version())</span>
+<span class="pc bpc" id="L357" title="1 of 2 branches missed.">                        .update()</span>
+                == 1;
+    }
+
+    /** Marks an additive change: updated_at only, the version stays (D61). */
+    public void touch(UUID id, Instant when) {
+<span class="fc" id="L363">        jdbc.sql(&quot;UPDATE onboarding_request SET updated_at = ? WHERE id = ?&quot;)</span>
+<span class="fc" id="L364">                .params(Db.ts(when), id)</span>
+<span class="fc" id="L365">                .update();</span>
+<span class="fc" id="L366">    }</span>
+
+    public void delete(UUID id) {
+<span class="fc" id="L369">        jdbc.sql(&quot;DELETE FROM onboarding_request WHERE id = ?&quot;).param(id).update();</span>
+<span class="fc" id="L370">    }</span>
+
+    /** One page of the search, newest rules of D34 for the filters. */
+    public List&lt;UUID&gt; search(SearchFilter f, String orderBy, int limit, long offset) {
+<span class="fc" id="L374">        StringBuilder sql = new StringBuilder(&quot;SELECT id FROM onboarding_request&quot;);</span>
+<span class="fc" id="L375">        List&lt;Object&gt; params = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L376">        where(f, sql, params);</span>
+<span class="fc" id="L377">        sql.append(&quot; ORDER BY &quot;).append(orderBy).append(&quot; LIMIT ? OFFSET ?&quot;);</span>
+<span class="fc" id="L378">        params.add(limit);</span>
+<span class="fc" id="L379">        params.add(offset);</span>
+<span class="fc" id="L380">        return jdbc.sql(sql.toString()).params(params).query(UUID.class).list();</span>
+    }
+
+    public long count(SearchFilter f) {
+<span class="fc" id="L384">        StringBuilder sql = new StringBuilder(&quot;SELECT count(*) FROM onboarding_request&quot;);</span>
+<span class="fc" id="L385">        List&lt;Object&gt; params = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L386">        where(f, sql, params);</span>
+<span class="fc" id="L387">        return jdbc.sql(sql.toString()).params(params).query(Long.class).single();</span>
+    }
+
+    private static void where(SearchFilter f, StringBuilder sql, List&lt;Object&gt; params) {
+<span class="fc" id="L391">        List&lt;String&gt; clauses = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L392" title="All 2 branches covered.">        add(clauses, params, f.ownerSub() != null, &quot;owner_sub = ?&quot;, f.ownerSub());</span>
+<span class="fc bfc" id="L393" title="All 2 branches covered.">        add(clauses, params, f.status() != null, &quot;status = ?&quot;, name(f.status()));</span>
+<span class="fc bfc" id="L394" title="All 2 branches covered.">        add(clauses, params, f.organization() != null, &quot;organization ILIKE ? ESCAPE '\\'&quot;, like(f.organization()));</span>
+<span class="fc bfc" id="L395" title="All 2 branches covered.">        add(clauses, params, f.email() != null, &quot;owner_email ILIKE ? ESCAPE '\\'&quot;, like(f.email()));</span>
+<span class="fc bfc" id="L396" title="All 2 branches covered.">        add(clauses, params, f.creationFrom() != null, &quot;created_at &gt;= ?&quot;, Db.ts(f.creationFrom()));</span>
+<span class="pc bpc" id="L397" title="1 of 2 branches missed.">        add(clauses, params, f.creationTo() != null, &quot;created_at &lt;= ?&quot;, Db.ts(f.creationTo()));</span>
+<span class="pc bpc" id="L398" title="1 of 2 branches missed.">        add(clauses, params, f.updateFrom() != null, &quot;updated_at &gt;= ?&quot;, Db.ts(f.updateFrom()));</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">        add(clauses, params, f.updateTo() != null, &quot;updated_at &lt;= ?&quot;, Db.ts(f.updateTo()));</span>
+<span class="pc bpc" id="L400" title="1 of 2 branches missed.">        add(clauses, params, f.lastStatusFrom() != null, &quot;last_status_update_at &gt;= ?&quot;, Db.ts(f.lastStatusFrom()));</span>
+<span class="pc bpc" id="L401" title="1 of 2 branches missed.">        add(clauses, params, f.lastStatusTo() != null, &quot;last_status_update_at &lt;= ?&quot;, Db.ts(f.lastStatusTo()));</span>
+<span class="pc bpc" id="L402" title="1 of 2 branches missed.">        if (!clauses.isEmpty()) {</span>
+<span class="fc" id="L403">            sql.append(&quot; WHERE &quot;).append(String.join(&quot; AND &quot;, clauses));</span>
+        }
+<span class="fc" id="L405">    }</span>
+
+    private static void add(List&lt;String&gt; clauses, List&lt;Object&gt; params, boolean when, String clause, Object value) {
+<span class="fc bfc" id="L408" title="All 2 branches covered.">        if (when) {</span>
+<span class="fc" id="L409">            clauses.add(clause);</span>
+<span class="fc" id="L410">            params.add(value);</span>
+        }
+<span class="fc" id="L412">    }</span>
+
+    private static String like(String value) {
+<span class="fc bfc" id="L415" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L416">            return null;</span>
+        }
+<span class="fc" id="L418">        return &quot;%&quot; + value.replace(&quot;\\&quot;, &quot;\\\\&quot;).replace(&quot;%&quot;, &quot;\\%&quot;).replace(&quot;_&quot;, &quot;\\_&quot;) + &quot;%&quot;;</span>
+    }
+
+    // Jobs
+
+    public List&lt;UUID&gt; expired(Duration hourLength, int limit) {
+<span class="fc" id="L424">        double hourSeconds = hourLength.toNanos() / 1_000_000_000.0;</span>
+<span class="fc" id="L425">        return jdbc.sql(&quot;SELECT id FROM onboarding_request WHERE status = 'IN_PROGRESS' AND last_status_update_at + &quot;</span>
+                        + &quot;(expiration_timeframe * CASE expiration_unit WHEN 'HOUR' THEN 1 WHEN 'DAY' THEN 24 &quot;
+                        + &quot;ELSE 8760 END * ?) * interval '1 second' &lt; now() ORDER BY last_status_update_at LIMIT ?&quot;)
+<span class="fc" id="L428">                .params(hourSeconds, limit)</span>
+<span class="fc" id="L429">                .query(UUID.class)</span>
+<span class="fc" id="L430">                .list();</span>
+    }
+
+    public List&lt;UUID&gt; inStatusSince(RequestStatus status, Instant before, int limit) {
+<span class="fc" id="L434">        return jdbc.sql(&quot;SELECT id FROM onboarding_request WHERE status = ? AND last_status_update_at &lt; ? &quot;</span>
+                        + &quot;ORDER BY last_status_update_at LIMIT ?&quot;)
+<span class="fc" id="L436">                .params(status.name(), Db.ts(before), limit)</span>
+<span class="fc" id="L437">                .query(UUID.class)</span>
+<span class="fc" id="L438">                .list();</span>
+    }
+
+    public List&lt;UUID&gt; openOfOwner(String ownerSub) {
+<span class="fc" id="L442">        return jdbc.sql(&quot;SELECT id FROM onboarding_request WHERE owner_sub = ? &quot;</span>
+                        + &quot;AND status IN ('IN_PROGRESS', 'EVALUATING', 'IN_REVIEW')&quot;)
+<span class="fc" id="L444">                .param(ownerSub)</span>
+<span class="fc" id="L445">                .query(UUID.class)</span>
+<span class="fc" id="L446">                .list();</span>
+    }
+
+    // Documents
+
+    public List&lt;DocumentRow&gt; documents(Collection&lt;UUID&gt; requestIds) {
+<span class="fc bfc" id="L452" title="All 2 branches covered.">        if (requestIds.isEmpty()) {</span>
+<span class="fc" id="L453">            return List.of();</span>
+        }
+<span class="fc" id="L455">        return jdbc.sql(&quot;SELECT &quot; + DOC_COLUMNS + &quot; FROM request_document WHERE request_id IN (:ids) &quot;</span>
+                        + &quot;ORDER BY position, created_at&quot;)
+<span class="fc" id="L457">                .param(&quot;ids&quot;, requestIds)</span>
+<span class="fc" id="L458">                .query(RequestStore::mapDocument)</span>
+<span class="fc" id="L459">                .list();</span>
+    }
+
+    public Optional&lt;DocumentRow&gt; document(UUID requestId, UUID documentId) {
+<span class="fc" id="L463">        return jdbc.sql(&quot;SELECT &quot; + DOC_COLUMNS + &quot; FROM request_document WHERE request_id = ? AND id = ?&quot;)</span>
+<span class="fc" id="L464">                .params(requestId, documentId)</span>
+<span class="fc" id="L465">                .query(RequestStore::mapDocument)</span>
+<span class="fc" id="L466">                .optional();</span>
+    }
+
+    public byte[] content(UUID documentId) {
+<span class="fc" id="L470">        return jdbc.sql(&quot;SELECT content FROM request_document WHERE id = ?&quot;)</span>
+<span class="fc" id="L471">                .param(documentId)</span>
+<span class="fc" id="L472">                .query((rs, n) -&gt; rs.getBytes(1))</span>
+<span class="fc" id="L473">                .optional()</span>
+<span class="fc" id="L474">                .orElse(null);</span>
+    }
+
+    public int nextDocumentPosition(UUID requestId) {
+<span class="fc" id="L478">        return jdbc.sql(&quot;SELECT COALESCE(MAX(position) + 1, 0) FROM request_document WHERE request_id = ?&quot;)</span>
+<span class="fc" id="L479">                .param(requestId)</span>
+<span class="fc" id="L480">                .query(Integer.class)</span>
+<span class="fc" id="L481">                .single();</span>
+    }
+
+    public void insertDocument(DocumentRow d) {
+<span class="fc" id="L485">        jdbc.sql(&quot;INSERT INTO request_document (&quot; + DOC_COLUMNS</span>
+                        + &quot;) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)&quot;)
+<span class="fc" id="L487">                .params(</span>
+<span class="fc" id="L488">                        d.id(),</span>
+<span class="fc" id="L489">                        d.requestId(),</span>
+<span class="fc" id="L490">                        d.position(),</span>
+<span class="fc" id="L491">                        d.documentTemplateId(),</span>
+<span class="fc" id="L492">                        d.templateName(),</span>
+<span class="fc" id="L493">                        d.templateDescription(),</span>
+<span class="fc" id="L494">                        Db.ts(d.templateCreatedAt()),</span>
+<span class="fc" id="L495">                        Db.ts(d.templateUpdatedAt()),</span>
+<span class="fc" id="L496">                        d.description(),</span>
+<span class="fc" id="L497">                        d.mandatory(),</span>
+<span class="fc" id="L498">                        d.mimeTypeId(),</span>
+<span class="fc" id="L499">                        d.mimeValue(),</span>
+<span class="fc" id="L500">                        d.mimeDescription(),</span>
+<span class="fc" id="L501">                        d.type().name(),</span>
+<span class="fc" id="L502">                        d.requestedByNotary(),</span>
+<span class="fc" id="L503">                        d.filename(),</span>
+<span class="fc" id="L504">                        d.filesize(),</span>
+<span class="fc" id="L505">                        d.contentHash(),</span>
+<span class="fc" id="L506">                        d.signatureVerified(),</span>
+<span class="fc" id="L507">                        Db.ts(d.createdAt()),</span>
+<span class="fc" id="L508">                        Db.ts(d.updatedAt()))</span>
+<span class="fc" id="L509">                .update();</span>
+<span class="fc" id="L510">    }</span>
+
+    public void setContent(
+            UUID documentId, String filename, byte[] content, String hash, Boolean verified, Instant when) {
+<span class="fc" id="L514">        jdbc.sql(&quot;UPDATE request_document SET filename = ?, filesize = ?, content = ?, content_hash = ?, &quot;</span>
+                        + &quot;signature_verified = ?, updated_at = ? WHERE id = ?&quot;)
+<span class="fc" id="L516">                .params(</span>
+                        filename,
+<span class="fc bfc" id="L518" title="All 2 branches covered.">                        content == null ? 0 : content.length,</span>
+                        content,
+                        hash,
+                        verified,
+<span class="fc" id="L522">                        Db.ts(when),</span>
+                        documentId)
+<span class="fc" id="L524">                .update();</span>
+<span class="fc" id="L525">    }</span>
+
+    // Comments
+
+    public List&lt;CommentRow&gt; comments(Collection&lt;UUID&gt; requestIds) {
+<span class="fc bfc" id="L530" title="All 2 branches covered.">        if (requestIds.isEmpty()) {</span>
+<span class="fc" id="L531">            return List.of();</span>
+        }
+<span class="fc" id="L533">        return jdbc.sql(&quot;SELECT * FROM request_comment WHERE request_id IN (:ids) ORDER BY created_at DESC, id&quot;)</span>
+<span class="fc" id="L534">                .param(&quot;ids&quot;, requestIds)</span>
+<span class="fc" id="L535">                .query(RequestStore::mapComment)</span>
+<span class="fc" id="L536">                .list();</span>
+    }
+
+    public void insertComment(CommentRow c) {
+<span class="fc" id="L540">        jdbc.sql(&quot;INSERT INTO request_comment (id, request_id, author, content, created_at, updated_at) &quot;</span>
+                        + &quot;VALUES (?,?,?,?,?,?)&quot;)
+<span class="fc" id="L542">                .params(c.id(), c.requestId(), c.author(), c.content(), Db.ts(c.createdAt()), Db.ts(c.updatedAt()))</span>
+<span class="fc" id="L543">                .update();</span>
+<span class="fc" id="L544">    }</span>
+
+    // Identity attributes
+
+    public List&lt;String&gt; identityAttributes(UUID requestId) {
+<span class="fc" id="L549">        return jdbc.sql(&quot;SELECT code FROM request_identity_attribute WHERE request_id = ? ORDER BY position&quot;)</span>
+<span class="fc" id="L550">                .param(requestId)</span>
+<span class="fc" id="L551">                .query(String.class)</span>
+<span class="fc" id="L552">                .list();</span>
+    }
+
+    public List&lt;Object[]&gt; identityAttributes(Collection&lt;UUID&gt; requestIds) {
+<span class="fc bfc" id="L556" title="All 2 branches covered.">        if (requestIds.isEmpty()) {</span>
+<span class="fc" id="L557">            return List.of();</span>
+        }
+<span class="fc" id="L559">        return jdbc.sql(&quot;SELECT request_id, code FROM request_identity_attribute WHERE request_id IN (:ids) &quot;</span>
+                        + &quot;ORDER BY position&quot;)
+<span class="fc" id="L561">                .param(&quot;ids&quot;, requestIds)</span>
+<span class="fc" id="L562">                .query((rs, n) -&gt; new Object[] {Db.uuid(rs, &quot;request_id&quot;), rs.getString(&quot;code&quot;)})</span>
+<span class="fc" id="L563">                .list();</span>
+    }
+
+    public void replaceIdentityAttributes(UUID requestId, List&lt;String&gt; codes) {
+<span class="fc" id="L567">        jdbc.sql(&quot;DELETE FROM request_identity_attribute WHERE request_id = ?&quot;)</span>
+<span class="fc" id="L568">                .param(requestId)</span>
+<span class="fc" id="L569">                .update();</span>
+<span class="fc" id="L570">        int i = 0;</span>
+<span class="fc bfc" id="L571" title="All 2 branches covered.">        for (String code : codes) {</span>
+<span class="fc" id="L572">            jdbc.sql(&quot;INSERT INTO request_identity_attribute (request_id, position, code) VALUES (?,?,?)&quot;)</span>
+<span class="fc" id="L573">                    .params(requestId, i++, code)</span>
+<span class="fc" id="L574">                    .update();</span>
+<span class="fc" id="L575">        }</span>
+<span class="fc" id="L576">    }</span>
+
+    // Rule snapshot and executions
+
+    public void insertRule(SnapshotRule r) {
+<span class="fc" id="L581">        jdbc.sql(&quot;INSERT INTO request_rule (id, request_id, source_rule_id, root_id, parent_id, position, rule_type, &quot;</span>
+                        + &quot;name, description, required, for_approval, document_id, validation_uri, strategy, &quot;
+                        + &quot;eidas_person_type, eidas_attribute_uri, eidas_condition, eidas_value) &quot;
+                        + &quot;VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)&quot;)
+<span class="fc" id="L585">                .params(</span>
+<span class="fc" id="L586">                        r.id(),</span>
+<span class="fc" id="L587">                        r.requestId(),</span>
+<span class="fc" id="L588">                        r.sourceRuleId(),</span>
+<span class="fc" id="L589">                        r.rootId(),</span>
+<span class="fc" id="L590">                        r.parentId(),</span>
+<span class="fc" id="L591">                        r.position(),</span>
+<span class="fc" id="L592">                        r.type().name(),</span>
+<span class="fc" id="L593">                        r.name(),</span>
+<span class="fc" id="L594">                        r.description(),</span>
+<span class="fc" id="L595">                        r.required(),</span>
+<span class="fc" id="L596">                        r.forApproval(),</span>
+<span class="fc" id="L597">                        r.documentId(),</span>
+<span class="fc" id="L598">                        r.validationUri(),</span>
+<span class="fc" id="L599">                        name(r.strategy()),</span>
+<span class="fc" id="L600">                        name(r.personType()),</span>
+<span class="fc" id="L601">                        r.eidasAttributeUri(),</span>
+<span class="fc" id="L602">                        name(r.condition()),</span>
+<span class="fc" id="L603">                        r.eidasValue())</span>
+<span class="fc" id="L604">                .update();</span>
+<span class="fc" id="L605">    }</span>
+
+    public List&lt;SnapshotRule&gt; rules(Collection&lt;UUID&gt; requestIds) {
+<span class="fc bfc" id="L608" title="All 2 branches covered.">        if (requestIds.isEmpty()) {</span>
+<span class="fc" id="L609">            return List.of();</span>
+        }
+<span class="fc" id="L611">        return jdbc.sql(&quot;SELECT * FROM request_rule WHERE request_id IN (:ids) ORDER BY position&quot;)</span>
+<span class="fc" id="L612">                .param(&quot;ids&quot;, requestIds)</span>
+<span class="fc" id="L613">                .query(RequestStore::mapRule)</span>
+<span class="fc" id="L614">                .list();</span>
+    }
+
+    public List&lt;ExecutionRow&gt; executions(Collection&lt;UUID&gt; requestIds) {
+<span class="fc bfc" id="L618" title="All 2 branches covered.">        if (requestIds.isEmpty()) {</span>
+<span class="fc" id="L619">            return List.of();</span>
+        }
+<span class="fc" id="L621">        return jdbc.sql(&quot;SELECT * FROM rule_execution WHERE request_id IN (:ids)&quot;)</span>
+<span class="fc" id="L622">                .param(&quot;ids&quot;, requestIds)</span>
+<span class="fc" id="L623">                .query(RequestStore::mapExecution)</span>
+<span class="fc" id="L624">                .list();</span>
+    }
+
+    public void upsertExecution(ExecutionRow e) {
+<span class="fc" id="L628">        jdbc.sql(&quot;INSERT INTO rule_execution (id, request_id, request_rule_id, status, remarks, execution_start, &quot;</span>
+                        + &quot;execution_end, input_fingerprint, attempt) VALUES (?,?,?,?,?,?,?,?,?) &quot;
+                        + &quot;ON CONFLICT (request_rule_id) DO UPDATE SET status = EXCLUDED.status, &quot;
+                        + &quot;remarks = EXCLUDED.remarks, execution_start = EXCLUDED.execution_start, &quot;
+                        + &quot;execution_end = EXCLUDED.execution_end, input_fingerprint = EXCLUDED.input_fingerprint, &quot;
+                        + &quot;attempt = EXCLUDED.attempt&quot;)
+<span class="fc" id="L634">                .params(</span>
+<span class="fc" id="L635">                        e.id(),</span>
+<span class="fc" id="L636">                        e.requestId(),</span>
+<span class="fc" id="L637">                        e.requestRuleId(),</span>
+<span class="fc" id="L638">                        e.status().name(),</span>
+<span class="fc" id="L639">                        e.remarks(),</span>
+<span class="fc" id="L640">                        Db.ts(e.executionStart()),</span>
+<span class="fc" id="L641">                        Db.ts(e.executionEnd()),</span>
+<span class="fc" id="L642">                        e.fingerprint(),</span>
+<span class="fc" id="L643">                        e.attempt())</span>
+<span class="fc" id="L644">                .update();</span>
+<span class="fc" id="L645">    }</span>
+
+    /** Stores a finished execution only when the attempt is still the current one. */
+    public boolean finishExecution(
+            UUID executionId, UUID attempt, ExecutionStatus status, String remarks, String fingerprint, Instant when) {
+<span class="fc" id="L650">        return jdbc.sql(&quot;UPDATE rule_execution SET status = ?, remarks = ?, input_fingerprint = ?, execution_end = ? &quot;</span>
+                                + &quot;WHERE id = ? AND attempt = ? AND status = 'IN_PROGRESS'&quot;)
+<span class="fc" id="L652">                        .params(status.name(), remarks, fingerprint, Db.ts(when), executionId, attempt)</span>
+<span class="pc bpc" id="L653" title="1 of 2 branches missed.">                        .update()</span>
+                == 1;
+    }
+
+    /** Resets the executions of the rules on a document to NOT_EXECUTED (D10). */
+    public void resetExecutionsOfDocument(UUID requestId, UUID documentId) {
+<span class="fc" id="L659">        jdbc.sql(&quot;UPDATE rule_execution SET status = 'NOT_EXECUTED', remarks = NULL, execution_start = NULL, &quot;</span>
+                        + &quot;execution_end = NULL, input_fingerprint = NULL, attempt = NULL WHERE request_id = ? &quot;
+                        + &quot;AND request_rule_id IN (SELECT root_id FROM request_rule WHERE request_id = ? &quot;
+                        + &quot;AND document_id = ?)&quot;)
+<span class="fc" id="L663">                .params(requestId, requestId, documentId)</span>
+<span class="fc" id="L664">                .update();</span>
+<span class="fc" id="L665">    }</span>
+
+    /** Sets every unfinished execution of the request to FAULT (stuck job, D7). */
+    public void faultUnfinished(UUID requestId, String remarks, Instant when) {
+<span class="nc" id="L669">        jdbc.sql(&quot;UPDATE rule_execution SET status = 'FAULT', remarks = ?, execution_end = ?, attempt = NULL &quot;</span>
+                        + &quot;WHERE request_id = ? AND status IN ('IN_PROGRESS', 'NOT_EXECUTED')&quot;)
+<span class="nc" id="L671">                .params(remarks, Db.ts(when), requestId)</span>
+<span class="nc" id="L672">                .update();</span>
+<span class="nc" id="L673">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

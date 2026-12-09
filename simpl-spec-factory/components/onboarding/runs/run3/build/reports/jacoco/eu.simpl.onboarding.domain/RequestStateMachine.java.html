@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestStateMachine.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.domain</a> &gt; <span class="el_source">RequestStateMachine.java</span></div><h1>RequestStateMachine.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.domain;
+
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * The onboarding request state machine (D7). It is defined once here; every status change goes through
+ * {@link #next(RequestStatus, RequestAction)}. A transition that is not in the table is refused (409 invalidState).
+ */
+public final class RequestStateMachine {
+
+<span class="fc" id="L13">    private static final Map&lt;RequestAction, Transition&gt; TABLE = new EnumMap&lt;&gt;(RequestAction.class);</span>
+
+    static {
+<span class="fc" id="L16">        put(RequestAction.SUBMIT_TO_EVALUATION, RequestStatus.IN_PROGRESS, RequestStatus.EVALUATING);</span>
+<span class="fc" id="L17">        put(RequestAction.SUBMIT_TO_REVIEW, RequestStatus.IN_PROGRESS, RequestStatus.IN_REVIEW);</span>
+<span class="fc" id="L18">        put(RequestAction.RETURN_FOR_CORRECTION, RequestStatus.EVALUATING, RequestStatus.IN_PROGRESS);</span>
+<span class="fc" id="L19">        put(RequestAction.EVALUATION_TO_REVIEW, RequestStatus.EVALUATING, RequestStatus.IN_REVIEW);</span>
+<span class="fc" id="L20">        put(RequestAction.AUTOMATIC_APPROVAL, RequestStatus.EVALUATING, RequestStatus.APPROVED);</span>
+<span class="fc" id="L21">        put(RequestAction.STUCK_EVALUATION, RequestStatus.EVALUATING, RequestStatus.IN_REVIEW);</span>
+<span class="fc" id="L22">        put(RequestAction.REQUEST_REVISION, RequestStatus.IN_REVIEW, RequestStatus.IN_PROGRESS);</span>
+<span class="fc" id="L23">        put(RequestAction.RETRY_FAULT_RULES, RequestStatus.IN_REVIEW, RequestStatus.EVALUATING);</span>
+<span class="fc" id="L24">        put(RequestAction.APPROVE, RequestStatus.IN_REVIEW, RequestStatus.APPROVED);</span>
+<span class="fc" id="L25">        put(RequestAction.REJECT, RequestStatus.IN_REVIEW, RequestStatus.REJECTED);</span>
+<span class="fc" id="L26">        put(RequestAction.EXPIRE, RequestStatus.IN_PROGRESS, RequestStatus.REJECTED);</span>
+<span class="fc" id="L27">    }</span>
+
+    private RequestStateMachine() {}
+
+    private static void put(RequestAction action, RequestStatus from, RequestStatus to) {
+<span class="fc" id="L32">        TABLE.put(action, new Transition(from, to));</span>
+<span class="fc" id="L33">    }</span>
+
+    /** The target status of the action from the given status, or empty when the transition is not allowed. */
+    public static Optional&lt;RequestStatus&gt; next(RequestStatus from, RequestAction action) {
+<span class="fc" id="L37">        Transition t = TABLE.get(action);</span>
+<span class="pc bpc" id="L38" title="1 of 4 branches missed.">        if (t == null || t.from() != from) {</span>
+<span class="fc" id="L39">            return Optional.empty();</span>
+        }
+<span class="fc" id="L41">        return Optional.of(t.to());</span>
+    }
+
+    public static boolean allows(RequestStatus from, RequestAction action) {
+<span class="fc" id="L45">        return next(from, action).isPresent();</span>
+    }
+
+<span class="fc" id="L48">    private record Transition(RequestStatus from, RequestStatus to) {}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

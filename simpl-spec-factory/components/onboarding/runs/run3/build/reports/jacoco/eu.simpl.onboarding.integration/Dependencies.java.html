@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Dependencies.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.integration</a> &gt; <span class="el_source">Dependencies.java</span></div><h1>Dependencies.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.integration;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.web.ApiException;
+import java.net.URLEncoder;
+import java.net.http.HttpRequest;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import javax.net.ssl.SSLContext;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Clients of the stubbed dependencies of E6: Identity Provider (/idp), Security Attributes Provider (/sap), Users and
+ * Roles (/usersroles) and the Tier 1 authentication provider (/t1auth).
+ */
+@Component
+public class Dependencies {
+
+<span class="fc" id="L25">    private static final Map&lt;String, String&gt; JSON =</span>
+<span class="fc" id="L26">            Map.of(&quot;Content-Type&quot;, &quot;application/json&quot;, &quot;Accept&quot;, &quot;application/json&quot;);</span>
+    private static final int MAX_EIDAS_DOCUMENT_BYTES = 1024 * 1024;
+
+    private final OnboardingProperties.Dependencies urls;
+    private final Dependency idp;
+    private final Dependency sap;
+    private final Dependency usersRoles;
+    private final Dependency tier1;
+
+<span class="fc" id="L35">    public Dependencies(OnboardingProperties props, SSLContext dependencySsl) {</span>
+<span class="fc" id="L36">        this.urls = props.dependencies();</span>
+<span class="fc" id="L37">        this.idp = new Dependency(&quot;Identity Provider&quot;, dependencySsl);</span>
+<span class="fc" id="L38">        this.sap = new Dependency(&quot;Security Attributes Provider&quot;, dependencySsl);</span>
+<span class="fc" id="L39">        this.usersRoles = new Dependency(&quot;Users and Roles service&quot;, dependencySsl);</span>
+<span class="fc" id="L40">        this.tier1 = new Dependency(&quot;Tier 1 authentication provider&quot;, dependencySsl);</span>
+<span class="fc" id="L41">    }</span>
+
+    /** Creates the participant (D17 step 2); the request id is the reference and the idempotency key (D70). */
+    public UUID createParticipant(UUID requestId, String organization, String contactEmail, String participantType) {
+<span class="fc" id="L45">        Map&lt;String, Object&gt; body = Map.of(</span>
+<span class="fc" id="L46">                &quot;onboardingRequestId&quot;, requestId.toString(),</span>
+                &quot;organization&quot;, organization,
+                &quot;contactEmail&quot;, contactEmail,
+                &quot;participantType&quot;, participantType);
+<span class="fc" id="L50">        HttpRequest request = Dependency.request(urls.identityProviderUrl() + &quot;/participants&quot;, JSON)</span>
+<span class="fc" id="L51">                .header(&quot;Idempotency-Key&quot;, requestId.toString())</span>
+<span class="fc" id="L52">                .POST(HttpRequest.BodyPublishers.ofByteArray(Json.bytes(body)))</span>
+<span class="fc" id="L53">                .build();</span>
+<span class="fc" id="L54">        Dependency.Answer answer = idp.call(request, true);</span>
+<span class="fc" id="L55">        JsonNode node = Json.tryParse(answer.body());</span>
+<span class="pc bpc" id="L56" title="3 of 6 branches missed.">        if (!answer.ok() || node == null || !node.path(&quot;participantId&quot;).isString()) {</span>
+<span class="nc" id="L57">            throw idp.unusable(answer);</span>
+        }
+        try {
+<span class="fc" id="L60">            return UUID.fromString(node.path(&quot;participantId&quot;).stringValue());</span>
+<span class="nc" id="L61">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L62">            throw idp.unusable(answer);</span>
+        }
+    }
+
+    /** Compensation of D17 and D70: removes the participant again. */
+    public void deleteParticipant(UUID participantId) {
+<span class="nc" id="L68">        HttpRequest request = Dependency.request(urls.identityProviderUrl() + &quot;/participants/&quot; + participantId, JSON)</span>
+<span class="nc" id="L69">                .DELETE()</span>
+<span class="nc" id="L70">                .build();</span>
+<span class="nc" id="L71">        Dependency.Answer answer = idp.call(request, true);</span>
+<span class="nc bnc" id="L72" title="All 4 branches missed.">        if (!answer.ok() &amp;&amp; answer.status() != 404) {</span>
+<span class="nc" id="L73">            throw idp.unusable(answer);</span>
+        }
+<span class="nc" id="L75">    }</span>
+
+    /** Assigns the identity attributes to the participant (D17 step 3). */
+    public void assignIdentityAttributes(UUID participantId, List&lt;String&gt; codes) {
+<span class="fc" id="L79">        List&lt;Map&lt;String, String&gt;&gt; body =</span>
+<span class="fc" id="L80">                codes.stream().map(c -&gt; Map.of(&quot;code&quot;, c)).toList();</span>
+<span class="fc" id="L81">        HttpRequest request = Dependency.request(</span>
+<span class="fc" id="L82">                        urls.securityAttributesProviderUrl() + &quot;/participants/&quot; + participantId + &quot;/identityAttributes&quot;,</span>
+                        JSON)
+<span class="fc" id="L84">                .PUT(HttpRequest.BodyPublishers.ofByteArray(Json.bytes(body)))</span>
+<span class="fc" id="L85">                .build();</span>
+<span class="fc" id="L86">        Dependency.Answer answer = sap.call(request, true);</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">        if (!answer.ok()) {</span>
+<span class="nc" id="L88">            throw sap.unusable(answer);</span>
+        }
+<span class="fc" id="L90">    }</span>
+
+    /** The identity attribute codes the Security Attributes Provider knows (D17, D73). */
+    public Set&lt;String&gt; identityAttributeCatalogue() {
+<span class="fc" id="L94">        HttpRequest request = Dependency.request(urls.securityAttributesProviderUrl() + &quot;/identityAttributes&quot;, JSON)</span>
+<span class="fc" id="L95">                .GET()</span>
+<span class="fc" id="L96">                .build();</span>
+<span class="fc" id="L97">        Dependency.Answer answer = sap.call(request, true);</span>
+<span class="fc" id="L98">        JsonNode node = Json.tryParse(answer.body());</span>
+<span class="pc bpc" id="L99" title="2 of 4 branches missed.">        if (!answer.ok() || node == null) {</span>
+<span class="nc" id="L100">            throw sap.unusable(answer);</span>
+        }
+<span class="pc bpc" id="L102" title="1 of 2 branches missed.">        JsonNode list = node.isArray() ? node : firstArray(node);</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        if (list == null) {</span>
+<span class="nc" id="L104">            throw sap.unusable(answer);</span>
+        }
+<span class="fc" id="L106">        Set&lt;String&gt; codes = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (JsonNode item : list) {</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">            if (item.isString()) {</span>
+<span class="nc" id="L109">                codes.add(item.stringValue());</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">            } else if (item.path(&quot;code&quot;).isString()) {</span>
+<span class="fc" id="L111">                codes.add(item.path(&quot;code&quot;).stringValue());</span>
+            }
+<span class="fc" id="L113">        }</span>
+<span class="fc" id="L114">        return codes;</span>
+    }
+
+    private static JsonNode firstArray(JsonNode node) {
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        for (String field : List.of(&quot;content&quot;, &quot;items&quot;, &quot;identityAttributes&quot;, &quot;codes&quot;)) {</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">            if (node.path(field).isArray()) {</span>
+<span class="nc" id="L120">                return node.path(field);</span>
+            }
+<span class="nc" id="L122">        }</span>
+<span class="nc" id="L123">        return null;</span>
+    }
+
+    /** Checks every code against the catalogue; unknown codes answer 400 invalidInput (D73). */
+    public void requireKnownIdentityAttributes(List&lt;String&gt; codes) {
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if (codes.isEmpty()) {</span>
+<span class="nc" id="L129">            return;</span>
+        }
+<span class="fc" id="L131">        Set&lt;String&gt; known = identityAttributeCatalogue();</span>
+<span class="fc" id="L132">        List&lt;String&gt; unknown = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        for (String code : codes) {</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">            if (!known.contains(code)) {</span>
+<span class="fc" id="L135">                unknown.add(code);</span>
+            }
+<span class="fc" id="L137">        }</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        if (!unknown.isEmpty()) {</span>
+<span class="fc" id="L139">            throw ApiException.invalid(&quot;Unknown identity attribute codes: &quot; + String.join(&quot;, &quot;, unknown));</span>
+        }
+<span class="fc" id="L141">    }</span>
+
+    /** True when the user has an open role request in Users and Roles (D14, SIMPL-21602/AC8). */
+    public boolean hasPendingRoleRequest(String userId) {
+<span class="fc" id="L145">        String url = urls.usersRolesUrl() + &quot;/roleRequests?userId=&quot; + URLEncoder.encode(userId, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L146">        Dependency.Answer answer =</span>
+<span class="fc" id="L147">                usersRoles.call(Dependency.request(url, JSON).GET().build(), true);</span>
+<span class="fc" id="L148">        JsonNode node = Json.tryParse(answer.body());</span>
+<span class="pc bpc" id="L149" title="2 of 4 branches missed.">        if (!answer.ok() || node == null) {</span>
+<span class="nc" id="L150">            throw usersRoles.unusable(answer);</span>
+        }
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">        JsonNode list = node.isArray() ? node : firstArray(node);</span>
+<span class="pc bpc" id="L153" title="2 of 4 branches missed.">        return list != null &amp;&amp; !list.isEmpty();</span>
+    }
+
+    /**
+     * Fetches the eIDAS document of the user from the Tier 1 authentication provider (D18): a JSON object of at most
+     * 1 MiB, else 503.
+     */
+    public byte[] fetchEidasDocument(String userId) {
+<span class="fc" id="L161">        String url = urls.tier1AuthUrl() + &quot;/eidas/&quot; + URLEncoder.encode(userId, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L162">        Dependency.Answer answer =</span>
+<span class="fc" id="L163">                tier1.call(Dependency.request(url, JSON).GET().build(), true);</span>
+<span class="pc bpc" id="L164" title="3 of 6 branches missed.">        if (!answer.ok() || answer.body() == null || answer.body().length &gt; MAX_EIDAS_DOCUMENT_BYTES) {</span>
+<span class="nc" id="L165">            throw tier1.unusable(answer);</span>
+        }
+<span class="fc" id="L167">        JsonNode node = Json.tryParse(answer.body());</span>
+<span class="pc bpc" id="L168" title="2 of 4 branches missed.">        if (node == null || !node.isObject()) {</span>
+<span class="nc" id="L169">            throw tier1.unusable(answer);</span>
+        }
+<span class="fc" id="L171">        return answer.body();</span>
+    }
+
+    public ApiException tier1Unusable() {
+<span class="nc" id="L175">        return tier1.unusable(new Dependency.Answer(200, new byte[0]));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

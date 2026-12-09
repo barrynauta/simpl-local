@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestAccess.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">RequestAccess.java</span></div><h1>RequestAccess.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.store.RequestStore;
+import eu.simpl.onboarding.store.RequestStore.RequestRow;
+import eu.simpl.onboarding.web.ApiException;
+import eu.simpl.onboarding.web.Caller;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+
+/**
+ * Who reaches which request (D6): the NOTARY reaches every request, the APPLICANT only its own; an unknown id and
+ * another applicant's id give the same 404.
+ */
+@Component
+public class RequestAccess {
+
+    static final String NOT_FOUND = &quot;Onboarding request not found&quot;;
+
+    private final RequestStore store;
+
+<span class="fc" id="L21">    public RequestAccess(RequestStore store) {</span>
+<span class="fc" id="L22">        this.store = store;</span>
+<span class="fc" id="L23">    }</span>
+
+    public static boolean owns(Caller caller, RequestRow r) {
+<span class="fc" id="L26">        return r.ownerSub().equals(caller.sub());</span>
+    }
+
+    /** For operations open to NOTARY and APPLICANT. */
+    public RequestRow visible(Caller caller, UUID id) {
+<span class="fc" id="L31">        RequestRow r = store.find(id).orElseThrow(() -&gt; ApiException.notFound(NOT_FOUND));</span>
+<span class="fc" id="L32">        return check(caller, r, caller.isNotary());</span>
+    }
+
+    /** For operations of the APPLICANT only: the caller must own the request. */
+    public RequestRow owned(Caller caller, UUID id) {
+<span class="pc" id="L37">        RequestRow r = store.find(id).orElseThrow(() -&gt; ApiException.notFound(NOT_FOUND));</span>
+<span class="fc" id="L38">        return check(caller, r, false);</span>
+    }
+
+    /** The same checks on the row-locked request. */
+    public RequestRow lockVisible(Caller caller, UUID id) {
+<span class="pc" id="L43">        RequestRow r = store.lock(id).orElseThrow(() -&gt; ApiException.notFound(NOT_FOUND));</span>
+<span class="fc" id="L44">        return check(caller, r, caller.isNotary());</span>
+    }
+
+    public RequestRow lockOwned(Caller caller, UUID id) {
+<span class="pc" id="L48">        RequestRow r = store.lock(id).orElseThrow(() -&gt; ApiException.notFound(NOT_FOUND));</span>
+<span class="fc" id="L49">        return check(caller, r, false);</span>
+    }
+
+    /** For NOTARY-only operations. */
+    public RequestRow any(UUID id) {
+<span class="pc" id="L54">        return store.find(id).orElseThrow(() -&gt; ApiException.notFound(NOT_FOUND));</span>
+    }
+
+    public RequestRow lockAny(UUID id) {
+<span class="pc" id="L58">        return store.lock(id).orElseThrow(() -&gt; ApiException.notFound(NOT_FOUND));</span>
+    }
+
+    private static RequestRow check(Caller caller, RequestRow r, boolean seesAll) {
+<span class="fc bfc" id="L62" title="All 4 branches covered.">        if (!seesAll &amp;&amp; !owns(caller, r)) {</span>
+<span class="fc" id="L63">            throw ApiException.notFound(NOT_FOUND);</span>
+        }
+<span class="fc" id="L65">        return r;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

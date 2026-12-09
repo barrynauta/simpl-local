@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Params.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.web</a> &gt; <span class="el_source">Params.java</span></div><h1>Params.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.web;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/** Parsing of path and query parameters; anything malformed answers 400 invalidInput (D5 step 6). */
+public final class Params {
+
+    private Params() {}
+
+    /** A page request: 0-based page, size 1 to 100 (D16), and an SQL ORDER BY clause from the sort parameters. */
+<span class="fc" id="L15">    public record Page(int number, int size, String orderBy) {</span>
+        public long offset() {
+<span class="fc" id="L17">            return (long) number * size;</span>
+        }
+    }
+
+    public static UUID id(String value, String name) {
+<span class="fc" id="L22">        return JsonBody.parseUuid(value, &quot;Path parameter &quot; + name);</span>
+    }
+
+    public static Page page(
+            String page, String size, List&lt;String&gt; sort, Map&lt;String, String&gt; columns, String defaultSort) {
+<span class="fc" id="L27">        int number = pageNumber(page);</span>
+<span class="fc" id="L28">        int pageSize = integer(size, &quot;size&quot;, 10, 1, 100);</span>
+<span class="fc" id="L29">        return new Page(number, pageSize, orderBy(sort, columns, defaultSort));</span>
+    }
+
+    /** Any page number from 0 is valid; a page past the last one answers an empty page (D64), so huge values cap. */
+    static int pageNumber(String value) {
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L35">            return 0;</span>
+        }
+        try {
+<span class="fc" id="L38">            java.math.BigInteger parsed = new java.math.BigInteger(value.trim());</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            if (parsed.signum() &lt; 0) {</span>
+<span class="fc" id="L40">                throw ApiException.invalid(&quot;Query parameter page must be between 0 and &quot; + Long.MAX_VALUE);</span>
+            }
+<span class="fc" id="L42">            return parsed.min(java.math.BigInteger.valueOf(Integer.MAX_VALUE / 100))</span>
+<span class="fc" id="L43">                    .intValue();</span>
+<span class="fc" id="L44">        } catch (NumberFormatException e) {</span>
+<span class="fc" id="L45">            throw ApiException.invalid(&quot;Query parameter page must be an integer&quot;);</span>
+        }
+    }
+
+    public static int integer(String value, String name, int defaultValue, int min, int max) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L51">            return defaultValue;</span>
+        }
+        try {
+<span class="fc" id="L54">            long parsed = Long.parseLong(value.trim());</span>
+<span class="fc bfc" id="L55" title="All 4 branches covered.">            if (parsed &lt; min || parsed &gt; max) {</span>
+<span class="fc" id="L56">                throw ApiException.invalid(&quot;Query parameter &quot; + name + &quot; must be between &quot; + min + &quot; and &quot; + max);</span>
+            }
+<span class="fc" id="L58">            return (int) parsed;</span>
+<span class="nc" id="L59">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L60">            throw ApiException.invalid(&quot;Query parameter &quot; + name + &quot; must be an integer&quot;);</span>
+        }
+    }
+
+    /**
+     * Builds ORDER BY from sort values such as 'creationTimestamp,DESC'. Unknown fields or directions answer 400.
+     * The id column is always added last, so pages are stable.
+     */
+    public static String orderBy(List&lt;String&gt; sort, Map&lt;String, String&gt; columns, String defaultSort) {
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        List&lt;String&gt; given = sort == null</span>
+<span class="fc" id="L70">                ? List.of()</span>
+<span class="pc bpc" id="L71" title="1 of 4 branches missed.">                : sort.stream().filter(v -&gt; v != null &amp;&amp; !v.isBlank()).toList();</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        List&lt;String&gt; values = given.isEmpty() ? List.of(defaultSort) : given;</span>
+<span class="fc" id="L73">        List&lt;String&gt; clauses = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L74">        List&lt;String&gt; tokens = new ArrayList&lt;&gt;(values);</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        for (int i = 0; i &lt; tokens.size(); i++) {</span>
+<span class="fc" id="L76">            String[] parts = tokens.get(i).split(&quot;,&quot;, -1);</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">            if (parts.length &gt; 2) {</span>
+<span class="nc" id="L78">                throw ApiException.invalid(&quot;Query parameter sort is malformed&quot;);</span>
+            }
+<span class="fc" id="L80">            String column = columns.get(parts[0].trim());</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">            if (column == null) {</span>
+<span class="fc" id="L82">                throw ApiException.invalid(&quot;Query parameter sort names an unknown property&quot;);</span>
+            }
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">            String direction = parts.length == 2 ? parts[1].trim().toUpperCase(Locale.ROOT) : &quot;ASC&quot;;</span>
+<span class="fc bfc" id="L85" title="All 4 branches covered.">            if (!direction.equals(&quot;ASC&quot;) &amp;&amp; !direction.equals(&quot;DESC&quot;)) {</span>
+<span class="fc" id="L86">                throw ApiException.invalid(&quot;Query parameter sort has an invalid direction&quot;);</span>
+            }
+<span class="fc" id="L88">            clauses.add(column + &quot; &quot; + direction);</span>
+        }
+<span class="fc" id="L90">        clauses.add(&quot;id ASC&quot;);</span>
+<span class="fc" id="L91">        return String.join(&quot;, &quot;, clauses);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

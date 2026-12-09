@@ -1,0 +1,529 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RuleService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">RuleService.java</span></div><h1>RuleService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.CompositeStrategy;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.EidasCondition;
+import eu.simpl.onboarding.domain.EidasPersonType;
+import eu.simpl.onboarding.domain.RuleType;
+import eu.simpl.onboarding.eidas.EidasCatalogue;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.store.Db;
+import eu.simpl.onboarding.store.RuleStore;
+import eu.simpl.onboarding.store.RuleStore.RuleRow;
+import eu.simpl.onboarding.store.TemplateStore;
+import eu.simpl.onboarding.store.TemplateStore.DocTemplateRow;
+import eu.simpl.onboarding.web.ApiException;
+import eu.simpl.onboarding.web.Caller;
+import eu.simpl.onboarding.web.JsonBody;
+import eu.simpl.onboarding.web.ProblemType;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Validation rules of a template (SIMPL-10510, SIMPL-20251, D8, D22, D24, D52). */
+@Service
+public class RuleService {
+
+<span class="fc" id="L40">    public static final Pattern NON_BLANK = Pattern.compile(&quot;\\S&quot;);</span>
+<span class="fc" id="L41">    public static final Pattern HTTPS_URI = Pattern.compile(&quot;^https://[^/?#@\\s]+([/?#]\\S*)?$&quot;);</span>
+    private static final int MAX_DEPTH = 3;
+<span class="fc" id="L43">    private static final String[] RULE_PROPERTIES = {</span>
+        &quot;id&quot;,
+        &quot;ruleType&quot;,
+        &quot;name&quot;,
+        &quot;description&quot;,
+        &quot;validSince&quot;,
+        &quot;validTo&quot;,
+        &quot;active&quot;,
+        &quot;documentTemplate&quot;,
+        &quot;forApproval&quot;,
+        &quot;required&quot;,
+        &quot;used&quot;,
+        &quot;validationUri&quot;,
+        &quot;rules&quot;,
+        &quot;strategy&quot;,
+        &quot;eidasPersonType&quot;,
+        &quot;eidasAttribute&quot;,
+        &quot;eidasAttributeCondition&quot;,
+        &quot;eidasAttributeValue&quot;,
+        &quot;creationTimestamp&quot;,
+        &quot;updateTimestamp&quot;
+    };
+
+    private final RuleStore rules;
+    private final TemplateStore templates;
+    private final BusinessLog log;
+    private final boolean eidasEnabled;
+    private final Set&lt;String&gt; allowedHosts;
+
+<span class="fc" id="L72">    public RuleService(RuleStore rules, TemplateStore templates, BusinessLog log, OnboardingProperties props) {</span>
+<span class="fc" id="L73">        this.rules = rules;</span>
+<span class="fc" id="L74">        this.templates = templates;</span>
+<span class="fc" id="L75">        this.log = log;</span>
+<span class="fc" id="L76">        this.eidasEnabled = props.eidasEnabled();</span>
+<span class="fc" id="L77">        Set&lt;String&gt; hosts = new HashSet&lt;&gt;();</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        if (props.validationAllowedHosts() != null) {</span>
+<span class="fc" id="L79">            props.validationAllowedHosts().stream()</span>
+<span class="fc" id="L80">                    .map(h -&gt; h.trim().toLowerCase(Locale.ROOT))</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                    .filter(h -&gt; !h.isEmpty())</span>
+<span class="fc" id="L82">                    .forEach(hosts::add);</span>
+        }
+<span class="fc" id="L84">        this.allowedHosts = hosts;</span>
+<span class="fc" id="L85">    }</span>
+
+    /** A parsed rule of a request body; children only for COMPOSITE. */
+<span class="fc" id="L88">    record RuleInput(</span>
+            UUID id,
+            RuleType type,
+            String name,
+            String description,
+            Instant validSince,
+            Instant validTo,
+            boolean active,
+            boolean forApproval,
+            boolean required,
+            UUID documentTemplateId,
+            String validationUri,
+            CompositeStrategy strategy,
+            EidasPersonType personType,
+            UUID eidasAttributeId,
+            EidasCondition condition,
+            String eidasValue,
+            List&lt;RuleInput&gt; children) {
+
+        boolean usesEidas() {
+<span class="nc bnc" id="L108" title="All 4 branches missed.">            return type == RuleType.EIDAS || children.stream().anyMatch(RuleInput::usesEidas);</span>
+        }
+    }
+
+    // Reads
+
+    public Obj list(UUID templateId, String orderBy) {
+<span class="fc" id="L115">        requireTemplate(templateId);</span>
+<span class="fc" id="L116">        Tree tree = tree(templateId);</span>
+<span class="fc" id="L117">        List&lt;RuleRow&gt; top = new ArrayList&lt;&gt;(tree.children(null));</span>
+<span class="fc" id="L118">        top.sort(comparator(orderBy));</span>
+<span class="fc" id="L119">        return new Obj().with(&quot;content&quot;, top.stream().map(tree::view).toList());</span>
+    }
+
+    private static java.util.Comparator&lt;RuleRow&gt; comparator(String orderBy) {
+<span class="fc" id="L123">        String first = orderBy.split(&quot;,&quot;)[0].trim();</span>
+<span class="fc" id="L124">        boolean desc = first.endsWith(&quot;DESC&quot;);</span>
+<span class="pc bpc" id="L125" title="4 of 5 branches missed.">        java.util.Comparator&lt;RuleRow&gt; c = switch (first.split(&quot; &quot;)[0]) {</span>
+<span class="fc" id="L126">            case &quot;name&quot; -&gt; java.util.Comparator.comparing(RuleRow::name);</span>
+<span class="nc" id="L127">            case &quot;created_at&quot; -&gt; java.util.Comparator.comparing(RuleRow::createdAt);</span>
+<span class="nc" id="L128">            case &quot;updated_at&quot; -&gt; java.util.Comparator.comparing(RuleRow::updatedAt);</span>
+<span class="nc" id="L129">            case &quot;rule_type&quot; -&gt; java.util.Comparator.comparing(r -&gt; r.type().name());</span>
+<span class="pc" id="L130">            default -&gt; java.util.Comparator.comparing(r -&gt; r.id().toString());</span>
+        };
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">        return desc ? c.reversed() : c;</span>
+    }
+
+<span class="fc" id="L135">    public static final Map&lt;String, String&gt; SORT = Map.of(</span>
+            &quot;id&quot;,
+            &quot;id&quot;,
+            &quot;name&quot;,
+            &quot;name&quot;,
+            &quot;creationTimestamp&quot;,
+            &quot;created_at&quot;,
+            &quot;updateTimestamp&quot;,
+            &quot;updated_at&quot;,
+            &quot;ruleType&quot;,
+            &quot;rule_type&quot;);
+
+    public Obj get(UUID templateId, UUID ruleId) {
+<span class="fc" id="L148">        requireTemplate(templateId);</span>
+<span class="fc" id="L149">        RuleRow rule = rules.topLevel(templateId, ruleId)</span>
+<span class="pc" id="L150">                .orElseThrow(() -&gt; ApiException.notFound(&quot;Validation rule not found&quot;));</span>
+<span class="fc" id="L151">        return tree(templateId).view(rule);</span>
+    }
+
+    private void requireTemplate(UUID templateId) {
+<span class="pc" id="L155">        templates.find(templateId).orElseThrow(() -&gt; ApiException.notFound(&quot;Onboarding procedure template not found&quot;));</span>
+<span class="fc" id="L156">    }</span>
+
+    private void lockTemplate(UUID templateId) {
+<span class="fc" id="L159">        templates</span>
+<span class="fc" id="L160">                .findForUpdate(templateId)</span>
+<span class="pc" id="L161">                .orElseThrow(() -&gt; ApiException.notFound(&quot;Onboarding procedure template not found&quot;));</span>
+<span class="fc" id="L162">    }</span>
+
+    // Writes
+
+    @Transactional
+    public Obj create(Caller caller, UUID templateId, byte[] body) {
+<span class="fc" id="L168">        RuleInput input = parse(JsonBody.object(body), 1, true);</span>
+<span class="fc" id="L169">        lockTemplate(templateId);</span>
+<span class="fc" id="L170">        checkReferences(templateId, input);</span>
+<span class="fc" id="L171">        checkFeature(input);</span>
+<span class="fc" id="L172">        Instant now = Db.now();</span>
+<span class="fc" id="L173">        UUID id = UUID.randomUUID();</span>
+<span class="fc" id="L174">        insertTree(templateId, null, rules.nextPosition(templateId), input, id, now, now);</span>
+<span class="fc" id="L175">        log.adminChange(</span>
+<span class="fc" id="L176">                &quot;validation_rule_changed&quot;, BusinessLog.Actor.user(caller.username()), &quot;validationRule&quot;, id, &quot;created&quot;);</span>
+<span class="fc" id="L177">        return tree(templateId).view(rules.topLevel(templateId, id).orElseThrow());</span>
+    }
+
+    @Transactional
+    public Obj update(Caller caller, UUID templateId, UUID ruleId, byte[] body) {
+<span class="fc" id="L182">        RuleInput input = parse(JsonBody.object(body), 1, true);</span>
+<span class="pc bpc" id="L183" title="3 of 4 branches missed.">        if (input.id() != null &amp;&amp; !input.id().equals(ruleId)) {</span>
+<span class="nc" id="L184">            throw ApiException.invalid(&quot;Property id must match the path parameter validationRuleId&quot;);</span>
+        }
+<span class="fc" id="L186">        lockTemplate(templateId);</span>
+<span class="fc" id="L187">        RuleRow current = rules.topLevel(templateId, ruleId)</span>
+<span class="pc" id="L188">                .orElseThrow(() -&gt; ApiException.notFound(&quot;Validation rule not found&quot;));</span>
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">        if (current.type() != input.type()) {</span>
+<span class="nc" id="L190">            throw ApiException.invalid(&quot;The rule type cannot be modified&quot;);</span>
+        }
+<span class="fc" id="L192">        checkReferences(templateId, input);</span>
+<span class="fc" id="L193">        checkFeature(input);</span>
+<span class="fc" id="L194">        replace(templateId, current, input);</span>
+<span class="fc" id="L195">        log.adminChange(</span>
+                &quot;validation_rule_changed&quot;,
+<span class="fc" id="L197">                BusinessLog.Actor.user(caller.username()),</span>
+                &quot;validationRule&quot;,
+                ruleId,
+                &quot;updated&quot;);
+<span class="fc" id="L201">        return tree(templateId).view(rules.topLevel(templateId, ruleId).orElseThrow());</span>
+    }
+
+    private void replace(UUID templateId, RuleRow current, RuleInput input) {
+<span class="fc" id="L205">        rules.delete(current.id());</span>
+<span class="fc" id="L206">        insertTree(templateId, null, current.position(), input, current.id(), current.createdAt(), Db.now());</span>
+<span class="fc" id="L207">    }</span>
+
+    @Transactional
+    public void delete(Caller caller, UUID templateId, UUID ruleId) {
+<span class="fc" id="L211">        lockTemplate(templateId);</span>
+<span class="pc" id="L212">        rules.topLevel(templateId, ruleId).orElseThrow(() -&gt; ApiException.notFound(&quot;Validation rule not found&quot;));</span>
+<span class="pc bpc" id="L213" title="1 of 2 branches missed.">        if (rules.used(ruleId)) {</span>
+<span class="fc" id="L214">            throw new ApiException(ProblemType.RESOURCE_IN_USE, &quot;The validation rule has been run on a request&quot;);</span>
+        }
+<span class="nc" id="L216">        rules.delete(ruleId);</span>
+<span class="nc" id="L217">        log.adminChange(</span>
+                &quot;validation_rule_changed&quot;,
+<span class="nc" id="L219">                BusinessLog.Actor.user(caller.username()),</span>
+                &quot;validationRule&quot;,
+                ruleId,
+                &quot;deleted&quot;);
+<span class="nc" id="L223">    }</span>
+
+    /** D52: the body replaces the whole list in one transaction. */
+    @Transactional
+    public Obj replaceAll(Caller caller, UUID templateId, byte[] body) {
+<span class="fc" id="L228">        JsonBody json = JsonBody.object(body).only(&quot;content&quot;);</span>
+<span class="fc" id="L229">        List&lt;RuleInput&gt; inputs = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L230" title="1 of 2 branches missed.">        for (JsonBody item : json.requiredArray(&quot;content&quot;, 100)) {</span>
+<span class="nc" id="L231">            inputs.add(parse(item, 1, true));</span>
+<span class="nc" id="L232">        }</span>
+<span class="fc" id="L233">        lockTemplate(templateId);</span>
+<span class="fc" id="L234">        Map&lt;UUID, RuleRow&gt; existing = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L235">        tree(templateId).children(null).forEach(r -&gt; existing.put(r.id(), r));</span>
+<span class="fc" id="L236">        Set&lt;UUID&gt; kept = new HashSet&lt;&gt;();</span>
+<span class="pc bpc" id="L237" title="1 of 2 branches missed.">        for (RuleInput input : inputs) {</span>
+<span class="nc bnc" id="L238" title="All 2 branches missed.">            if (input.id() != null) {</span>
+<span class="nc" id="L239">                RuleRow current = existing.get(input.id());</span>
+<span class="nc bnc" id="L240" title="All 2 branches missed.">                if (current == null) {</span>
+<span class="nc" id="L241">                    throw ApiException.invalid(&quot;Validation rule &quot; + input.id() + &quot; is not part of this template&quot;);</span>
+                }
+<span class="nc bnc" id="L243" title="All 2 branches missed.">                if (!kept.add(input.id())) {</span>
+<span class="nc" id="L244">                    throw ApiException.invalid(&quot;Validation rule &quot; + input.id() + &quot; appears twice&quot;);</span>
+                }
+<span class="nc bnc" id="L246" title="All 2 branches missed.">                if (current.type() != input.type()) {</span>
+<span class="nc" id="L247">                    throw ApiException.invalid(&quot;The rule type cannot be modified&quot;);</span>
+                }
+            }
+<span class="nc" id="L250">            checkReferences(templateId, input);</span>
+<span class="nc" id="L251">        }</span>
+<span class="pc bpc" id="L252" title="1 of 2 branches missed.">        for (UUID id : existing.keySet()) {</span>
+<span class="pc bpc" id="L253" title="2 of 4 branches missed.">            if (!kept.contains(id) &amp;&amp; rules.used(id)) {</span>
+<span class="fc" id="L254">                throw new ApiException(</span>
+                        ProblemType.RESOURCE_IN_USE,
+                        &quot;A validation rule that has been run on a request cannot be deleted&quot;);
+            }
+<span class="nc" id="L258">        }</span>
+<span class="nc" id="L259">        inputs.forEach(this::checkFeature);</span>
+<span class="nc bnc" id="L260" title="All 2 branches missed.">        existing.keySet().stream().filter(id -&gt; !kept.contains(id)).forEach(rules::delete);</span>
+<span class="nc" id="L261">        Instant now = Db.now();</span>
+<span class="nc" id="L262">        int position = 0;</span>
+<span class="nc bnc" id="L263" title="All 2 branches missed.">        for (RuleInput input : inputs) {</span>
+<span class="nc bnc" id="L264" title="All 2 branches missed.">            if (input.id() != null) {</span>
+<span class="nc" id="L265">                RuleRow current = existing.get(input.id());</span>
+<span class="nc" id="L266">                rules.delete(current.id());</span>
+<span class="nc" id="L267">                insertTree(templateId, null, position++, input, current.id(), current.createdAt(), now);</span>
+<span class="nc" id="L268">            } else {</span>
+<span class="nc" id="L269">                insertTree(templateId, null, position++, input, UUID.randomUUID(), now, now);</span>
+            }
+<span class="nc" id="L271">        }</span>
+<span class="nc" id="L272">        log.adminChange(</span>
+                &quot;validation_rule_changed&quot;,
+<span class="nc" id="L274">                BusinessLog.Actor.user(caller.username()),</span>
+                &quot;validationRule&quot;,
+                templateId,
+                &quot;replaced&quot;);
+<span class="nc" id="L278">        Tree tree = tree(templateId);</span>
+<span class="nc" id="L279">        return new Obj()</span>
+<span class="nc" id="L280">                .with(&quot;content&quot;, tree.children(null).stream().map(tree::view).toList());</span>
+    }
+
+    private void insertTree(
+            UUID templateId, UUID parentId, int position, RuleInput in, UUID id, Instant created, Instant now) {
+<span class="fc" id="L285">        rules.insert(new RuleRow(</span>
+                id,
+                templateId,
+                parentId,
+                position,
+<span class="fc" id="L290">                in.type(),</span>
+<span class="fc" id="L291">                in.name(),</span>
+<span class="fc" id="L292">                in.description(),</span>
+<span class="fc" id="L293">                in.validSince(),</span>
+<span class="fc" id="L294">                in.validTo(),</span>
+<span class="fc" id="L295">                in.active(),</span>
+<span class="fc" id="L296">                in.forApproval(),</span>
+<span class="fc" id="L297">                in.required(),</span>
+<span class="fc" id="L298">                in.documentTemplateId(),</span>
+<span class="fc" id="L299">                in.validationUri(),</span>
+<span class="fc" id="L300">                in.strategy(),</span>
+<span class="fc" id="L301">                in.personType(),</span>
+<span class="fc" id="L302">                in.eidasAttributeId(),</span>
+<span class="fc" id="L303">                in.condition(),</span>
+<span class="fc" id="L304">                in.eidasValue(),</span>
+                created,
+                now));
+<span class="fc" id="L307">        int childPosition = 0;</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        for (RuleInput child : in.children()) {</span>
+<span class="fc" id="L309">            insertTree(templateId, id, childPosition++, child, UUID.randomUUID(), now, now);</span>
+<span class="fc" id="L310">        }</span>
+<span class="fc" id="L311">    }</span>
+
+    private void checkFeature(RuleInput input) {
+<span class="pc bpc" id="L314" title="3 of 4 branches missed.">        if (!eidasEnabled &amp;&amp; input.usesEidas()) {</span>
+<span class="nc" id="L315">            throw new ApiException(ProblemType.FEATURE_DISABLED, TemplateService.FEATURE_DISABLED);</span>
+        }
+<span class="fc" id="L317">    }</span>
+
+    /** Document templates must belong to the template; an EIDAS rule needs the EIDAS document template. */
+    private void checkReferences(UUID templateId, RuleInput input) {
+<span class="fc bfc" id="L321" title="All 2 branches covered.">        if (input.documentTemplateId() != null) {</span>
+<span class="fc" id="L322">            DocTemplateRow doc = templates</span>
+<span class="fc" id="L323">                    .document(input.documentTemplateId())</span>
+<span class="fc" id="L324">                    .filter(d -&gt; d.templateId().equals(templateId))</span>
+<span class="fc" id="L325">                    .orElseThrow(</span>
+<span class="nc" id="L326">                            () -&gt; ApiException.invalid(</span>
+                                    &quot;Property documentTemplate.id names no document template of this onboarding procedure template&quot;));
+<span class="pc bpc" id="L328" title="3 of 4 branches missed.">            if (input.type() == RuleType.EIDAS &amp;&amp; doc.type() != DocumentType.EIDAS) {</span>
+<span class="nc" id="L329">                throw ApiException.invalid(&quot;An eIDAS rule must use the document template of type eIDAS&quot;);</span>
+            }
+        }
+<span class="fc" id="L332">        input.children().forEach(c -&gt; checkReferences(templateId, c));</span>
+<span class="fc" id="L333">    }</span>
+
+    // Parsing
+
+    RuleInput parse(JsonBody json, int depth, boolean topLevel) {
+<span class="fc" id="L338">        json.only(RULE_PROPERTIES);</span>
+<span class="fc" id="L339">        UUID id = json.uuid(&quot;id&quot;).orElse(null);</span>
+<span class="fc" id="L340">        RuleType type = json.requiredEnum(&quot;ruleType&quot;, RuleType.class);</span>
+<span class="pc" id="L341">        String name = json.pattern(&quot;name&quot;, 1, 255, NON_BLANK).orElseThrow(() -&gt; json.missing(&quot;name&quot;));</span>
+<span class="fc" id="L342">        String description = json.requiredString(&quot;description&quot;, 0, 500);</span>
+<span class="fc" id="L343">        Instant validSince = json.dateTime(&quot;validSince&quot;)</span>
+<span class="pc" id="L344">                .orElseThrow(() -&gt; json.missing(&quot;validSince&quot;))</span>
+<span class="fc" id="L345">                .toInstant();</span>
+<span class="pc" id="L346">        Instant validTo = json.dateTime(&quot;validTo&quot;).map(t -&gt; t.toInstant()).orElse(null);</span>
+<span class="pc bpc" id="L347" title="3 of 4 branches missed.">        if (validTo != null &amp;&amp; !validTo.isAfter(validSince)) {</span>
+<span class="nc" id="L348">            throw ApiException.invalid(&quot;Property &quot; + json.name(&quot;validTo&quot;) + &quot; must be after validSince&quot;);</span>
+        }
+        boolean active =
+<span class="fc bfc" id="L351" title="All 2 branches covered.">                topLevel ? json.requiredBool(&quot;active&quot;) : json.bool(&quot;active&quot;).orElse(true);</span>
+<span class="fc bfc" id="L352" title="All 2 branches covered.">        boolean forApproval = topLevel</span>
+<span class="fc" id="L353">                ? json.requiredBool(&quot;forApproval&quot;)</span>
+<span class="fc" id="L354">                : json.bool(&quot;forApproval&quot;).orElse(false);</span>
+        boolean required =
+<span class="fc bfc" id="L356" title="All 2 branches covered.">                topLevel ? json.requiredBool(&quot;required&quot;) : json.bool(&quot;required&quot;).orElse(false);</span>
+<span class="fc" id="L357">        json.bool(&quot;used&quot;);</span>
+<span class="fc" id="L358">        json.dateTime(&quot;creationTimestamp&quot;);</span>
+<span class="fc" id="L359">        json.dateTime(&quot;updateTimestamp&quot;);</span>
+<span class="fc" id="L360">        Optional&lt;JsonBody&gt; documentTemplate = json.object(&quot;documentTemplate&quot;);</span>
+<span class="fc" id="L361">        documentTemplate.ifPresent(d -&gt; d.only(</span>
+                &quot;id&quot;, &quot;name&quot;, &quot;description&quot;, &quot;mandatory&quot;, &quot;mimeType&quot;, &quot;type&quot;, &quot;creationTimestamp&quot;, &quot;updateTimestamp&quot;));
+<span class="fc" id="L363">        UUID documentTemplateId = documentTemplate.flatMap(d -&gt; d.uuid(&quot;id&quot;)).orElse(null);</span>
+<span class="fc" id="L364">        String uri = json.pattern(&quot;validationUri&quot;, 1, 2048, HTTPS_URI).orElse(null);</span>
+<span class="fc" id="L365">        CompositeStrategy strategy =</span>
+<span class="fc" id="L366">                json.enumValue(&quot;strategy&quot;, CompositeStrategy.class).orElse(null);</span>
+<span class="fc" id="L367">        EidasPersonType personType =</span>
+<span class="fc" id="L368">                json.enumValue(&quot;eidasPersonType&quot;, EidasPersonType.class).orElse(null);</span>
+<span class="fc" id="L369">        UUID attributeId = json.object(&quot;eidasAttribute&quot;)</span>
+<span class="fc" id="L370">                .map(a -&gt; {</span>
+<span class="nc" id="L371">                    a.only(&quot;id&quot;, &quot;uri&quot;, &quot;friendlyName&quot;, &quot;humanReadableName&quot;, &quot;category&quot;, &quot;personType&quot;);</span>
+<span class="nc" id="L372">                    return a.requiredUuid(&quot;id&quot;);</span>
+                })
+<span class="fc" id="L374">                .orElse(null);</span>
+<span class="fc" id="L375">        EidasCondition condition =</span>
+<span class="fc" id="L376">                json.enumValue(&quot;eidasAttributeCondition&quot;, EidasCondition.class).orElse(null);</span>
+<span class="fc" id="L377">        String value = json.string(&quot;eidasAttributeValue&quot;, 0, 1000).orElse(null);</span>
+<span class="fc" id="L378">        List&lt;RuleInput&gt; children = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L379" title="3 of 5 branches missed.">        switch (type) {</span>
+<span class="fc" id="L380">            case DOCUMENT_PRESENCE_CHECK -&gt; requireDocument(json, documentTemplateId);</span>
+            case DOCUMENT_CONTENT_CHECK -&gt; {
+<span class="nc" id="L382">                requireDocument(json, documentTemplateId);</span>
+<span class="nc" id="L383">                checkValidationUri(json, uri);</span>
+<span class="nc" id="L384">            }</span>
+            case EIDAS -&gt; {
+<span class="nc" id="L386">                requireDocument(json, documentTemplateId);</span>
+<span class="nc" id="L387">                checkEidas(json, personType, attributeId, condition, value);</span>
+<span class="nc" id="L388">            }</span>
+            case COMPOSITE -&gt; {
+<span class="pc bpc" id="L390" title="1 of 2 branches missed.">                if (depth &gt;= MAX_DEPTH + 1) {</span>
+<span class="nc" id="L391">                    throw ApiException.invalid(&quot;Composite rules can be nested at most &quot; + MAX_DEPTH + &quot; levels deep&quot;);</span>
+                }
+<span class="fc" id="L393">                List&lt;JsonBody&gt; items = json.requiredArray(&quot;rules&quot;, 10);</span>
+<span class="pc bpc" id="L394" title="1 of 2 branches missed.">                if (items.size() &lt; 2) {</span>
+<span class="nc" id="L395">                    throw ApiException.invalid(&quot;A composite rule needs between 2 and 10 rules&quot;);</span>
+                }
+<span class="fc bfc" id="L397" title="All 2 branches covered.">                for (JsonBody item : items) {</span>
+<span class="fc" id="L398">                    children.add(parse(item, depth + 1, false));</span>
+<span class="fc" id="L399">                }</span>
+<span class="pc bpc" id="L400" title="1 of 2 branches missed.">                if (strategy == null) {</span>
+<span class="nc" id="L401">                    strategy = CompositeStrategy.ALL;</span>
+                }
+<span class="fc" id="L403">                documentTemplateId = null;</span>
+            }
+        }
+<span class="pc bpc" id="L406" title="1 of 4 branches missed.">        if (type == RuleType.COMPOSITE &amp;&amp; depth &gt; MAX_DEPTH) {</span>
+<span class="nc" id="L407">            throw ApiException.invalid(&quot;Composite rules can be nested at most &quot; + MAX_DEPTH + &quot; levels deep&quot;);</span>
+        }
+<span class="fc" id="L409">        return new RuleInput(</span>
+                id,
+                type,
+                name,
+                description,
+                validSince,
+                validTo,
+                active,
+                forApproval,
+                required,
+                documentTemplateId,
+<span class="pc bpc" id="L420" title="1 of 2 branches missed.">                type == RuleType.DOCUMENT_CONTENT_CHECK ? uri : null,</span>
+<span class="fc bfc" id="L421" title="All 2 branches covered.">                type == RuleType.COMPOSITE ? strategy : null,</span>
+<span class="pc bpc" id="L422" title="1 of 2 branches missed.">                type == RuleType.EIDAS ? personType : null,</span>
+<span class="pc bpc" id="L423" title="1 of 2 branches missed.">                type == RuleType.EIDAS ? attributeId : null,</span>
+<span class="pc bpc" id="L424" title="1 of 2 branches missed.">                type == RuleType.EIDAS ? condition : null,</span>
+<span class="pc bpc" id="L425" title="3 of 4 branches missed.">                type == RuleType.EIDAS &amp;&amp; condition == EidasCondition.CONTAINS ? value : null,</span>
+                children);
+    }
+
+    private static void requireDocument(JsonBody json, UUID documentTemplateId) {
+<span class="pc bpc" id="L430" title="1 of 2 branches missed.">        if (documentTemplateId == null) {</span>
+<span class="nc" id="L431">            throw json.missing(&quot;documentTemplate.id&quot;);</span>
+        }
+<span class="fc" id="L433">    }</span>
+
+    private void checkValidationUri(JsonBody json, String uri) {
+<span class="nc bnc" id="L436" title="All 2 branches missed.">        if (uri == null) {</span>
+<span class="nc" id="L437">            throw json.missing(&quot;validationUri&quot;);</span>
+        }
+        try {
+<span class="nc" id="L440">            URI parsed = new URI(uri);</span>
+<span class="nc" id="L441">            String host = parsed.getHost();</span>
+<span class="nc bnc" id="L442" title="All 6 branches missed.">            if (!&quot;https&quot;.equalsIgnoreCase(parsed.getScheme()) || host == null || parsed.getRawUserInfo() != null) {</span>
+<span class="nc" id="L443">                throw ApiException.invalid(&quot;Property &quot; + json.name(&quot;validationUri&quot;) + &quot; must be an https URI&quot;);</span>
+            }
+<span class="nc bnc" id="L445" title="All 2 branches missed.">            if (!allowedHosts.contains(host.toLowerCase(Locale.ROOT))) {</span>
+<span class="nc" id="L446">                throw ApiException.invalid(&quot;The host of &quot; + json.name(&quot;validationUri&quot;) + &quot; is not on the allow list&quot;);</span>
+            }
+<span class="nc" id="L448">        } catch (URISyntaxException e) {</span>
+<span class="nc" id="L449">            throw ApiException.invalid(&quot;Property &quot; + json.name(&quot;validationUri&quot;) + &quot; is not a valid URI&quot;);</span>
+<span class="nc" id="L450">        }</span>
+<span class="nc" id="L451">    }</span>
+
+    private static void checkEidas(
+            JsonBody json, EidasPersonType personType, UUID attributeId, EidasCondition condition, String value) {
+<span class="nc bnc" id="L455" title="All 2 branches missed.">        if (personType == null) {</span>
+<span class="nc" id="L456">            throw json.missing(&quot;eidasPersonType&quot;);</span>
+        }
+<span class="nc bnc" id="L458" title="All 2 branches missed.">        if (attributeId == null) {</span>
+<span class="nc" id="L459">            throw json.missing(&quot;eidasAttribute.id&quot;);</span>
+        }
+<span class="nc bnc" id="L461" title="All 2 branches missed.">        if (EidasCatalogue.byId(attributeId).isEmpty()) {</span>
+<span class="nc" id="L462">            throw ApiException.invalid(</span>
+<span class="nc" id="L463">                    &quot;Property &quot; + json.name(&quot;eidasAttribute.id&quot;) + &quot; names an unknown eIDAS attribute&quot;);</span>
+        }
+<span class="nc bnc" id="L465" title="All 2 branches missed.">        if (condition == null) {</span>
+<span class="nc" id="L466">            throw json.missing(&quot;eidasAttributeCondition&quot;);</span>
+        }
+<span class="nc bnc" id="L468" title="All 6 branches missed.">        if (condition == EidasCondition.CONTAINS &amp;&amp; (value == null || value.isEmpty())) {</span>
+<span class="nc" id="L469">            throw ApiException.invalid(&quot;Property &quot; + json.name(&quot;eidasAttributeValue&quot;) + &quot; is required for CONTAINS&quot;);</span>
+        }
+<span class="nc" id="L471">    }</span>
+
+    // Views
+
+    Tree tree(UUID templateId) {
+<span class="fc" id="L476">        Map&lt;UUID, DocTemplateRow&gt; docs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L477">        templates.documents(templateId).forEach(d -&gt; docs.put(d.id(), d));</span>
+<span class="fc" id="L478">        return new Tree(rules.ofTemplate(templateId), docs);</span>
+    }
+
+    /** The rules of one template, with views that nest children. */
+    final class Tree {
+<span class="fc" id="L483">        private final Map&lt;UUID, List&lt;RuleRow&gt;&gt; byParent = new HashMap&lt;&gt;();</span>
+        private final Map&lt;UUID, DocTemplateRow&gt; documents;
+
+<span class="fc" id="L486">        Tree(List&lt;RuleRow&gt; all, Map&lt;UUID, DocTemplateRow&gt; documents) {</span>
+<span class="fc" id="L487">            this.documents = documents;</span>
+<span class="fc" id="L488">            all.forEach(r -&gt; byParent.computeIfAbsent(r.parentId(), k -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L489">                    .add(r));</span>
+<span class="fc" id="L490">        }</span>
+
+        List&lt;RuleRow&gt; children(UUID parentId) {
+<span class="fc" id="L493">            return byParent.getOrDefault(parentId, List.of());</span>
+        }
+
+        Obj view(RuleRow r) {
+<span class="fc" id="L497">            Obj view = new Obj()</span>
+<span class="fc" id="L498">                    .with(&quot;id&quot;, r.id().toString())</span>
+<span class="fc" id="L499">                    .with(&quot;ruleType&quot;, r.type())</span>
+<span class="fc" id="L500">                    .with(&quot;name&quot;, r.name())</span>
+<span class="pc bpc" id="L501" title="1 of 2 branches missed.">                    .with(&quot;description&quot;, r.description() == null ? &quot;&quot; : r.description())</span>
+<span class="fc" id="L502">                    .with(&quot;validSince&quot;, r.validSince())</span>
+<span class="fc" id="L503">                    .with(&quot;validTo&quot;, r.validTo())</span>
+<span class="fc" id="L504">                    .with(&quot;active&quot;, r.active());</span>
+<span class="fc bfc" id="L505" title="All 2 branches covered.">            DocTemplateRow doc = r.documentTemplateId() == null ? null : documents.get(r.documentTemplateId());</span>
+<span class="fc bfc" id="L506" title="All 2 branches covered.">            if (doc != null) {</span>
+<span class="fc" id="L507">                view.with(&quot;documentTemplate&quot;, Views.documentTemplate(doc));</span>
+            }
+<span class="fc" id="L509">            view.with(&quot;forApproval&quot;, r.forApproval()).with(&quot;required&quot;, r.required());</span>
+<span class="fc bfc" id="L510" title="All 2 branches covered.">            if (r.parentId() == null) {</span>
+<span class="fc" id="L511">                view.with(&quot;used&quot;, rules.used(r.id()));</span>
+            }
+<span class="fc" id="L513">            view.with(&quot;validationUri&quot;, r.validationUri());</span>
+<span class="fc bfc" id="L514" title="All 2 branches covered.">            if (r.type() == RuleType.COMPOSITE) {</span>
+<span class="fc" id="L515">                view.with(&quot;rules&quot;, children(r.id()).stream().map(this::view).toList());</span>
+            }
+<span class="fc" id="L517">            view.with(&quot;strategy&quot;, r.strategy()).with(&quot;eidasPersonType&quot;, r.personType());</span>
+<span class="pc bpc" id="L518" title="1 of 2 branches missed.">            if (r.eidasAttributeId() != null) {</span>
+<span class="nc" id="L519">                EidasCatalogue.byId(r.eidasAttributeId())</span>
+<span class="nc" id="L520">                        .ifPresent(a -&gt; view.with(&quot;eidasAttribute&quot;, Views.eidasAttribute(a)));</span>
+            }
+<span class="fc" id="L522">            return view.with(&quot;eidasAttributeCondition&quot;, r.condition())</span>
+<span class="fc" id="L523">                    .with(&quot;eidasAttributeValue&quot;, r.eidasValue())</span>
+<span class="fc" id="L524">                    .with(&quot;creationTimestamp&quot;, r.createdAt())</span>
+<span class="fc" id="L525">                    .with(&quot;updateTimestamp&quot;, r.updatedAt());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

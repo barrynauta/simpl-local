@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Evaluator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">Evaluator.java</span></div><h1>Evaluator.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.domain.EidasCondition;
+import eu.simpl.onboarding.domain.ExecutionStatus;
+import eu.simpl.onboarding.domain.RuleOutcomes;
+import eu.simpl.onboarding.eidas.EidasDocument;
+import eu.simpl.onboarding.integration.Json;
+import eu.simpl.onboarding.integration.ValidationService;
+import eu.simpl.onboarding.store.Db;
+import eu.simpl.onboarding.store.RequestStore;
+import eu.simpl.onboarding.store.RequestStore.DocumentRow;
+import eu.simpl.onboarding.store.RequestStore.ExecutionRow;
+import eu.simpl.onboarding.store.RequestStore.SnapshotRule;
+import eu.simpl.onboarding.web.TraceContext;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PreDestroy;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Runs rule evaluations asynchronously (D8) on a bounded pool: at most 8 threads and 1,000 queued requests (Q3). A
+ * request that cannot be queued stays EVALUATING and the stuck job moves it to review (Q7).
+ */
+@Component
+public class Evaluator {
+
+<span class="fc" id="L38">    private static final Logger LOG = LoggerFactory.getLogger(Evaluator.class);</span>
+
+    private final RequestStore store;
+    private final ValidationService validation;
+    private final WorkflowService workflow;
+    private final ThreadPoolExecutor pool;
+    private final MeterRegistry meters;
+
+<span class="fc" id="L46">    public Evaluator(RequestStore store, ValidationService validation, WorkflowService workflow, MeterRegistry meters) {</span>
+<span class="fc" id="L47">        this.store = store;</span>
+<span class="fc" id="L48">        this.validation = validation;</span>
+<span class="fc" id="L49">        this.workflow = workflow;</span>
+<span class="fc" id="L50">        this.meters = meters;</span>
+<span class="fc" id="L51">        this.pool = new ThreadPoolExecutor(8, 8, 60, TimeUnit.SECONDS, new ArrayBlockingQueue&lt;&gt;(1000), r -&gt; {</span>
+<span class="fc" id="L52">            Thread t = new Thread(r, &quot;rule-evaluator&quot;);</span>
+<span class="fc" id="L53">            t.setDaemon(true);</span>
+<span class="fc" id="L54">            return t;</span>
+        });
+<span class="fc" id="L56">    }</span>
+
+    @PreDestroy
+    void stop() {
+<span class="nc" id="L60">        pool.shutdownNow();</span>
+<span class="nc" id="L61">    }</span>
+
+    public void dispatch(UUID requestId) {
+<span class="fc" id="L64">        String trace = TraceContext.current();</span>
+        try {
+<span class="fc" id="L66">            pool.execute(() -&gt; {</span>
+<span class="fc" id="L67">                TraceContext.startNew();</span>
+                try {
+<span class="fc" id="L69">                    evaluate(requestId);</span>
+<span class="nc" id="L70">                } catch (RuntimeException e) {</span>
+<span class="nc" id="L71">                    LOG.error(&quot;Evaluation of request {} failed&quot;, requestId, e);</span>
+<span class="nc" id="L72">                    meters.counter(&quot;onboarding.evaluation.failures&quot;).increment();</span>
+                } finally {
+<span class="fc" id="L74">                    org.slf4j.MDC.clear();</span>
+                }
+<span class="fc" id="L76">            });</span>
+<span class="nc" id="L77">        } catch (RejectedExecutionException e) {</span>
+<span class="nc" id="L78">            LOG.warn(&quot;Evaluation queue full; request {} waits for the stuck job (trace {})&quot;, requestId, trace);</span>
+<span class="nc" id="L79">            meters.counter(&quot;onboarding.evaluation.rejected&quot;).increment();</span>
+<span class="fc" id="L80">        }</span>
+<span class="fc" id="L81">    }</span>
+
+    void evaluate(UUID requestId) {
+<span class="fc" id="L84">        List&lt;SnapshotRule&gt; rules = store.rules(List.of(requestId));</span>
+<span class="fc" id="L85">        WorkflowService.RuleTree tree = new WorkflowService.RuleTree(rules);</span>
+<span class="fc" id="L86">        Map&lt;UUID, SnapshotRule&gt; byId = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L87">        rules.forEach(r -&gt; byId.put(r.id(), r));</span>
+<span class="fc" id="L88">        Map&lt;UUID, DocumentRow&gt; docs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L89">        store.documents(List.of(requestId)).forEach(d -&gt; docs.put(d.id(), d));</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        for (ExecutionRow e : store.executions(List.of(requestId))) {</span>
+<span class="fc" id="L91">            SnapshotRule root = byId.get(e.requestRuleId());</span>
+<span class="pc bpc" id="L92" title="2 of 4 branches missed.">            if (e.status() != ExecutionStatus.IN_PROGRESS || root == null) {</span>
+<span class="nc" id="L93">                continue;</span>
+            }
+<span class="fc" id="L95">            List&lt;Map&lt;String, String&gt;&gt; remarks = new ArrayList&lt;&gt;();</span>
+            ExecutionStatus status;
+            try {
+<span class="fc" id="L98">                status = run(root, tree, docs, remarks);</span>
+<span class="nc" id="L99">            } catch (RuntimeException ex) {</span>
+<span class="nc" id="L100">                LOG.warn(</span>
+                        &quot;Rule {} of request {} failed: {}&quot;,
+<span class="nc" id="L102">                        root.name(),</span>
+                        requestId,
+<span class="nc" id="L104">                        ex.getClass().getSimpleName());</span>
+<span class="nc" id="L105">                status = ExecutionStatus.FAULT;</span>
+<span class="nc" id="L106">                remarks.add(remark(&quot;EVALUATION_ERROR&quot;, &quot;The rule could not be evaluated&quot;, root.name()));</span>
+<span class="fc" id="L107">            }</span>
+<span class="fc" id="L108">            store.finishExecution(</span>
+<span class="fc" id="L109">                    e.id(), e.attempt(), status, Json.string(remarks), tree.fingerprint(root, docs), Db.now());</span>
+<span class="fc" id="L110">            meters.counter(&quot;onboarding.rule.executions&quot;, &quot;status&quot;, status.name())</span>
+<span class="fc" id="L111">                    .increment();</span>
+<span class="fc" id="L112">        }</span>
+<span class="fc" id="L113">        workflow.completeIfDone(requestId);</span>
+<span class="fc" id="L114">    }</span>
+
+    ExecutionStatus run(
+            SnapshotRule rule,
+            WorkflowService.RuleTree tree,
+            Map&lt;UUID, DocumentRow&gt; docs,
+            List&lt;Map&lt;String, String&gt;&gt; remarks) {
+<span class="pc bpc" id="L121" title="2 of 4 branches missed.">        return switch (rule.type()) {</span>
+            case COMPOSITE -&gt; {
+<span class="fc" id="L123">                List&lt;ExecutionStatus&gt; children = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">                for (SnapshotRule child : tree.children(rule.id())) {</span>
+<span class="fc" id="L125">                    children.add(run(child, tree, docs, remarks));</span>
+<span class="fc" id="L126">                }</span>
+<span class="fc" id="L127">                yield RuleOutcomes.combine(rule.strategy(), children);</span>
+            }
+<span class="fc" id="L129">            case DOCUMENT_PRESENCE_CHECK -&gt; presence(rule, docs.get(rule.documentId()), remarks);</span>
+<span class="nc" id="L130">            case DOCUMENT_CONTENT_CHECK -&gt; content(rule, docs.get(rule.documentId()), remarks);</span>
+<span class="nc" id="L131">            case EIDAS -&gt; eidas(rule, docs.get(rule.documentId()), remarks);</span>
+        };
+    }
+
+    private static ExecutionStatus presence(SnapshotRule rule, DocumentRow doc, List&lt;Map&lt;String, String&gt;&gt; remarks) {
+<span class="pc bpc" id="L136" title="2 of 4 branches missed.">        if (doc != null &amp;&amp; doc.hasContent()) {</span>
+<span class="fc" id="L137">            return ExecutionStatus.SUCCESS;</span>
+        }
+<span class="nc" id="L139">        remarks.add(remark(&quot;DOCUMENT_MISSING&quot;, &quot;The document has no content&quot;, rule.name()));</span>
+<span class="nc" id="L140">        return ExecutionStatus.REJECTED;</span>
+    }
+
+    private ExecutionStatus content(SnapshotRule rule, DocumentRow doc, List&lt;Map&lt;String, String&gt;&gt; remarks) {
+<span class="nc bnc" id="L144" title="All 4 branches missed.">        if (doc == null || !doc.hasContent()) {</span>
+<span class="nc" id="L145">            remarks.add(remark(&quot;DOCUMENT_MISSING&quot;, &quot;The document has no content&quot;, rule.name()));</span>
+<span class="nc" id="L146">            return ExecutionStatus.REJECTED;</span>
+        }
+<span class="nc" id="L148">        byte[] content = store.content(doc.id());</span>
+<span class="nc" id="L149">        ValidationService.Outcome outcome = validation.validate(</span>
+<span class="nc" id="L150">                rule.validationUri(),</span>
+<span class="nc" id="L151">                doc.id(),</span>
+<span class="nc" id="L152">                doc.filename(),</span>
+<span class="nc" id="L153">                doc.mimeValue(),</span>
+<span class="nc bnc" id="L154" title="All 2 branches missed.">                content == null ? new byte[0] : content);</span>
+<span class="nc" id="L155">        outcome.remarks().forEach(r -&gt; remarks.add(remark(r.code(), r.message(), rule.name())));</span>
+<span class="nc" id="L156">        return outcome.status();</span>
+    }
+
+    private ExecutionStatus eidas(SnapshotRule rule, DocumentRow doc, List&lt;Map&lt;String, String&gt;&gt; remarks) {
+<span class="nc bnc" id="L160" title="All 4 branches missed.">        if (doc == null || !doc.hasContent()) {</span>
+<span class="nc" id="L161">            remarks.add(remark(&quot;EIDAS_DOCUMENT_MISSING&quot;, &quot;No eIDAS document has been fetched&quot;, rule.name()));</span>
+<span class="nc" id="L162">            return ExecutionStatus.REJECTED;</span>
+        }
+<span class="nc bnc" id="L164" title="All 2 branches missed.">        if (!Boolean.TRUE.equals(doc.signatureVerified())) {</span>
+<span class="nc" id="L165">            remarks.add(remark(</span>
+<span class="nc" id="L166">                    &quot;EIDAS_SIGNATURE_INVALID&quot;, &quot;The eIDAS document signature could not be verified&quot;, rule.name()));</span>
+<span class="nc" id="L167">            return ExecutionStatus.FAULT;</span>
+        }
+<span class="nc" id="L169">        Optional&lt;EidasDocument&gt; parsed = EidasDocument.parse(store.content(doc.id()));</span>
+<span class="nc bnc" id="L170" title="All 2 branches missed.">        if (parsed.isEmpty()) {</span>
+<span class="nc" id="L171">            remarks.add(remark(&quot;EIDAS_DOCUMENT_INVALID&quot;, &quot;The eIDAS document cannot be read&quot;, rule.name()));</span>
+<span class="nc" id="L172">            return ExecutionStatus.FAULT;</span>
+        }
+<span class="nc" id="L174">        Optional&lt;EidasDocument.Value&gt; value = parsed.get().find(rule.eidasAttributeUri(), null);</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">        boolean ok = value.isPresent()</span>
+<span class="nc bnc" id="L176" title="All 4 branches missed.">                &amp;&amp; value.get().values().stream().anyMatch(v -&gt; !v.isEmpty())</span>
+<span class="nc bnc" id="L177" title="All 2 branches missed.">                &amp;&amp; (rule.condition() != EidasCondition.CONTAINS</span>
+<span class="nc bnc" id="L178" title="All 2 branches missed.">                        || value.get().values().stream().anyMatch(v -&gt; v.contains(rule.eidasValue())));</span>
+<span class="nc bnc" id="L179" title="All 2 branches missed.">        if (ok) {</span>
+<span class="nc" id="L180">            return ExecutionStatus.SUCCESS;</span>
+        }
+<span class="nc" id="L182">        remarks.add(remark(</span>
+                &quot;EIDAS_CONDITION_NOT_MET&quot;,
+<span class="nc bnc" id="L184" title="All 2 branches missed.">                rule.condition() == EidasCondition.CONTAINS</span>
+<span class="nc" id="L185">                        ? &quot;The eIDAS attribute does not contain the expected value&quot;</span>
+<span class="nc" id="L186">                        : &quot;The eIDAS attribute is not present&quot;,</span>
+<span class="nc" id="L187">                rule.name()));</span>
+<span class="nc" id="L188">        return ExecutionStatus.REJECTED;</span>
+    }
+
+    private static Map&lt;String, String&gt; remark(String code, String message, String ruleName) {
+<span class="nc" id="L192">        Map&lt;String, String&gt; r = new HashMap&lt;&gt;();</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">        if (code != null) {</span>
+<span class="nc" id="L194">            r.put(&quot;code&quot;, code);</span>
+        }
+<span class="nc" id="L196">        r.put(&quot;message&quot;, message);</span>
+<span class="nc" id="L197">        r.put(&quot;ruleName&quot;, ruleName);</span>
+<span class="nc" id="L198">        return r;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RuleOutcomes.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.domain</a> &gt; <span class="el_source">RuleOutcomes.java</span></div><h1>RuleOutcomes.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.domain;
+
+import java.util.List;
+
+/** Pure evaluation logic of D8: composite strategies and the request outcome after evaluation. */
+public final class RuleOutcomes {
+
+    private RuleOutcomes() {}
+
+    /** Combines child outcomes of a composite rule (D8). */
+    public static ExecutionStatus combine(CompositeStrategy strategy, List&lt;ExecutionStatus&gt; children) {
+<span class="fc bfc" id="L12" title="All 2 branches covered.">        if (strategy == CompositeStrategy.AT_LEAST_ONE) {</span>
+<span class="fc bfc" id="L13" title="All 2 branches covered.">            if (children.contains(ExecutionStatus.SUCCESS)) {</span>
+<span class="fc" id="L14">                return ExecutionStatus.SUCCESS;</span>
+            }
+<span class="fc bfc" id="L16" title="All 2 branches covered.">            return children.contains(ExecutionStatus.FAULT) ? ExecutionStatus.FAULT : ExecutionStatus.REJECTED;</span>
+        }
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        if (children.contains(ExecutionStatus.FAULT)) {</span>
+<span class="fc" id="L19">            return ExecutionStatus.FAULT;</span>
+        }
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        return children.contains(ExecutionStatus.REJECTED) ? ExecutionStatus.REJECTED : ExecutionStatus.SUCCESS;</span>
+    }
+
+    /** One finished execution of a top-level rule, as input for the request outcome. */
+<span class="fc" id="L25">    public record Finished(ExecutionStatus status, boolean required, boolean forApproval) {}</span>
+
+    /**
+     * Outcome of a request when all executions have ended, first match wins (D8): a required rule REJECTED
+     * returns the request for correction; any FAULT sends it to review; all SUCCESS with an auto approval rule
+     * and at least one identity attribute approves it; otherwise review.
+     */
+    public static RequestAction outcome(List&lt;Finished&gt; executions, boolean hasIdentityAttributes) {
+<span class="fc" id="L33">        boolean requiredRejected =</span>
+<span class="fc bfc" id="L34" title="All 4 branches covered.">                executions.stream().anyMatch(e -&gt; e.required() &amp;&amp; e.status() == ExecutionStatus.REJECTED);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (requiredRejected) {</span>
+<span class="fc" id="L36">            return RequestAction.RETURN_FOR_CORRECTION;</span>
+        }
+<span class="fc bfc" id="L38" title="All 4 branches covered.">        if (executions.stream().anyMatch(e -&gt; e.status() == ExecutionStatus.FAULT)) {</span>
+<span class="fc" id="L39">            return RequestAction.EVALUATION_TO_REVIEW;</span>
+        }
+<span class="fc bfc" id="L41" title="All 2 branches covered.">        boolean allSuccess = executions.stream().allMatch(e -&gt; e.status() == ExecutionStatus.SUCCESS);</span>
+<span class="fc" id="L42">        boolean autoApproval = executions.stream().anyMatch(Finished::forApproval);</span>
+<span class="fc bfc" id="L43" title="All 6 branches covered.">        if (allSuccess &amp;&amp; autoApproval &amp;&amp; hasIdentityAttributes) {</span>
+<span class="fc" id="L44">            return RequestAction.AUTOMATIC_APPROVAL;</span>
+        }
+<span class="fc" id="L46">        return RequestAction.EVALUATION_TO_REVIEW;</span>
+    }
+
+    /** Whether an execution must run on submit (D8): every execution that is not SUCCESS. */
+    public static boolean mustRunOnSubmit(ExecutionStatus status) {
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        return status != ExecutionStatus.SUCCESS;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

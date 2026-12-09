@@ -1,0 +1,45 @@
+# Replaces the appConfig block that authority-iaa-chart v1.9.25 renders into onboarding-be's /config/application.yml
+# (charts/templates/application.yaml:812-846 at v1.9.25), reduced to what phase A needs.
+eidas:
+  enabled: true             # experiments/upstream: on, as in the build's main test stack (EIDAS_OFF has its own backend there)
+  integration:              # chart application.yaml:813-816 at v1.9.25; internal Keycloak URL (chart: public ingress /auth)
+    type: EIDAS_DEMO
+    properties:
+      user-info-endpoint: http://keycloak:8080/realms/onboarding/protocol/openid-connect/userinfo
+email-service:
+  onboarding-request-url:   # application.yaml:826-828, host changed to localhost
+    applicant-url-template: http://localhost:51101/onboarding/application/onboarding-requests/{id}
+    notary-url-template: http://localhost:51101/identity-provider/onboarding-requests/{id}
+keycloak:
+  url: http://keycloak:8080                # application.yaml:829-833, internal URL (chart: public ingress /auth)
+  realm: onboarding
+  service-account:
+    client-id: onboarding-sa
+simpl:
+  notification:
+    apprise:
+      enabled: false        # DEVIATION: chart sets true (application.yaml:835-838); mail is out of scope, service skips mails
+      url: http://localhost:8000
+      mail-url-template: mailto://localhost:1025?to={recipient}
+management:
+  tracing:
+    sampling:
+      probability: 0.0      # DEVIATION: no OTLP collector
+  otlp:
+    tracing:
+      endpoint: http://localhost:4318/v1/traces
+# experiments/upstream: job timing as the build's test stack (decision E6, jobs every 2 s). Upstream ships
+# a 'testautomation' profile with 10 s; there is no setting to shorten an expiry hour, so expiry scenarios
+# cannot finish on upstream within a test run.
+scheduled-tasks:
+  rejection-of-stale-onboarding-requests:
+    cron: "*/2 * * * * *"
+  evaluate-not-executed-validation-rules:
+    cron: "*/2 * * * * *"
+  evaluate-rule-execution-results:
+    cron: "*/2 * * * * *"
+  delete-rejected-onboarding-requests:
+    cron: "*/2 * * * * *"
+    retention-time: 30s
+  handle-stuck-onboarding-requests:
+    cron: "*/2 * * * * *"

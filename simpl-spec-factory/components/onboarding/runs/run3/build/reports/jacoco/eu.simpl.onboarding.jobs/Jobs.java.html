@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Jobs.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.jobs</a> &gt; <span class="el_source">Jobs.java</span></div><h1>Jobs.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.jobs;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.RequestStatus;
+import eu.simpl.onboarding.integration.KeycloakAdmin;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.service.Mailer;
+import eu.simpl.onboarding.service.RequestService;
+import eu.simpl.onboarding.service.WorkflowService;
+import eu.simpl.onboarding.store.Db;
+import eu.simpl.onboarding.store.OutboxStore;
+import eu.simpl.onboarding.store.OutboxStore.MailRow;
+import eu.simpl.onboarding.store.RequestStore;
+import eu.simpl.onboarding.store.RequestStore.RequestRow;
+import eu.simpl.onboarding.web.TraceContext;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.mail.internet.MimeMessage;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Background jobs (E7, Q7): each run takes a database lock so one replica runs it. A failing run logs at ERROR level
+ * and leaves no half-done change (SIMPL-10115/AC4, SIMPL-12206/AC3).
+ */
+@Component
+public class Jobs {
+
+<span class="fc" id="L41">    private static final Logger LOG = LoggerFactory.getLogger(Jobs.class);</span>
+    private static final int BATCH = 200;
+    private static final int MAX_MAIL_ATTEMPTS = 4;
+
+    private final RequestStore requests;
+    private final OutboxStore outbox;
+    private final WorkflowService workflow;
+    private final KeycloakAdmin keycloak;
+    private final JavaMailSender mail;
+    private final BusinessLog log;
+    private final TransactionTemplate tx;
+    private final OnboardingProperties props;
+    private final MeterRegistry meters;
+
+    public Jobs(
+            RequestStore requests,
+            OutboxStore outbox,
+            WorkflowService workflow,
+            KeycloakAdmin keycloak,
+            JavaMailSender mail,
+            BusinessLog log,
+            TransactionTemplate tx,
+            OnboardingProperties props,
+<span class="fc" id="L64">            MeterRegistry meters) {</span>
+<span class="fc" id="L65">        this.requests = requests;</span>
+<span class="fc" id="L66">        this.outbox = outbox;</span>
+<span class="fc" id="L67">        this.workflow = workflow;</span>
+<span class="fc" id="L68">        this.keycloak = keycloak;</span>
+<span class="fc" id="L69">        this.mail = mail;</span>
+<span class="fc" id="L70">        this.log = log;</span>
+<span class="fc" id="L71">        this.tx = tx;</span>
+<span class="fc" id="L72">        this.props = props;</span>
+<span class="fc" id="L73">        this.meters = meters;</span>
+<span class="fc" id="L74">    }</span>
+
+    private void run(String job, Supplier&lt;Integer&gt; body) {
+<span class="fc" id="L77">        TraceContext.startNew();</span>
+        try {
+<span class="fc" id="L79">            int handled = body.get();</span>
+<span class="fc" id="L80">            meters.counter(&quot;onboarding.job.runs&quot;, &quot;job&quot;, job).increment();</span>
+<span class="fc" id="L81">            meters.counter(&quot;onboarding.job.items&quot;, &quot;job&quot;, job).increment(handled);</span>
+<span class="nc" id="L82">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L83">            meters.counter(&quot;onboarding.job.failures&quot;, &quot;job&quot;, job).increment();</span>
+<span class="nc" id="L84">            LOG.error(&quot;Job {} failed: {}&quot;, job, e.getMessage());</span>
+        } finally {
+<span class="fc" id="L86">            MDC.clear();</span>
+        }
+<span class="fc" id="L88">    }</span>
+
+    @Scheduled(fixedDelayString = &quot;${onboarding.expiry-job-interval}&quot;, initialDelayString = &quot;PT5S&quot;)
+    @SchedulerLock(name = &quot;expiry&quot;, lockAtMostFor = &quot;PT5M&quot;)
+    public void expiry() {
+<span class="fc" id="L93">        run(&quot;expiry&quot;, () -&gt; {</span>
+<span class="fc" id="L94">            List&lt;UUID&gt; ids = requests.expired(props.expiryHourLength(), BATCH);</span>
+<span class="fc" id="L95">            ids.forEach(workflow::expire);</span>
+<span class="fc" id="L96">            return ids.size();</span>
+        });
+<span class="fc" id="L98">    }</span>
+
+    @Scheduled(fixedDelayString = &quot;${onboarding.stuck-job-interval}&quot;, initialDelayString = &quot;PT5S&quot;)
+    @SchedulerLock(name = &quot;stuck-evaluation&quot;, lockAtMostFor = &quot;PT5M&quot;)
+    public void stuckEvaluations() {
+<span class="fc" id="L103">        run(&quot;stuck-evaluation&quot;, () -&gt; {</span>
+<span class="fc" id="L104">            Instant olderThan = Instant.now().minus(props.evaluationTimeout());</span>
+<span class="fc" id="L105">            List&lt;UUID&gt; ids = requests.inStatusSince(RequestStatus.EVALUATING, olderThan, BATCH);</span>
+<span class="pc" id="L106">            ids.forEach(id -&gt; workflow.releaseStuck(id, olderThan));</span>
+<span class="fc" id="L107">            return ids.size();</span>
+        });
+<span class="fc" id="L109">    }</span>
+
+    /** D13: REJECTED requests past the retention period; the last request of an applicant takes the account along. */
+    @Scheduled(fixedDelayString = &quot;${onboarding.retention-job-interval}&quot;, initialDelayString = &quot;PT10S&quot;)
+    @SchedulerLock(name = &quot;retention&quot;, lockAtMostFor = &quot;PT10M&quot;)
+    public void retention() {
+<span class="fc" id="L115">        run(&quot;retention&quot;, () -&gt; {</span>
+<span class="fc" id="L116">            List&lt;UUID&gt; ids =</span>
+<span class="fc" id="L117">                    requests.inStatusSince(RequestStatus.REJECTED, Instant.now().minus(props.retentionPeriod()), BATCH);</span>
+<span class="fc" id="L118">            int handled = 0;</span>
+<span class="pc bpc" id="L119" title="1 of 2 branches missed.">            for (UUID id : ids) {</span>
+<span class="nc" id="L120">                RequestRow r = requests.find(id).orElse(null);</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">                if (r == null) {</span>
+<span class="nc" id="L122">                    continue;</span>
+                }
+<span class="nc bnc" id="L124" title="All 2 branches missed.">                if (requests.countOfOwner(r.ownerSub()) == 1) {</span>
+                    try {
+<span class="nc" id="L126">                        keycloak.deleteUser(r.ownerSub());</span>
+<span class="nc" id="L127">                    } catch (RuntimeException e) {</span>
+<span class="nc" id="L128">                        LOG.error(&quot;Retention: account of request {} could not be deleted; retry next run&quot;, id);</span>
+<span class="nc" id="L129">                        continue;</span>
+<span class="nc" id="L130">                    }</span>
+<span class="nc" id="L131">                    log.accountDeleted(r.ownerSub(), id);</span>
+                }
+<span class="nc" id="L133">                tx.executeWithoutResult(s -&gt; requests.delete(id));</span>
+<span class="nc" id="L134">                log.requestDeleted(BusinessLog.Actor.SYSTEM, RequestService.facts(r));</span>
+<span class="nc" id="L135">                handled++;</span>
+<span class="nc" id="L136">            }</span>
+<span class="fc" id="L137">            return handled;</span>
+        });
+<span class="fc" id="L139">    }</span>
+
+    /** D13: accounts marked by DELETE /tier1/v2/user lose their open requests, then the Keycloak account. */
+    @Scheduled(fixedDelayString = &quot;${onboarding.account-deletion-job-interval}&quot;, initialDelayString = &quot;PT5S&quot;)
+    @SchedulerLock(name = &quot;account-deletion&quot;, lockAtMostFor = &quot;PT5M&quot;)
+    public void accountDeletion() {
+<span class="fc" id="L145">        run(&quot;account-deletion&quot;, () -&gt; {</span>
+<span class="fc" id="L146">            int handled = 0;</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            for (String sub : outbox.accountsToDelete(BATCH)) {</span>
+<span class="fc bfc" id="L148" title="All 2 branches covered.">                for (UUID id : requests.openOfOwner(sub)) {</span>
+<span class="fc" id="L149">                    RequestRow r = requests.find(id).orElse(null);</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">                    if (r != null) {</span>
+<span class="fc" id="L151">                        tx.executeWithoutResult(s -&gt; requests.delete(id));</span>
+<span class="fc" id="L152">                        log.requestDeleted(BusinessLog.Actor.SYSTEM, RequestService.facts(r));</span>
+                    }
+<span class="fc" id="L154">                }</span>
+                try {
+<span class="fc" id="L156">                    keycloak.deleteUser(sub);</span>
+<span class="nc" id="L157">                } catch (RuntimeException e) {</span>
+<span class="nc" id="L158">                    LOG.error(&quot;Account deletion failed; retry next run&quot;);</span>
+<span class="nc" id="L159">                    continue;</span>
+<span class="fc" id="L160">                }</span>
+<span class="fc" id="L161">                outbox.accountDeleted(sub);</span>
+<span class="fc" id="L162">                log.accountDeleted(sub, null);</span>
+<span class="fc" id="L163">                handled++;</span>
+<span class="fc" id="L164">            }</span>
+<span class="fc" id="L165">            return handled;</span>
+        });
+<span class="fc" id="L167">    }</span>
+
+    /** D71: sends the outbox; role mails are expanded to one mail per user; 3 retries with backoff, then FAILED. */
+    @Scheduled(fixedDelayString = &quot;${onboarding.mail-job-interval}&quot;, initialDelayString = &quot;PT5S&quot;)
+    @SchedulerLock(name = &quot;mail-outbox&quot;, lockAtMostFor = &quot;PT5M&quot;)
+    public void mailOutbox() {
+<span class="fc" id="L173">        run(&quot;mail-outbox&quot;, () -&gt; {</span>
+<span class="fc" id="L174">            int handled = 0;</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">            for (MailRow row : outbox.due(BATCH)) {</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">                if (row.recipient().startsWith(Mailer.ROLE_PREFIX)) {</span>
+<span class="fc" id="L177">                    expand(row);</span>
+                } else {
+<span class="fc" id="L179">                    send(row);</span>
+                }
+<span class="fc" id="L181">                handled++;</span>
+<span class="fc" id="L182">            }</span>
+<span class="fc" id="L183">            return handled;</span>
+        });
+<span class="fc" id="L185">    }</span>
+
+    private void expand(MailRow row) {
+<span class="fc" id="L188">        String role = row.recipient().substring(Mailer.ROLE_PREFIX.length());</span>
+        try {
+<span class="fc" id="L190">            List&lt;MailRow&gt; expanded = keycloak.usersWithRole(role).stream()</span>
+<span class="fc" id="L191">                    .map(u -&gt; new MailRow(null, u.email(), u.firstName(), row.subject(), row.body(), 0))</span>
+<span class="fc" id="L192">                    .toList();</span>
+<span class="fc" id="L193">            tx.executeWithoutResult(s -&gt; outbox.replace(row.id(), expanded));</span>
+<span class="nc" id="L194">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L195">            failed(row, &quot;recipients of role &quot; + role + &quot; could not be read&quot;);</span>
+<span class="fc" id="L196">        }</span>
+<span class="fc" id="L197">    }</span>
+
+    private void send(MailRow row) {
+        try {
+<span class="fc" id="L201">            MimeMessage message = mail.createMimeMessage();</span>
+<span class="fc" id="L202">            MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());</span>
+<span class="fc" id="L203">            helper.setFrom(props.mailFrom());</span>
+<span class="fc" id="L204">            helper.setTo(row.recipient());</span>
+<span class="fc" id="L205">            helper.setSubject(row.subject());</span>
+<span class="fc" id="L206">            helper.setText(row.body().replace(Mailer.FIRST_NAME, Mailer.esc(row.firstName())), true);</span>
+<span class="fc" id="L207">            mail.send(message);</span>
+<span class="fc" id="L208">            outbox.sent(row.id());</span>
+<span class="fc" id="L209">            meters.counter(&quot;onboarding.mail.sent&quot;).increment();</span>
+<span class="nc" id="L210">        } catch (Exception e) {</span>
+<span class="nc" id="L211">            failed(row, e.getClass().getSimpleName());</span>
+<span class="fc" id="L212">        }</span>
+<span class="fc" id="L213">    }</span>
+
+    private void failed(MailRow row, String reason) {
+<span class="nc" id="L216">        int attempts = row.attempts() + 1;</span>
+<span class="nc bnc" id="L217" title="All 2 branches missed.">        boolean giveUp = attempts &gt;= MAX_MAIL_ATTEMPTS;</span>
+<span class="nc" id="L218">        Duration backoff = Duration.ofSeconds(2L &lt;&lt; Math.min(attempts, 10));</span>
+<span class="nc" id="L219">        outbox.retryLater(row.id(), attempts, Db.now().plus(backoff), giveUp);</span>
+<span class="nc bnc" id="L220" title="All 2 branches missed.">        if (giveUp) {</span>
+<span class="nc" id="L221">            LOG.error(&quot;Mail {} failed after {} attempts: {}&quot;, row.id(), attempts, reason);</span>
+        } else {
+<span class="nc" id="L223">            LOG.warn(&quot;Mail {} failed (attempt {}): {}&quot;, row.id(), attempts, reason);</span>
+        }
+<span class="nc" id="L225">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Mailer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">Mailer.java</span></div><h1>Mailer.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.RequestStatus;
+import eu.simpl.onboarding.store.OutboxStore;
+import eu.simpl.onboarding.store.RequestStore.RequestRow;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
+
+/**
+ * Writes the e-mails of D20 to the outbox (D71), in the transaction of the status change. NOTARY mails are addressed
+ * to the role and expanded to every NOTARY user when sent. Every inserted value is HTML-escaped.
+ */
+@Component
+public class Mailer {
+
+    public static final String ROLE_PREFIX = &quot;ROLE:&quot;;
+    public static final String FIRST_NAME = &quot;{{firstName}}&quot;;
+<span class="fc" id="L21">    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern(&quot;yyyy-MM-dd HH:mm 'UTC'&quot;);</span>
+
+    private final OutboxStore outbox;
+    private final String uiBase;
+
+<span class="fc" id="L26">    public Mailer(OutboxStore outbox, OnboardingProperties props) {</span>
+<span class="fc" id="L27">        this.outbox = outbox;</span>
+<span class="pc bpc" id="L28" title="1 of 2 branches missed.">        String base = props.uiBaseUrl() == null ? &quot;&quot; : props.uiBaseUrl();</span>
+<span class="pc bpc" id="L29" title="1 of 2 branches missed.">        this.uiBase = base.endsWith(&quot;/&quot;) ? base.substring(0, base.length() - 1) : base;</span>
+<span class="fc" id="L30">    }</span>
+
+    /** A move to IN_REVIEW: one mail to each NOTARY user (SIMPL-19832/AC1). */
+    public void readyForReview(RequestRow r) {
+<span class="fc" id="L34">        String org = esc(r.organization());</span>
+<span class="fc" id="L35">        String body = &quot;&lt;p&gt;Dear &quot; + FIRST_NAME + &quot;,&lt;/p&gt;&quot;</span>
+<span class="fc" id="L36">                + &quot;&lt;p&gt;The onboarding request for &lt;b&gt;&quot; + org + &quot;&lt;/b&gt;, created on &quot; + created(r)</span>
+<span class="fc" id="L37">                + &quot;, is ready for review. Its status is now &lt;b&gt;&quot; + RequestStatus.IN_REVIEW.label() + &quot;&lt;/b&gt;.&lt;/p&gt;&quot;</span>
+<span class="fc" id="L38">                + &quot;&lt;p&gt;To review the request, open the following link: &quot; + link(notaryLink(r)) + &quot;&lt;/p&gt;&quot;</span>
+                + &quot;&lt;p&gt;Thank you&lt;/p&gt;&quot;;
+<span class="fc" id="L40">        outbox.add(ROLE_PREFIX + &quot;NOTARY&quot;, null, r.organization() + &quot; - Onboarding Request Ready for Review&quot;, body);</span>
+<span class="fc" id="L41">    }</span>
+
+    /** An automatic approval: one mail to each NOTARY user (SIMPL-19832/AC2). */
+    public void automaticallyApproved(RequestRow r) {
+<span class="fc" id="L45">        String org = esc(r.organization());</span>
+<span class="fc" id="L46">        String body = &quot;&lt;p&gt;Dear &quot; + FIRST_NAME + &quot;,&lt;/p&gt;&quot;</span>
+<span class="fc" id="L47">                + &quot;&lt;p&gt;The onboarding request for &lt;b&gt;&quot; + org + &quot;&lt;/b&gt;, created on &quot; + created(r)</span>
+<span class="fc" id="L48">                + &quot;, has been automatically approved. Its status is now &lt;b&gt;&quot; + RequestStatus.APPROVED.label()</span>
+<span class="fc" id="L49">                + &quot;&lt;/b&gt;.&lt;/p&gt;&lt;p&gt;To review the request, open the following link: &quot; + link(notaryLink(r)) + &quot;&lt;/p&gt;&quot;</span>
+                + &quot;&lt;p&gt;Thank you&lt;/p&gt;&quot;;
+<span class="fc" id="L51">        outbox.add(</span>
+<span class="fc" id="L52">                ROLE_PREFIX + &quot;NOTARY&quot;, null, r.organization() + &quot; - Onboarding Request Automatically Approved&quot;, body);</span>
+<span class="fc" id="L53">    }</span>
+
+    /** A status change the applicant is told about (SIMPL-19833, D20): approved, rejected, back in progress. */
+    public void applicantStatus(RequestRow r, RequestStatus status, String rejectionCause) {
+<span class="pc bpc" id="L57" title="2 of 4 branches missed.">        if (r.ownerEmail() == null || r.ownerEmail().isBlank()) {</span>
+<span class="nc" id="L58">            return;</span>
+        }
+<span class="fc" id="L60">        StringBuilder body = new StringBuilder()</span>
+<span class="fc" id="L61">                .append(&quot;&lt;p&gt;Dear &quot;)</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">                .append(esc(r.ownerFirstName() == null ? &quot;&quot; : r.ownerFirstName()))</span>
+<span class="fc" id="L63">                .append(&quot;,&lt;/p&gt;&quot;)</span>
+<span class="fc" id="L64">                .append(&quot;&lt;p&gt;Your onboarding request for &lt;b&gt;&quot;)</span>
+<span class="fc" id="L65">                .append(esc(r.organization()))</span>
+<span class="fc" id="L66">                .append(&quot;&lt;/b&gt;, created on &quot;)</span>
+<span class="fc" id="L67">                .append(created(r))</span>
+<span class="fc" id="L68">                .append(&quot;, has been updated to &lt;b&gt;&quot;)</span>
+<span class="fc" id="L69">                .append(status.label())</span>
+<span class="fc" id="L70">                .append(&quot;&lt;/b&gt;.&lt;/p&gt;&quot;);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (rejectionCause != null) {</span>
+<span class="fc" id="L72">            body.append(&quot;&lt;p&gt;Rejection cause: &quot;).append(esc(rejectionCause)).append(&quot;&lt;/p&gt;&quot;);</span>
+        }
+<span class="fc" id="L74">        body.append(&quot;&lt;p&gt;To review the request, open the following link: &quot;)</span>
+<span class="fc" id="L75">                .append(link(applicantLink(r)))</span>
+<span class="fc" id="L76">                .append(&quot;&lt;/p&gt;&lt;p&gt;Thank you&lt;/p&gt;&quot;);</span>
+<span class="fc" id="L77">        outbox.add(</span>
+<span class="fc" id="L78">                r.ownerEmail(),</span>
+<span class="fc" id="L79">                r.ownerFirstName(),</span>
+<span class="fc" id="L80">                r.organization() + &quot; - Onboarding Request &quot; + status.label(),</span>
+<span class="fc" id="L81">                body.toString());</span>
+<span class="fc" id="L82">    }</span>
+
+    private String notaryLink(RequestRow r) {
+<span class="fc" id="L85">        return uiBase + &quot;/onboarding/administration/&quot; + r.id();</span>
+    }
+
+    private String applicantLink(RequestRow r) {
+<span class="fc" id="L89">        return uiBase + &quot;/onboarding/application/onboarding-requests/&quot; + r.id();</span>
+    }
+
+    private static String link(String url) {
+<span class="fc" id="L93">        return &quot;&lt;a href=\&quot;&quot; + esc(url) + &quot;\&quot;&gt;&quot; + esc(url) + &quot;&lt;/a&gt;&quot;;</span>
+    }
+
+    private static String created(RequestRow r) {
+<span class="fc" id="L97">        return DATE.format(r.createdAt().atOffset(ZoneOffset.UTC));</span>
+    }
+
+    public static String esc(String value) {
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        return value == null ? &quot;&quot; : HtmlUtils.htmlEscape(value);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

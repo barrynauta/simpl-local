@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.config</a> &gt; <span class="el_source">SecurityConfig.java</span></div><h1>SecurityConfig.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.config;
+
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.web.Caller;
+import eu.simpl.onboarding.web.ProblemType;
+import eu.simpl.onboarding.web.ProblemWriter;
+import eu.simpl.onboarding.web.Route;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
+import java.util.List;
+import java.util.function.Supplier;
+import org.springframework.boot.restclient.RestTemplateBuilder;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationResult;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+/**
+ * Token validation and the role check (D5 steps 1 and 2, D26, OWT-A07): signature from the realm JWKS, issuer,
+ * audience and expiry on every call; only end-user tokens; roles per operation from the route table.
+ */
+@Configuration
+<span class="fc" id="L40">public class SecurityConfig {</span>
+
+    /** The management port (E5) serves health and metrics without a token; it is not exposed to clients. */
+    @Bean
+    @org.springframework.core.annotation.Order(1)
+    SecurityFilterChain management(
+            HttpSecurity http,
+            @org.springframework.beans.factory.annotation.Value(&quot;${management.server.port:8081}&quot;) int port)
+            throws Exception {
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        http.securityMatcher(request -&gt; request.getLocalPort() == port)</span>
+<span class="fc" id="L50">                .csrf(c -&gt; c.disable())</span>
+<span class="fc" id="L51">                .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="fc" id="L52">                .authorizeHttpRequests(a -&gt; a.anyRequest().permitAll());</span>
+<span class="fc" id="L53">        return http.build();</span>
+    }
+
+    @Bean
+    @org.springframework.core.annotation.Order(2)
+    SecurityFilterChain api(HttpSecurity http, OnboardingProperties props, BusinessLog businessLog, JwtDecoder decoder)
+            throws Exception {
+<span class="fc" id="L60">        http.csrf(c -&gt; c.disable())</span>
+<span class="fc" id="L61">                .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="fc" id="L62">                .requestCache(c -&gt; c.disable())</span>
+<span class="fc" id="L63">                .headers(h -&gt; h.cacheControl(c -&gt; c.disable()).frameOptions(f -&gt; f.deny()))</span>
+<span class="fc" id="L64">                .cors(c -&gt; c.configurationSource(cors(props)))</span>
+<span class="fc" id="L65">                .authorizeHttpRequests(a -&gt; a.anyRequest().access(new RouteAuthorization()))</span>
+<span class="fc" id="L66">                .oauth2ResourceServer(o -&gt; o.jwt(j -&gt; j.decoder(decoder))</span>
+<span class="fc" id="L67">                        .authenticationEntryPoint((req, res, ex) -&gt; {</span>
+<span class="fc" id="L68">                            businessLog.accessDenied(null, 401, req.getMethod(), req.getRequestURI());</span>
+<span class="fc" id="L69">                            ProblemWriter.write(</span>
+                                    res, ProblemType.AUTHENTICATION_REQUIRED, &quot;A valid bearer token is required&quot;);
+<span class="fc" id="L71">                        })</span>
+<span class="fc" id="L72">                        .accessDeniedHandler((req, res, ex) -&gt; {</span>
+<span class="fc" id="L73">                            businessLog.accessDenied(username(), 403, req.getMethod(), req.getRequestURI());</span>
+<span class="fc" id="L74">                            ProblemWriter.write(</span>
+                                    res,
+                                    ProblemType.ACCESS_DENIED,
+                                    &quot;The caller has no role that allows this operation&quot;);
+<span class="fc" id="L78">                        }))</span>
+<span class="fc" id="L79">                .exceptionHandling(e -&gt; e.authenticationEntryPoint((req, res, ex) -&gt; {</span>
+<span class="fc" id="L80">                    businessLog.accessDenied(null, 401, req.getMethod(), req.getRequestURI());</span>
+<span class="fc" id="L81">                    ProblemWriter.write(res, ProblemType.AUTHENTICATION_REQUIRED, &quot;A valid bearer token is required&quot;);</span>
+<span class="fc" id="L82">                }));</span>
+<span class="fc" id="L83">        return http.build();</span>
+    }
+
+    private static String username() {
+<span class="fc" id="L87">        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext()</span>
+<span class="fc" id="L88">                .getAuthentication();</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        return auth instanceof JwtAuthenticationToken t ? t.getToken().getClaimAsString(&quot;preferred_username&quot;) : null;</span>
+    }
+
+    private static UrlBasedCorsConfigurationSource cors(OnboardingProperties props) {
+<span class="fc" id="L93">        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        List&lt;String&gt; origins = props.corsAllowedOrigins() == null</span>
+<span class="nc" id="L95">                ? List.of()</span>
+<span class="pc bnc" id="L96" title="All 2 branches missed.">                : props.corsAllowedOrigins().stream().filter(o -&gt; !o.isBlank()).toList();</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">        if (!origins.isEmpty()) {</span>
+<span class="nc" id="L98">            CorsConfiguration cfg = new CorsConfiguration();</span>
+<span class="nc" id="L99">            cfg.setAllowedOrigins(origins);</span>
+<span class="nc" id="L100">            cfg.setAllowedMethods(List.of(&quot;GET&quot;, &quot;POST&quot;, &quot;PUT&quot;, &quot;PATCH&quot;, &quot;DELETE&quot;));</span>
+<span class="nc" id="L101">            cfg.setAllowedHeaders(List.of(&quot;Authorization&quot;, &quot;Content-Type&quot;, &quot;Accept&quot;, &quot;traceparent&quot;));</span>
+<span class="nc" id="L102">            cfg.setMaxAge(600L);</span>
+<span class="nc" id="L103">            source.registerCorsConfiguration(&quot;/**&quot;, cfg);</span>
+        }
+<span class="fc" id="L105">        return source;</span>
+    }
+
+    @Bean
+    JwtDecoder jwtDecoder(OnboardingProperties props, RestTemplateBuilder builder) {
+<span class="fc" id="L110">        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(props.jwkSetUri())</span>
+<span class="fc" id="L111">                .restOperations(builder.connectTimeout(Duration.ofSeconds(2))</span>
+<span class="fc" id="L112">                        .readTimeout(Duration.ofSeconds(5))</span>
+<span class="fc" id="L113">                        .build())</span>
+<span class="fc" id="L114">                .build();</span>
+<span class="fc" id="L115">        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator&lt;&gt;(</span>
+<span class="fc" id="L116">                JwtValidators.createDefaultWithIssuer(props.tokenIssuer()),</span>
+<span class="fc" id="L117">                audienceValidator(props.tokenAudiences()),</span>
+<span class="fc" id="L118">                endUserValidator()));</span>
+<span class="fc" id="L119">        return decoder;</span>
+    }
+
+    static OAuth2TokenValidator&lt;Jwt&gt; audienceValidator(List&lt;String&gt; audiences) {
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">        return jwt -&gt; jwt.getAudience() != null &amp;&amp; jwt.getAudience().stream().anyMatch(audiences::contains)</span>
+<span class="fc" id="L124">                ? OAuth2TokenValidatorResult.success()</span>
+<span class="fc" id="L125">                : OAuth2TokenValidatorResult.failure(new OAuth2Error(&quot;invalid_token&quot;, &quot;Wrong audience&quot;, null));</span>
+    }
+
+    /** Only end-user tokens: client credentials (service account) tokens are refused (D26). */
+    static OAuth2TokenValidator&lt;Jwt&gt; endUserValidator() {
+<span class="fc" id="L130">        return jwt -&gt; {</span>
+<span class="fc" id="L131">            String username = jwt.getClaimAsString(&quot;preferred_username&quot;);</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">            boolean serviceAccount = jwt.hasClaim(&quot;client_id&quot;)</span>
+<span class="pc bpc" id="L133" title="2 of 4 branches missed.">                    || jwt.hasClaim(&quot;clientId&quot;)</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">                    || (username != null &amp;&amp; username.startsWith(&quot;service-account-&quot;));</span>
+<span class="pc bpc" id="L135" title="1 of 4 branches missed.">            return serviceAccount || jwt.getSubject() == null</span>
+<span class="fc" id="L136">                    ? OAuth2TokenValidatorResult.failure(</span>
+                            new OAuth2Error(&quot;invalid_token&quot;, &quot;Not an end-user token&quot;, null))
+<span class="fc" id="L138">                    : OAuth2TokenValidatorResult.success();</span>
+        };
+    }
+
+    /** Grants a call when the token is valid and the caller holds a role of the matched route (D26). */
+<span class="fc" id="L143">    static final class RouteAuthorization implements AuthorizationManager&lt;RequestAuthorizationContext&gt; {</span>
+
+        @Override
+        public AuthorizationResult authorize(Supplier&lt;? extends Authentication&gt; auth, RequestAuthorizationContext ctx) {
+<span class="fc" id="L147">            HttpServletRequest request = ctx.getRequest();</span>
+<span class="fc" id="L148">            Authentication authentication = auth.get();</span>
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">            if (request.getDispatcherType() == jakarta.servlet.DispatcherType.ERROR) {</span>
+<span class="nc" id="L150">                return new AuthorizationDecision(true);</span>
+            }
+<span class="pc bpc" id="L152" title="3 of 4 branches missed.">            if (&quot;OPTIONS&quot;.equals(request.getMethod()) &amp;&amp; request.getAttribute(Route.ATTRIBUTE) == null) {</span>
+<span class="nc" id="L153">                return new AuthorizationDecision(true);</span>
+            }
+<span class="fc bfc" id="L155" title="All 2 branches covered.">            if (!(authentication instanceof JwtAuthenticationToken token)) {</span>
+<span class="fc" id="L156">                return new AuthorizationDecision(false);</span>
+            }
+<span class="fc" id="L158">            Route route = (Route) request.getAttribute(Route.ATTRIBUTE);</span>
+<span class="pc bpc" id="L159" title="2 of 4 branches missed.">            if (route == null || !route.built()) {</span>
+<span class="nc bnc" id="L160" title="All 2 branches missed.">                return new AuthorizationDecision(route != null);</span>
+            }
+<span class="fc" id="L162">            return new AuthorizationDecision(</span>
+<span class="fc" id="L163">                    route.access().permits(Caller.from(token.getToken()).simplRoles()));</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

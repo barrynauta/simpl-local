@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RuleStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.store</a> &gt; <span class="el_source">RuleStore.java</span></div><h1>RuleStore.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.store;
+
+import eu.simpl.onboarding.domain.CompositeStrategy;
+import eu.simpl.onboarding.domain.EidasCondition;
+import eu.simpl.onboarding.domain.EidasPersonType;
+import eu.simpl.onboarding.domain.RuleType;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** Validation rules of templates; composite children are rows with a parent (D8). */
+@Repository
+public class RuleStore {
+
+    /** One stored rule (top level or child). */
+<span class="fc" id="L21">    public record RuleRow(</span>
+            UUID id,
+            UUID templateId,
+            UUID parentId,
+            int position,
+            RuleType type,
+            String name,
+            String description,
+            Instant validSince,
+            Instant validTo,
+            boolean active,
+            boolean forApproval,
+            boolean required,
+            UUID documentTemplateId,
+            String validationUri,
+            CompositeStrategy strategy,
+            EidasPersonType personType,
+            UUID eidasAttributeId,
+            EidasCondition condition,
+            String eidasValue,
+            Instant createdAt,
+            Instant updatedAt) {}
+
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L46">    public RuleStore(JdbcClient jdbc) {</span>
+<span class="fc" id="L47">        this.jdbc = jdbc;</span>
+<span class="fc" id="L48">    }</span>
+
+    private static &lt;E extends Enum&lt;E&gt;&gt; E en(Class&lt;E&gt; type, String value) {
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        return value == null ? null : Enum.valueOf(type, value);</span>
+    }
+
+    private static RuleRow map(ResultSet rs, int n) throws SQLException {
+<span class="fc" id="L55">        return new RuleRow(</span>
+<span class="fc" id="L56">                Db.uuid(rs, &quot;id&quot;),</span>
+<span class="fc" id="L57">                Db.uuid(rs, &quot;template_id&quot;),</span>
+<span class="fc" id="L58">                Db.uuid(rs, &quot;parent_id&quot;),</span>
+<span class="fc" id="L59">                rs.getInt(&quot;position&quot;),</span>
+<span class="fc" id="L60">                RuleType.valueOf(rs.getString(&quot;rule_type&quot;)),</span>
+<span class="fc" id="L61">                rs.getString(&quot;name&quot;),</span>
+<span class="fc" id="L62">                rs.getString(&quot;description&quot;),</span>
+<span class="fc" id="L63">                Db.instant(rs, &quot;valid_since&quot;),</span>
+<span class="fc" id="L64">                Db.instant(rs, &quot;valid_to&quot;),</span>
+<span class="fc" id="L65">                rs.getBoolean(&quot;active&quot;),</span>
+<span class="fc" id="L66">                rs.getBoolean(&quot;for_approval&quot;),</span>
+<span class="fc" id="L67">                rs.getBoolean(&quot;required&quot;),</span>
+<span class="fc" id="L68">                Db.uuid(rs, &quot;document_template_id&quot;),</span>
+<span class="fc" id="L69">                rs.getString(&quot;validation_uri&quot;),</span>
+<span class="fc" id="L70">                en(CompositeStrategy.class, rs.getString(&quot;strategy&quot;)),</span>
+<span class="fc" id="L71">                en(EidasPersonType.class, rs.getString(&quot;eidas_person_type&quot;)),</span>
+<span class="fc" id="L72">                Db.uuid(rs, &quot;eidas_attribute_id&quot;),</span>
+<span class="fc" id="L73">                en(EidasCondition.class, rs.getString(&quot;eidas_condition&quot;)),</span>
+<span class="fc" id="L74">                rs.getString(&quot;eidas_value&quot;),</span>
+<span class="fc" id="L75">                Db.instant(rs, &quot;created_at&quot;),</span>
+<span class="fc" id="L76">                Db.instant(rs, &quot;updated_at&quot;));</span>
+    }
+
+    /** Every rule of the template, top level and children, in position order. */
+    public List&lt;RuleRow&gt; ofTemplate(UUID templateId) {
+<span class="fc" id="L81">        return jdbc.sql(&quot;SELECT * FROM validation_rule WHERE template_id = ? ORDER BY position, created_at, id&quot;)</span>
+<span class="fc" id="L82">                .param(templateId)</span>
+<span class="fc" id="L83">                .query(RuleStore::map)</span>
+<span class="fc" id="L84">                .list();</span>
+    }
+
+    public Optional&lt;RuleRow&gt; topLevel(UUID templateId, UUID id) {
+<span class="fc" id="L88">        return jdbc.sql(&quot;SELECT * FROM validation_rule WHERE template_id = ? AND id = ? AND parent_id IS NULL&quot;)</span>
+<span class="fc" id="L89">                .params(templateId, id)</span>
+<span class="fc" id="L90">                .query(RuleStore::map)</span>
+<span class="fc" id="L91">                .optional();</span>
+    }
+
+    public int nextPosition(UUID templateId) {
+<span class="fc" id="L95">        return jdbc.sql(&quot;SELECT COALESCE(MAX(position) + 1, 0) FROM validation_rule WHERE template_id = ? &quot;</span>
+                        + &quot;AND parent_id IS NULL&quot;)
+<span class="fc" id="L97">                .param(templateId)</span>
+<span class="fc" id="L98">                .query(Integer.class)</span>
+<span class="fc" id="L99">                .single();</span>
+    }
+
+    public void insert(RuleRow r) {
+<span class="fc" id="L103">        jdbc.sql(&quot;INSERT INTO validation_rule (id, template_id, parent_id, position, rule_type, name, description, &quot;</span>
+                        + &quot;valid_since, valid_to, active, for_approval, required, document_template_id, &quot;
+                        + &quot;validation_uri, strategy, eidas_person_type, eidas_attribute_id, eidas_condition, &quot;
+                        + &quot;eidas_value, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)&quot;)
+<span class="fc" id="L107">                .params(</span>
+<span class="fc" id="L108">                        r.id(),</span>
+<span class="fc" id="L109">                        r.templateId(),</span>
+<span class="fc" id="L110">                        r.parentId(),</span>
+<span class="fc" id="L111">                        r.position(),</span>
+<span class="fc" id="L112">                        r.type().name(),</span>
+<span class="fc" id="L113">                        r.name(),</span>
+<span class="fc" id="L114">                        r.description(),</span>
+<span class="fc" id="L115">                        Db.ts(r.validSince()),</span>
+<span class="fc" id="L116">                        Db.ts(r.validTo()),</span>
+<span class="fc" id="L117">                        r.active(),</span>
+<span class="fc" id="L118">                        r.forApproval(),</span>
+<span class="fc" id="L119">                        r.required(),</span>
+<span class="fc" id="L120">                        r.documentTemplateId(),</span>
+<span class="fc" id="L121">                        r.validationUri(),</span>
+<span class="fc" id="L122">                        name(r.strategy()),</span>
+<span class="fc" id="L123">                        name(r.personType()),</span>
+<span class="fc" id="L124">                        r.eidasAttributeId(),</span>
+<span class="fc" id="L125">                        name(r.condition()),</span>
+<span class="fc" id="L126">                        r.eidasValue(),</span>
+<span class="fc" id="L127">                        Db.ts(r.createdAt()),</span>
+<span class="fc" id="L128">                        Db.ts(r.updatedAt()))</span>
+<span class="fc" id="L129">                .update();</span>
+<span class="fc" id="L130">    }</span>
+
+    private static String name(Enum&lt;?&gt; value) {
+<span class="fc bfc" id="L133" title="All 2 branches covered.">        return value == null ? null : value.name();</span>
+    }
+
+    /** Removes a rule; its children go with it (ON DELETE CASCADE). */
+    public void delete(UUID id) {
+<span class="fc" id="L138">        jdbc.sql(&quot;DELETE FROM validation_rule WHERE id = ?&quot;).param(id).update();</span>
+<span class="fc" id="L139">    }</span>
+
+    public void deleteChildren(UUID parentId) {
+<span class="nc" id="L142">        jdbc.sql(&quot;DELETE FROM validation_rule WHERE parent_id = ?&quot;)</span>
+<span class="nc" id="L143">                .param(parentId)</span>
+<span class="nc" id="L144">                .update();</span>
+<span class="nc" id="L145">    }</span>
+
+    /** True when any request has run this rule or one of its children (an execution exists, D52). */
+    public boolean used(UUID ruleId) {
+<span class="fc" id="L149">        return jdbc.sql(&quot;&quot;&quot;</span>
+                WITH RECURSIVE tree AS (
+                    SELECT id FROM validation_rule WHERE id = :id
+                    UNION ALL SELECT v.id FROM validation_rule v JOIN tree t ON v.parent_id = t.id)
+                SELECT EXISTS (SELECT 1 FROM request_rule rr JOIN rule_execution e ON e.request_rule_id = rr.root_id
+<span class="fc" id="L154">                               WHERE rr.source_rule_id IN (SELECT id FROM tree))&quot;&quot;&quot;).param(&quot;id&quot;, ruleId).query(Boolean.class).single();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

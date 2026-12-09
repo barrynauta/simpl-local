@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestViews.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">RequestViews.java</span></div><h1>RequestViews.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.store.RequestStore;
+import eu.simpl.onboarding.store.RequestStore.CommentRow;
+import eu.simpl.onboarding.store.RequestStore.DocumentRow;
+import eu.simpl.onboarding.store.RequestStore.ExecutionRow;
+import eu.simpl.onboarding.store.RequestStore.RequestRow;
+import eu.simpl.onboarding.store.RequestStore.SnapshotRule;
+import eu.simpl.onboarding.store.TemplateStore;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+
+/** Builds full request views for one request or a page, with a fixed number of queries. */
+@Component
+public class RequestViews {
+
+    private final RequestStore requests;
+    private final TemplateStore templates;
+
+<span class="fc" id="L26">    public RequestViews(RequestStore requests, TemplateStore templates) {</span>
+<span class="fc" id="L27">        this.requests = requests;</span>
+<span class="fc" id="L28">        this.templates = templates;</span>
+<span class="fc" id="L29">    }</span>
+
+    public Obj one(RequestRow request) {
+<span class="fc" id="L32">        return many(List.of(request)).get(0);</span>
+    }
+
+    public List&lt;Obj&gt; many(List&lt;RequestRow&gt; rows) {
+<span class="fc" id="L36">        List&lt;UUID&gt; ids = rows.stream().map(RequestRow::id).toList();</span>
+<span class="fc" id="L37">        Map&lt;UUID, List&lt;DocumentRow&gt;&gt; docs = group(requests.documents(ids), DocumentRow::requestId);</span>
+<span class="fc" id="L38">        Map&lt;UUID, List&lt;CommentRow&gt;&gt; comments = group(requests.comments(ids), CommentRow::requestId);</span>
+<span class="fc" id="L39">        Map&lt;UUID, List&lt;String&gt;&gt; codes = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        for (Object[] pair : requests.identityAttributes(ids)) {</span>
+<span class="fc" id="L41">            codes.computeIfAbsent((UUID) pair[0], k -&gt; new ArrayList&lt;&gt;()).add((String) pair[1]);</span>
+<span class="fc" id="L42">        }</span>
+<span class="fc" id="L43">        Map&lt;UUID, List&lt;Obj&gt;&gt; executionsByDocument = executionsByDocument(ids);</span>
+<span class="fc" id="L44">        Map&lt;UUID, String&gt; instructions = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L45">        List&lt;Obj&gt; views = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        for (RequestRow r : rows) {</span>
+<span class="fc" id="L47">            List&lt;Obj&gt; documents = docs.getOrDefault(r.id(), List.of()).stream()</span>
+<span class="fc" id="L48">                    .map(d -&gt; Views.document(d, executionsByDocument.getOrDefault(d.id(), List.of()), null))</span>
+<span class="fc" id="L49">                    .toList();</span>
+<span class="fc" id="L50">            List&lt;Obj&gt; commentViews = comments.getOrDefault(r.id(), List.of()).stream()</span>
+<span class="fc" id="L51">                    .map(Views::comment)</span>
+<span class="fc" id="L52">                    .toList();</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">            String instr = r.templateId() == null</span>
+<span class="nc" id="L54">                    ? null</span>
+<span class="fc" id="L55">                    : instructions.computeIfAbsent(</span>
+<span class="fc" id="L56">                            r.templateId(),</span>
+                            id -&gt; templates
+<span class="fc" id="L58">                                    .find(id)</span>
+<span class="fc" id="L59">                                    .map(TemplateStore.TemplateRow::applicationInstructions)</span>
+<span class="fc" id="L60">                                    .orElse(null));</span>
+<span class="fc" id="L61">            views.add(Views.request(r, documents, commentViews, codes.getOrDefault(r.id(), List.of()), instr));</span>
+<span class="fc" id="L62">        }</span>
+<span class="fc" id="L63">        return views;</span>
+    }
+
+    /** The execution views shown on each document: a top-level rule's execution appears on every document its tree uses. */
+    public Map&lt;UUID, List&lt;Obj&gt;&gt; executionsByDocument(List&lt;UUID&gt; requestIds) {
+<span class="fc" id="L68">        List&lt;SnapshotRule&gt; rules = requests.rules(requestIds);</span>
+<span class="fc" id="L69">        Map&lt;UUID, SnapshotRule&gt; byId = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L70">        rules.forEach(r -&gt; byId.put(r.id(), r));</span>
+<span class="fc" id="L71">        Map&lt;UUID, Set&lt;UUID&gt;&gt; documentsOfRoot = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (SnapshotRule rule : rules) {</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">            if (rule.documentId() != null) {</span>
+<span class="fc" id="L74">                documentsOfRoot</span>
+<span class="fc" id="L75">                        .computeIfAbsent(rule.rootId(), k -&gt; new LinkedHashSet&lt;&gt;())</span>
+<span class="fc" id="L76">                        .add(rule.documentId());</span>
+            }
+<span class="fc" id="L78">        }</span>
+<span class="fc" id="L79">        Map&lt;UUID, List&lt;Obj&gt;&gt; result = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        for (ExecutionRow e : requests.executions(requestIds)) {</span>
+<span class="fc" id="L81">            SnapshotRule rule = byId.get(e.requestRuleId());</span>
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">            if (rule == null) {</span>
+<span class="nc" id="L83">                continue;</span>
+            }
+<span class="fc" id="L85">            Obj view = Views.execution(e, rule);</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            for (UUID documentId : documentsOfRoot.getOrDefault(rule.id(), Set.of())) {</span>
+<span class="fc" id="L87">                result.computeIfAbsent(documentId, k -&gt; new ArrayList&lt;&gt;()).add(view);</span>
+<span class="fc" id="L88">            }</span>
+<span class="fc" id="L89">        }</span>
+<span class="fc" id="L90">        return result;</span>
+    }
+
+    private static &lt;T&gt; Map&lt;UUID, List&lt;T&gt;&gt; group(List&lt;T&gt; rows, java.util.function.Function&lt;T, UUID&gt; key) {
+<span class="fc" id="L94">        Map&lt;UUID, List&lt;T&gt;&gt; map = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L95">        rows.forEach(</span>
+<span class="fc" id="L96">                r -&gt; map.computeIfAbsent(key.apply(r), k -&gt; new ArrayList&lt;&gt;()).add(r));</span>
+<span class="fc" id="L97">        return map;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

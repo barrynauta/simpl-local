@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BusinessLog.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.logging</a> &gt; <span class="el_source">BusinessLog.java</span></div><h1>BusinessLog.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.logging;
+
+import eu.simpl.onboarding.domain.ActorType;
+import eu.simpl.onboarding.domain.RequestStatus;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.spi.LoggingEventBuilder;
+import org.springframework.stereotype.Component;
+
+/**
+ * Business and security log (D29, D56, D58): one JSON line per event on stdout with logger name 'business'.
+ * Never logs a token, password, document content, e-mail address or eIDAS value.
+ */
+@Component
+<span class="fc" id="L18">public class BusinessLog {</span>
+
+<span class="fc" id="L20">    private static final Logger LOG = LoggerFactory.getLogger(&quot;business&quot;);</span>
+
+    /** Who caused the event: a user (with username) or the system. */
+<span class="fc" id="L23">    public record Actor(ActorType type, String username) {</span>
+<span class="fc" id="L24">        public static final Actor SYSTEM = new Actor(ActorType.SYSTEM, null);</span>
+
+        public static Actor user(String username) {
+<span class="fc" id="L27">            return new Actor(ActorType.USER, username);</span>
+        }
+    }
+
+    /** Facts about a request that a request event carries (SIMPL-31516, SIMPL-32181). */
+<span class="fc" id="L32">    public record RequestFacts(</span>
+            UUID onboardingRequestId,
+            String organization,
+            String participantType,
+            Instant creationTimestamp,
+            String applicantUserId,
+            UUID participantId) {}
+
+    public void requestCreated(Actor actor, RequestFacts facts) {
+<span class="fc" id="L41">        event(&quot;onboarding_request_created&quot;, actor, facts).log(&quot;Onboarding request created&quot;);</span>
+<span class="fc" id="L42">    }</span>
+
+    public void statusChanged(Actor actor, RequestFacts facts, RequestStatus from, RequestStatus to) {
+<span class="fc" id="L45">        event(&quot;onboarding_request_status_changed&quot;, actor, facts)</span>
+<span class="fc" id="L46">                .addKeyValue(&quot;fromStatus&quot;, from.name())</span>
+<span class="fc" id="L47">                .addKeyValue(&quot;toStatus&quot;, to.name())</span>
+<span class="fc" id="L48">                .log(&quot;Onboarding request status changed&quot;);</span>
+<span class="fc" id="L49">    }</span>
+
+    public void requestDeleted(Actor actor, RequestFacts facts) {
+<span class="fc" id="L52">        event(&quot;onboarding_request_deleted&quot;, actor, facts).log(&quot;Onboarding request deleted&quot;);</span>
+<span class="fc" id="L53">    }</span>
+
+    public void accountDeleted(String deletedUserId, UUID triggeringRequestId) {
+<span class="fc" id="L56">        LoggingEventBuilder b =</span>
+<span class="fc" id="L57">                base(&quot;applicant_account_deleted&quot;, Actor.SYSTEM).addKeyValue(&quot;deletedUserId&quot;, deletedUserId);</span>
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        if (triggeringRequestId != null) {</span>
+<span class="nc" id="L59">            b = b.addKeyValue(&quot;onboardingRequestId&quot;, triggeringRequestId.toString());</span>
+        }
+<span class="fc" id="L61">        b.log(&quot;Applicant account deleted&quot;);</span>
+<span class="fc" id="L62">    }</span>
+
+    public void accessDenied(String username, int status, String method, String path) {
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        Actor actor = username == null ? new Actor(ActorType.USER, null) : Actor.user(username);</span>
+<span class="fc" id="L66">        base(&quot;access_denied&quot;, actor)</span>
+<span class="fc" id="L67">                .addKeyValue(&quot;httpStatus&quot;, status)</span>
+<span class="fc" id="L68">                .addKeyValue(&quot;httpMethod&quot;, method)</span>
+<span class="fc" id="L69">                .addKeyValue(&quot;path&quot;, path)</span>
+<span class="fc" id="L70">                .log(&quot;Access denied&quot;);</span>
+<span class="fc" id="L71">    }</span>
+
+    public void adminChange(String operation, Actor actor, String objectType, UUID objectId, String action) {
+<span class="fc" id="L74">        base(operation, actor)</span>
+<span class="fc" id="L75">                .addKeyValue(&quot;objectType&quot;, objectType)</span>
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">                .addKeyValue(&quot;objectId&quot;, objectId == null ? null : objectId.toString())</span>
+<span class="fc" id="L77">                .addKeyValue(&quot;action&quot;, action)</span>
+<span class="fc" id="L78">                .log(&quot;Administrative change&quot;);</span>
+<span class="fc" id="L79">    }</span>
+
+    public void identityAttributesChanged(Actor actor, String objectType, UUID objectId, int count) {
+<span class="fc" id="L82">        base(&quot;identity_attributes_changed&quot;, actor)</span>
+<span class="fc" id="L83">                .addKeyValue(&quot;objectType&quot;, objectType)</span>
+<span class="fc" id="L84">                .addKeyValue(</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                        objectType.equals(&quot;onboardingRequest&quot;) ? &quot;onboardingRequestId&quot; : &quot;objectId&quot;,</span>
+<span class="fc" id="L86">                        objectId.toString())</span>
+<span class="fc" id="L87">                .addKeyValue(&quot;identityAttributeCount&quot;, count)</span>
+<span class="fc" id="L88">                .log(&quot;Identity attributes changed&quot;);</span>
+<span class="fc" id="L89">    }</span>
+
+    private LoggingEventBuilder event(String operation, Actor actor, RequestFacts facts) {
+<span class="fc" id="L92">        LoggingEventBuilder b = base(operation, actor)</span>
+<span class="fc" id="L93">                .addKeyValue(&quot;onboardingRequestId&quot;, facts.onboardingRequestId().toString())</span>
+<span class="fc" id="L94">                .addKeyValue(&quot;organization&quot;, facts.organization())</span>
+<span class="fc" id="L95">                .addKeyValue(&quot;participantType&quot;, facts.participantType())</span>
+<span class="fc" id="L96">                .addKeyValue(&quot;creationTimestamp&quot;, iso(facts.creationTimestamp()));</span>
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">        if (facts.applicantUserId() != null) {</span>
+<span class="fc" id="L98">            b = b.addKeyValue(&quot;applicantUserId&quot;, facts.applicantUserId());</span>
+        }
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (facts.participantId() != null) {</span>
+<span class="fc" id="L101">            b = b.addKeyValue(&quot;participantId&quot;, facts.participantId().toString());</span>
+        }
+<span class="fc" id="L103">        return b;</span>
+    }
+
+    private LoggingEventBuilder base(String operation, Actor actor) {
+<span class="fc" id="L107">        LoggingEventBuilder b = LOG.atInfo()</span>
+<span class="fc" id="L108">                .addKeyValue(&quot;timestamp&quot;, iso(Instant.now()))</span>
+<span class="fc" id="L109">                .addKeyValue(&quot;businessOperation&quot;, operation)</span>
+<span class="fc" id="L110">                .addKeyValue(&quot;actorType&quot;, actor.type().name());</span>
+<span class="fc bfc" id="L111" title="All 4 branches covered.">        if (actor.type() == ActorType.USER &amp;&amp; actor.username() != null) {</span>
+<span class="fc" id="L112">            b = b.addKeyValue(&quot;actorUsername&quot;, actor.username());</span>
+        }
+<span class="fc" id="L114">        return b;</span>
+    }
+
+    private static String iso(Instant instant) {
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        return instant == null ? null : instant.truncatedTo(ChronoUnit.MILLIS).toString();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

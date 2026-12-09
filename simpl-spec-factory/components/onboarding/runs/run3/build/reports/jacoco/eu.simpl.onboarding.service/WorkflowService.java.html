@@ -1,0 +1,404 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WorkflowService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">WorkflowService.java</span></div><h1>WorkflowService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.ExecutionStatus;
+import eu.simpl.onboarding.domain.RequestAction;
+import eu.simpl.onboarding.domain.RequestStateMachine;
+import eu.simpl.onboarding.domain.RequestStatus;
+import eu.simpl.onboarding.domain.RuleOutcomes;
+import eu.simpl.onboarding.integration.Dependencies;
+import eu.simpl.onboarding.integration.Json;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.store.Db;
+import eu.simpl.onboarding.store.RequestStore;
+import eu.simpl.onboarding.store.RequestStore.DocumentRow;
+import eu.simpl.onboarding.store.RequestStore.ExecutionRow;
+import eu.simpl.onboarding.store.RequestStore.RequestRow;
+import eu.simpl.onboarding.store.RequestStore.SnapshotRule;
+import eu.simpl.onboarding.web.ApiException;
+import eu.simpl.onboarding.web.Caller;
+import eu.simpl.onboarding.web.JsonBody;
+import eu.simpl.onboarding.web.ProblemType;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** The state machine of D7 in action: submit, review decisions, evaluation end, approval saga and job transitions. */
+@Service
+public class WorkflowService {
+
+<span class="fc" id="L42">    private static final Logger LOG = LoggerFactory.getLogger(WorkflowService.class);</span>
+    public static final String CLOSED_BY_INACTIVITY = &quot;Closed due to inactivity&quot;;
+
+    private final RequestStore store;
+    private final RequestAccess access;
+    private final RequestViews views;
+    private final Dependencies dependencies;
+    private final Mailer mailer;
+    private final BusinessLog log;
+    private final TransactionTemplate tx;
+    private final OnboardingProperties props;
+    private final Evaluator evaluator;
+
+    public WorkflowService(
+            RequestStore store,
+            RequestAccess access,
+            RequestViews views,
+            Dependencies dependencies,
+            Mailer mailer,
+            BusinessLog log,
+            TransactionTemplate tx,
+            OnboardingProperties props,
+<span class="fc" id="L64">            @Lazy Evaluator evaluator) {</span>
+<span class="fc" id="L65">        this.store = store;</span>
+<span class="fc" id="L66">        this.access = access;</span>
+<span class="fc" id="L67">        this.views = views;</span>
+<span class="fc" id="L68">        this.dependencies = dependencies;</span>
+<span class="fc" id="L69">        this.mailer = mailer;</span>
+<span class="fc" id="L70">        this.log = log;</span>
+<span class="fc" id="L71">        this.tx = tx;</span>
+<span class="fc" id="L72">        this.props = props;</span>
+<span class="fc" id="L73">        this.evaluator = evaluator;</span>
+<span class="fc" id="L74">    }</span>
+
+    // Transitions
+
+    /** Applies one transition to the locked row; the optimistic lock guards status changes (D61). */
+    RequestRow transition(
+            RequestRow r, RequestAction action, BusinessLog.Actor actor, String cause, UUID participantId) {
+<span class="fc" id="L81">        RequestStatus to =</span>
+<span class="fc" id="L82">                RequestStateMachine.next(r.status(), action).orElseThrow(ApiException::operationNotPermitted);</span>
+<span class="fc" id="L83">        Instant now = Db.now();</span>
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">        if (!store.changeStatus(r, to, cause, participantId == null ? r.participantId() : participantId, now)) {</span>
+<span class="nc" id="L85">            throw new ApiException(ProblemType.INVALID_STATE, &quot;The onboarding request was changed at the same time&quot;);</span>
+        }
+<span class="fc" id="L87">        RequestRow updated = store.find(r.id()).orElseThrow();</span>
+<span class="fc" id="L88">        log.statusChanged(actor, RequestService.facts(updated), r.status(), to);</span>
+<span class="fc" id="L89">        notifyChange(updated, action);</span>
+<span class="fc" id="L90">        return updated;</span>
+    }
+
+    private void notifyChange(RequestRow r, RequestAction action) {
+<span class="fc bfc" id="L94" title="All 5 branches covered.">        switch (r.status()) {</span>
+<span class="fc" id="L95">            case IN_REVIEW -&gt; mailer.readyForReview(r);</span>
+            case APPROVED -&gt; {
+<span class="fc" id="L97">                mailer.applicantStatus(r, RequestStatus.APPROVED, null);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                if (action == RequestAction.AUTOMATIC_APPROVAL) {</span>
+<span class="fc" id="L99">                    mailer.automaticallyApproved(r);</span>
+                }
+            }
+<span class="fc" id="L102">            case REJECTED -&gt; mailer.applicantStatus(r, RequestStatus.REJECTED, r.rejectionCause());</span>
+<span class="fc" id="L103">            case IN_PROGRESS -&gt; mailer.applicantStatus(r, RequestStatus.IN_PROGRESS, null);</span>
+            default -&gt; {}
+        }
+<span class="fc" id="L106">    }</span>
+
+    private static BusinessLog.Actor user(Caller caller) {
+<span class="fc" id="L109">        return BusinessLog.Actor.user(caller.username());</span>
+    }
+
+    // Submit (D7, D8, D9, D15)
+
+    public Obj submit(Caller caller, UUID id) {
+<span class="fc" id="L115">        RequestRow result = tx.execute(status -&gt; {</span>
+<span class="fc" id="L116">            RequestRow r = access.lockOwned(caller, id);</span>
+<span class="pc bpc" id="L117" title="1 of 2 branches missed.">            if (r.status() != RequestStatus.IN_PROGRESS) {</span>
+<span class="nc" id="L118">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">            if (r.submitCount() &gt;= props.maxSubmissionsPerRequest()) {</span>
+<span class="nc" id="L121">                throw new ApiException(</span>
+                        ProblemType.LIMIT_REACHED,
+<span class="nc" id="L123">                        &quot;A request can be submitted at most &quot; + props.maxSubmissionsPerRequest() + &quot; times&quot;);</span>
+            }
+<span class="fc" id="L125">            List&lt;DocumentRow&gt; documents = store.documents(List.of(id));</span>
+<span class="pc bpc" id="L126" title="1 of 6 branches missed.">            if (documents.stream().anyMatch(d -&gt; d.mandatory() &amp;&amp; !d.hasContent())) {</span>
+<span class="fc" id="L127">                throw ApiException.precondition(&quot;Missing mandatory documents&quot;);</span>
+            }
+<span class="fc" id="L129">            store.incrementSubmitCount(id);</span>
+<span class="fc" id="L130">            List&lt;UUID&gt; toRun = executionsToRun(r, documents);</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">            if (toRun.isEmpty()) {</span>
+<span class="fc" id="L132">                return transition(r, RequestAction.SUBMIT_TO_REVIEW, user(caller), null, null);</span>
+            }
+<span class="fc" id="L134">            RequestRow updated = transition(r, RequestAction.SUBMIT_TO_EVALUATION, user(caller), null, null);</span>
+<span class="fc" id="L135">            dispatchAfterCommit(id);</span>
+<span class="fc" id="L136">            return updated;</span>
+        });
+<span class="fc" id="L138">        return views.one(result);</span>
+    }
+
+    /** Marks the executions that must run (D8) as IN_PROGRESS with a new attempt; returns their rule ids. */
+    private List&lt;UUID&gt; executionsToRun(RequestRow r, List&lt;DocumentRow&gt; documents) {
+<span class="fc" id="L143">        List&lt;SnapshotRule&gt; rules = store.rules(List.of(r.id()));</span>
+<span class="fc" id="L144">        Map&lt;UUID, ExecutionRow&gt; byRule = new HashMap&lt;&gt;();</span>
+<span class="pc" id="L145">        store.executions(List.of(r.id())).forEach(e -&gt; byRule.put(e.requestRuleId(), e));</span>
+<span class="fc" id="L146">        Map&lt;UUID, DocumentRow&gt; docs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L147">        documents.forEach(d -&gt; docs.put(d.id(), d));</span>
+<span class="fc" id="L148">        RuleTree tree = new RuleTree(rules);</span>
+<span class="fc" id="L149">        List&lt;UUID&gt; toRun = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L150">        Instant now = Db.now();</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        for (SnapshotRule root : tree.roots()) {</span>
+<span class="fc" id="L152">            ExecutionRow e = byRule.get(root.id());</span>
+<span class="fc" id="L153">            String fingerprint = tree.fingerprint(root, docs);</span>
+<span class="pc bpc" id="L154" title="5 of 6 branches missed.">            boolean run = e == null || RuleOutcomes.mustRunOnSubmit(e.status()) || !fingerprint.equals(e.fingerprint());</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">            if (run) {</span>
+<span class="fc" id="L156">                store.upsertExecution(new ExecutionRow(</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">                        e == null ? UUID.randomUUID() : e.id(),</span>
+<span class="fc" id="L158">                        r.id(),</span>
+<span class="fc" id="L159">                        root.id(),</span>
+                        ExecutionStatus.IN_PROGRESS,
+                        null,
+                        now,
+                        null,
+<span class="pc bpc" id="L164" title="1 of 2 branches missed.">                        e == null ? null : e.fingerprint(),</span>
+<span class="fc" id="L165">                        UUID.randomUUID()));</span>
+<span class="fc" id="L166">                toRun.add(root.id());</span>
+            }
+<span class="fc" id="L168">        }</span>
+<span class="fc" id="L169">        return toRun;</span>
+    }
+
+    private void dispatchAfterCommit(UUID requestId) {
+<span class="fc" id="L173">        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {</span>
+            @Override
+            public void afterCommit() {
+<span class="fc" id="L176">                evaluator.dispatch(requestId);</span>
+<span class="fc" id="L177">            }</span>
+        });
+<span class="fc" id="L179">    }</span>
+
+    // NOTARY decisions (D7, D17)
+
+    public Obj requestRevision(Caller caller, UUID id) {
+<span class="fc" id="L184">        return views.one(tx.execute(</span>
+<span class="fc" id="L185">                s -&gt; transition(access.lockAny(id), RequestAction.REQUEST_REVISION, user(caller), null, null)));</span>
+    }
+
+    public Obj reject(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L189">        JsonBody json = JsonBody.object(body).only(&quot;rejectionCause&quot;);</span>
+<span class="fc" id="L190">        String cause = json.requiredString(&quot;rejectionCause&quot;, 1, 255);</span>
+<span class="fc" id="L191">        return views.one(</span>
+<span class="fc" id="L192">                tx.execute(s -&gt; transition(access.lockAny(id), RequestAction.REJECT, user(caller), cause, null)));</span>
+    }
+
+    public void evaluateFaultRules(Caller caller, UUID id) {
+<span class="nc" id="L196">        tx.executeWithoutResult(s -&gt; {</span>
+<span class="nc" id="L197">            RequestRow r = access.lockAny(id);</span>
+<span class="nc bnc" id="L198" title="All 2 branches missed.">            if (r.status() != RequestStatus.IN_REVIEW) {</span>
+<span class="nc" id="L199">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="nc" id="L201">            List&lt;ExecutionRow&gt; faults = store.executions(List.of(id)).stream()</span>
+<span class="nc bnc" id="L202" title="All 2 branches missed.">                    .filter(e -&gt; e.status() == ExecutionStatus.FAULT)</span>
+<span class="nc" id="L203">                    .toList();</span>
+<span class="nc bnc" id="L204" title="All 2 branches missed.">            if (faults.isEmpty()) {</span>
+<span class="nc" id="L205">                throw ApiException.precondition(&quot;Validation rule executions in FAULT status not found&quot;);</span>
+            }
+<span class="nc" id="L207">            Instant now = Db.now();</span>
+<span class="nc bnc" id="L208" title="All 2 branches missed.">            for (ExecutionRow e : faults) {</span>
+<span class="nc" id="L209">                store.upsertExecution(new ExecutionRow(</span>
+<span class="nc" id="L210">                        e.id(),</span>
+                        id,
+<span class="nc" id="L212">                        e.requestRuleId(),</span>
+                        ExecutionStatus.IN_PROGRESS,
+                        null,
+                        now,
+                        null,
+<span class="nc" id="L217">                        e.fingerprint(),</span>
+<span class="nc" id="L218">                        UUID.randomUUID()));</span>
+<span class="nc" id="L219">            }</span>
+<span class="nc" id="L220">            transition(r, RequestAction.RETRY_FAULT_RULES, user(caller), null, null);</span>
+<span class="nc" id="L221">            dispatchAfterCommit(id);</span>
+<span class="nc" id="L222">        });</span>
+<span class="nc" id="L223">    }</span>
+
+    public Obj approve(Caller caller, UUID id) {
+<span class="fc" id="L226">        RequestRow r = access.any(id);</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (r.status() != RequestStatus.IN_REVIEW) {</span>
+<span class="fc" id="L228">            throw ApiException.operationNotPermitted();</span>
+        }
+<span class="fc" id="L230">        List&lt;String&gt; codes = store.identityAttributes(id);</span>
+<span class="pc bpc" id="L231" title="1 of 2 branches missed.">        if (codes.isEmpty()) {</span>
+<span class="nc" id="L232">            throw ApiException.precondition(&quot;At least one identity attribute is required to approve the request&quot;);</span>
+        }
+<span class="fc" id="L234">        return views.one(approveSaga(r, codes, user(caller), RequestAction.APPROVE));</span>
+    }
+
+    /**
+     * D17 and D70: create the participant (idempotent by request id), assign the identity attributes, then commit
+     * APPROVED. A failed step compensates the earlier ones; a lost race answers 409.
+     */
+    RequestRow approveSaga(RequestRow r, List&lt;String&gt; codes, BusinessLog.Actor actor, RequestAction action) {
+<span class="fc" id="L242">        Optional&lt;String&gt; unknown = unknownCode(codes);</span>
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">        if (unknown.isPresent()) {</span>
+<span class="nc" id="L244">            throw ApiException.precondition(&quot;Unknown identity attribute code: &quot; + unknown.get());</span>
+        }
+<span class="fc" id="L246">        UUID participantId = dependencies.createParticipant(</span>
+<span class="fc" id="L247">                r.id(), r.organization(), r.contactEmail(), r.participantType().name());</span>
+        try {
+<span class="fc" id="L249">            dependencies.assignIdentityAttributes(participantId, codes);</span>
+<span class="nc" id="L250">        } catch (ApiException e) {</span>
+<span class="nc" id="L251">            compensate(r.id(), participantId, false);</span>
+<span class="nc" id="L252">            throw e;</span>
+<span class="fc" id="L253">        }</span>
+        try {
+<span class="fc" id="L255">            return tx.execute(s -&gt; {</span>
+<span class="fc" id="L256">                RequestRow locked = store.lock(r.id())</span>
+<span class="pc" id="L257">                        .orElseThrow(() -&gt; new ApiException(ProblemType.INVALID_STATE, &quot;The request no longer exists&quot;));</span>
+<span class="pc bpc" id="L258" title="1 of 2 branches missed.">                if (locked.version() != r.version()) {</span>
+<span class="nc" id="L259">                    throw new ApiException(</span>
+                            ProblemType.INVALID_STATE, &quot;The onboarding request was changed at the same time&quot;);
+                }
+<span class="fc" id="L262">                return transition(locked, action, actor, null, participantId);</span>
+            });
+<span class="nc" id="L264">        } catch (ApiException e) {</span>
+<span class="nc" id="L265">            compensate(r.id(), participantId, true);</span>
+<span class="nc" id="L266">            throw new ApiException(ProblemType.INVALID_STATE, e.getMessage(), e);</span>
+<span class="nc" id="L267">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L268">            compensate(r.id(), participantId, true);</span>
+<span class="nc" id="L269">            throw e;</span>
+        }
+    }
+
+    private Optional&lt;String&gt; unknownCode(List&lt;String&gt; codes) {
+<span class="fc" id="L274">        var known = dependencies.identityAttributeCatalogue();</span>
+<span class="pc bpc" id="L275" title="1 of 2 branches missed.">        return codes.stream().filter(c -&gt; !known.contains(c)).findFirst();</span>
+    }
+
+    private void compensate(UUID requestId, UUID participantId, boolean resetAttributes) {
+        try {
+<span class="nc bnc" id="L280" title="All 2 branches missed.">            if (resetAttributes) {</span>
+<span class="nc" id="L281">                dependencies.assignIdentityAttributes(participantId, List.of());</span>
+            }
+<span class="nc" id="L283">            dependencies.deleteParticipant(participantId);</span>
+<span class="nc" id="L284">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L285">            LOG.error(&quot;Compensation failed for onboarding request {} and participant {}&quot;, requestId, participantId);</span>
+<span class="nc" id="L286">        }</span>
+<span class="nc" id="L287">    }</span>
+
+    // Evaluation end (D8)
+
+    /** Called by the evaluator when an evaluation pass ends: decides the outcome once every execution has ended. */
+    public void completeIfDone(UUID requestId) {
+<span class="fc" id="L293">        RequestRow approvalCandidate = tx.execute(s -&gt; {</span>
+<span class="fc" id="L294">            Optional&lt;RequestRow&gt; found = store.lock(requestId);</span>
+<span class="pc bpc" id="L295" title="2 of 4 branches missed.">            if (found.isEmpty() || found.get().status() != RequestStatus.EVALUATING) {</span>
+<span class="nc" id="L296">                return null;</span>
+            }
+<span class="fc" id="L298">            RequestRow r = found.get();</span>
+<span class="fc" id="L299">            List&lt;ExecutionRow&gt; executions = store.executions(List.of(requestId));</span>
+<span class="fc" id="L300">            if (executions.stream()</span>
+<span class="pc bpc" id="L301" title="1 of 2 branches missed.">                    .anyMatch(e -&gt;</span>
+<span class="pc bpc" id="L302" title="2 of 4 branches missed.">                            e.status() == ExecutionStatus.IN_PROGRESS || e.status() == ExecutionStatus.NOT_EXECUTED)) {</span>
+<span class="nc" id="L303">                return null;</span>
+            }
+<span class="fc" id="L305">            Map&lt;UUID, SnapshotRule&gt; rules = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L306">            store.rules(List.of(requestId)).forEach(x -&gt; rules.put(x.id(), x));</span>
+<span class="fc" id="L307">            List&lt;RuleOutcomes.Finished&gt; finished = executions.stream()</span>
+<span class="fc" id="L308">                    .filter(e -&gt; rules.containsKey(e.requestRuleId()))</span>
+<span class="fc" id="L309">                    .map(e -&gt; new RuleOutcomes.Finished(</span>
+<span class="fc" id="L310">                            e.status(),</span>
+<span class="fc" id="L311">                            rules.get(e.requestRuleId()).required(),</span>
+<span class="fc" id="L312">                            rules.get(e.requestRuleId()).forApproval()))</span>
+<span class="fc" id="L313">                    .toList();</span>
+<span class="pc bpc" id="L314" title="1 of 2 branches missed.">            boolean hasAttributes = !store.identityAttributes(requestId).isEmpty();</span>
+<span class="fc" id="L315">            RequestAction outcome = RuleOutcomes.outcome(finished, hasAttributes);</span>
+<span class="pc bpc" id="L316" title="1 of 2 branches missed.">            if (outcome == RequestAction.AUTOMATIC_APPROVAL) {</span>
+<span class="fc" id="L317">                return r;</span>
+            }
+<span class="nc" id="L319">            transition(r, outcome, BusinessLog.Actor.SYSTEM, null, null);</span>
+<span class="nc" id="L320">            return null;</span>
+        });
+<span class="pc bpc" id="L322" title="1 of 2 branches missed.">        if (approvalCandidate != null) {</span>
+<span class="fc" id="L323">            automaticApproval(approvalCandidate);</span>
+        }
+<span class="fc" id="L325">    }</span>
+
+    private void automaticApproval(RequestRow r) {
+        try {
+<span class="fc" id="L329">            approveSaga(</span>
+<span class="fc" id="L330">                    r, store.identityAttributes(r.id()), BusinessLog.Actor.SYSTEM, RequestAction.AUTOMATIC_APPROVAL);</span>
+<span class="nc" id="L331">        } catch (RuntimeException e) {</span>
+<span class="nc" id="L332">            LOG.warn(&quot;Automatic approval of {} failed; the request goes to review&quot;, r.id());</span>
+<span class="nc" id="L333">            tx.executeWithoutResult(s -&gt; store.lock(r.id())</span>
+<span class="nc bnc" id="L334" title="All 2 branches missed.">                    .filter(x -&gt; x.status() == RequestStatus.EVALUATING)</span>
+<span class="nc" id="L335">                    .ifPresent(x -&gt;</span>
+<span class="nc" id="L336">                            transition(x, RequestAction.EVALUATION_TO_REVIEW, BusinessLog.Actor.SYSTEM, null, null)));</span>
+<span class="fc" id="L337">        }</span>
+<span class="fc" id="L338">    }</span>
+
+    // Jobs (D7, D12)
+
+    /** Stuck evaluation: unfinished executions become FAULT and the request goes to review. */
+    public void releaseStuck(UUID requestId, Instant olderThan) {
+<span class="nc" id="L344">        tx.executeWithoutResult(s -&gt; store.lock(requestId)</span>
+<span class="nc bnc" id="L345" title="All 2 branches missed.">                .filter(r -&gt; r.status() == RequestStatus.EVALUATING</span>
+<span class="nc bnc" id="L346" title="All 2 branches missed.">                        &amp;&amp; r.lastStatusUpdateAt().isBefore(olderThan))</span>
+<span class="nc" id="L347">                .ifPresent(r -&gt; {</span>
+<span class="nc" id="L348">                    store.faultUnfinished(</span>
+                            requestId,
+<span class="nc" id="L350">                            Json.string(List.of(Map.of(</span>
+                                    &quot;code&quot;, &quot;EVALUATION_TIMEOUT&quot;, &quot;message&quot;, &quot;The evaluation did not end in time&quot;))),
+<span class="nc" id="L352">                            Db.now());</span>
+<span class="nc" id="L353">                    transition(r, RequestAction.STUCK_EVALUATION, BusinessLog.Actor.SYSTEM, null, null);</span>
+<span class="nc" id="L354">                }));</span>
+<span class="nc" id="L355">    }</span>
+
+    public void expire(UUID requestId) {
+<span class="fc" id="L358">        tx.executeWithoutResult(s -&gt; store.lock(requestId)</span>
+<span class="pc bpc" id="L359" title="2 of 4 branches missed.">                .filter(r -&gt; r.status() == RequestStatus.IN_PROGRESS &amp;&amp; expired(r))</span>
+<span class="fc" id="L360">                .ifPresent(r -&gt;</span>
+<span class="fc" id="L361">                        transition(r, RequestAction.EXPIRE, BusinessLog.Actor.SYSTEM, CLOSED_BY_INACTIVITY, null)));</span>
+<span class="fc" id="L362">    }</span>
+
+    private boolean expired(RequestRow r) {
+<span class="fc" id="L365">        Instant end = r.lastStatusUpdateAt()</span>
+<span class="fc" id="L366">                .plus(r.expirationUnit().lengthOf(r.expirationTimeframe(), props.expiryHourLength()));</span>
+<span class="fc" id="L367">        return end.isBefore(Instant.now());</span>
+    }
+
+    /** The snapshot rules of one request as a tree. */
+    static final class RuleTree {
+<span class="fc" id="L372">        private final Map&lt;UUID, List&lt;SnapshotRule&gt;&gt; byParent = new HashMap&lt;&gt;();</span>
+
+<span class="fc" id="L374">        RuleTree(List&lt;SnapshotRule&gt; rules) {</span>
+<span class="fc" id="L375">            rules.forEach(r -&gt; byParent.computeIfAbsent(r.parentId(), k -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L376">                    .add(r));</span>
+<span class="fc" id="L377">        }</span>
+
+        List&lt;SnapshotRule&gt; roots() {
+<span class="fc" id="L380">            return byParent.getOrDefault(null, List.of());</span>
+        }
+
+        List&lt;SnapshotRule&gt; children(UUID id) {
+<span class="fc" id="L384">            return byParent.getOrDefault(id, List.of());</span>
+        }
+
+        /** Digest of the content of every document the rule tree reads (D8: changed content re-runs the rule). */
+        String fingerprint(SnapshotRule root, Map&lt;UUID, DocumentRow&gt; docs) {
+<span class="fc" id="L389">            TreeMap&lt;String, String&gt; parts = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L390">            collect(root, docs, parts);</span>
+<span class="fc" id="L391">            return RequestService.sha256(parts.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));</span>
+        }
+
+        private void collect(SnapshotRule rule, Map&lt;UUID, DocumentRow&gt; docs, TreeMap&lt;String, String&gt; parts) {
+<span class="fc bfc" id="L395" title="All 2 branches covered.">            if (rule.documentId() != null) {</span>
+<span class="fc" id="L396">                DocumentRow d = docs.get(rule.documentId());</span>
+<span class="fc" id="L397">                parts.put(</span>
+<span class="pc bpc" id="L398" title="1 of 2 branches missed.">                        rule.documentId().toString(), d == null ? &quot;-&quot; : d.contentHash() + &quot;:&quot; + d.signatureVerified());</span>
+            }
+<span class="fc" id="L400">            children(rule.id()).forEach(c -&gt; collect(c, docs, parts));</span>
+<span class="fc" id="L401">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

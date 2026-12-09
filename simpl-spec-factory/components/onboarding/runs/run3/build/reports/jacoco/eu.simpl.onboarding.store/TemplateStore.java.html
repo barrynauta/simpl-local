@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TemplateStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.store</a> &gt; <span class="el_source">TemplateStore.java</span></div><h1>TemplateStore.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.store;
+
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.ExpirationTimeUnit;
+import eu.simpl.onboarding.domain.ParticipantType;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** Onboarding procedure templates with their document templates and identity attribute selection (D21). */
+@Repository
+public class TemplateStore {
+
+    /** One template. */
+<span class="fc" id="L20">    public record TemplateRow(</span>
+            UUID id,
+            ParticipantType participantType,
+            String description,
+            int expirationTimeframe,
+            ExpirationTimeUnit expirationUnit,
+            String applicationInstructions,
+            Instant createdAt,
+            Instant updatedAt) {}
+
+    /** One document template, with its MIME type. */
+<span class="fc" id="L31">    public record DocTemplateRow(</span>
+            UUID id,
+            UUID templateId,
+            int position,
+            String name,
+            String description,
+            boolean mandatory,
+            UUID mimeTypeId,
+            String mimeValue,
+            String mimeDescription,
+            DocumentType type,
+            Instant createdAt,
+            Instant updatedAt) {}
+
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L47">    public TemplateStore(JdbcClient jdbc) {</span>
+<span class="fc" id="L48">        this.jdbc = jdbc;</span>
+<span class="fc" id="L49">    }</span>
+
+    private static TemplateRow mapTemplate(ResultSet rs, int n) throws SQLException {
+<span class="fc" id="L52">        return new TemplateRow(</span>
+<span class="fc" id="L53">                Db.uuid(rs, &quot;id&quot;),</span>
+<span class="fc" id="L54">                ParticipantType.valueOf(rs.getString(&quot;participant_type&quot;)),</span>
+<span class="fc" id="L55">                rs.getString(&quot;description&quot;),</span>
+<span class="fc" id="L56">                rs.getInt(&quot;expiration_timeframe&quot;),</span>
+<span class="fc" id="L57">                ExpirationTimeUnit.valueOf(rs.getString(&quot;expiration_unit&quot;)),</span>
+<span class="fc" id="L58">                rs.getString(&quot;application_instructions&quot;),</span>
+<span class="fc" id="L59">                Db.instant(rs, &quot;created_at&quot;),</span>
+<span class="fc" id="L60">                Db.instant(rs, &quot;updated_at&quot;));</span>
+    }
+
+    private static DocTemplateRow mapDoc(ResultSet rs, int n) throws SQLException {
+<span class="fc" id="L64">        return new DocTemplateRow(</span>
+<span class="fc" id="L65">                Db.uuid(rs, &quot;id&quot;),</span>
+<span class="fc" id="L66">                Db.uuid(rs, &quot;template_id&quot;),</span>
+<span class="fc" id="L67">                rs.getInt(&quot;position&quot;),</span>
+<span class="fc" id="L68">                rs.getString(&quot;name&quot;),</span>
+<span class="fc" id="L69">                rs.getString(&quot;description&quot;),</span>
+<span class="fc" id="L70">                rs.getBoolean(&quot;mandatory&quot;),</span>
+<span class="fc" id="L71">                Db.uuid(rs, &quot;mime_type_id&quot;),</span>
+<span class="fc" id="L72">                rs.getString(&quot;mime_value&quot;),</span>
+<span class="fc" id="L73">                rs.getString(&quot;mime_description&quot;),</span>
+<span class="fc" id="L74">                DocumentType.valueOf(rs.getString(&quot;doc_type&quot;)),</span>
+<span class="fc" id="L75">                Db.instant(rs, &quot;created_at&quot;),</span>
+<span class="fc" id="L76">                Db.instant(rs, &quot;updated_at&quot;));</span>
+    }
+
+    public List&lt;TemplateRow&gt; all() {
+<span class="fc" id="L80">        return jdbc.sql(&quot;SELECT * FROM onboarding_template ORDER BY participant_type&quot;)</span>
+<span class="fc" id="L81">                .query(TemplateStore::mapTemplate)</span>
+<span class="fc" id="L82">                .list();</span>
+    }
+
+    public Optional&lt;TemplateRow&gt; find(UUID id) {
+<span class="fc" id="L86">        return jdbc.sql(&quot;SELECT * FROM onboarding_template WHERE id = ?&quot;)</span>
+<span class="fc" id="L87">                .param(id)</span>
+<span class="fc" id="L88">                .query(TemplateStore::mapTemplate)</span>
+<span class="fc" id="L89">                .optional();</span>
+    }
+
+    public Optional&lt;TemplateRow&gt; findForUpdate(UUID id) {
+<span class="fc" id="L93">        return jdbc.sql(&quot;SELECT * FROM onboarding_template WHERE id = ? FOR UPDATE&quot;)</span>
+<span class="fc" id="L94">                .param(id)</span>
+<span class="fc" id="L95">                .query(TemplateStore::mapTemplate)</span>
+<span class="fc" id="L96">                .optional();</span>
+    }
+
+    public Optional&lt;TemplateRow&gt; findByType(ParticipantType type) {
+<span class="fc" id="L100">        return jdbc.sql(&quot;SELECT * FROM onboarding_template WHERE participant_type = ?&quot;)</span>
+<span class="fc" id="L101">                .param(type.name())</span>
+<span class="fc" id="L102">                .query(TemplateStore::mapTemplate)</span>
+<span class="fc" id="L103">                .optional();</span>
+    }
+
+    public void insert(TemplateRow t) {
+<span class="fc" id="L107">        jdbc.sql(&quot;INSERT INTO onboarding_template (id, participant_type, description, expiration_timeframe, &quot;</span>
+                        + &quot;expiration_unit, application_instructions, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)&quot;)
+<span class="fc" id="L109">                .params(</span>
+<span class="fc" id="L110">                        t.id(),</span>
+<span class="fc" id="L111">                        t.participantType().name(),</span>
+<span class="fc" id="L112">                        t.description(),</span>
+<span class="fc" id="L113">                        t.expirationTimeframe(),</span>
+<span class="fc" id="L114">                        t.expirationUnit().name(),</span>
+<span class="fc" id="L115">                        t.applicationInstructions(),</span>
+<span class="fc" id="L116">                        Db.ts(t.createdAt()),</span>
+<span class="fc" id="L117">                        Db.ts(t.updatedAt()))</span>
+<span class="fc" id="L118">                .update();</span>
+<span class="fc" id="L119">    }</span>
+
+    public void update(TemplateRow t) {
+<span class="nc" id="L122">        jdbc.sql(&quot;UPDATE onboarding_template SET participant_type = ?, description = ?, expiration_timeframe = ?, &quot;</span>
+                        + &quot;expiration_unit = ?, application_instructions = ?, updated_at = ? WHERE id = ?&quot;)
+<span class="nc" id="L124">                .params(</span>
+<span class="nc" id="L125">                        t.participantType().name(),</span>
+<span class="nc" id="L126">                        t.description(),</span>
+<span class="nc" id="L127">                        t.expirationTimeframe(),</span>
+<span class="nc" id="L128">                        t.expirationUnit().name(),</span>
+<span class="nc" id="L129">                        t.applicationInstructions(),</span>
+<span class="nc" id="L130">                        Db.ts(t.updatedAt()),</span>
+<span class="nc" id="L131">                        t.id())</span>
+<span class="nc" id="L132">                .update();</span>
+<span class="nc" id="L133">    }</span>
+
+    public void touch(UUID id, Instant when) {
+<span class="fc" id="L136">        jdbc.sql(&quot;UPDATE onboarding_template SET updated_at = ? WHERE id = ?&quot;)</span>
+<span class="fc" id="L137">                .params(Db.ts(when), id)</span>
+<span class="fc" id="L138">                .update();</span>
+<span class="fc" id="L139">    }</span>
+
+    public boolean referencedByRequest(UUID id) {
+<span class="nc" id="L142">        return jdbc.sql(&quot;SELECT EXISTS (SELECT 1 FROM onboarding_request WHERE template_id = ?)&quot;)</span>
+<span class="nc" id="L143">                .param(id)</span>
+<span class="nc" id="L144">                .query(Boolean.class)</span>
+<span class="nc" id="L145">                .single();</span>
+    }
+
+    public void delete(UUID id) {
+<span class="nc" id="L149">        jdbc.sql(&quot;DELETE FROM onboarding_template WHERE id = ?&quot;).param(id).update();</span>
+<span class="nc" id="L150">    }</span>
+
+    private static final String DOC_SELECT = &quot;SELECT d.*, m.value AS mime_value, m.description AS mime_description &quot;
+            + &quot;FROM document_template d JOIN mime_type m ON m.id = d.mime_type_id &quot;;
+
+    public List&lt;DocTemplateRow&gt; documents(UUID templateId) {
+<span class="fc" id="L156">        return jdbc.sql(DOC_SELECT + &quot;WHERE d.template_id = ? ORDER BY d.position&quot;)</span>
+<span class="fc" id="L157">                .param(templateId)</span>
+<span class="fc" id="L158">                .query(TemplateStore::mapDoc)</span>
+<span class="fc" id="L159">                .list();</span>
+    }
+
+    public Optional&lt;DocTemplateRow&gt; document(UUID id) {
+<span class="fc" id="L163">        return jdbc.sql(DOC_SELECT + &quot;WHERE d.id = ?&quot;)</span>
+<span class="fc" id="L164">                .param(id)</span>
+<span class="fc" id="L165">                .query(TemplateStore::mapDoc)</span>
+<span class="fc" id="L166">                .optional();</span>
+    }
+
+    public void insertDocument(DocTemplateRow d) {
+<span class="fc" id="L170">        jdbc.sql(&quot;INSERT INTO document_template (id, template_id, position, name, description, mandatory, &quot;</span>
+                        + &quot;mime_type_id, doc_type, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)&quot;)
+<span class="fc" id="L172">                .params(</span>
+<span class="fc" id="L173">                        d.id(),</span>
+<span class="fc" id="L174">                        d.templateId(),</span>
+<span class="fc" id="L175">                        d.position(),</span>
+<span class="fc" id="L176">                        d.name(),</span>
+<span class="fc" id="L177">                        d.description(),</span>
+<span class="fc" id="L178">                        d.mandatory(),</span>
+<span class="fc" id="L179">                        d.mimeTypeId(),</span>
+<span class="fc" id="L180">                        d.type().name(),</span>
+<span class="fc" id="L181">                        Db.ts(d.createdAt()),</span>
+<span class="fc" id="L182">                        Db.ts(d.updatedAt()))</span>
+<span class="fc" id="L183">                .update();</span>
+<span class="fc" id="L184">    }</span>
+
+    public void updateDocument(DocTemplateRow d) {
+<span class="nc" id="L187">        jdbc.sql(&quot;UPDATE document_template SET position = ?, name = ?, description = ?, mandatory = ?, &quot;</span>
+                        + &quot;mime_type_id = ?, updated_at = ? WHERE id = ?&quot;)
+<span class="nc" id="L189">                .params(</span>
+<span class="nc" id="L190">                        d.position(),</span>
+<span class="nc" id="L191">                        d.name(),</span>
+<span class="nc" id="L192">                        d.description(),</span>
+<span class="nc" id="L193">                        d.mandatory(),</span>
+<span class="nc" id="L194">                        d.mimeTypeId(),</span>
+<span class="nc" id="L195">                        Db.ts(d.updatedAt()),</span>
+<span class="nc" id="L196">                        d.id())</span>
+<span class="nc" id="L197">                .update();</span>
+<span class="nc" id="L198">    }</span>
+
+    public void deleteDocument(UUID id) {
+<span class="nc" id="L201">        jdbc.sql(&quot;DELETE FROM document_template WHERE id = ?&quot;).param(id).update();</span>
+<span class="nc" id="L202">    }</span>
+
+    public boolean documentUsedByRule(UUID documentTemplateId) {
+<span class="nc" id="L205">        return jdbc.sql(&quot;SELECT EXISTS (SELECT 1 FROM validation_rule WHERE document_template_id = ?)&quot;)</span>
+<span class="nc" id="L206">                .param(documentTemplateId)</span>
+<span class="nc" id="L207">                .query(Boolean.class)</span>
+<span class="nc" id="L208">                .single();</span>
+    }
+
+    public List&lt;String&gt; identityAttributes(UUID templateId) {
+<span class="fc" id="L212">        return jdbc.sql(&quot;SELECT code FROM template_identity_attribute WHERE template_id = ? ORDER BY position&quot;)</span>
+<span class="fc" id="L213">                .param(templateId)</span>
+<span class="fc" id="L214">                .query(String.class)</span>
+<span class="fc" id="L215">                .list();</span>
+    }
+
+    public void replaceIdentityAttributes(UUID templateId, List&lt;String&gt; codes) {
+<span class="fc" id="L219">        jdbc.sql(&quot;DELETE FROM template_identity_attribute WHERE template_id = ?&quot;)</span>
+<span class="fc" id="L220">                .param(templateId)</span>
+<span class="fc" id="L221">                .update();</span>
+<span class="fc" id="L222">        int i = 0;</span>
+<span class="fc bfc" id="L223" title="All 2 branches covered.">        for (String code : codes) {</span>
+<span class="fc" id="L224">            jdbc.sql(&quot;INSERT INTO template_identity_attribute (template_id, position, code) VALUES (?,?,?)&quot;)</span>
+<span class="fc" id="L225">                    .params(templateId, i++, code)</span>
+<span class="fc" id="L226">                    .update();</span>
+<span class="fc" id="L227">        }</span>
+<span class="fc" id="L228">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

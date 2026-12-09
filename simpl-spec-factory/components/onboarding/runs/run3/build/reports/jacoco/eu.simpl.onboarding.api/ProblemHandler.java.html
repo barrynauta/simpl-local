@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProblemHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.api</a> &gt; <span class="el_source">ProblemHandler.java</span></div><h1>ProblemHandler.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.api;
+
+import eu.simpl.onboarding.web.ApiException;
+import eu.simpl.onboarding.web.ProblemType;
+import eu.simpl.onboarding.web.ProblemWriter;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.ConnectException;
+import java.sql.SQLTransientConnectionException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.dao.TransientDataAccessResourceException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+/** Turns every exception into the one problem format of D4; never a stack trace, class name or SQL. */
+@RestControllerAdvice
+<span class="fc" id="L30">public class ProblemHandler {</span>
+
+<span class="fc" id="L32">    private static final Logger LOG = LoggerFactory.getLogger(ProblemHandler.class);</span>
+
+    @ExceptionHandler(ApiException.class)
+    public void api(ApiException e, HttpServletResponse response) throws IOException {
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (e.type().status() &gt;= 500) {</span>
+<span class="nc" id="L37">            LOG.warn(&quot;{}: {}&quot;, e.type().title(), e.getMessage());</span>
+        }
+<span class="fc" id="L39">        ProblemWriter.write(response, e.type(), e.getMessage());</span>
+<span class="fc" id="L40">    }</span>
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    public void duplicate(DuplicateKeyException e, HttpServletResponse response) throws IOException {
+<span class="nc" id="L44">        ProblemWriter.write(response, ProblemType.DUPLICATE_RESOURCE, &quot;The resource already exists&quot;);</span>
+<span class="nc" id="L45">    }</span>
+
+    @ExceptionHandler({
+        HttpMessageNotReadableException.class,
+        MissingServletRequestParameterException.class,
+        MethodArgumentTypeMismatchException.class
+    })
+    public void badRequest(Exception e, HttpServletResponse response) throws IOException {
+<span class="nc" id="L53">        ProblemWriter.write(response, ProblemType.INVALID_INPUT, &quot;The request is malformed&quot;);</span>
+<span class="nc" id="L54">    }</span>
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public void mediaType(Exception e, HttpServletResponse response) throws IOException {
+<span class="nc" id="L58">        ProblemWriter.write(response, ProblemType.UNSUPPORTED_MEDIA_TYPE, &quot;The body must be sent as application/json&quot;);</span>
+<span class="nc" id="L59">    }</span>
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public void notAcceptable(Exception e, HttpServletResponse response) throws IOException {
+<span class="nc" id="L63">        ProblemWriter.write(response, ProblemType.NOT_ACCEPTABLE, &quot;The response can only be application/json&quot;);</span>
+<span class="nc" id="L64">    }</span>
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public void method(HttpRequestMethodNotSupportedException e, HttpServletResponse response) throws IOException {
+<span class="nc bnc" id="L68" title="All 2 branches missed.">        if (e.getSupportedHttpMethods() != null) {</span>
+<span class="nc" id="L69">            response.setHeader(</span>
+                    &quot;Allow&quot;,
+<span class="nc" id="L71">                    String.join(</span>
+                            &quot;, &quot;,
+<span class="nc" id="L73">                            e.getSupportedHttpMethods().stream()</span>
+<span class="nc" id="L74">                                    .map(Object::toString)</span>
+<span class="nc" id="L75">                                    .toList()));</span>
+        }
+<span class="nc" id="L77">        ProblemWriter.write(response, ProblemType.METHOD_NOT_ALLOWED, &quot;The method is not allowed on this resource&quot;);</span>
+<span class="nc" id="L78">    }</span>
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public void notFound(Exception e, HttpServletResponse response) throws IOException {
+<span class="nc" id="L82">        ProblemWriter.write(response, ProblemType.RESOURCE_NOT_FOUND, &quot;No resource exists at this path&quot;);</span>
+<span class="nc" id="L83">    }</span>
+
+    @ExceptionHandler(Exception.class)
+    public void other(Exception e, HttpServletResponse response) throws IOException {
+<span class="nc bnc" id="L87" title="All 2 branches missed.">        if (storeDown(e)) {</span>
+<span class="nc" id="L88">            LOG.warn(&quot;The store is unavailable: {}&quot;, e.getClass().getSimpleName());</span>
+<span class="nc" id="L89">            ProblemWriter.write(response, ProblemType.DEPENDENCY_UNAVAILABLE, &quot;The store is unavailable&quot;);</span>
+<span class="nc" id="L90">            return;</span>
+        }
+<span class="nc" id="L92">        LOG.error(&quot;Unexpected error&quot;, e);</span>
+<span class="nc" id="L93">        ProblemWriter.write(response, ProblemType.INTERNAL_ERROR, &quot;An unexpected error occurred&quot;);</span>
+<span class="nc" id="L94">    }</span>
+
+    /** D55: an unreachable PostgreSQL answers 503, never 500. */
+    static boolean storeDown(Throwable e) {
+<span class="nc bnc" id="L98" title="All 2 branches missed.">        for (Throwable t = e; t != null; t = t.getCause()) {</span>
+<span class="nc bnc" id="L99" title="All 14 branches missed.">            if (t instanceof CannotGetJdbcConnectionException</span>
+                    || t instanceof CannotCreateTransactionException
+                    || t instanceof DataAccessResourceFailureException
+                    || t instanceof QueryTimeoutException
+                    || t instanceof TransientDataAccessResourceException
+                    || t instanceof SQLTransientConnectionException
+                    || t instanceof ConnectException) {
+<span class="nc" id="L106">                return true;</span>
+            }
+<span class="nc bnc" id="L108" title="All 2 branches missed.">            if (t.getCause() == t) {</span>
+<span class="nc" id="L109">                break;</span>
+            }
+        }
+<span class="nc" id="L112">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

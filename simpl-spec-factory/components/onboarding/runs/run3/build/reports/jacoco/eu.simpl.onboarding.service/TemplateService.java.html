@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TemplateService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">TemplateService.java</span></div><h1>TemplateService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.ExpirationTimeUnit;
+import eu.simpl.onboarding.domain.ParticipantType;
+import eu.simpl.onboarding.integration.Dependencies;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.store.Db;
+import eu.simpl.onboarding.store.MimeTypeStore.MimeTypeRow;
+import eu.simpl.onboarding.store.TemplateStore;
+import eu.simpl.onboarding.store.TemplateStore.DocTemplateRow;
+import eu.simpl.onboarding.store.TemplateStore.TemplateRow;
+import eu.simpl.onboarding.web.ApiException;
+import eu.simpl.onboarding.web.Caller;
+import eu.simpl.onboarding.web.JsonBody;
+import eu.simpl.onboarding.web.ProblemType;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Onboarding procedure templates (D21, D24, D73). */
+@Service
+public class TemplateService {
+
+<span class="fc" id="L35">    public static final Pattern DOCUMENT_NAME =</span>
+<span class="fc" id="L36">            Pattern.compile(&quot;^[a-zA-Z0-9 _\\-.@+,=]*[a-zA-Z0-9_\\-.@+,=][a-zA-Z0-9 _\\-.@+,=]*$&quot;);</span>
+<span class="fc" id="L37">    public static final Pattern PLAIN_TEXT = Pattern.compile(&quot;^[^\\x00-\\x08\\x0B-\\x1F\\x7F]*$&quot;);</span>
+    static final String ONE_EIDAS =
+            &quot;There can be only one document template of type eIDAS for each onboarding template&quot;;
+    static final String FEATURE_DISABLED = &quot;eIDAS Login feature disabled&quot;;
+
+    private final TemplateStore store;
+    private final MimeTypeService mimeTypes;
+    private final Dependencies dependencies;
+    private final BusinessLog log;
+    private final boolean eidasEnabled;
+
+    public TemplateService(
+            TemplateStore store,
+            MimeTypeService mimeTypes,
+            Dependencies dependencies,
+            BusinessLog log,
+<span class="fc" id="L53">            OnboardingProperties props) {</span>
+<span class="fc" id="L54">        this.store = store;</span>
+<span class="fc" id="L55">        this.mimeTypes = mimeTypes;</span>
+<span class="fc" id="L56">        this.dependencies = dependencies;</span>
+<span class="fc" id="L57">        this.log = log;</span>
+<span class="fc" id="L58">        this.eidasEnabled = props.eidasEnabled();</span>
+<span class="fc" id="L59">    }</span>
+
+    /** A parsed document template of a create or update body. */
+<span class="fc" id="L62">    record DocInput(</span>
+            UUID id, String name, String description, boolean mandatory, MimeTypeRow mimeType, DocumentType type) {}
+
+    /** A parsed template body. */
+<span class="fc" id="L66">    record TemplateInput(</span>
+            ParticipantType participantType,
+            String description,
+            List&lt;DocInput&gt; documents,
+            List&lt;String&gt; identityAttributes,
+            int timeframe,
+            ExpirationTimeUnit unit,
+            String instructions) {}
+
+    public List&lt;Obj&gt; list() {
+<span class="fc" id="L76">        return store.all().stream().map(this::view).toList();</span>
+    }
+
+    public Obj get(UUID id) {
+<span class="fc" id="L80">        return view(find(id));</span>
+    }
+
+    TemplateRow find(UUID id) {
+<span class="fc" id="L84">        return store.find(id).orElseThrow(() -&gt; ApiException.notFound(&quot;Onboarding procedure template not found&quot;));</span>
+    }
+
+    private Obj view(TemplateRow t) {
+<span class="fc" id="L88">        return Views.template(t, store.documents(t.id()), store.identityAttributes(t.id()));</span>
+    }
+
+    @Transactional
+    public Obj create(Caller caller, byte[] body) {
+<span class="fc" id="L93">        TemplateInput input = parse(body, true);</span>
+<span class="fc" id="L94">        dependencies.requireKnownIdentityAttributes(input.identityAttributes());</span>
+<span class="fc" id="L95">        long eidas = input.documents().stream()</span>
+<span class="fc bfc" id="L96" title="All 2 branches covered.">                .filter(d -&gt; d.type() == DocumentType.EIDAS)</span>
+<span class="fc" id="L97">                .count();</span>
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">        if (eidas &gt; 0 &amp;&amp; !eidasEnabled) {</span>
+<span class="nc" id="L99">            throw new ApiException(ProblemType.FEATURE_DISABLED, FEATURE_DISABLED);</span>
+        }
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        if (eidas &gt; 1) {</span>
+<span class="nc" id="L102">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, ONE_EIDAS);</span>
+        }
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">        if (store.findByType(input.participantType()).isPresent()) {</span>
+<span class="nc" id="L105">            throw duplicateType();</span>
+        }
+<span class="fc" id="L107">        Instant now = Db.now();</span>
+<span class="fc" id="L108">        TemplateRow row = new TemplateRow(</span>
+<span class="fc" id="L109">                UUID.randomUUID(),</span>
+<span class="fc" id="L110">                input.participantType(),</span>
+<span class="fc" id="L111">                input.description(),</span>
+<span class="fc" id="L112">                input.timeframe(),</span>
+<span class="fc" id="L113">                input.unit(),</span>
+<span class="fc" id="L114">                input.instructions(),</span>
+                now,
+                now);
+        try {
+<span class="fc" id="L118">            store.insert(row);</span>
+<span class="nc" id="L119">        } catch (DuplicateKeyException e) {</span>
+<span class="nc" id="L120">            throw duplicateType();</span>
+<span class="fc" id="L121">        }</span>
+<span class="fc" id="L122">        int position = 0;</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        for (DocInput d : input.documents()) {</span>
+<span class="fc" id="L124">            store.insertDocument(new DocTemplateRow(</span>
+<span class="fc" id="L125">                    UUID.randomUUID(),</span>
+<span class="fc" id="L126">                    row.id(),</span>
+                    position++,
+<span class="fc" id="L128">                    d.name(),</span>
+<span class="fc" id="L129">                    d.description(),</span>
+<span class="fc" id="L130">                    d.mandatory(),</span>
+<span class="fc" id="L131">                    d.mimeType().id(),</span>
+<span class="fc" id="L132">                    d.mimeType().value(),</span>
+<span class="fc" id="L133">                    d.mimeType().description(),</span>
+<span class="pc bpc" id="L134" title="1 of 2 branches missed.">                    d.type() == null ? DocumentType.UPLOAD : d.type(),</span>
+                    now,
+                    now));
+<span class="fc" id="L137">        }</span>
+<span class="fc" id="L138">        store.replaceIdentityAttributes(row.id(), input.identityAttributes());</span>
+<span class="fc" id="L139">        log.adminChange(</span>
+                &quot;template_changed&quot;,
+<span class="fc" id="L141">                BusinessLog.Actor.user(caller.username()),</span>
+                &quot;onboardingProcedureTemplate&quot;,
+<span class="fc" id="L143">                row.id(),</span>
+                &quot;created&quot;);
+<span class="fc" id="L145">        return view(row);</span>
+    }
+
+    private static ApiException duplicateType() {
+<span class="nc" id="L149">        return new ApiException(</span>
+                ProblemType.DUPLICATE_RESOURCE,
+                &quot;An onboarding procedure template already exists for this participant type&quot;);
+    }
+
+    @Transactional
+    public Obj update(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L156">        TemplateInput input = parse(body, false);</span>
+<span class="fc" id="L157">        dependencies.requireKnownIdentityAttributes(input.identityAttributes());</span>
+<span class="fc" id="L158">        TemplateRow current = store.findForUpdate(id)</span>
+<span class="pc" id="L159">                .orElseThrow(() -&gt; ApiException.notFound(&quot;Onboarding procedure template not found&quot;));</span>
+<span class="fc" id="L160">        Map&lt;UUID, DocTemplateRow&gt; existing = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L161">        store.documents(id).forEach(d -&gt; existing.put(d.id(), d));</span>
+<span class="fc" id="L162">        List&lt;DocInput&gt; documents = resolveTypes(input.documents(), existing);</span>
+<span class="nc" id="L163">        checkEidasDocuments(documents, existing);</span>
+<span class="nc bnc" id="L164" title="All 2 branches missed.">        if (input.participantType() != current.participantType()) {</span>
+<span class="nc" id="L165">            store.findByType(input.participantType()).ifPresent(other -&gt; {</span>
+<span class="nc" id="L166">                throw duplicateType();</span>
+            });
+        }
+<span class="nc" id="L169">        LinkedHashSet&lt;UUID&gt; kept = new LinkedHashSet&lt;&gt;();</span>
+<span class="nc" id="L170">        documents.forEach(d -&gt; {</span>
+<span class="nc bnc" id="L171" title="All 2 branches missed.">            if (d.id() != null) {</span>
+<span class="nc" id="L172">                kept.add(d.id());</span>
+            }
+<span class="nc" id="L174">        });</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">        for (UUID removed : existing.keySet()) {</span>
+<span class="nc bnc" id="L176" title="All 4 branches missed.">            if (!kept.contains(removed) &amp;&amp; store.documentUsedByRule(removed)) {</span>
+<span class="nc" id="L177">                throw new ApiException(</span>
+                        ProblemType.RESOURCE_IN_USE,
+                        &quot;A document template that a validation rule uses cannot be removed&quot;);
+            }
+<span class="nc" id="L181">        }</span>
+<span class="nc" id="L182">        Instant now = Db.now();</span>
+<span class="nc" id="L183">        TemplateRow row = new TemplateRow(</span>
+                id,
+<span class="nc" id="L185">                input.participantType(),</span>
+<span class="nc" id="L186">                input.description(),</span>
+<span class="nc" id="L187">                input.timeframe(),</span>
+<span class="nc" id="L188">                input.unit(),</span>
+<span class="nc" id="L189">                input.instructions(),</span>
+<span class="nc" id="L190">                current.createdAt(),</span>
+                now);
+        try {
+<span class="nc" id="L193">            store.update(row);</span>
+<span class="nc" id="L194">        } catch (DuplicateKeyException e) {</span>
+<span class="nc" id="L195">            throw duplicateType();</span>
+<span class="nc" id="L196">        }</span>
+<span class="nc bnc" id="L197" title="All 2 branches missed.">        existing.keySet().stream().filter(k -&gt; !kept.contains(k)).forEach(store::deleteDocument);</span>
+<span class="nc" id="L198">        int position = 0;</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">        for (DocInput d : documents) {</span>
+<span class="nc bnc" id="L200" title="All 2 branches missed.">            if (d.id() != null) {</span>
+<span class="nc" id="L201">                DocTemplateRow old = existing.get(d.id());</span>
+<span class="nc" id="L202">                store.updateDocument(new DocTemplateRow(</span>
+<span class="nc" id="L203">                        d.id(),</span>
+                        id,
+                        position++,
+<span class="nc" id="L206">                        d.name(),</span>
+<span class="nc" id="L207">                        d.description(),</span>
+<span class="nc" id="L208">                        d.mandatory(),</span>
+<span class="nc" id="L209">                        d.mimeType().id(),</span>
+<span class="nc" id="L210">                        d.mimeType().value(),</span>
+<span class="nc" id="L211">                        d.mimeType().description(),</span>
+<span class="nc" id="L212">                        old.type(),</span>
+<span class="nc" id="L213">                        old.createdAt(),</span>
+                        now));
+<span class="nc" id="L215">            } else {</span>
+<span class="nc" id="L216">                store.insertDocument(new DocTemplateRow(</span>
+<span class="nc" id="L217">                        UUID.randomUUID(),</span>
+                        id,
+                        position++,
+<span class="nc" id="L220">                        d.name(),</span>
+<span class="nc" id="L221">                        d.description(),</span>
+<span class="nc" id="L222">                        d.mandatory(),</span>
+<span class="nc" id="L223">                        d.mimeType().id(),</span>
+<span class="nc" id="L224">                        d.mimeType().value(),</span>
+<span class="nc" id="L225">                        d.mimeType().description(),</span>
+<span class="nc" id="L226">                        d.type(),</span>
+                        now,
+                        now));
+            }
+<span class="nc" id="L230">        }</span>
+<span class="nc" id="L231">        store.replaceIdentityAttributes(id, input.identityAttributes());</span>
+<span class="nc" id="L232">        log.adminChange(</span>
+                &quot;template_changed&quot;,
+<span class="nc" id="L234">                BusinessLog.Actor.user(caller.username()),</span>
+                &quot;onboardingProcedureTemplate&quot;,
+                id,
+                &quot;updated&quot;);
+<span class="nc" id="L238">        return view(row);</span>
+    }
+
+    /** D21 and SIMPL-20532: existing documents keep their type, new ones must name one on PUT. */
+    private static List&lt;DocInput&gt; resolveTypes(List&lt;DocInput&gt; documents, Map&lt;UUID, DocTemplateRow&gt; existing) {
+<span class="fc" id="L243">        List&lt;DocInput&gt; resolved = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">        for (DocInput d : documents) {</span>
+<span class="pc bpc" id="L245" title="1 of 2 branches missed.">            if (d.id() != null) {</span>
+<span class="nc" id="L246">                DocTemplateRow old = existing.get(d.id());</span>
+<span class="nc bnc" id="L247" title="All 2 branches missed.">                if (old == null) {</span>
+<span class="nc" id="L248">                    throw ApiException.invalid(&quot;Document template &quot; + d.id() + &quot; is not part of this template&quot;);</span>
+                }
+<span class="nc bnc" id="L250" title="All 4 branches missed.">                if (d.type() != null &amp;&amp; d.type() != old.type()) {</span>
+<span class="nc" id="L251">                    throw ApiException.invalid(&quot;The document template type cannot be updated&quot;);</span>
+                }
+<span class="nc" id="L253">                resolved.add(new DocInput(d.id(), d.name(), d.description(), d.mandatory(), d.mimeType(), old.type()));</span>
+<span class="nc" id="L254">            } else {</span>
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">                if (d.type() == null) {</span>
+<span class="nc" id="L256">                    throw ApiException.invalid(&quot;The document template type is missing&quot;);</span>
+                }
+<span class="fc" id="L258">                resolved.add(d);</span>
+            }
+<span class="fc" id="L260">        }</span>
+<span class="fc" id="L261">        return resolved;</span>
+    }
+
+    private void checkEidasDocuments(List&lt;DocInput&gt; documents, Map&lt;UUID, DocTemplateRow&gt; existing) {
+<span class="pc bpc" id="L265" title="2 of 4 branches missed.">        boolean newEidas = documents.stream().anyMatch(d -&gt; d.id() == null &amp;&amp; d.type() == DocumentType.EIDAS);</span>
+<span class="pc bpc" id="L266" title="2 of 4 branches missed.">        if (newEidas &amp;&amp; !eidasEnabled) {</span>
+<span class="nc" id="L267">            throw new ApiException(ProblemType.FEATURE_DISABLED, FEATURE_DISABLED);</span>
+        }
+<span class="pc bpc" id="L269" title="2 of 4 branches missed.">        if (documents.stream().filter(d -&gt; d.type() == DocumentType.EIDAS).count() &gt; 1) {</span>
+<span class="fc" id="L270">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, ONE_EIDAS);</span>
+        }
+<span class="nc" id="L272">    }</span>
+
+    @Transactional
+    public void delete(Caller caller, UUID id) {
+<span class="nc" id="L276">        find(id);</span>
+<span class="nc bnc" id="L277" title="All 2 branches missed.">        if (store.referencedByRequest(id)) {</span>
+<span class="nc" id="L278">            throw new ApiException(</span>
+                    ProblemType.RESOURCE_IN_USE, &quot;The onboarding procedure template is used by an onboarding request&quot;);
+        }
+<span class="nc" id="L281">        store.delete(id);</span>
+<span class="nc" id="L282">        log.adminChange(</span>
+                &quot;template_changed&quot;,
+<span class="nc" id="L284">                BusinessLog.Actor.user(caller.username()),</span>
+                &quot;onboardingProcedureTemplate&quot;,
+                id,
+                &quot;deleted&quot;);
+<span class="nc" id="L288">    }</span>
+
+    public List&lt;Obj&gt; identityAttributes(UUID id) {
+<span class="fc" id="L291">        find(id);</span>
+<span class="fc" id="L292">        return Views.identityAttributes(store.identityAttributes(id));</span>
+    }
+
+    @Transactional
+    public void replaceIdentityAttributes(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L297">        List&lt;String&gt; codes = identityAttributeCodes(JsonBody.array(body, 100));</span>
+<span class="fc" id="L298">        dependencies.requireKnownIdentityAttributes(codes);</span>
+<span class="pc" id="L299">        store.findForUpdate(id).orElseThrow(() -&gt; ApiException.notFound(&quot;Onboarding procedure template not found&quot;));</span>
+<span class="fc" id="L300">        store.replaceIdentityAttributes(id, codes);</span>
+<span class="fc" id="L301">        store.touch(id, Db.now());</span>
+<span class="fc" id="L302">        log.identityAttributesChanged(</span>
+<span class="fc" id="L303">                BusinessLog.Actor.user(caller.username()), &quot;onboardingProcedureTemplate&quot;, id, codes.size());</span>
+<span class="fc" id="L304">    }</span>
+
+    /** Parses identity attribute items {code}; duplicates are kept once. */
+    public static List&lt;String&gt; identityAttributeCodes(List&lt;JsonBody&gt; items) {
+<span class="fc" id="L308">        LinkedHashSet&lt;String&gt; codes = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L309" title="All 2 branches covered.">        for (JsonBody item : items) {</span>
+<span class="fc" id="L310">            item.only(&quot;code&quot;);</span>
+<span class="fc" id="L311">            codes.add(item.requiredString(&quot;code&quot;, 1, 255));</span>
+<span class="fc" id="L312">        }</span>
+<span class="fc" id="L313">        return List.copyOf(codes);</span>
+    }
+
+    private TemplateInput parse(byte[] body, boolean create) {
+<span class="fc" id="L317">        JsonBody json = JsonBody.object(body)</span>
+<span class="fc" id="L318">                .only(</span>
+                        &quot;id&quot;,
+                        &quot;participantType&quot;,
+                        &quot;description&quot;,
+                        &quot;creationTimestamp&quot;,
+                        &quot;updateTimestamp&quot;,
+                        &quot;documentTemplates&quot;,
+                        &quot;identityAttributes&quot;,
+                        &quot;expirationTimeframe&quot;,
+                        &quot;expirationTimeframeTimeUnit&quot;,
+                        &quot;applicationInstructions&quot;);
+<span class="fc" id="L329">        json.uuid(&quot;id&quot;);</span>
+<span class="fc" id="L330">        json.dateTime(&quot;creationTimestamp&quot;);</span>
+<span class="fc" id="L331">        json.dateTime(&quot;updateTimestamp&quot;);</span>
+<span class="fc" id="L332">        JsonBody type = json.requiredObject(&quot;participantType&quot;).only(&quot;id&quot;, &quot;label&quot;, &quot;value&quot;);</span>
+<span class="fc" id="L333">        UUID typeId = type.requiredUuid(&quot;id&quot;);</span>
+<span class="fc" id="L334">        type.string(&quot;label&quot;, 0, 255);</span>
+<span class="fc" id="L335">        type.enumValue(&quot;value&quot;, ParticipantType.class);</span>
+<span class="fc" id="L336">        ParticipantType participantType = ParticipantType.byId(typeId)</span>
+<span class="fc" id="L337">                .orElseThrow(</span>
+<span class="fc" id="L338">                        () -&gt; ApiException.invalid(&quot;Property participantType.id names an unknown participant type&quot;));</span>
+<span class="fc" id="L339">        String description = json.string(&quot;description&quot;, 0, 255).orElse(null);</span>
+<span class="fc" id="L340">        List&lt;DocInput&gt; documents = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L341" title="All 2 branches covered.">        for (JsonBody d : json.requiredArray(&quot;documentTemplates&quot;, 50)) {</span>
+<span class="fc" id="L342">            documents.add(parseDocument(d, create));</span>
+<span class="fc" id="L343">        }</span>
+<span class="fc" id="L344">        List&lt;String&gt; codes = identityAttributeCodes(json.requiredArray(&quot;identityAttributes&quot;, 100));</span>
+<span class="fc" id="L345">        int timeframe = json.integer(&quot;expirationTimeframe&quot;, 1, 1000)</span>
+<span class="pc" id="L346">                .orElseThrow(() -&gt; json.missing(&quot;expirationTimeframe&quot;))</span>
+<span class="fc" id="L347">                .intValue();</span>
+<span class="fc" id="L348">        ExpirationTimeUnit unit = json.requiredEnum(&quot;expirationTimeframeTimeUnit&quot;, ExpirationTimeUnit.class);</span>
+<span class="fc" id="L349">        String instructions = json.pattern(&quot;applicationInstructions&quot;, 0, 2000, PLAIN_TEXT)</span>
+<span class="pc bpc" id="L350" title="1 of 2 branches missed.">                .filter(s -&gt; !s.isBlank())</span>
+<span class="fc" id="L351">                .orElse(null);</span>
+<span class="fc" id="L352">        return new TemplateInput(participantType, description, documents, codes, timeframe, unit, instructions);</span>
+    }
+
+    private DocInput parseDocument(JsonBody d, boolean create) {
+<span class="fc" id="L356">        d.only(&quot;id&quot;, &quot;name&quot;, &quot;description&quot;, &quot;mandatory&quot;, &quot;mimeType&quot;, &quot;type&quot;, &quot;creationTimestamp&quot;, &quot;updateTimestamp&quot;);</span>
+<span class="fc" id="L357">        Optional&lt;UUID&gt; id = d.uuid(&quot;id&quot;);</span>
+<span class="fc" id="L358">        d.dateTime(&quot;creationTimestamp&quot;);</span>
+<span class="fc" id="L359">        d.dateTime(&quot;updateTimestamp&quot;);</span>
+<span class="pc" id="L360">        String name = d.pattern(&quot;name&quot;, 1, 50, DOCUMENT_NAME).orElseThrow(() -&gt; d.missing(&quot;name&quot;));</span>
+<span class="fc" id="L361">        String description = d.requiredString(&quot;description&quot;, 0, 255);</span>
+<span class="fc" id="L362">        boolean mandatory = d.requiredBool(&quot;mandatory&quot;);</span>
+<span class="fc" id="L363">        JsonBody mime = d.requiredObject(&quot;mimeType&quot;).only(&quot;id&quot;, &quot;value&quot;, &quot;description&quot;);</span>
+<span class="fc" id="L364">        UUID mimeId = mime.requiredUuid(&quot;id&quot;);</span>
+<span class="fc" id="L365">        mime.string(&quot;value&quot;, 0, 255);</span>
+<span class="fc" id="L366">        mime.string(&quot;description&quot;, 0, 255);</span>
+<span class="fc" id="L367">        DocumentType type = d.enumValue(&quot;type&quot;, DocumentType.class).orElse(null);</span>
+<span class="fc" id="L368">        MimeTypeRow mimeType = mimeTypes.require(mimeId, d.name(&quot;mimeType.id&quot;));</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        return new DocInput(create ? null : id.orElse(null), name, description, mandatory, mimeType, type);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

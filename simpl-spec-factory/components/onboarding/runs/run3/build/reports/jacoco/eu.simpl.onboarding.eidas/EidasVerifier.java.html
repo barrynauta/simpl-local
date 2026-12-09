@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EidasVerifier.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.eidas</a> &gt; <span class="el_source">EidasVerifier.java</span></div><h1>EidasVerifier.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.eidas;
+
+import eu.europa.esig.dss.diagnostic.CertificateWrapper;
+import eu.europa.esig.dss.diagnostic.DiagnosticData;
+import eu.europa.esig.dss.diagnostic.SignatureWrapper;
+import eu.europa.esig.dss.model.InMemoryDocument;
+import eu.europa.esig.dss.model.x509.CertificateToken;
+import eu.europa.esig.dss.spi.validation.CommonCertificateVerifier;
+import eu.europa.esig.dss.spi.x509.CommonTrustedCertificateSource;
+import eu.europa.esig.dss.validation.SignedDocumentValidator;
+import eu.europa.esig.dss.validation.reports.Reports;
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.integration.TlsTrust;
+import java.security.GeneralSecurityException;
+import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * Checks the signature of an eIDAS document with the EU DSS library against the configured trust list (D69). A
+ * document verifies when its signature is intact and valid and its signing certificate chains to a trusted
+ * certificate.
+ */
+@Component
+public class EidasVerifier {
+
+<span class="fc" id="L30">    private static final Logger LOG = LoggerFactory.getLogger(EidasVerifier.class);</span>
+
+<span class="fc" id="L32">    private final CommonTrustedCertificateSource trusted = new CommonTrustedCertificateSource();</span>
+    private final boolean hasTrustList;
+
+<span class="fc" id="L35">    public EidasVerifier(OnboardingProperties props) {</span>
+<span class="fc" id="L36">        boolean loaded = false;</span>
+        try {
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            for (Certificate cert : TlsTrust.readPem(props.eidas().trustListFile())) {</span>
+<span class="fc" id="L39">                trusted.addCertificate(new CertificateToken((X509Certificate) cert));</span>
+<span class="fc" id="L40">                loaded = true;</span>
+<span class="fc" id="L41">            }</span>
+<span class="nc" id="L42">        } catch (GeneralSecurityException e) {</span>
+<span class="nc" id="L43">            LOG.error(&quot;Cannot read the eIDAS trust list: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L44">        }</span>
+<span class="fc" id="L45">        this.hasTrustList = loaded;</span>
+<span class="fc" id="L46">    }</span>
+
+    public boolean verify(byte[] raw) {
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        if (!hasTrustList) {</span>
+<span class="nc" id="L50">            return false;</span>
+        }
+        try {
+<span class="fc" id="L53">            SignedDocumentValidator validator = SignedDocumentValidator.fromDocument(new InMemoryDocument(raw));</span>
+<span class="fc" id="L54">            CommonCertificateVerifier verifier = new CommonCertificateVerifier();</span>
+<span class="fc" id="L55">            verifier.setTrustedCertSources(trusted);</span>
+<span class="fc" id="L56">            verifier.setAIASource(null);</span>
+<span class="fc" id="L57">            verifier.setOcspSource(null);</span>
+<span class="fc" id="L58">            verifier.setCrlSource(null);</span>
+<span class="fc" id="L59">            validator.setCertificateVerifier(verifier);</span>
+<span class="fc" id="L60">            Reports reports = validator.validateDocument();</span>
+<span class="fc" id="L61">            DiagnosticData data = reports.getDiagnosticData();</span>
+<span class="fc" id="L62">            List&lt;SignatureWrapper&gt; signatures = data.getSignatures();</span>
+<span class="fc bfc" id="L63" title="All 4 branches covered.">            return !signatures.isEmpty() &amp;&amp; signatures.stream().allMatch(EidasVerifier::trustedAndIntact);</span>
+<span class="fc" id="L64">        } catch (RuntimeException e) {</span>
+<span class="fc" id="L65">            LOG.warn(</span>
+                    &quot;eIDAS document signature check failed: {}: {}&quot;,
+<span class="fc" id="L67">                    e.getClass().getSimpleName(),</span>
+<span class="fc" id="L68">                    e.getMessage());</span>
+<span class="fc" id="L69">            return false;</span>
+        }
+    }
+
+    private static boolean trustedAndIntact(SignatureWrapper signature) {
+<span class="pc bpc" id="L74" title="1 of 4 branches missed.">        if (!signature.isSignatureIntact() || !signature.isSignatureValid()) {</span>
+<span class="fc" id="L75">            return false;</span>
+        }
+<span class="fc" id="L77">        CertificateWrapper signer = signature.getSigningCertificate();</span>
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        if (signer == null) {</span>
+<span class="nc" id="L79">            return false;</span>
+        }
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (signer.isTrusted()) {</span>
+<span class="fc" id="L82">            return true;</span>
+        }
+<span class="nc" id="L84">        return signature.getCertificateChain().stream().anyMatch(CertificateWrapper::isTrusted);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

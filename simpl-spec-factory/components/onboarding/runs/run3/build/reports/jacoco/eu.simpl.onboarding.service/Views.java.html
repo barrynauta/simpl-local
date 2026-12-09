@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Views.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">Views.java</span></div><h1>Views.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.domain.ParticipantType;
+import eu.simpl.onboarding.domain.RequestStatus;
+import eu.simpl.onboarding.eidas.EidasCatalogue;
+import eu.simpl.onboarding.store.MimeTypeStore.MimeTypeRow;
+import eu.simpl.onboarding.store.RequestStore.CommentRow;
+import eu.simpl.onboarding.store.RequestStore.DocumentRow;
+import eu.simpl.onboarding.store.RequestStore.ExecutionRow;
+import eu.simpl.onboarding.store.RequestStore.RequestRow;
+import eu.simpl.onboarding.store.RequestStore.SnapshotRule;
+import eu.simpl.onboarding.store.TemplateStore.DocTemplateRow;
+import eu.simpl.onboarding.store.TemplateStore.TemplateRow;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import tools.jackson.databind.JsonNode;
+
+/** Maps stored rows to the JSON shapes of the decided OpenAPI (D65). */
+public final class Views {
+
+    private Views() {}
+
+    public static Obj participantType(ParticipantType type) {
+<span class="fc" id="L27">        return new Obj()</span>
+<span class="fc" id="L28">                .with(&quot;id&quot;, type.id().toString())</span>
+<span class="fc" id="L29">                .with(&quot;label&quot;, type.label())</span>
+<span class="fc" id="L30">                .with(&quot;value&quot;, type.name());</span>
+    }
+
+    public static Obj status(RequestStatus status) {
+<span class="fc" id="L34">        return new Obj()</span>
+<span class="fc" id="L35">                .with(&quot;id&quot;, status.id().toString())</span>
+<span class="fc" id="L36">                .with(&quot;label&quot;, status.label())</span>
+<span class="fc" id="L37">                .with(&quot;value&quot;, status.name());</span>
+    }
+
+    public static Obj mimeType(UUID id, String value, String description) {
+<span class="fc" id="L41">        return new Obj()</span>
+<span class="fc" id="L42">                .with(&quot;id&quot;, id.toString())</span>
+<span class="fc" id="L43">                .with(&quot;value&quot;, value)</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">                .with(&quot;description&quot;, description == null ? &quot;&quot; : description);</span>
+    }
+
+    public static Obj mimeType(MimeTypeRow row) {
+<span class="fc" id="L48">        return mimeType(row.id(), row.value(), row.description());</span>
+    }
+
+    public static Obj documentTemplate(DocTemplateRow d) {
+<span class="fc" id="L52">        return new Obj()</span>
+<span class="fc" id="L53">                .with(&quot;id&quot;, d.id().toString())</span>
+<span class="fc" id="L54">                .with(&quot;name&quot;, d.name())</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">                .with(&quot;description&quot;, d.description() == null ? &quot;&quot; : d.description())</span>
+<span class="fc" id="L56">                .with(&quot;mandatory&quot;, d.mandatory())</span>
+<span class="fc" id="L57">                .with(&quot;mimeType&quot;, mimeType(d.mimeTypeId(), d.mimeValue(), d.mimeDescription()))</span>
+<span class="fc" id="L58">                .with(&quot;type&quot;, d.type())</span>
+<span class="fc" id="L59">                .with(&quot;creationTimestamp&quot;, d.createdAt())</span>
+<span class="fc" id="L60">                .with(&quot;updateTimestamp&quot;, d.updatedAt());</span>
+    }
+
+    public static List&lt;Obj&gt; identityAttributes(List&lt;String&gt; codes) {
+<span class="fc" id="L64">        return codes.stream().map(c -&gt; new Obj().with(&quot;code&quot;, c)).toList();</span>
+    }
+
+    public static Obj template(TemplateRow t, List&lt;DocTemplateRow&gt; docs, List&lt;String&gt; codes) {
+<span class="fc" id="L68">        return new Obj()</span>
+<span class="fc" id="L69">                .with(&quot;id&quot;, t.id().toString())</span>
+<span class="fc" id="L70">                .with(&quot;participantType&quot;, participantType(t.participantType()))</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">                .with(&quot;description&quot;, t.description() == null ? &quot;&quot; : t.description())</span>
+<span class="fc" id="L72">                .with(&quot;creationTimestamp&quot;, t.createdAt())</span>
+<span class="fc" id="L73">                .with(&quot;updateTimestamp&quot;, t.updatedAt())</span>
+<span class="fc" id="L74">                .with(</span>
+                        &quot;documentTemplates&quot;,
+<span class="fc" id="L76">                        docs.stream().map(Views::documentTemplate).toList())</span>
+<span class="fc" id="L77">                .with(&quot;identityAttributes&quot;, identityAttributes(codes))</span>
+<span class="fc" id="L78">                .with(&quot;expirationTimeframe&quot;, t.expirationTimeframe())</span>
+<span class="fc" id="L79">                .with(&quot;expirationTimeframeTimeUnit&quot;, t.expirationUnit())</span>
+<span class="fc" id="L80">                .with(&quot;applicationInstructions&quot;, t.applicationInstructions());</span>
+    }
+
+    public static Obj eidasAttribute(EidasCatalogue.Attribute a) {
+<span class="fc" id="L84">        return new Obj()</span>
+<span class="fc" id="L85">                .with(&quot;id&quot;, a.id().toString())</span>
+<span class="fc" id="L86">                .with(&quot;uri&quot;, a.uri())</span>
+<span class="fc" id="L87">                .with(&quot;friendlyName&quot;, a.friendlyName())</span>
+<span class="fc" id="L88">                .with(&quot;humanReadableName&quot;, a.humanReadableName())</span>
+<span class="fc" id="L89">                .with(&quot;category&quot;, a.category())</span>
+<span class="fc" id="L90">                .with(&quot;personType&quot;, a.personType());</span>
+    }
+
+    public static Obj execution(ExecutionRow e, SnapshotRule rule) {
+<span class="fc" id="L94">        List&lt;Obj&gt; remarks = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">        if (e.remarks() != null) {</span>
+<span class="nc" id="L96">            JsonNode node = eu.simpl.onboarding.integration.Json.tryParse(</span>
+<span class="nc" id="L97">                    e.remarks().getBytes(java.nio.charset.StandardCharsets.UTF_8));</span>
+<span class="nc bnc" id="L98" title="All 4 branches missed.">            if (node != null &amp;&amp; node.isArray()) {</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">                for (JsonNode r : node) {</span>
+<span class="nc" id="L100">                    remarks.add(new Obj()</span>
+<span class="nc" id="L101">                            .with(&quot;code&quot;, r.path(&quot;code&quot;).asString(null))</span>
+<span class="nc" id="L102">                            .with(&quot;message&quot;, r.path(&quot;message&quot;).asString(&quot;&quot;))</span>
+<span class="nc" id="L103">                            .with(&quot;ruleName&quot;, r.path(&quot;ruleName&quot;).asString(null)));</span>
+<span class="nc" id="L104">                }</span>
+            }
+        }
+<span class="fc" id="L107">        return new Obj()</span>
+<span class="fc" id="L108">                .with(&quot;id&quot;, e.id().toString())</span>
+<span class="fc" id="L109">                .with(&quot;ruleType&quot;, rule.type())</span>
+<span class="fc" id="L110">                .with(&quot;name&quot;, rule.name())</span>
+<span class="fc" id="L111">                .with(&quot;description&quot;, rule.description())</span>
+<span class="fc" id="L112">                .with(&quot;status&quot;, e.status())</span>
+<span class="fc" id="L113">                .with(&quot;remarks&quot;, remarks)</span>
+<span class="fc" id="L114">                .with(&quot;executionStart&quot;, e.executionStart())</span>
+<span class="fc" id="L115">                .with(&quot;executionEnd&quot;, e.executionEnd());</span>
+    }
+
+    public static Obj document(DocumentRow d, List&lt;Obj&gt; executions, byte[] content) {
+<span class="fc" id="L119">        Obj doc = new Obj().with(&quot;id&quot;, d.id().toString());</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        if (d.documentTemplateId() != null) {</span>
+<span class="fc" id="L121">            doc.with(</span>
+                    &quot;documentTemplate&quot;,
+                    new Obj()
+<span class="fc" id="L124">                            .with(&quot;id&quot;, d.documentTemplateId().toString())</span>
+<span class="fc" id="L125">                            .with(&quot;name&quot;, d.templateName())</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">                            .with(&quot;description&quot;, d.templateDescription() == null ? &quot;&quot; : d.templateDescription())</span>
+<span class="fc" id="L127">                            .with(&quot;mandatory&quot;, d.mandatory())</span>
+<span class="fc" id="L128">                            .with(&quot;mimeType&quot;, mimeType(d.mimeTypeId(), d.mimeValue(), d.mimeDescription()))</span>
+<span class="fc" id="L129">                            .with(&quot;type&quot;, d.type())</span>
+<span class="fc" id="L130">                            .with(&quot;creationTimestamp&quot;, d.templateCreatedAt())</span>
+<span class="fc" id="L131">                            .with(&quot;updateTimestamp&quot;, d.templateUpdatedAt()));</span>
+        }
+<span class="fc" id="L133">        doc.with(&quot;mimeType&quot;, mimeType(d.mimeTypeId(), d.mimeValue(), d.mimeDescription()))</span>
+<span class="fc" id="L134">                .with(&quot;description&quot;, d.description())</span>
+<span class="fc" id="L135">                .with(&quot;filename&quot;, d.filename())</span>
+<span class="fc" id="L136">                .with(&quot;filesize&quot;, d.filesize())</span>
+<span class="fc" id="L137">                .with(&quot;hasContent&quot;, d.hasContent())</span>
+<span class="fc" id="L138">                .with(&quot;mandatory&quot;, d.mandatory());</span>
+<span class="pc bpc" id="L139" title="1 of 4 branches missed.">        if (content != null &amp;&amp; content.length &gt; 0) {</span>
+<span class="fc" id="L140">            doc.with(&quot;content&quot;, Base64.getEncoder().encodeToString(content));</span>
+        }
+<span class="fc" id="L142">        return doc.with(&quot;ruleExecutions&quot;, executions)</span>
+<span class="fc" id="L143">                .with(&quot;type&quot;, d.type())</span>
+<span class="fc" id="L144">                .with(</span>
+                        &quot;signatureVerified&quot;,
+<span class="fc bfc" id="L146" title="All 2 branches covered.">                        d.type() == eu.simpl.onboarding.domain.DocumentType.EIDAS ? d.signatureVerified() : null)</span>
+<span class="fc" id="L147">                .with(&quot;creationTimestamp&quot;, d.createdAt())</span>
+<span class="fc" id="L148">                .with(&quot;updateTimestamp&quot;, d.updatedAt());</span>
+    }
+
+    public static Obj comment(CommentRow c) {
+<span class="fc" id="L152">        return new Obj()</span>
+<span class="fc" id="L153">                .with(&quot;id&quot;, c.id().toString())</span>
+<span class="fc" id="L154">                .with(&quot;author&quot;, c.author())</span>
+<span class="fc" id="L155">                .with(&quot;content&quot;, c.content())</span>
+<span class="fc" id="L156">                .with(&quot;creationTimestamp&quot;, c.createdAt())</span>
+<span class="fc" id="L157">                .with(&quot;updateTimestamp&quot;, c.updatedAt());</span>
+    }
+
+    /** The full request; instructions are read live from the template (SIMPL-19809), omitted when absent. */
+    public static Obj request(
+            RequestRow r, List&lt;Obj&gt; documents, List&lt;Obj&gt; comments, List&lt;String&gt; codes, String instructions) {
+<span class="fc" id="L163">        Obj applicant = new Obj()</span>
+<span class="fc" id="L164">                .with(&quot;username&quot;, r.ownerUsername())</span>
+<span class="fc" id="L165">                .with(&quot;firstName&quot;, r.ownerFirstName())</span>
+<span class="fc" id="L166">                .with(&quot;lastName&quot;, r.ownerLastName())</span>
+<span class="fc" id="L167">                .with(&quot;email&quot;, r.ownerEmail());</span>
+<span class="fc" id="L168">        Obj view = new Obj()</span>
+<span class="fc" id="L169">                .with(&quot;id&quot;, r.id().toString())</span>
+<span class="fc" id="L170">                .with(</span>
+                        &quot;participantId&quot;,
+<span class="fc bfc" id="L172" title="All 2 branches covered.">                        r.participantId() == null ? null : r.participantId().toString())</span>
+<span class="fc" id="L173">                .with(&quot;status&quot;, status(r.status()))</span>
+<span class="fc" id="L174">                .with(&quot;applicant&quot;, applicant)</span>
+<span class="fc" id="L175">                .with(&quot;participantType&quot;, participantType(r.participantType()));</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        if (instructions != null) {</span>
+<span class="fc" id="L177">            view.with(&quot;onboardingTemplate&quot;, Map.of(&quot;applicationInstructions&quot;, instructions));</span>
+        }
+<span class="fc" id="L179">        return view.with(&quot;organization&quot;, r.organization())</span>
+<span class="fc" id="L180">                .with(&quot;contactEmail&quot;, r.contactEmail())</span>
+<span class="fc" id="L181">                .with(&quot;documents&quot;, documents)</span>
+<span class="fc" id="L182">                .with(&quot;comments&quot;, comments)</span>
+<span class="fc" id="L183">                .with(&quot;identityAttributes&quot;, identityAttributes(codes))</span>
+<span class="fc" id="L184">                .with(&quot;rejectionCause&quot;, r.rejectionCause())</span>
+<span class="fc" id="L185">                .with(&quot;expirationTimeframe&quot;, r.expirationTimeframe())</span>
+<span class="fc" id="L186">                .with(&quot;expirationTimeframeTimeUnit&quot;, r.expirationUnit())</span>
+<span class="fc" id="L187">                .with(&quot;creationTimestamp&quot;, r.createdAt())</span>
+<span class="fc" id="L188">                .with(&quot;updateTimestamp&quot;, r.updatedAt())</span>
+<span class="fc" id="L189">                .with(&quot;lastStatusUpdateTimestamp&quot;, r.lastStatusUpdateAt())</span>
+<span class="fc" id="L190">                .with(&quot;credentialId&quot;, r.credentialId());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

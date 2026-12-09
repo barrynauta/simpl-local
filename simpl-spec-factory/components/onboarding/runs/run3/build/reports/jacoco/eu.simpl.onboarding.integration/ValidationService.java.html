@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ValidationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.integration</a> &gt; <span class="el_source">ValidationService.java</span></div><h1>ValidationService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.integration;
+
+import eu.simpl.onboarding.domain.ExecutionStatus;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import javax.net.ssl.SSLContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The external validation call of a content check rule (D22): POST JSON to the rule's https URI, no redirects,
+ * connect timeout 2 s, read timeout 10 s, no retry. Any answer other than 200 with a valid outcome is FAULT.
+ */
+@Component
+public class ValidationService {
+
+<span class="fc" id="L28">    private static final Logger LOG = LoggerFactory.getLogger(ValidationService.class);</span>
+
+    private final HttpClient client;
+
+<span class="fc" id="L32">    public ValidationService(SSLContext dependencySsl) {</span>
+<span class="fc" id="L33">        this.client = HttpClient.newBuilder()</span>
+<span class="fc" id="L34">                .connectTimeout(Duration.ofSeconds(2))</span>
+<span class="fc" id="L35">                .followRedirects(HttpClient.Redirect.NEVER)</span>
+<span class="fc" id="L36">                .sslContext(dependencySsl)</span>
+<span class="fc" id="L37">                .build();</span>
+<span class="fc" id="L38">    }</span>
+
+    /** Remark of an outcome: code and message. */
+<span class="nc" id="L41">    public record Remark(String code, String message) {}</span>
+
+    /** The outcome of one validation call. */
+<span class="nc" id="L44">    public record Outcome(ExecutionStatus status, List&lt;Remark&gt; remarks) {}</span>
+
+    public Outcome validate(String uri, UUID documentId, String filename, String mimeType, byte[] content) {
+<span class="nc" id="L47">        Map&lt;String, Object&gt; body = Map.of(</span>
+                &quot;documentId&quot;,
+<span class="nc" id="L49">                documentId.toString(),</span>
+                &quot;filename&quot;,
+<span class="nc bnc" id="L51" title="All 2 branches missed.">                filename == null ? &quot;&quot; : filename,</span>
+                &quot;mimeType&quot;,
+                mimeType,
+                &quot;content&quot;,
+<span class="nc" id="L55">                Base64.getEncoder().encodeToString(content));</span>
+        try {
+<span class="nc" id="L57">            HttpRequest request = HttpRequest.newBuilder(URI.create(uri))</span>
+<span class="nc" id="L58">                    .timeout(Duration.ofSeconds(10))</span>
+<span class="nc" id="L59">                    .header(&quot;Content-Type&quot;, &quot;application/json&quot;)</span>
+<span class="nc" id="L60">                    .header(&quot;Accept&quot;, &quot;application/json&quot;)</span>
+<span class="nc" id="L61">                    .header(&quot;traceparent&quot;, eu.simpl.onboarding.web.TraceContext.outgoingTraceparent())</span>
+<span class="nc" id="L62">                    .POST(HttpRequest.BodyPublishers.ofByteArray(Json.bytes(body)))</span>
+<span class="nc" id="L63">                    .build();</span>
+<span class="nc" id="L64">            HttpResponse&lt;byte[]&gt; response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());</span>
+<span class="nc" id="L65">            return interpret(response.statusCode(), response.body());</span>
+<span class="nc" id="L66">        } catch (IOException | IllegalArgumentException e) {</span>
+<span class="nc" id="L67">            LOG.warn(&quot;Validation call failed: {}&quot;, e.getClass().getSimpleName());</span>
+<span class="nc" id="L68">            return fault(&quot;The validation service could not be reached&quot;);</span>
+<span class="nc" id="L69">        } catch (InterruptedException e) {</span>
+<span class="nc" id="L70">            Thread.currentThread().interrupt();</span>
+<span class="nc" id="L71">            return fault(&quot;The validation call was interrupted&quot;);</span>
+        }
+    }
+
+    static Outcome interpret(int status, byte[] responseBody) {
+<span class="nc bnc" id="L76" title="All 2 branches missed.">        if (status != 200) {</span>
+<span class="nc" id="L77">            return fault(&quot;The validation service answered with status &quot; + status);</span>
+        }
+<span class="nc" id="L79">        JsonNode node = Json.tryParse(responseBody);</span>
+<span class="nc bnc" id="L80" title="All 4 branches missed.">        if (node == null || !node.isObject()) {</span>
+<span class="nc" id="L81">            return fault(&quot;The validation service gave an invalid answer&quot;);</span>
+        }
+<span class="nc" id="L83">        String outcome = node.path(&quot;outcome&quot;).asString(&quot;&quot;);</span>
+<span class="nc bnc" id="L84" title="All 3 branches missed.">        ExecutionStatus result = switch (outcome) {</span>
+<span class="nc" id="L85">            case &quot;SUCCESS&quot; -&gt; ExecutionStatus.SUCCESS;</span>
+<span class="nc" id="L86">            case &quot;REJECTED&quot; -&gt; ExecutionStatus.REJECTED;</span>
+<span class="nc" id="L87">            default -&gt; null;</span>
+        };
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        if (result == null) {</span>
+<span class="nc" id="L90">            return fault(&quot;The validation service gave an invalid outcome&quot;);</span>
+        }
+<span class="nc" id="L92">        List&lt;Remark&gt; remarks = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        for (JsonNode remark : node.path(&quot;remarks&quot;)) {</span>
+<span class="nc" id="L94">            String message = remark.path(&quot;message&quot;).asString(&quot;&quot;);</span>
+<span class="nc bnc" id="L95" title="All 2 branches missed.">            if (!message.isEmpty()) {</span>
+<span class="nc" id="L96">                remarks.add(new Remark(remark.path(&quot;code&quot;).asString(null), message));</span>
+            }
+<span class="nc" id="L98">        }</span>
+<span class="nc" id="L99">        return new Outcome(result, remarks);</span>
+    }
+
+    private static Outcome fault(String message) {
+<span class="nc" id="L103">        return new Outcome(ExecutionStatus.FAULT, List.of(new Remark(&quot;VALIDATION_FAULT&quot;, message)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,667 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">RequestService.java</span></div><h1>RequestService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.config.OnboardingProperties;
+import eu.simpl.onboarding.domain.AuthProvider;
+import eu.simpl.onboarding.domain.Base58;
+import eu.simpl.onboarding.domain.ContentSignature;
+import eu.simpl.onboarding.domain.DocumentType;
+import eu.simpl.onboarding.domain.ExpirationTimeUnit;
+import eu.simpl.onboarding.domain.ParticipantType;
+import eu.simpl.onboarding.domain.RequestStatus;
+import eu.simpl.onboarding.domain.StatusPolicy;
+import eu.simpl.onboarding.eidas.EidasCatalogue;
+import eu.simpl.onboarding.eidas.EidasDocument;
+import eu.simpl.onboarding.eidas.EidasVerifier;
+import eu.simpl.onboarding.integration.Dependencies;
+import eu.simpl.onboarding.integration.KeycloakAdmin;
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.store.Db;
+import eu.simpl.onboarding.store.MimeTypeStore.MimeTypeRow;
+import eu.simpl.onboarding.store.RequestStore;
+import eu.simpl.onboarding.store.RequestStore.CommentRow;
+import eu.simpl.onboarding.store.RequestStore.DocumentRow;
+import eu.simpl.onboarding.store.RequestStore.RequestRow;
+import eu.simpl.onboarding.store.RequestStore.SearchFilter;
+import eu.simpl.onboarding.store.RequestStore.SnapshotRule;
+import eu.simpl.onboarding.store.RuleStore;
+import eu.simpl.onboarding.store.RuleStore.RuleRow;
+import eu.simpl.onboarding.store.TemplateStore;
+import eu.simpl.onboarding.store.TemplateStore.DocTemplateRow;
+import eu.simpl.onboarding.store.TemplateStore.TemplateRow;
+import eu.simpl.onboarding.web.Access;
+import eu.simpl.onboarding.web.ApiException;
+import eu.simpl.onboarding.web.Caller;
+import eu.simpl.onboarding.web.JsonBody;
+import eu.simpl.onboarding.web.Params;
+import eu.simpl.onboarding.web.ProblemType;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Onboarding requests: create, read, search, update, delete, documents, comments, identity attributes, eIDAS. */
+@Service
+public class RequestService {
+
+<span class="fc" id="L59">    private static final Logger LOG = LoggerFactory.getLogger(RequestService.class);</span>
+    static final String DUPLICATE_ORGANIZATION =
+            &quot;It is not possible to create multiple onboarding requests with the same organisation name&quot;;
+<span class="fc" id="L62">    public static final Map&lt;String, String&gt; SORT = Map.of(</span>
+            &quot;id&quot;,
+            &quot;id&quot;,
+            &quot;creationTimestamp&quot;,
+            &quot;created_at&quot;,
+            &quot;updateTimestamp&quot;,
+            &quot;updated_at&quot;,
+            &quot;lastStatusUpdateTimestamp&quot;,
+            &quot;last_status_update_at&quot;,
+            &quot;organization&quot;,
+            &quot;organization_key&quot;,
+            &quot;status&quot;,
+            &quot;status&quot;,
+            &quot;email&quot;,
+            &quot;owner_email&quot;,
+            &quot;contactEmail&quot;,
+            &quot;contact_email&quot;);
+
+    private final RequestStore store;
+    private final TemplateStore templates;
+    private final RuleStore rules;
+    private final MimeTypeService mimeTypes;
+    private final RequestAccess access;
+    private final RequestViews views;
+    private final Dependencies dependencies;
+    private final KeycloakAdmin keycloak;
+    private final EidasVerifier verifier;
+    private final BusinessLog log;
+    private final TransactionTemplate tx;
+    private final OnboardingProperties props;
+
+    public RequestService(
+            RequestStore store,
+            TemplateStore templates,
+            RuleStore rules,
+            MimeTypeService mimeTypes,
+            RequestAccess access,
+            RequestViews views,
+            Dependencies dependencies,
+            KeycloakAdmin keycloak,
+            EidasVerifier verifier,
+            BusinessLog log,
+            TransactionTemplate tx,
+<span class="fc" id="L105">            OnboardingProperties props) {</span>
+<span class="fc" id="L106">        this.store = store;</span>
+<span class="fc" id="L107">        this.templates = templates;</span>
+<span class="fc" id="L108">        this.rules = rules;</span>
+<span class="fc" id="L109">        this.mimeTypes = mimeTypes;</span>
+<span class="fc" id="L110">        this.access = access;</span>
+<span class="fc" id="L111">        this.views = views;</span>
+<span class="fc" id="L112">        this.dependencies = dependencies;</span>
+<span class="fc" id="L113">        this.keycloak = keycloak;</span>
+<span class="fc" id="L114">        this.verifier = verifier;</span>
+<span class="fc" id="L115">        this.log = log;</span>
+<span class="fc" id="L116">        this.tx = tx;</span>
+<span class="fc" id="L117">        this.props = props;</span>
+<span class="fc" id="L118">    }</span>
+
+    public static BusinessLog.RequestFacts facts(RequestRow r) {
+<span class="fc" id="L121">        return new BusinessLog.RequestFacts(</span>
+<span class="fc" id="L122">                r.id(), r.organization(), r.participantType().name(), r.createdAt(), r.ownerSub(), r.participantId());</span>
+    }
+
+    // Create (D14, D15)
+
+    /** The parsed creation body. */
+<span class="fc" id="L128">    record CreateInput(String organization, String contactEmail, ParticipantType participantType) {}</span>
+
+    public Obj create(Caller caller, byte[] body) {
+<span class="fc" id="L131">        CreateInput input = parseCreate(body);</span>
+<span class="fc" id="L132">        TemplateRow template = templates</span>
+<span class="fc" id="L133">                .findByType(input.participantType())</span>
+<span class="pc" id="L134">                .orElseThrow(() -&gt; ApiException.invalid(&quot;No onboarding procedure template exists for participant type &quot;</span>
+<span class="nc" id="L135">                        + input.participantType().name()));</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">        if (dependencies.hasPendingRoleRequest(caller.sub())) {</span>
+<span class="nc" id="L137">            throw new ApiException(ProblemType.ACCESS_DENIED, &quot;The user has a pending role request&quot;);</span>
+        }
+<span class="fc" id="L139">        RequestRow created = tx.execute(status -&gt; insertRequest(caller, input, template));</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (!caller.has(Access.APPLICANT)) {</span>
+            try {
+<span class="fc" id="L142">                keycloak.grantApplicantRole(caller.sub());</span>
+<span class="nc" id="L143">            } catch (ApiException e) {</span>
+<span class="nc" id="L144">                tx.executeWithoutResult(status -&gt; store.delete(created.id()));</span>
+<span class="nc" id="L145">                LOG.warn(&quot;APPLICANT role assignment failed; request {} removed again&quot;, created.id());</span>
+<span class="nc" id="L146">                throw new ApiException(</span>
+                        ProblemType.DEPENDENCY_UNAVAILABLE, &quot;The APPLICANT role could not be assigned&quot;, e);
+<span class="fc" id="L148">            }</span>
+        }
+<span class="fc" id="L150">        log.requestCreated(BusinessLog.Actor.user(caller.username()), facts(created));</span>
+<span class="fc" id="L151">        return views.one(store.find(created.id()).orElseThrow());</span>
+    }
+
+    private CreateInput parseCreate(byte[] body) {
+<span class="fc" id="L155">        JsonBody json = JsonBody.object(body)</span>
+<span class="fc" id="L156">                .only(</span>
+                        &quot;id&quot;,
+                        &quot;participantType&quot;,
+                        &quot;onboardingProcedureTemplate&quot;,
+                        &quot;applicant&quot;,
+                        &quot;organization&quot;,
+                        &quot;contactEmail&quot;);
+<span class="fc" id="L163">        json.object(&quot;applicant&quot;).ifPresent(a -&gt; {</span>
+<span class="nc" id="L164">            List&lt;String&gt; refused = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L165" title="All 2 branches missed.">            if (a.has(&quot;username&quot;)) {</span>
+<span class="nc" id="L166">                refused.add(&quot;applicant.username&quot;);</span>
+            }
+<span class="nc bnc" id="L168" title="All 2 branches missed.">            if (a.has(&quot;password&quot;)) {</span>
+<span class="nc" id="L169">                refused.add(&quot;applicant.password&quot;);</span>
+            }
+<span class="nc bnc" id="L171" title="All 2 branches missed.">            if (!refused.isEmpty()) {</span>
+<span class="nc" id="L172">                throw ApiException.invalid(&quot;Properties not allowed: &quot; + String.join(&quot;, &quot;, refused));</span>
+            }
+<span class="nc" id="L174">            a.only(&quot;firstName&quot;, &quot;lastName&quot;, &quot;email&quot;);</span>
+<span class="nc" id="L175">        });</span>
+<span class="fc" id="L176">        json.object(&quot;onboardingProcedureTemplate&quot;);</span>
+<span class="fc" id="L177">        JsonBody type = json.requiredObject(&quot;participantType&quot;).only(&quot;id&quot;, &quot;label&quot;, &quot;value&quot;);</span>
+<span class="fc" id="L178">        type.uuid(&quot;id&quot;);</span>
+<span class="fc" id="L179">        type.string(&quot;label&quot;, 0, 255);</span>
+<span class="fc" id="L180">        ParticipantType participantType = type.requiredEnum(&quot;value&quot;, ParticipantType.class);</span>
+<span class="fc" id="L181">        String organization = json.pattern(&quot;organization&quot;, 1, 255, RuleService.NON_BLANK)</span>
+<span class="pc" id="L182">                .orElseThrow(() -&gt; json.missing(&quot;organization&quot;))</span>
+<span class="fc" id="L183">                .trim();</span>
+<span class="pc" id="L184">        String contactEmail = json.email(&quot;contactEmail&quot;, 255).orElseThrow(() -&gt; json.missing(&quot;contactEmail&quot;));</span>
+<span class="fc" id="L185">        return new CreateInput(organization, contactEmail, participantType);</span>
+    }
+
+    private RequestRow insertRequest(Caller caller, CreateInput input, TemplateRow template) {
+<span class="fc" id="L189">        String key = RequestStore.organizationKey(input.organization());</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">        if (store.organizationTaken(caller.sub(), key)) {</span>
+<span class="fc" id="L191">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, DUPLICATE_ORGANIZATION);</span>
+        }
+<span class="pc bpc" id="L193" title="1 of 2 branches missed.">        if (store.countOfOwner(caller.sub()) &gt;= props.maxRequestsPerApplicant()) {</span>
+<span class="nc" id="L194">            throw new ApiException(</span>
+                    ProblemType.LIMIT_REACHED,
+<span class="nc" id="L196">                    &quot;An applicant can hold at most &quot; + props.maxRequestsPerApplicant() + &quot; onboarding requests&quot;);</span>
+        }
+<span class="fc" id="L198">        Instant now = Db.now();</span>
+<span class="fc" id="L199">        RequestRow row = new RequestRow(</span>
+<span class="fc" id="L200">                UUID.randomUUID(),</span>
+<span class="fc" id="L201">                caller.sub(),</span>
+<span class="fc" id="L202">                caller.username(),</span>
+<span class="fc" id="L203">                caller.firstName(),</span>
+<span class="fc" id="L204">                caller.lastName(),</span>
+<span class="fc" id="L205">                caller.email(),</span>
+<span class="fc" id="L206">                input.organization(),</span>
+<span class="fc" id="L207">                input.contactEmail(),</span>
+<span class="fc" id="L208">                input.participantType(),</span>
+<span class="fc" id="L209">                template.id(),</span>
+                RequestStatus.IN_PROGRESS,
+                null,
+<span class="fc" id="L212">                template.expirationTimeframe(),</span>
+<span class="fc" id="L213">                template.expirationUnit(),</span>
+                null,
+                null,
+                0,
+                now,
+                now,
+                now,
+                0);
+        try {
+<span class="fc" id="L222">            store.insert(row, key);</span>
+<span class="nc" id="L223">        } catch (DuplicateKeyException e) {</span>
+<span class="nc" id="L224">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, DUPLICATE_ORGANIZATION);</span>
+<span class="fc" id="L225">        }</span>
+<span class="fc" id="L226">        Map&lt;UUID, UUID&gt; documentOfTemplate = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L227">        int position = 0;</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        for (DocTemplateRow d : templates.documents(template.id())) {</span>
+<span class="fc" id="L229">            UUID docId = UUID.randomUUID();</span>
+<span class="fc" id="L230">            documentOfTemplate.put(d.id(), docId);</span>
+<span class="fc" id="L231">            store.insertDocument(new DocumentRow(</span>
+                    docId,
+<span class="fc" id="L233">                    row.id(),</span>
+                    position++,
+<span class="fc" id="L235">                    d.id(),</span>
+<span class="fc" id="L236">                    d.name(),</span>
+<span class="fc" id="L237">                    d.description(),</span>
+<span class="fc" id="L238">                    d.createdAt(),</span>
+<span class="fc" id="L239">                    d.updatedAt(),</span>
+<span class="fc" id="L240">                    d.description(),</span>
+<span class="fc" id="L241">                    d.mandatory(),</span>
+<span class="fc" id="L242">                    d.mimeTypeId(),</span>
+<span class="fc" id="L243">                    d.mimeValue(),</span>
+<span class="fc" id="L244">                    d.mimeDescription(),</span>
+<span class="fc" id="L245">                    d.type(),</span>
+                    false,
+                    null,
+                    0,
+                    null,
+                    null,
+                    now,
+                    now));
+<span class="fc" id="L253">        }</span>
+<span class="fc" id="L254">        store.replaceIdentityAttributes(row.id(), templates.identityAttributes(template.id()));</span>
+<span class="fc" id="L255">        snapshotRules(row.id(), template.id(), documentOfTemplate, now);</span>
+<span class="fc" id="L256">        return row;</span>
+    }
+
+    /** D8: copies every active rule valid now, with its children, linked to the request's documents. */
+    private void snapshotRules(UUID requestId, UUID templateId, Map&lt;UUID, UUID&gt; documentOfTemplate, Instant now) {
+<span class="fc" id="L261">        List&lt;RuleRow&gt; all = rules.ofTemplate(templateId);</span>
+<span class="fc" id="L262">        Map&lt;UUID, List&lt;RuleRow&gt;&gt; byParent = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L263">        all.forEach(r -&gt;</span>
+<span class="fc" id="L264">                byParent.computeIfAbsent(r.parentId(), k -&gt; new ArrayList&lt;&gt;()).add(r));</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">        for (RuleRow top : byParent.getOrDefault(null, List.of())) {</span>
+<span class="pc bpc" id="L266" title="1 of 2 branches missed.">            boolean valid = top.active()</span>
+<span class="pc bpc" id="L267" title="1 of 2 branches missed.">                    &amp;&amp; !top.validSince().isAfter(now)</span>
+<span class="pc bpc" id="L268" title="3 of 4 branches missed.">                    &amp;&amp; (top.validTo() == null || now.isBefore(top.validTo()));</span>
+<span class="pc bpc" id="L269" title="1 of 2 branches missed.">            if (valid) {</span>
+<span class="fc" id="L270">                copyRule(requestId, top, null, null, byParent, documentOfTemplate);</span>
+            }
+<span class="fc" id="L272">        }</span>
+<span class="fc" id="L273">    }</span>
+
+    private void copyRule(
+            UUID requestId,
+            RuleRow rule,
+            UUID parentId,
+            UUID rootId,
+            Map&lt;UUID, List&lt;RuleRow&gt;&gt; byParent,
+            Map&lt;UUID, UUID&gt; documentOfTemplate) {
+<span class="fc" id="L282">        UUID id = UUID.randomUUID();</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        UUID root = rootId == null ? id : rootId;</span>
+<span class="pc bpc" id="L284" title="1 of 2 branches missed.">        String attributeUri = rule.eidasAttributeId() == null</span>
+<span class="fc" id="L285">                ? null</span>
+<span class="nc" id="L286">                : EidasCatalogue.byId(rule.eidasAttributeId())</span>
+<span class="nc" id="L287">                        .map(EidasCatalogue.Attribute::uri)</span>
+<span class="pc" id="L288">                        .orElse(null);</span>
+<span class="fc" id="L289">        store.insertRule(new SnapshotRule(</span>
+                id,
+                requestId,
+<span class="fc" id="L292">                rule.id(),</span>
+                root,
+                parentId,
+<span class="fc" id="L295">                rule.position(),</span>
+<span class="fc" id="L296">                rule.type(),</span>
+<span class="fc" id="L297">                rule.name(),</span>
+<span class="fc" id="L298">                rule.description(),</span>
+<span class="fc" id="L299">                rule.required(),</span>
+<span class="fc" id="L300">                rule.forApproval(),</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">                rule.documentTemplateId() == null ? null : documentOfTemplate.get(rule.documentTemplateId()),</span>
+<span class="fc" id="L302">                rule.validationUri(),</span>
+<span class="fc" id="L303">                rule.strategy(),</span>
+<span class="fc" id="L304">                rule.personType(),</span>
+                attributeUri,
+<span class="fc" id="L306">                rule.condition(),</span>
+<span class="fc" id="L307">                rule.eidasValue()));</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">        for (RuleRow child : byParent.getOrDefault(rule.id(), List.of())) {</span>
+<span class="fc" id="L309">            copyRule(requestId, child, id, root, byParent, documentOfTemplate);</span>
+<span class="fc" id="L310">        }</span>
+<span class="fc" id="L311">    }</span>
+
+    // Read and search
+
+    public Obj get(Caller caller, UUID id) {
+<span class="fc" id="L316">        return views.one(access.visible(caller, id));</span>
+    }
+
+    public Obj search(Caller caller, Params.Page page, SearchFilter filter) {
+<span class="fc bfc" id="L320" title="All 2 branches covered.">        SearchFilter scoped = caller.isNotary()</span>
+<span class="fc" id="L321">                ? filter</span>
+<span class="fc" id="L322">                : new SearchFilter(</span>
+<span class="fc" id="L323">                        caller.sub(),</span>
+<span class="fc" id="L324">                        filter.status(),</span>
+<span class="fc" id="L325">                        filter.organization(),</span>
+<span class="fc" id="L326">                        filter.email(),</span>
+<span class="fc" id="L327">                        filter.creationFrom(),</span>
+<span class="fc" id="L328">                        filter.creationTo(),</span>
+<span class="fc" id="L329">                        filter.updateFrom(),</span>
+<span class="fc" id="L330">                        filter.updateTo(),</span>
+<span class="fc" id="L331">                        filter.lastStatusFrom(),</span>
+<span class="fc" id="L332">                        filter.lastStatusTo());</span>
+<span class="fc" id="L333">        long total = store.count(scoped);</span>
+<span class="fc" id="L334">        List&lt;UUID&gt; ids = store.search(scoped, page.orderBy(), page.size(), page.offset());</span>
+<span class="fc" id="L335">        Map&lt;UUID, RequestRow&gt; rows = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L336">        store.findAll(ids).forEach(r -&gt; rows.put(r.id(), r));</span>
+<span class="fc" id="L337">        List&lt;RequestRow&gt; ordered =</span>
+<span class="fc" id="L338">                ids.stream().map(rows::get).filter(java.util.Objects::nonNull).toList();</span>
+<span class="fc" id="L339">        List&lt;Obj&gt; content = views.many(ordered);</span>
+<span class="fc" id="L340">        return new Obj()</span>
+<span class="fc" id="L341">                .with(&quot;content&quot;, content)</span>
+<span class="fc" id="L342">                .with(&quot;page&quot;, Pages.metadata(page, total))</span>
+<span class="fc" id="L343">                .with(&quot;empty&quot;, content.isEmpty());</span>
+    }
+
+    // Update (D6, D12, D18)
+
+    public Obj update(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L349">        JsonBody json =</span>
+<span class="fc" id="L350">                JsonBody.object(body).only(&quot;expirationTimeframe&quot;, &quot;expirationTimeframeTimeUnit&quot;, &quot;credentialId&quot;);</span>
+<span class="fc" id="L351">        Optional&lt;Long&gt; timeframe = json.integer(&quot;expirationTimeframe&quot;, 1, 1000);</span>
+<span class="fc" id="L352">        Optional&lt;ExpirationTimeUnit&gt; unit = json.enumValue(&quot;expirationTimeframeTimeUnit&quot;, ExpirationTimeUnit.class);</span>
+<span class="fc" id="L353">        Optional&lt;String&gt; credentialId = json.string(&quot;credentialId&quot;, 1, 255);</span>
+<span class="pc bpc" id="L354" title="3 of 4 branches missed.">        if (credentialId.isPresent() &amp;&amp; !Base58.isCredentialId(credentialId.get())) {</span>
+<span class="nc" id="L355">            throw ApiException.invalid(&quot;Property credentialId must be a base58btc encoding of 48 bytes&quot;);</span>
+        }
+<span class="pc bpc" id="L357" title="3 of 4 branches missed.">        boolean changesTimeframe = timeframe.isPresent() || unit.isPresent();</span>
+<span class="pc bpc" id="L358" title="2 of 4 branches missed.">        if (changesTimeframe &amp;&amp; !caller.isNotary()) {</span>
+<span class="nc" id="L359">            throw ApiException.invalid(&quot;Only the NOTARY can change the expiration timeframe&quot;);</span>
+        }
+<span class="fc" id="L361">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L362">            RequestRow r = access.lockVisible(caller, id);</span>
+<span class="pc bpc" id="L363" title="2 of 4 branches missed.">            if (changesTimeframe &amp;&amp; !StatusPolicy.notaryMaySetTimeframe(r.status())) {</span>
+<span class="nc" id="L364">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="pc bpc" id="L366" title="3 of 4 branches missed.">            if (credentialId.isPresent() &amp;&amp; !StatusPolicy.mayStoreCredentialId(r.status())) {</span>
+<span class="nc" id="L367">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="pc bpc" id="L369" title="3 of 4 branches missed.">            if (!changesTimeframe &amp;&amp; credentialId.isEmpty()) {</span>
+<span class="nc" id="L370">                return views.one(r);</span>
+            }
+<span class="fc" id="L372">            store.updateFields(</span>
+                    r,
+<span class="fc" id="L374">                    timeframe.map(Long::intValue).orElse(r.expirationTimeframe()),</span>
+<span class="fc" id="L375">                    unit.orElse(r.expirationUnit()),</span>
+<span class="fc" id="L376">                    credentialId.orElse(r.credentialId()),</span>
+<span class="fc" id="L377">                    Db.now());</span>
+<span class="fc" id="L378">            return views.one(store.find(id).orElseThrow());</span>
+        });
+    }
+
+    // Delete (D13)
+
+    public void delete(Caller caller, UUID id) {
+<span class="fc" id="L385">        RequestRow deleted = tx.execute(status -&gt; {</span>
+<span class="fc" id="L386">            RequestRow r = access.lockVisible(caller, id);</span>
+<span class="pc bpc" id="L387" title="2 of 4 branches missed.">            boolean asApplicant = RequestAccess.owns(caller, r) &amp;&amp; caller.has(Access.APPLICANT);</span>
+<span class="pc bpc" id="L388" title="1 of 2 branches missed.">            boolean allowed = asApplicant</span>
+<span class="fc" id="L389">                    ? StatusPolicy.applicantMayDelete(r.status())</span>
+<span class="pc" id="L390">                    : StatusPolicy.notaryMayDelete(r.status());</span>
+<span class="pc bpc" id="L391" title="4 of 6 branches missed.">            if (asApplicant &amp;&amp; !allowed &amp;&amp; caller.isNotary()) {</span>
+<span class="nc" id="L392">                allowed = StatusPolicy.notaryMayDelete(r.status());</span>
+            }
+<span class="pc bpc" id="L394" title="1 of 2 branches missed.">            if (!allowed) {</span>
+<span class="nc" id="L395">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="fc" id="L397">            store.delete(id);</span>
+<span class="fc" id="L398">            return r;</span>
+        });
+<span class="fc" id="L400">        log.requestDeleted(BusinessLog.Actor.user(caller.username()), facts(deleted));</span>
+<span class="fc" id="L401">    }</span>
+
+    // Comments (D10, D25, D77)
+
+    public Obj addComment(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L406">        JsonBody json = JsonBody.object(body).only(&quot;id&quot;, &quot;author&quot;, &quot;content&quot;, &quot;creationTimestamp&quot;, &quot;updateTimestamp&quot;);</span>
+<span class="fc" id="L407">        json.uuid(&quot;id&quot;);</span>
+<span class="fc" id="L408">        json.string(&quot;author&quot;, 0, 255);</span>
+<span class="fc" id="L409">        json.dateTime(&quot;creationTimestamp&quot;);</span>
+<span class="fc" id="L410">        json.dateTime(&quot;updateTimestamp&quot;);</span>
+<span class="fc" id="L411">        String content =</span>
+<span class="pc" id="L412">                json.pattern(&quot;content&quot;, 1, 5000, TemplateService.PLAIN_TEXT).orElseThrow(() -&gt; json.missing(&quot;content&quot;));</span>
+<span class="fc" id="L413">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L414">            RequestRow r = access.lockVisible(caller, id);</span>
+<span class="pc bpc" id="L415" title="1 of 2 branches missed.">            boolean applicantMay = RequestAccess.owns(caller, r)</span>
+<span class="nc bnc" id="L416" title="All 2 branches missed.">                    &amp;&amp; caller.has(Access.APPLICANT)</span>
+<span class="pc bnc" id="L417" title="All 2 branches missed.">                    &amp;&amp; StatusPolicy.applicantMayEditContent(r.status());</span>
+<span class="pc bpc" id="L418" title="2 of 4 branches missed.">            boolean notaryMay = caller.isNotary() &amp;&amp; StatusPolicy.notaryMayComment(r.status());</span>
+<span class="pc bpc" id="L419" title="2 of 4 branches missed.">            if (!applicantMay &amp;&amp; !notaryMay) {</span>
+<span class="nc" id="L420">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="fc" id="L422">            Instant now = Db.now();</span>
+<span class="fc" id="L423">            store.insertComment(new CommentRow(UUID.randomUUID(), id, caller.username(), content, now, now));</span>
+<span class="fc" id="L424">            store.touch(id, now);</span>
+<span class="fc" id="L425">            return views.one(store.find(id).orElseThrow());</span>
+        });
+    }
+
+    // Documents (D10, D11, D54, D61)
+
+    public Obj requestAdditionalDocument(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L432">        JsonBody json = JsonBody.object(body)</span>
+<span class="fc" id="L433">                .only(</span>
+                        &quot;id&quot;,
+                        &quot;description&quot;,
+                        &quot;documentTemplate&quot;,
+                        &quot;mimeType&quot;,
+                        &quot;filename&quot;,
+                        &quot;filesize&quot;,
+                        &quot;hasContent&quot;,
+                        &quot;mandatory&quot;,
+                        &quot;content&quot;,
+                        &quot;ruleExecutions&quot;,
+                        &quot;type&quot;,
+                        &quot;creationTimestamp&quot;,
+                        &quot;updateTimestamp&quot;);
+<span class="fc" id="L447">        String description = json.requiredString(&quot;description&quot;, 1, 255);</span>
+<span class="fc" id="L448">        JsonBody mime = json.requiredObject(&quot;mimeType&quot;).only(&quot;id&quot;, &quot;value&quot;, &quot;description&quot;);</span>
+<span class="fc" id="L449">        UUID mimeId = mime.requiredUuid(&quot;id&quot;);</span>
+<span class="fc" id="L450">        mime.string(&quot;value&quot;, 0, 255);</span>
+<span class="fc" id="L451">        mime.string(&quot;description&quot;, 0, 255);</span>
+<span class="fc" id="L452">        MimeTypeRow mimeType = mimeTypes.require(mimeId, &quot;mimeType.id&quot;);</span>
+<span class="fc" id="L453">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L454">            RequestRow r = access.lockAny(id);</span>
+<span class="pc bpc" id="L455" title="1 of 2 branches missed.">            if (!StatusPolicy.notaryMayRequestDocument(r.status())) {</span>
+<span class="nc" id="L456">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="fc" id="L458">            Instant now = Db.now();</span>
+<span class="fc" id="L459">            store.insertDocument(new DocumentRow(</span>
+<span class="fc" id="L460">                    UUID.randomUUID(),</span>
+                    id,
+<span class="fc" id="L462">                    store.nextDocumentPosition(id),</span>
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    description,
+                    true,
+<span class="fc" id="L470">                    mimeType.id(),</span>
+<span class="fc" id="L471">                    mimeType.value(),</span>
+<span class="fc" id="L472">                    mimeType.description(),</span>
+                    DocumentType.UPLOAD,
+                    true,
+                    null,
+                    0,
+                    null,
+                    null,
+                    now,
+                    now));
+<span class="fc" id="L481">            store.touch(id, now);</span>
+<span class="fc" id="L482">            return views.one(store.find(id).orElseThrow());</span>
+        });
+    }
+
+    public Obj uploadDocument(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L487">        JsonBody json = JsonBody.object(body)</span>
+<span class="fc" id="L488">                .only(</span>
+                        &quot;id&quot;,
+                        &quot;documentTemplate&quot;,
+                        &quot;mimeType&quot;,
+                        &quot;description&quot;,
+                        &quot;filename&quot;,
+                        &quot;filesize&quot;,
+                        &quot;hasContent&quot;,
+                        &quot;mandatory&quot;,
+                        &quot;content&quot;,
+                        &quot;ruleExecutions&quot;,
+                        &quot;type&quot;,
+                        &quot;creationTimestamp&quot;,
+                        &quot;updateTimestamp&quot;);
+<span class="fc" id="L502">        UUID slotId = json.requiredUuid(&quot;id&quot;);</span>
+<span class="fc" id="L503">        String filename = json.requiredString(&quot;filename&quot;, 1, 255);</span>
+<span class="fc" id="L504">        String encoded = json.requiredString(&quot;content&quot;, 4, Integer.MAX_VALUE);</span>
+<span class="fc" id="L505">        byte[] content = decode(encoded);</span>
+<span class="pc bpc" id="L506" title="1 of 2 branches missed.">        if (content.length &gt; props.maxDocumentBytes()) {</span>
+<span class="nc" id="L507">            throw new ApiException(ProblemType.PAYLOAD_TOO_LARGE, &quot;The document is larger than 10 MiB&quot;);</span>
+        }
+<span class="fc" id="L509">        RequestRow owned = access.owned(caller, id);</span>
+<span class="fc" id="L510">        DocumentRow slot = store.document(owned.id(), slotId)</span>
+<span class="fc" id="L511">                .orElseThrow(() -&gt; ApiException.invalid(&quot;Property id names no document slot of this request&quot;));</span>
+<span class="fc bfc" id="L512" title="All 2 branches covered.">        if (slot.type() == DocumentType.EIDAS) {</span>
+<span class="fc" id="L513">            throw ApiException.invalid(&quot;A document of type eIDAS is fetched, not uploaded&quot;);</span>
+        }
+<span class="fc bfc" id="L515" title="All 2 branches covered.">        if (!ContentSignature.matches(slot.mimeValue(), content)) {</span>
+<span class="fc" id="L516">            throw ApiException.invalid(&quot;The document content does not match the MIME type &quot; + slot.mimeValue());</span>
+        }
+<span class="fc" id="L518">        return tx.execute(status -&gt; {</span>
+<span class="fc" id="L519">            RequestRow r = access.lockOwned(caller, id);</span>
+<span class="pc bpc" id="L520" title="1 of 2 branches missed.">            if (!StatusPolicy.applicantMayEditContent(r.status())) {</span>
+<span class="nc" id="L521">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="fc" id="L523">            Instant now = Db.now();</span>
+<span class="fc" id="L524">            store.setContent(slotId, filename, content, sha256(content), null, now);</span>
+<span class="fc" id="L525">            store.resetExecutionsOfDocument(id, slotId);</span>
+<span class="fc" id="L526">            store.touch(id, now);</span>
+<span class="fc" id="L527">            return views.one(store.find(id).orElseThrow());</span>
+        });
+    }
+
+    private static byte[] decode(String encoded) {
+        byte[] content;
+        try {
+<span class="fc" id="L534">            content = Base64.getDecoder().decode(encoded.strip());</span>
+<span class="fc" id="L535">        } catch (IllegalArgumentException e) {</span>
+            try {
+<span class="fc" id="L537">                content = Base64.getMimeDecoder().decode(encoded);</span>
+<span class="pc bpc" id="L538" title="1 of 2 branches missed.">                if (!Pattern.matches(&quot;^[A-Za-z0-9+/=\\s]*$&quot;, encoded)) {</span>
+<span class="fc" id="L539">                    throw ApiException.invalid(&quot;Property content must be base64&quot;);</span>
+                }
+<span class="nc" id="L541">            } catch (IllegalArgumentException e2) {</span>
+<span class="nc" id="L542">                throw ApiException.invalid(&quot;Property content must be base64&quot;);</span>
+<span class="nc" id="L543">            }</span>
+<span class="fc" id="L544">        }</span>
+<span class="pc bpc" id="L545" title="1 of 2 branches missed.">        if (content.length == 0) {</span>
+<span class="nc" id="L546">            throw ApiException.invalid(&quot;The document must not be empty&quot;);</span>
+        }
+<span class="fc" id="L548">        return content;</span>
+    }
+
+    public Obj getDocument(Caller caller, UUID id, UUID documentId) {
+<span class="fc" id="L552">        RequestRow r = access.visible(caller, id);</span>
+<span class="fc" id="L553">        DocumentRow d =</span>
+<span class="pc" id="L554">                store.document(r.id(), documentId).orElseThrow(() -&gt; ApiException.notFound(&quot;Document not found&quot;));</span>
+<span class="fc" id="L555">        List&lt;Obj&gt; executions = views.executionsByDocument(List.of(id)).getOrDefault(documentId, List.of());</span>
+<span class="pc bpc" id="L556" title="1 of 2 branches missed.">        return Views.document(d, executions, d.hasContent() ? store.content(documentId) : null);</span>
+    }
+
+    public void deleteDocument(Caller caller, UUID id, UUID documentId) {
+<span class="fc" id="L560">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L561">            RequestRow r = access.lockOwned(caller, id);</span>
+<span class="pc" id="L562">            store.document(id, documentId).orElseThrow(() -&gt; ApiException.notFound(&quot;Document not found&quot;));</span>
+<span class="pc bpc" id="L563" title="1 of 2 branches missed.">            if (!StatusPolicy.applicantMayEditContent(r.status())) {</span>
+<span class="nc" id="L564">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="fc" id="L566">            Instant now = Db.now();</span>
+<span class="fc" id="L567">            store.setContent(documentId, null, null, null, null, now);</span>
+<span class="fc" id="L568">            store.resetExecutionsOfDocument(id, documentId);</span>
+<span class="fc" id="L569">            store.touch(id, now);</span>
+<span class="fc" id="L570">        });</span>
+<span class="fc" id="L571">    }</span>
+
+    // eIDAS (D10, D18, D24, D53, D69)
+
+    public List&lt;Obj&gt; eidasAttributes(Caller caller, UUID id, UUID documentId) {
+<span class="fc" id="L576">        RequestRow r = access.visible(caller, id);</span>
+<span class="fc" id="L577">        DocumentRow d =</span>
+<span class="pc" id="L578">                store.document(r.id(), documentId).orElseThrow(() -&gt; ApiException.notFound(&quot;Document not found&quot;));</span>
+<span class="pc bpc" id="L579" title="1 of 2 branches missed.">        if (d.type() != DocumentType.EIDAS) {</span>
+<span class="nc" id="L580">            throw ApiException.precondition(&quot;eIDAS attributes are available only on documents of type eIDAS&quot;);</span>
+        }
+<span class="pc bpc" id="L582" title="1 of 2 branches missed.">        byte[] raw = d.hasContent() ? store.content(documentId) : null;</span>
+<span class="pc bpc" id="L583" title="1 of 2 branches missed.">        Optional&lt;EidasDocument&gt; doc = raw == null ? Optional.empty() : EidasDocument.parse(raw);</span>
+<span class="pc bpc" id="L584" title="1 of 2 branches missed.">        if (doc.isEmpty()) {</span>
+<span class="nc" id="L585">            throw ApiException.precondition(</span>
+                    &quot;eIDAS attributes are available only after the upload of an eIDAS document&quot;);
+        }
+<span class="fc" id="L588">        List&lt;Obj&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L589" title="All 2 branches covered.">        for (EidasDocument.Value value : doc.get().attributes()) {</span>
+<span class="pc bpc" id="L590" title="1 of 2 branches missed.">            Optional&lt;EidasCatalogue.Attribute&gt; known = value.uri() != null</span>
+<span class="fc" id="L591">                    ? EidasCatalogue.byUri(value.uri())</span>
+<span class="pc" id="L592">                    : EidasCatalogue.byFriendlyName(value.friendlyName());</span>
+<span class="fc" id="L593">            Obj view = known.map(Views::eidasAttribute)</span>
+<span class="pc" id="L594">                    .orElseGet(() -&gt; new Obj().with(&quot;uri&quot;, value.uri()).with(&quot;friendlyName&quot;, value.friendlyName()));</span>
+<span class="fc" id="L595">            result.add(view.with(&quot;value&quot;, value.display()));</span>
+<span class="fc" id="L596">        }</span>
+<span class="fc" id="L597">        return result;</span>
+    }
+
+    public void fetchEidasAttributes(Caller caller, UUID id, UUID documentId) {
+<span class="fc" id="L601">        RequestRow r = access.owned(caller, id);</span>
+<span class="fc" id="L602">        DocumentRow d =</span>
+<span class="pc" id="L603">                store.document(r.id(), documentId).orElseThrow(() -&gt; ApiException.notFound(&quot;Document not found&quot;));</span>
+<span class="pc bpc" id="L604" title="1 of 2 branches missed.">        if (!StatusPolicy.applicantMayEditContent(r.status())) {</span>
+<span class="nc" id="L605">            throw ApiException.operationNotPermitted();</span>
+        }
+<span class="pc bpc" id="L607" title="1 of 2 branches missed.">        if (!props.eidasEnabled()) {</span>
+<span class="nc" id="L608">            throw new ApiException(ProblemType.FEATURE_DISABLED, TemplateService.FEATURE_DISABLED);</span>
+        }
+<span class="pc bpc" id="L610" title="1 of 2 branches missed.">        if (caller.authProvider() != AuthProvider.EIDAS) {</span>
+<span class="nc" id="L611">            throw new ApiException(</span>
+                    ProblemType.AUTHENTICATION_METHOD_NOT_ALLOWED,
+                    &quot;Only users authenticated via eIDAS can upload this document&quot;);
+        }
+<span class="pc bpc" id="L615" title="1 of 2 branches missed.">        if (d.type() != DocumentType.EIDAS) {</span>
+<span class="nc" id="L616">            throw ApiException.precondition(&quot;This operation is allowed only on a document of type eIDAS&quot;);</span>
+        }
+<span class="fc" id="L618">        byte[] raw = dependencies.fetchEidasDocument(caller.sub());</span>
+<span class="pc bpc" id="L619" title="1 of 2 branches missed.">        if (EidasDocument.parse(raw).isEmpty()) {</span>
+<span class="nc" id="L620">            throw dependencies.tier1Unusable();</span>
+        }
+<span class="fc" id="L622">        boolean verified = verifier.verify(raw);</span>
+<span class="fc bfc" id="L623" title="All 2 branches covered.">        if (!verified) {</span>
+<span class="fc" id="L624">            LOG.warn(&quot;eIDAS document of request {} failed signature verification&quot;, id);</span>
+        }
+<span class="fc" id="L626">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L627">            RequestRow locked = access.lockOwned(caller, id);</span>
+<span class="pc bpc" id="L628" title="1 of 2 branches missed.">            if (!StatusPolicy.applicantMayEditContent(locked.status())) {</span>
+<span class="nc" id="L629">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="fc" id="L631">            Instant now = Db.now();</span>
+<span class="fc" id="L632">            store.setContent(documentId, &quot;eidas-document.json&quot;, raw, sha256(raw), verified, now);</span>
+<span class="fc" id="L633">            store.resetExecutionsOfDocument(id, documentId);</span>
+<span class="fc" id="L634">            store.touch(id, now);</span>
+<span class="fc" id="L635">        });</span>
+<span class="fc" id="L636">    }</span>
+
+    // Identity attributes (D17, D73)
+
+    public List&lt;Obj&gt; identityAttributes(UUID id) {
+<span class="fc" id="L641">        access.any(id);</span>
+<span class="fc" id="L642">        return Views.identityAttributes(store.identityAttributes(id));</span>
+    }
+
+    public void replaceIdentityAttributes(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L646">        List&lt;String&gt; codes = TemplateService.identityAttributeCodes(JsonBody.array(body, 100));</span>
+<span class="fc" id="L647">        dependencies.requireKnownIdentityAttributes(codes);</span>
+<span class="fc" id="L648">        tx.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L649">            RequestRow r = access.lockAny(id);</span>
+<span class="pc bpc" id="L650" title="1 of 2 branches missed.">            if (!StatusPolicy.notaryMayReplaceIdentityAttributes(r.status())) {</span>
+<span class="nc" id="L651">                throw ApiException.operationNotPermitted();</span>
+            }
+<span class="fc" id="L653">            store.replaceIdentityAttributes(id, codes);</span>
+<span class="fc" id="L654">            store.touch(id, Db.now());</span>
+<span class="fc" id="L655">        });</span>
+<span class="fc" id="L656">        log.identityAttributesChanged(BusinessLog.Actor.user(caller.username()), &quot;onboardingRequest&quot;, id, codes.size());</span>
+<span class="fc" id="L657">    }</span>
+
+    public static String sha256(byte[] content) {
+        try {
+<span class="fc" id="L661">            return HexFormat.of().formatHex(MessageDigest.getInstance(&quot;SHA-256&quot;).digest(content));</span>
+<span class="nc" id="L662">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L663">            throw new IllegalStateException(e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

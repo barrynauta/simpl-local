@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MimeTypeService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.service</a> &gt; <span class="el_source">MimeTypeService.java</span></div><h1>MimeTypeService.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.service;
+
+import eu.simpl.onboarding.logging.BusinessLog;
+import eu.simpl.onboarding.store.Db;
+import eu.simpl.onboarding.store.MimeTypeStore;
+import eu.simpl.onboarding.store.MimeTypeStore.MimeTypeRow;
+import eu.simpl.onboarding.web.ApiException;
+import eu.simpl.onboarding.web.Caller;
+import eu.simpl.onboarding.web.JsonBody;
+import eu.simpl.onboarding.web.Params;
+import eu.simpl.onboarding.web.ProblemType;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** The managed MIME type list (SIMPL-5115, D11, D63). */
+@Service
+public class MimeTypeService {
+
+<span class="fc" id="L25">    public static final Pattern VALUE =</span>
+<span class="fc" id="L26">            Pattern.compile(&quot;^[A-Za-z0-9][A-Za-z0-9!#$&amp;^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&amp;^_.+-]{0,126}$&quot;);</span>
+<span class="fc" id="L27">    public static final Map&lt;String, String&gt; SORT =</span>
+<span class="fc" id="L28">            Map.of(&quot;id&quot;, &quot;id&quot;, &quot;value&quot;, &quot;value_key&quot;, &quot;description&quot;, &quot;description&quot;);</span>
+    private static final String DUPLICATE = &quot;A MIME type with this value already exists&quot;;
+
+    private final MimeTypeStore store;
+    private final BusinessLog log;
+
+<span class="fc" id="L34">    public MimeTypeService(MimeTypeStore store, BusinessLog log) {</span>
+<span class="fc" id="L35">        this.store = store;</span>
+<span class="fc" id="L36">        this.log = log;</span>
+<span class="fc" id="L37">    }</span>
+
+    public Obj page(Params.Page page) {
+<span class="fc" id="L40">        long total = store.count();</span>
+<span class="fc" id="L41">        List&lt;Obj&gt; content = store.page(page.orderBy(), page.size(), page.offset()).stream()</span>
+<span class="fc" id="L42">                .map(Views::mimeType)</span>
+<span class="fc" id="L43">                .toList();</span>
+<span class="fc" id="L44">        return new Obj().with(&quot;content&quot;, content).with(&quot;page&quot;, Pages.metadata(page, total));</span>
+    }
+
+    public Obj get(UUID id) {
+<span class="fc" id="L48">        return Views.mimeType(find(id));</span>
+    }
+
+    private MimeTypeRow find(UUID id) {
+<span class="fc" id="L52">        return store.find(id).orElseThrow(() -&gt; ApiException.notFound(&quot;MIME type not found&quot;));</span>
+    }
+
+    @Transactional
+    public Obj create(Caller caller, byte[] body) {
+<span class="fc" id="L57">        JsonBody json = JsonBody.object(body).only(&quot;id&quot;, &quot;value&quot;, &quot;description&quot;);</span>
+<span class="fc" id="L58">        json.uuid(&quot;id&quot;);</span>
+<span class="pc" id="L59">        String value = json.pattern(&quot;value&quot;, 1, 255, VALUE).orElseThrow(() -&gt; json.missing(&quot;value&quot;));</span>
+<span class="fc" id="L60">        String description = json.requiredString(&quot;description&quot;, 0, 255);</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (store.findByValue(value).isPresent()) {</span>
+<span class="fc" id="L62">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, DUPLICATE);</span>
+        }
+<span class="fc" id="L64">        Instant now = Db.now();</span>
+<span class="fc" id="L65">        MimeTypeRow row = new MimeTypeRow(UUID.randomUUID(), value, description, now, now);</span>
+        try {
+<span class="fc" id="L67">            store.insert(row);</span>
+<span class="nc" id="L68">        } catch (DuplicateKeyException e) {</span>
+<span class="nc" id="L69">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, DUPLICATE);</span>
+<span class="fc" id="L70">        }</span>
+<span class="fc" id="L71">        log.adminChange(</span>
+<span class="fc" id="L72">                &quot;mime_type_changed&quot;, BusinessLog.Actor.user(caller.username()), &quot;mimeType&quot;, row.id(), &quot;created&quot;);</span>
+<span class="fc" id="L73">        return Views.mimeType(row);</span>
+    }
+
+    @Transactional
+    public Obj update(Caller caller, UUID id, byte[] body) {
+<span class="fc" id="L78">        JsonBody json = JsonBody.object(body).only(&quot;id&quot;, &quot;value&quot;, &quot;description&quot;);</span>
+<span class="fc" id="L79">        UUID bodyId = json.requiredUuid(&quot;id&quot;);</span>
+<span class="pc" id="L80">        String value = json.pattern(&quot;value&quot;, 1, 255, VALUE).orElseThrow(() -&gt; json.missing(&quot;value&quot;));</span>
+<span class="fc" id="L81">        String description = json.string(&quot;description&quot;, 0, 255).orElse(null);</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (!bodyId.equals(id)) {</span>
+<span class="fc" id="L83">            throw ApiException.invalid(&quot;Property id must match the path parameter mimeTypeId&quot;);</span>
+        }
+<span class="fc" id="L85">        MimeTypeRow current = find(id);</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        store.findByValue(value).filter(other -&gt; !other.id().equals(id)).ifPresent(other -&gt; {</span>
+<span class="nc" id="L87">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, DUPLICATE);</span>
+        });
+<span class="fc" id="L89">        MimeTypeRow row = new MimeTypeRow(</span>
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">                id, value, description == null ? current.description() : description, current.createdAt(), Db.now());</span>
+        try {
+<span class="fc" id="L92">            store.update(row);</span>
+<span class="nc" id="L93">        } catch (DuplicateKeyException e) {</span>
+<span class="nc" id="L94">            throw new ApiException(ProblemType.DUPLICATE_RESOURCE, DUPLICATE);</span>
+<span class="fc" id="L95">        }</span>
+<span class="fc" id="L96">        log.adminChange(&quot;mime_type_changed&quot;, BusinessLog.Actor.user(caller.username()), &quot;mimeType&quot;, id, &quot;updated&quot;);</span>
+<span class="fc" id="L97">        return Views.mimeType(row);</span>
+    }
+
+    @Transactional
+    public void delete(Caller caller, UUID id) {
+<span class="fc" id="L102">        find(id);</span>
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">        if (store.inUse(id)) {</span>
+<span class="nc" id="L104">            throw new ApiException(ProblemType.RESOURCE_IN_USE, &quot;The MIME type is used by a document template&quot;);</span>
+        }
+<span class="fc" id="L106">        store.delete(id);</span>
+<span class="fc" id="L107">        log.adminChange(&quot;mime_type_changed&quot;, BusinessLog.Actor.user(caller.username()), &quot;mimeType&quot;, id, &quot;deleted&quot;);</span>
+<span class="fc" id="L108">    }</span>
+
+    public MimeTypeRow require(UUID id, String property) {
+<span class="fc" id="L111">        return store.find(id)</span>
+<span class="fc" id="L112">                .orElseThrow(() -&gt; ApiException.invalid(&quot;Property &quot; + property + &quot; names an unknown MIME type&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

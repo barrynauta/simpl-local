@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TraceContext.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.web</a> &gt; <span class="el_source">TraceContext.java</span></div><h1>TraceContext.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.web;
+
+import java.security.SecureRandom;
+import java.util.HexFormat;
+import java.util.regex.Pattern;
+import org.slf4j.MDC;
+
+/** W3C trace context (D30): the trace id lives in the MDC key traceId and goes out in a traceparent header. */
+public final class TraceContext {
+
+    public static final String MDC_KEY = &quot;traceId&quot;;
+<span class="fc" id="L12">    private static final Pattern TRACEPARENT = Pattern.compile(&quot;^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$&quot;);</span>
+<span class="fc" id="L13">    private static final String ZERO_TRACE = &quot;0&quot;.repeat(32);</span>
+<span class="fc" id="L14">    private static final SecureRandom RANDOM = new SecureRandom();</span>
+
+    private TraceContext() {}
+
+    /** The trace id of a valid incoming traceparent header, or a new one. */
+    public static String traceIdFrom(String traceparent) {
+<span class="fc bfc" id="L20" title="All 2 branches covered.">        if (traceparent != null) {</span>
+<span class="fc" id="L21">            var m = TRACEPARENT.matcher(traceparent.trim());</span>
+<span class="pc bpc" id="L22" title="2 of 6 branches missed.">            if (m.matches() &amp;&amp; !ZERO_TRACE.equals(m.group(1)) &amp;&amp; !&quot;0000000000000000&quot;.equals(m.group(2))) {</span>
+<span class="fc" id="L23">                return m.group(1);</span>
+            }
+        }
+<span class="fc" id="L26">        return newTraceId();</span>
+    }
+
+    public static String newTraceId() {
+<span class="fc" id="L30">        return randomHex(16);</span>
+    }
+
+    /** Starts a trace for work that has no caller (jobs, workers). */
+    public static void startNew() {
+<span class="fc" id="L35">        MDC.put(MDC_KEY, newTraceId());</span>
+<span class="fc" id="L36">    }</span>
+
+    public static String current() {
+<span class="fc" id="L39">        String id = MDC.get(MDC_KEY);</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        return id != null ? id : newTraceId();</span>
+    }
+
+    /** The traceparent header for an outgoing call: the current trace id with a new span id. */
+    public static String outgoingTraceparent() {
+<span class="fc" id="L45">        return &quot;00-&quot; + current() + &quot;-&quot; + randomHex(8) + &quot;-01&quot;;</span>
+    }
+
+    private static String randomHex(int bytes) {
+<span class="fc" id="L49">        byte[] b = new byte[bytes];</span>
+<span class="fc" id="L50">        RANDOM.nextBytes(b);</span>
+<span class="fc" id="L51">        return HexFormat.of().formatHex(b);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

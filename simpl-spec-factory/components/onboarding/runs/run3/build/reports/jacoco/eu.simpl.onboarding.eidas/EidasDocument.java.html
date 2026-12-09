@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EidasDocument.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">onboarding-be</a> &gt; <a href="index.source.html" class="el_package">eu.simpl.onboarding.eidas</a> &gt; <span class="el_source">EidasDocument.java</span></div><h1>EidasDocument.java</h1><pre class="source lang-java linenums">package eu.simpl.onboarding.eidas;
+
+import eu.simpl.onboarding.integration.Json;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Optional;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The content of an eIDAS document from the Tier 1 authentication provider: a JAdES signature in flattened JSON
+ * serialization whose payload holds {personType, attributes: [{uri, friendlyName, value}]}, or the same object
+ * unsigned (which never verifies, D69).
+ */
+<span class="fc" id="L15">public record EidasDocument(boolean signed, String personType, List&lt;Value&gt; attributes) {</span>
+
+    /** One attribute with its values (an eIDAS attribute can have several). */
+<span class="fc" id="L18">    public record Value(String uri, String friendlyName, List&lt;String&gt; values) {</span>
+
+        public String display() {
+<span class="fc" id="L21">            return String.join(&quot;, &quot;, values);</span>
+        }
+    }
+
+    /** Parses the document; empty when it lacks the attribute structure (D18). */
+    public static Optional&lt;EidasDocument&gt; parse(byte[] raw) {
+<span class="fc" id="L27">        JsonNode node = Json.tryParse(raw);</span>
+<span class="pc bpc" id="L28" title="1 of 4 branches missed.">        if (node == null || !node.isObject()) {</span>
+<span class="fc" id="L29">            return Optional.empty();</span>
+        }
+<span class="fc" id="L31">        boolean signed =</span>
+<span class="pc bpc" id="L32" title="1 of 4 branches missed.">                node.path(&quot;payload&quot;).isString() &amp;&amp; node.path(&quot;signature&quot;).isString();</span>
+<span class="fc" id="L33">        JsonNode content = node;</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (signed) {</span>
+            try {
+<span class="fc" id="L36">                content = Json.tryParse(</span>
+<span class="fc" id="L37">                        Base64.getUrlDecoder().decode(node.path(&quot;payload&quot;).stringValue()));</span>
+<span class="nc" id="L38">            } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L39">                return Optional.empty();</span>
+<span class="fc" id="L40">            }</span>
+<span class="pc bpc" id="L41" title="2 of 4 branches missed.">            if (content == null || !content.isObject()) {</span>
+<span class="nc" id="L42">                return Optional.empty();</span>
+            }
+        }
+<span class="fc" id="L45">        JsonNode list = content.path(&quot;attributes&quot;);</span>
+<span class="pc bpc" id="L46" title="1 of 2 branches missed.">        if (!list.isArray()) {</span>
+<span class="nc" id="L47">            return Optional.empty();</span>
+        }
+<span class="fc" id="L49">        List&lt;Value&gt; values = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        for (JsonNode item : list) {</span>
+<span class="fc" id="L51">            Optional&lt;Value&gt; value = value(item);</span>
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">            if (value.isEmpty()) {</span>
+<span class="nc" id="L53">                return Optional.empty();</span>
+            }
+<span class="fc" id="L55">            values.add(value.get());</span>
+<span class="fc" id="L56">        }</span>
+<span class="fc" id="L57">        return Optional.of(new EidasDocument(signed, content.path(&quot;personType&quot;).asString(null), values));</span>
+    }
+
+    private static Optional&lt;Value&gt; value(JsonNode item) {
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">        if (!item.isObject()) {</span>
+<span class="nc" id="L62">            return Optional.empty();</span>
+        }
+<span class="fc" id="L64">        String uri = item.path(&quot;uri&quot;).asString(null);</span>
+<span class="fc" id="L65">        String friendly = item.path(&quot;friendlyName&quot;).asString(null);</span>
+<span class="pc bpc" id="L66" title="3 of 4 branches missed.">        if (uri == null &amp;&amp; friendly == null) {</span>
+<span class="nc" id="L67">            return Optional.empty();</span>
+        }
+<span class="fc" id="L69">        List&lt;String&gt; values = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L70">        JsonNode v = item.path(&quot;value&quot;);</span>
+<span class="pc bpc" id="L71" title="1 of 2 branches missed.">        if (v.isArray()) {</span>
+<span class="nc" id="L72">            v.forEach(x -&gt; values.add(x.asString(&quot;&quot;)));</span>
+<span class="pc bpc" id="L73" title="2 of 4 branches missed.">        } else if (v.isValueNode() &amp;&amp; !v.isNull()) {</span>
+<span class="fc" id="L74">            values.add(v.asString(&quot;&quot;));</span>
+        }
+<span class="fc" id="L76">        return Optional.of(new Value(uri, friendly, values));</span>
+    }
+
+    /** The attribute matching the catalogue entry, by URI or friendly name. */
+    public Optional&lt;Value&gt; find(EidasCatalogue.Attribute attribute) {
+<span class="nc" id="L81">        return find(attribute.uri(), attribute.friendlyName());</span>
+    }
+
+    public Optional&lt;Value&gt; find(String uri, String friendlyName) {
+<span class="fc" id="L85">        return attributes.stream()</span>
+<span class="pc bpc" id="L86" title="2 of 4 branches missed.">                .filter(a -&gt; (uri != null &amp;&amp; uri.equals(a.uri()))</span>
+<span class="pc bnc" id="L87" title="All 6 branches missed.">                        || (a.uri() == null &amp;&amp; friendlyName != null &amp;&amp; friendlyName.equalsIgnoreCase(a.friendlyName())))</span>
+<span class="fc" id="L88">                .findFirst();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
