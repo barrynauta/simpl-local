@@ -1,10 +1,12 @@
-# Build profile of Onboarding for steps 40 to 70. Run 4, prepared 9 Dec 2026 (journal O46 to O51).
+# Build profile of Onboarding for steps 40 to 70. Run 5, prepared 9 Dec 2026 (journal O55): a clean factory run with the
+# O52/O53 spec answers in the inputs from the start, to show the factory alone gets to the run4-fix result.
+# Run 4 was prepared 9 Dec 2026 (journal O46 to O51).
 # Run 4 replicates upstream (journal O41, O44): every decision is settled or confirmed (decisions.json, 78),
 # the contract is the published OpenAPI plus specs/api/CORRECTIONS.md (D65), the component runs behind the real
 # Tier 1 gateway with the two upstream realms (E1, E2: specs/environment/iaa-slice/), and the credential feature of
 # D78 is added (9 stories). Runs 1 to 3: see the git history of this file.
 component: onboarding
-compose_project: ob-factory-run4
+compose_project: ob-factory-run5
 start: bash stack.sh up
 stack:
   backend: Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed). As upstream, the backend checks no token signature and no role (E2); it decodes the bearer token's claims (roles from 'client-roles', eIDAS login from 'idp' equal to 'eidas') and trusts the gateway. Liquibase or Flyway for the schema; HTTP client Spring RestClient; scheduler as E7; secrets from the environment
@@ -40,7 +42,7 @@ tests:
     STORE_DOWN_API_URL: http://localhost:8399
     EIDAS_OFF_API_URL: http://localhost:8394
     EIDAS_OFF_UI_URL: http://localhost:4634
-    LOGS_CMD: docker compose -p ob-factory-run4 logs --no-log-prefix backend   # the main backend's log; follows compose_project
+    LOGS_CMD: docker compose -p ob-factory-run5 logs --no-log-prefix backend   # the main backend's log; follows compose_project
   users: 'from specs/environment/iaa-slice/setup-realm.py. Realm onboarding (applicants): applicant1, applicant2, newuser1, newuser2, eidas1 (claim idp=eidas). Realm authority (management): notary1 (NOTARY), manager1 (T2IAA_M), both1 (both), other1 (no Onboarding role). Password = user name + ''-Pass1!'''
   reset: tests may not reset the store; every scenario creates its own data with a unique run id
   timing: a test-only interval override for expiry and background jobs (E6), so expiry can be observed; no limits of D15 (dropped)
@@ -56,6 +58,10 @@ tests:
     - applicant and management calls use different prefixes and realms; pick both from the user, in one helper
     - the eIDAS scenarios log in as eidas1, whose token carries idp=eidas; the backend reads that claim, not a header
     - documents in fixtures have content that matches their MIME type for every type (upstream checks every type, R16)
+  lessons_from_run4:   # run 4 report and the run4-fix addendum (journal O54)
+    - every template POST sends the required identityAttributes (7 run 4 test bugs left it out)
+    - the regression scenarios REG-001 to REG-016 are taken over from input/regressions; acceptance is blocked without them
+    - a fix round runs the full suite, not only the target scenarios (run4-fix B7 passed its target and broke SIMPL-271 AC3)
 finish_line:
   - the start command succeeds from a clean state, including setup-realm.py
   - 'smoke.sh, through the gateway: token for applicant1 (realm onboarding), create an onboarding request, add a document, submit; notary1 (realm authority) lists it and approves or rejects it; other1 gets 403 on the request list; no token gets 401'
@@ -65,7 +71,7 @@ finish_line:
   - the design documents carry a security section that takes over specs/security/THREAT-MODEL-DRAFT.md, with the status of each threat; DEVIATIONS.md lists every row with status gap or owner
   - leave the stack running
 compare_with:
-  run: Onboarding run 3 (4 Dec 2026), components/onboarding/runs/run3 (1,009 of 1,080 scenarios). Run 3 followed the decided contract and its own token checks; run 4 follows upstream, so many scenarios differ by design. Also compare with experiments/upstream/REPORT.md (run 3's suite on upstream).
+  run: Onboarding run 4 (9 Dec 2026), components/onboarding/runs/run4 (420 of 492 scenarios), and the hand-assisted runs/run4-fix (API 325/0, UI 162/0, store-down 4/4). Run 5 should reach run4-fix without hand fixes. Earlier baseline, Onboarding run 3 (4 Dec 2026), components/onboarding/runs/run3 (1,009 of 1,080 scenarios). Run 3 followed the decided contract and its own token checks; run 4 follows upstream, so many scenarios differ by design. Also compare with experiments/upstream/REPORT.md (run 3's suite on upstream).
 fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
   openapi: specs/api/onboarding-be/onboarding-v1.yaml   # the published contract (D65)
   base_url: http://localhost:8396/onboardingManagementApi/v1   # through the gateway

@@ -498,3 +498,12 @@ Run 4 fixed in a copy and rerun, like run 1's test fix: `runs/run4-fix/ADDENDUM.
 - Lesson: spec answers must reach the code writer before a fix round; the build agent got its scope before O52, which caused 4 of the 6 API failures after the first rerun.
 - Lesson: a fix round runs the full suite. The agent's B7 fix passed its target and broke SIMPL-271 AC3.
 - Escalations, not built: Q2 (gateway 3.0.5 has no DELETE route for requests), Q14 (backend ports published with unsigned tokens accepted), Q15b (no business log for template changes, upstream).
+
+## Run 5 started (9 Dec 2026, journal O55)
+
+Barry asked for a clean run 5: the factory alone, no hand fixes, to show it reaches the run4-fix result (API 325/0, UI 162/0, store-down 4/4).
+- Inputs: decisions with the O52 and O53 answers, REG-001 to REG-016, build profile with compose_project ob-factory-run5 and lessons_from_run4 (identityAttributes in template POSTs, REG scenarios taken over, full suite in a fix round).
+- Engine: onboarding-run2 branch at edb6541 (with the off-boarding run 6 lessons in the test writer brief); project.yaml still pins 68e5ac2.
+- The run 4 stack (ob-factory-run4) was stopped first, not removed. Stack unchanged from run 4 (no technology_stack file for Onboarding, so the stack check does not run).
+- Baseline: run 4 and run4-fix. Off-boarding run 6 was still finishing in parallel.
+- Started with `./factory run onboarding run5`, output in logs/run5.log.
