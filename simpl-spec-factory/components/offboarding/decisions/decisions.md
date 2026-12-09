@@ -227,6 +227,7 @@ The 17 owner questions of run 4 (report section 6) became R-055 to R-071, and th
 | D156 | A confirmation answers the attempt as the schema declares | provisional | R-069 |
 | D157 | Availability, RTO and RPO | approved 7 Dec 2026 | R-070 |
 | D158 | More platform rules not applicable; CDM style | provisional | R-071 |
+| D159 | Timestamps have microsecond precision | approved 9 Dec 2026 | R-073 |
 | E122 | Backup and restore run as the schema owner | provisional | R-065 |
 | E123 | Restart time and lock scenarios | provisional | R-059 |
 | E124 | Stub credential state is per test participant | provisional | R-072 |

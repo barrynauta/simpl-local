@@ -260,3 +260,15 @@ The operator asked to prepare run 5.
 - **Refined:** D112, D113, D124, D125, D126, D138, D139, D141, D142, E114, E116. Gate: passed, 90 decisions.
 - **Build profile:** compose project offb-factory-run5, same host ports (run 4 stack stopped, not removed); suite lessons and build notes from run 4; compare_with run4.
 - **Engine:** step 70b now refuses an answer that is not a report and asks once more in the same session.
+
+## Run 5 (7 December 2026)
+
+- Started 14:44 after the operator approved D154 and D157 as proposed (8ea118fb) and the gate was regenerated (784f1386). The local-qwen4-1 run was stopped first (same stack and ports); it resumes with `--from write`.
+- prepare, write (code 17.21 USD, tests 7.14 USD), review (45a 2.85, 45b 7.69) and stack passed.
+- **Suite harness fix:** the first suite pass skipped every scenario: the test writer pinned behave 1.2.6, which does not read tag expressions such as `not @ui`, so the json report held no passed or failed scenario. Pin changed to behave==1.3.3 (as run 4) in tests/work/requirements.txt; OFFB-1 then passed 7 of 7. Resumed with `--from suite` at 16:2x. Lesson for step 40: the test writer must pin a behave that reads the tag expressions run.sh uses (1.3 or later).
+
+## Before run 6 (9 December 2026)
+
+- **Regressions.** The operator asked that every bug found becomes a test, so regression fixes are built in. New folder `regressions/`: the register `REGRESSIONS.md` and one feature file per bug, with the failing run 5 scenarios kept as they were, tagged `@regression @REG-nnn`. REG-001 timestamp precision (3 scenarios), REG-002 the recovery job logs the attempt record (2), REG-003 the status filter's accessible name (1, the bug the run 4 build note already named and run 5 brought back). The engine now gives the scenarios to the test writer, the register only to the code writer, and reports regressions in step 70a.
+- **D159 (approved by the operator):** every timestamp is truncated to microseconds at the service's clock, so an answer equals a later read. Closes R-073 (run 5 report, gap 1). The real stack fix of 9 December (DomainClock) is the same rule. Owner question kept: should the contract state the precision?
+- Gate regenerated: passed, 91 decisions.
