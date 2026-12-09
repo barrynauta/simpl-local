@@ -1,0 +1,69 @@
+# Technology stack of the participant management domain (Onboarding, Off-boarding, Identity Provider, Users and Roles): the libraries, versions and repository layout every build of this project uses.
+# Part of the outer layer of the specifications, next to the API, coding and security guidelines.
+# A build follows it exactly. A different version or library is a deviation that needs a decision
+# (decisions.json) with a reason; DEVIATIONS.md alone is not enough. Checked by check_stack.py.
+#
+# Source: the upstream Identity Provider (the closest neighbour of participant management), main branch:
+#   backend  code.europa.eu simpl/simpl-open/security/access-control-and-trust/identity-provider-federation/identity-provider/identity-provider-be, commit 5f3e3de6 (2026-11-26)
+#   frontend same group, identity-provider-fe, commit e444e6b (2026-11-30)
+#   parent   eu.europa.ec.simpl:simpl-parent:3.3.0 (the versions below come from its properties)
+# Collected 2026-12-09. Frozen: a newer upstream is a new, dated copy, not an edit in place.
+collected: 2026-12-09
+backend:
+  language: {name: Java, version: "21"}
+  build: {tool: Maven, wrapper: mvnw}
+  parent: {group: eu.europa.ec.simpl, artifact: simpl-parent, version: 3.3.0}
+  framework: {name: Spring Boot, version: 4.1.2, via: simpl-parent}
+  spring_cloud: 2025.1.4
+  simpl_libraries:        # shared Simpl code: use these, never a copy of what they do
+    - {group: eu.europa.ec.simpl, artifact: simpl-spring-boot-starter, version: 3.3.0, for: "mTLS client, security and common configuration"}
+    - {group: eu.europa.ec.simpl, artifact: simpl-api-iaa, version: 3.3.0, for: "generated IAA API clients (Identity Provider, Users and Roles)"}
+    - {group: eu.europa.ec.simpl, artifact: simpl-test-lib, version: 3.3.0, scope: test}
+  required:               # starters and libraries in the upstream neighbour; versions managed by simpl-parent unless given
+    - spring-boot-starter-web          # Spring MVC: no hand-written router or front controller
+    - spring-boot-starter-validation
+    - spring-boot-starter-data-jpa
+    - spring-boot-starter-liquibase    # database migrations: Liquibase, not Flyway
+    - spring-boot-starter-actuator
+    - {artifact: springdoc-openapi-starter-webmvc-ui, version: 3.2.0}
+    - {artifact: mapstruct, version: 1.6.3}
+    - lombok
+    - {artifact: shedlock-spring, version: 7.10.1}   # scheduled jobs on more than one instance
+    - postgresql
+  test:
+    - spring-boot-starter-test
+    - {artifact: instancio-junit, version: 5.6.0}
+  allowed:                # managed by simpl-parent; use when needed, at the parent's version
+    - {artifact: wiremock, version: 3.13.2}
+    - {artifact: COMMON_LOGGING, version: 3.2.1, for: "the Simpl log format (simpl.common.logging.version), when not brought in by the starter"}
+  formatting: {tool: spotless-maven-plugin, version: 2.43.0, via: simpl-parent}   # configured in the parent; a build does not override it
+  not_used: [Flyway, Logback configuration of its own, a hand-written HTTP router or OAuth client]
+frontend:
+  framework: {name: Angular, via: "@eui/deps-base 21.4.4 (EU UI library; brings Angular 21)"}
+  packages:
+    "@eui/deps-base": 21.4.4
+    "@angular-architects/module-federation": 21.2.2   # a micro-frontend loaded by the Simpl shell
+    keycloak-angular: 21.0.0
+    keycloak-js: 26.2.4
+  package_manager: yarn
+  test: {jest: 30.4.2, jest-preset-angular: 16.1.5}
+  lint: {eslint: true, prettier: 2.8.8}
+  not_used: [Vue, another UI component library]
+repository:               # layout of an upstream component repository
+  required:
+    - pom.xml or package.json
+    - Dockerfile
+    - charts/            # Helm chart: Chart.yaml and values.yaml
+    - documents/         # installation, deployment and upgrade guides
+    - openapi/           # backend only
+    - LICENSE
+    - NOTICE
+    - CHANGELOG.md
+    - README.md
+    - sonar-project.properties
+    - pipeline.variables.sh   # read by the shared GitLab CI pipeline
+  licence: EUPL-1.2, as LICENSE in the upstream neighbour
+deployment: {packaging: Helm chart per component, deployed by the Simpl agent charts}
+open_questions:
+  - "The behave suite of the factory stays Python; upstream keeps Gherkin tests in a separate Maven test repository. Keep the factory suite for the experiment; a contribution needs the Maven form."
+  - "The CI template behind pipeline.variables.sh lives outside the component; not copied here."
