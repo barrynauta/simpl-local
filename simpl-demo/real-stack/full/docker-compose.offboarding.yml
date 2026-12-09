@@ -1,0 +1,151 @@
+# Phase 5: the Off-boarding service (run 5 build) wired to the real R4.1 components. Hand written (not generated). Merged by COMPOSE_FILE in .env, project simpl-full.
+# Source of the service and UI: spec-factory-runs/simpl-open-offboarding-run5/build/work (images built by offboarding/build-images.sh, checksums in state/offboarding-build.txt).
+# Env names: backend/src/main/java/eu/simpl/offboarding/support/Settings.java; defaults and test values: that folder's docker-compose.yml:3-31, :253-271, :305-313.
+name: simpl-full
+x-offb: &offb
+  restart: unless-stopped
+  networks: [full]
+services:
+  proxy:
+    volumes:
+      - ./proxy/offboarding.Caddyfile:/etc/caddy/offboarding.Caddyfile:ro
+
+  offboarding-db-init:
+    # three database roles in the shared postgres (db-init.sh), then done
+    image: postgres:16-alpine
+    environment: {POSTGRES_PASSWORD: postgres}
+    volumes: ["./offboarding/db-init.sh:/db-init.sh:ro"]
+    entrypoint: ["sh", "/db-init.sh"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [full]
+    restart: "no"
+
+  offboarding-kc-init:
+    # realm objects in the REAL authority realm through the admin API (kc-init.py): client scopes, clients offboarding-be (service account, operator role IATTR_M, token exchange), offboarding-ui, identity-provider
+    image: python:3.13-alpine
+    environment: {KC: "http://keycloak:8080", REALM: authority, OFFB_CLIENT_SECRET: offboarding-be-secret, UI_ORIGIN: "https://offboarding-ui.simpl.test:8443"}
+    volumes: ["./offboarding/kc-init.py:/kc-init.py:ro"]
+    command: ["python", "/kc-init.py"]
+    depends_on:
+      keycloak: {condition: service_healthy}
+    networks: [full]
+    restart: "no"
+
+  offboarding-wiremock:
+    # the Contract Manager stand-in (interfaces I10 and I11 do not exist in any R4.1 agent chart): the only WireMock of the stack. Reached through the REAL Tier 2 gateways, route /contract/** (agents/gen.py)
+    <<: *offb
+    image: wiremock/wiremock:3.13.2
+    command: ["--port", "8080", "--global-response-templating", "--disable-banner"]
+    environment: {JAVA_OPTS: "-Xmx192m -Xss512k"}
+    volumes: ["./offboarding/wiremock/mappings:/home/wiremock/mappings:ro"]
+    ports: ["127.0.0.1:52503:8080"]   # admin API for the smoke test (programs the contract answers)
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/__admin/health >/dev/null || wget -q -O /dev/null http://localhost:8080/__admin/health"]
+      interval: 5s
+      retries: 30
+      start_period: 10s
+
+  offboarding-shim:
+    # glue, see offboarding/shim.py. Only on the compose network.
+    <<: *offb
+    image: python:3.13-alpine
+    environment:
+      IDP_URL: http://identity-provider-be:8080
+      SAP_URL: http://security-attributes-provider-be:8080
+      FC_URL: http://federated-catalogue:8081
+      UR_URLS: auth=http://users-roles-be:8080,prov=http://users-roles-be-prov:8080,cons=http://users-roles-be-cons:8080
+      ISSUER_MAP: prov=did:demo:stub-issuer
+      DB: /data/shim.db
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./offboarding/shim.py:/shim.py:ro
+      - offboarding-shim-data:/data
+    command: ["python", "/shim.py"]
+    mem_limit: 96m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      retries: 30
+    depends_on:
+      identity-provider-be: {condition: service_healthy}
+
+  offboarding-be:
+    # run 5 backend (Spring), image offboarding/build-images.sh. Its own database in the shared postgres, topic notifications on the shared kafka.
+    <<: *offb
+    image: simpl-full-offboarding-be:run5
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65 -XX:+ExitOnOutOfMemoryError -Xss512k"   # Dockerfile has MaxRAMPercentage=70 for a 1 GB cap; here 704 MiB
+      OFFBOARDING_DB_URL: jdbc:postgresql://postgres:5432/offboarding
+      OFFBOARDING_DB_USER: offboarding
+      OFFBOARDING_DB_PASSWORD: offboarding-app-pw
+      OFFBOARDING_DB_OWNER_USER: offboarding_owner
+      OFFBOARDING_DB_OWNER_PASSWORD: offboarding-owner-pw
+      OFFBOARDING_DB_RETENTION_USER: offboarding_retention
+      OFFBOARDING_DB_RETENTION_PASSWORD: offboarding-retention-pw
+      # every neighbour call goes to the shim, which answers from the REAL components (plan 5.3); the credential calls are passed through to the real Identity Provider
+      OFFBOARDING_IDP_BASE_URL: http://offboarding-shim:8080/idp/tier1/v2
+      OFFBOARDING_CATALOGUE_BASE_URL: http://offboarding-shim:8080/catalogue/v1
+      OFFBOARDING_ONBOARDING_BASE_URL: http://offboarding-shim:8080/onboarding/v1
+      OFFBOARDING_USERSROLES_BASE_URL: http://offboarding-shim:8080/usersroles
+      # tokens of the REAL authority realm (kc-init.py). The token URL and the key set are read over the compose network, the issuer is the public one (KC_HOSTNAME)
+      OFFBOARDING_TOKEN_URL: http://keycloak:8080/realms/authority/protocol/openid-connect/token
+      OFFBOARDING_JWK_SET_URI: http://keycloak:8080/realms/authority/protocol/openid-connect/certs
+      OFFBOARDING_JWT_ISSUER: https://authority.be.auth.simpl.test:8443/auth/realms/authority
+      OFFBOARDING_CLIENT_ID: offboarding-be
+      OFFBOARDING_CLIENT_SECRET: offboarding-be-secret
+      OFFBOARDING_KAFKA_BOOTSTRAP: kafka:9092
+      OFFBOARDING_KAFKA_TOPIC: notifications
+      # agent contract check (I10): Tier 2 FQDNs under simpl.test on port 8443 (D21); the compose network is private by nature, so the blocked ranges keep only loopback and link-local (D63)
+      OFFBOARDING_ALLOWED_AGENT_SUFFIXES: .simpl.test
+      OFFBOARDING_AGENT_PORT: "8443"
+      OFFBOARDING_BLOCKED_ADDRESS_RANGES: "127.0.0.0/8,::1/128,169.254.0.0/16,fe80::/10"
+      OFFBOARDING_AGENT_CA_FILE: /certs/ca.pem
+      OFFBOARDING_CLIENT_CERT_FILE: /certs/ga-client.pem
+      OFFBOARDING_CLIENT_KEY_FILE: /certs/ga-client.key
+      OFFBOARDING_DATA_SPACE_NAME: Simpl full local data space
+      OFFBOARDING_AUTHORITY_NAME: Local Governance Authority
+      OFFBOARDING_AUTHORITY_CONTACT: ga@simpl.test
+      OFFBOARDING_TIME_ZONE: Europe/Brussels
+    volumes:
+      - ./state/offboarding:/certs:ro
+    ports: ["127.0.0.1:52500:8080", "127.0.0.1:52501:8081"]
+    mem_limit: 704m
+    stop_grace_period: 25s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/health/readiness || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 20s
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      offboarding-db-init: {condition: service_completed_successfully}
+      offboarding-kc-init: {condition: service_completed_successfully}
+      offboarding-shim: {condition: service_healthy}
+
+  offboarding-ui:
+    # run 5 UI (Vue, nginx unprivileged). Runtime config from the environment (docker/40-ui-config.sh of the build); nginx.conf replaced, see offboarding/nginx.conf
+    <<: *offb
+    image: simpl-full-offboarding-ui:run5
+    environment:
+      UI_ISSUER: https://authority.be.auth.simpl.test:8443/auth/realms/authority
+      UI_CLIENT_ID: offboarding-ui
+      UI_API_BASE: /v1
+      UI_IDP_BASE: /tier1/v2
+    volumes:
+      - ./offboarding/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports: ["127.0.0.1:52502:8080"]
+    mem_limit: 48m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 5s
+      retries: 30
+    depends_on:
+      offboarding-be: {condition: service_healthy}
+
+volumes:
+  offboarding-shim-data:

@@ -1,0 +1,75 @@
+# Port 8443, not 443: OrbStack's own HTTPS domain proxy owns *:443 on this Mac (deviation D21). Every URL carries :8443, also inside containers.
+# Reverse proxy for the Tier 1 hosts and the front ends (plan 2.1, 2.7). Replaces nginx-ingress and cert-manager (deviation D1).
+# One certificate from the local CA (certgen), name-constrained to simpl.test. Tier 2 hosts (tls.*) never pass here: they are network aliases on the gateways.
+{
+	auto_https off
+	admin off
+}
+
+(tls_local) {
+	tls /certs/server.crt /certs/server.key
+}
+
+# authority Tier 1: the Tier 1 gateway serves the APIs and publishes Keycloak under /auth (tier-1-gateway application-authority.yml route "keycloak")
+https://authority.be.auth.simpl.test:8443 {
+	import tls_local
+	handle /__proxy/health {
+		respond "ok" 200
+	}
+	handle {
+		reverse_proxy tier1-gateway:9000
+	}
+}
+
+# Phase 2: all authority front ends share one host and are told apart by path (plan 2.7; each repo's charts/values.yaml:94 "path").
+# Nothing is stripped: the FE nginx rewrites its own base path (_docker/nginx.conf.template, rewrite ^${APP_BASE_PATH}...).
+# "/" is the landing page (authority-iaa-chart v1.9.25 charts/templates/frontend/root/ingress.yaml, path /).
+https://authority.fe.auth.simpl.test:8443 {
+	import tls_local
+	handle /__proxy/health {
+		respond "ok" 200
+	}
+	@onboarding path /onboarding /onboarding/*
+	handle @onboarding {
+		reverse_proxy onboarding-fe:3000
+	}
+	@idp path /identity-provider /identity-provider/*
+	handle @idp {
+		reverse_proxy identity-provider-fe:3000
+	}
+	@sap path /sap /sap/*
+	handle @sap {
+		reverse_proxy sap-fe:3000
+	}
+	@ur path /users-roles /users-roles/*
+	handle @ur {
+		reverse_proxy users-roles-fe:3000
+	}
+	@ap path /participant-utility /participant-utility/*
+	handle @ap {
+		reverse_proxy authentication-provider-fe:3000
+	}
+	handle {
+		reverse_proxy landing:8000
+	}
+}
+
+# Mail UI (common-components-chart mailpit ingress host mailpit.<suffix>); mailpit listens on 8025
+https://mailpit.simpl.test:8443 {
+	import tls_local
+	handle /__proxy/health {
+		respond "ok" 200
+	}
+	handle {
+		reverse_proxy mailpit:8025
+	}
+}
+
+# Phase 3: the two participant agents (generated)
+import /etc/caddy/agents.Caddyfile
+
+# Phase 4: catalogue chain UIs (generated)
+import /etc/caddy/catalogue.Caddyfile
+
+# Phase 5: Off-boarding service and UI
+import /etc/caddy/offboarding.Caddyfile
