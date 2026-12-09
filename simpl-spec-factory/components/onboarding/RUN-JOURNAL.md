@@ -81,6 +81,7 @@ Every question to Barry, why it was asked, and the answer.
 | O51 | 9 Dec | run 4 preparation | What changes for run 4? | Build profile of run 3 still had the decided contract, one realm, no gateway, D60, D69, D71, D76 | build.yaml rewritten from the settled decisions: published OpenAPI plus specs/api/CORRECTIONS.md (D65); IAA slice with the upstream realms and the real Tier 1 gateway 3.0.5 (specs/environment/iaa-slice/, tested 9 Dec: 200, 403, 401, forged 401; eidas1 carries idp=eidas); EUI UI (E7); Apprise mail (D20); no load test (D76 dropped); D78 smoke step; threat model as a finish-line item. specs/: +9 stories (141, existing ids unchanged), consumed-api/ (document validator, Identity Provider), security/; decided copy retired to superseded/. Governance ai-risk.yaml taken from main (minimal, level 1; confirmed_by and account still empty, warnings). Gate passed, dry run clean |
 | O52 | 9 Dec | run 4 questions | The 15 spec questions of run 4 (report section 7) | Answered against upstream onboarding-be, tier-1-gateway v3.0.5 and the SAP OpenAPI (decisions/review-run4-questions.md) | 11 settled by the rules: D5, D7, D12, D17, D18, D20, D21, D26, D30 amended; route table published (specs/environment/iaa-slice/routes-authority-3.0.5.yml); SAP contract added (specs/consumed-api/securityattributesprovider/); CORRECTIONS.md extended; fuzz-known.yaml rewritten for the run 4 contract. Escalated by Barry: Q2 (missing DELETE route in gateway 3.0.5), Q14 (backend ports published with unsigned tokens accepted), Q15b (no business log for template and rule changes). Owner choice open: Q6a (eIDAS link in the test realm) |
 | O53 | 9 Dec | run 4 questions | Q6a: eIDAS link on the login page in the test environment (SIMPL-22684 AC2, SIMPL-246 AC1, SIMPL-255 AC1)? | Upstream's onboarding realm has no identity provider ("identityProviders": []) | Barry: mark the scenario manual, as upstream; no stub eIDAS provider in the slice |
+| O54 | 9 Dec | run 4 fix | Make run 4 work: fix the build in a copy and rerun? | Barry chose fix copy and rerun, like run1-testfix | All suites green: API 325/0, store-down 4/4, UI 162/0 (runs/run4-fix/ADDENDUM.md); escalations Q2, Q14, Q15b stay with Barry |
 
 ## Sources found before step 10 (2 Dec 2026)
 
@@ -488,3 +489,12 @@ Started at 08:58 with `./factory run onboarding run4` (engine 9de98d6), output i
 - The run 3 lessons worked: LOGS_CMD fixed the business-log scenarios (6 passed, 0 failed, 1 not run).
 - Report section 7 holds 15 new spec questions for step 30, section 6 ten candidate regressions.
 - Next: answer the 15 questions in step 30, decide on the candidate regressions, run the run 4 suite on upstream onboarding-be 3.0.4 (experiments/upstream).
+
+## Run 4 fix (9 Dec 2026, journal O54)
+
+Run 4 fixed in a copy and rerun, like run 1's test fix: `runs/run4-fix/ADDENDUM.md`, with build and test diffs and the final reports. API 325 passed, 0 failed (run 4: 292, 28). Store down 4 of 4. UI 162 passed, 0 failed (run 4: 128, 15). The suite grew (REG-001 to REG-016, O52 answers), so not like for like.
+
+- Build agent: B1 to B10 except B5 (upstream has no readiness group), Q1, Q2, Q6b. Test agent: REG scenarios in the run 4 vocabulary, four test bugs. Claude: Q3 catalogue check (backend and both UI popups), Q4 PUT replaces, Q10, Q12, B7 reworked, D75 badge for the NOTARY, REG-015 label, two test races.
+- Lesson: spec answers must reach the code writer before a fix round; the build agent got its scope before O52, which caused 4 of the 6 API failures after the first rerun.
+- Lesson: a fix round runs the full suite. The agent's B7 fix passed its target and broke SIMPL-271 AC3.
+- Escalations, not built: Q2 (gateway 3.0.5 has no DELETE route for requests), Q14 (backend ports published with unsigned tokens accepted), Q15b (no business log for template changes, upstream).

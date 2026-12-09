@@ -1,0 +1,1048 @@
+diff --git a/tests/features/health.feature b/tests/features/health.feature
+index cd5bd70..ad7ebf4 100644
+--- a/tests/features/health.feature
++++ b/tests/features/health.feature
+@@ -2,13 +2,14 @@ Feature: Health and readiness, and behaviour when the store is down
+   Health follows upstream's Spring actuator on the backend port (D30, E5). The store-down mode runs against a second
+   backend whose database is unreachable (STORE_DOWN_API_URL, direct, no gateway).
+ 
++  # Upstream has no readiness group: the overall /health (management port) is the signal (owner's answer on D30).
+   @D30 @NFR-07 @MACH-08
+-  Scenario: The main backend reports ready
+-    Then the main backend reports ready
++  Scenario: The main backend is healthy
++    Then the main backend overall health is UP
+ 
+   @D30 @NFR-07 @MACH-08 @store_down
+-  Scenario: A backend without its store reports not ready
+-    Then the store-down backend reports not ready
++  Scenario: A backend without its store is not healthy
++    Then the store-down backend overall health is DOWN
+ 
+   @D4 @API-44 @BLG-err-sanit @ARCH-35 @store_down @negative
+   Scenario: A call that needs the store answers 5xx with a problem that shows no internals
+diff --git a/tests/features/lib/__pycache__/ui.cpython-313.pyc b/tests/features/lib/__pycache__/ui.cpython-313.pyc
+index d737c97..c114cff 100644
+Binary files a/tests/features/lib/__pycache__/ui.cpython-313.pyc and b/tests/features/lib/__pycache__/ui.cpython-313.pyc differ
+diff --git a/tests/features/lib/ui.py b/tests/features/lib/ui.py
+index 77906d1..8dc2265 100644
+--- a/tests/features/lib/ui.py
++++ b/tests/features/lib/ui.py
+@@ -467,12 +467,21 @@ CANCEL_RX = re.compile(r"^\s*(cancel|no|close|×|x|back)\s*$", re.I)
+ def confirm(pg):
+     d = dialog(pg)
+     buttons = d.get_by_role("button")
+-    picks = []
+-    for i in range(buttons.count()):
+-        b = buttons.nth(i)
+-        name = (b.inner_text() or b.get_attribute("aria-label") or "").strip()
+-        if b.is_visible() and is_enabled(b) and not CANCEL_RX.match(name):
+-            picks.append((name, b))
++
++    def enabled_picks():
++        out = []
++        for i in range(buttons.count()):
++            b = buttons.nth(i)
++            name = (b.inner_text() or b.get_attribute("aria-label") or "").strip()
++            if b.is_visible() and is_enabled(b) and not CANCEL_RX.match(name):
++                out.append((name, b))
++        return out
++    # A button enabled by the selection just made can take a render cycle to turn on.
++    picks = enabled_picks()
++    deadline = time.time() + 3
++    while not picks and time.time() < deadline:
++        pause(100)
++        picks = enabled_picks()
+     if not picks:
+         raise Failure(f"the dialog has no enabled confirmation button: {d.inner_text()[:300]}")
+     prefer = [b for n, b in picks if re.search(r"confirm|yes|ok|continue|proceed|delete|approve|reject|submit|request|save",
+diff --git a/tests/features/notifications.feature b/tests/features/notifications.feature
+index a5693e7..72b39f3 100644
+--- a/tests/features/notifications.feature
++++ b/tests/features/notifications.feature
+@@ -67,8 +67,9 @@ Feature: E-mail notifications on status changes
+     Then request "R1" reaches status IN_PROGRESS
+     And the applicant receives an e-mail about request "R1" whose body contains "IN PROGRESS"
+ 
+-  @D20 @BLG-err-sanit
++  @D20 @BLG-err-sanit @wip
+   Scenario: Values inserted in the e-mail are HTML-escaped
++    # dropped: plain-text mail, D20 amended
+     Given applicant1 has an onboarding request "R1" for organisation "<i>Esc</i> & Co {RID}"
+     And applicant1 has uploaded "sample.pdf" to document A of request "R1"
+     And request "R1" has been submitted and is IN_REVIEW
+diff --git a/tests/features/reference_data.feature b/tests/features/reference_data.feature
+index 4255b88..85a3bdd 100644
+--- a/tests/features/reference_data.feature
++++ b/tests/features/reference_data.feature
+@@ -27,6 +27,9 @@ Feature: Reference data: participant types, statuses, MIME types supported, eIDA
+     And the list "." of the response has an item whose "label" is "REJECTED"
+     When applicant1 sends GET "/v1/onboardingStatus"
+     Then the response status is 200
++    # D26 against the gateway 3.0.5 route table, which wins: listing is APPLICANT and NOTARY only
++    When manager1 sends GET "/v1/onboardingStatus"
++    Then the response status is 403
+ 
+   @D28 @D36
+   Scenario: The T2IAA_M user changes a status label and the new label shows on requests
+diff --git a/tests/features/reg-001.feature b/tests/features/reg-001.feature
+new file mode 100644
+index 0000000..642e19b
+--- /dev/null
++++ b/tests/features/reg-001.feature
+@@ -0,0 +1,38 @@
++Feature: REG-001 Validation rules: a bulk PUT replaces the whole rule list
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 1 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md. The two scenarios use different templates (scratch and
++  flow), so each one prepares its own.
++
++  @regression @REG-001 @D8
++  Scenario: The T2IAA_M replaces the whole rule list with a bulk PUT
++    Given a scratch template exists
++    And the scratch template has rules:
++      | name | type                    | document | required | forApproval |
++      | P1   | DOCUMENT_PRESENCE_CHECK | A        | true     | false       |
++    And the rule body "B" is built from:
++      | name | type                    | document | required | forApproval |
++      | Bulk | DOCUMENT_PRESENCE_CHECK | B        | false    | false       |
++    When manager1 sends PUT "/v1/onboardingProcedureTemplates/{STPL}/validationRules" with body:
++      """
++      {"content": [{B}]}
++      """
++    Then the response status is 200
++    When manager1 sends GET "/v1/onboardingProcedureTemplates/{STPL}/validationRules"
++    Then the list "content" of the response has an item whose "name" is "Bulk {RID}"
++    And the list "content" of the response has no item whose "id" is "{RULE.P1}"
++
++  @regression @REG-001 @AC_SIMPL-24263_AC2 @D8
++  Scenario: A bulk PUT that leaves out a used rule deletes it, the request keeps its snapshot
++    Given the flow template is prepared with rules:
++      | name | type                    | document | required | forApproval |
++      | P1   | DOCUMENT_PRESENCE_CHECK | B        | true     | false       |
++    And applicant1 has an onboarding request "R1"
++    When manager1 sends PUT "/v1/onboardingProcedureTemplates/{TPL}/validationRules" with body:
++      """
++      {"content": []}
++      """
++    Then the response status is 200
++    When manager1 sends GET "/v1/onboardingProcedureTemplates/{TPL}/validationRules"
++    Then the list "content" of the response has no item whose "name" is "P1 {RID}"
++    And the rule execution of "P1" on request "R1" is NOT_EXECUTED
+diff --git a/tests/features/reg-002.feature b/tests/features/reg-002.feature
+new file mode 100644
+index 0000000..0f48a6d
+--- /dev/null
++++ b/tests/features/reg-002.feature
+@@ -0,0 +1,13 @@
++Feature: REG-002 Business log: the trace id of the caller is written
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 1 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  @regression @REG-002 @D30 @D29 @BLG-trace-w3c @MSV-07
++  Scenario: The trace id of the traceparent header is written to the business log
++    Given the flow template is prepared
++    When applicant1 creates an onboarding request "R1" with the traceparent "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
++    Then the response status is 201
++    And a business log "onboarding_request_created" is written for request "R1"
++    And that business log names the actor USER
++    And that business log carries the trace id "4bf92f3577b34da6a3ce929d0e0e4736"
+diff --git a/tests/features/reg-003.feature b/tests/features/reg-003.feature
+new file mode 100644
+index 0000000..28ee1ae
+--- /dev/null
++++ b/tests/features/reg-003.feature
+@@ -0,0 +1,37 @@
++Feature: REG-003 Comments: the author is the username, not the full name
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 2 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  @regression @REG-003 @AC_SIMPL-5152_AC6 @D10 @D77
++  Scenario: A comment carries the author, a timestamp and the content, newest first
++    Given applicant1 has an onboarding request "R1"
++    And applicant1 has added the comment "First {RID}" to request "R1"
++    And 1 seconds pass
++    When applicant1 sends POST "/v1/onboardingRequests/{R1}/comments" with body:
++      """
++      {"content": "Second {RID}"}
++      """
++    Then the response status is 200
++    When applicant1 reads request "R1"
++    Then the response field "comments[0].content" is "Second {RID}"
++    And the response field "comments[1].content" is "First {RID}"
++    And the response field "comments[0].author" is "applicant1"
++    And the response field "comments[0].creationTimestamp" is present
++    And the list "comments" of the response is sorted by "creationTimestamp" descending
++
++  # SIMPL-4655/AC4: the NOTARY's comment shows with a timestamp and the username
++  @regression @REG-003 @ui @AC_SIMPL-4655_AC4 @D10 @D25
++  Scenario: The NOTARY's comment is shown with a timestamp and the username
++    Given applicant1 has an onboarding request "R1" in status IN_REVIEW
++    And in the UI, I am logged in as notary1 on the detail page of request "R1"
++    When in the UI, I write the comment "Notary note {RID}" and save it
++    Then in the UI, the comment "Notary note {RID}" is shown with a timestamp and the username "notary1"
++
++  # SIMPL-4690/AC4: the applicant's comment shows with a timestamp and the username
++  @regression @REG-003 @ui @AC_SIMPL-4690_AC4 @D10 @D25
++  Scenario: The applicant's comment is shown with a timestamp and the username
++    Given applicant1 has an onboarding request "R1"
++    And in the UI, I am logged in as applicant1 on the detail page of request "R1"
++    When in the UI, I write the comment "Applicant <b>note</b> {RID}" and save it
++    Then in the UI, the comment "Applicant <b>note</b> {RID}" is shown with a timestamp and the username "applicant1"
+diff --git a/tests/features/reg-004.feature b/tests/features/reg-004.feature
+new file mode 100644
+index 0000000..e4ab62e
+--- /dev/null
++++ b/tests/features/reg-004.feature
+@@ -0,0 +1,24 @@
++Feature: REG-004 Templates: the type of an existing document template cannot change
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 2 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  @regression @REG-004 @AC_SIMPL-20532_AC5 @D21 @negative
++  Scenario: Changing the type of an existing document template answers 400 (D21)
++    Given the participant type APPLICATION_PROVIDER is known as "PT"
++    And the MIME type "application/json" is known as "J"
++    And a scratch template exists
++    When manager1 sends PUT "/v1/onboardingProcedureTemplates/{STPL}" with body:
++      """
++      {"participantType": {"id": "{PT}"}, "description": "Scratch {RID}", "identityAttributes": [],
++       "expirationTimeframe": 10, "expirationTimeframeTimeUnit": "DAY",
++       "documentTemplates": [
++         {"id": "{STPL.A}", "name": "OB-test-A", "description": "a", "mandatory": true, "mimeType": {"id": "{J}"}, "type": "EIDAS"},
++         {"id": "{STPL.B}", "name": "OB-test-B", "description": "b", "mandatory": false, "mimeType": {"id": "{J}"}, "type": "UPLOAD"}]}
++      """
++    Then the response status is 400
++    And the response is a Simpl problem
++    When manager1 sends GET "/v1/onboardingProcedureTemplates/{STPL}"
++    Then the response status is 200
++    And the list "documentTemplates" of the response has no item whose "type" is "EIDAS"
++    And the list "documentTemplates" of the response has an item whose "id" is "{STPL.A}"
+diff --git a/tests/features/reg-005.feature b/tests/features/reg-005.feature
+new file mode 100644
+index 0000000..6b0d61b
+--- /dev/null
++++ b/tests/features/reg-005.feature
+@@ -0,0 +1,14 @@
++Feature: REG-005 Template page: the Document Name field is marked mandatory
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 2 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  # SIMPL-8887/AC1: as the T2IAA_M user, on the Documents tab of an onboarding procedure template, adding a document
++  # template shows a mandatory input field where I can insert a name
++  @regression @REG-005 @ui @AC_SIMPL-8887_AC1 @D21
++  Scenario: A new document template has a mandatory Document Name field
++    Given a scratch template exists
++    And in the UI, I am logged in as manager1
++    When in the UI, I click "Edit Documents" and "Add Documents" on the scratch template
++    And in the UI, I click "User Upload"
++    Then in the UI, the last "Document Name" field is required
+diff --git a/tests/features/reg-006.feature b/tests/features/reg-006.feature
+new file mode 100644
+index 0000000..8aacd27
+--- /dev/null
++++ b/tests/features/reg-006.feature
+@@ -0,0 +1,34 @@
++Feature: REG-006 Accessibility: every form control has an accessible name
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 1 and run 2 suites, written in the
++  step vocabulary of the run 4 suite, see ../REGRESSIONS.md. Run 1 found it on the NOTARY request detail, the
++  template page and the validation rules page; run 2 on the file inputs of the applicant request detail and the page
++  size select of the NOTARY request list.
++
++  @regression @REG-006 @ui @a11y @NFR-10 @D67 @D10
++  Scenario: The applicant's request detail has no WCAG 2.1 AA violations
++    Given applicant1 has an onboarding request "R1"
++    And applicant1 has uploaded "sample.pdf" to document A of request "R1"
++    When in the UI, I open the applicant request detail page for an accessibility check
++    Then in the UI, the page has no WCAG 2.1 AA violations reported by axe
++
++  @regression @REG-006 @ui @a11y @NFR-10 @D27 @D34
++  Scenario: The NOTARY request list has no WCAG 2.1 AA violations
++    Given applicant1 has an onboarding request "R1" in status IN_REVIEW
++    When in the UI, I open the administration request list for an accessibility check
++    Then in the UI, the page has no WCAG 2.1 AA violations reported by axe
++
++  @regression @REG-006 @ui @a11y @NFR-10 @D27
++  Scenario Outline: The page "<page>" has no WCAG 2.1 AA violations
++    Given the flow template is prepared with rules:
++      | name | type                    | document |
++      | P1   | DOCUMENT_PRESENCE_CHECK | A        |
++    And applicant1 has an onboarding request "R1"
++    When in the UI, I open <page> for an accessibility check
++    Then in the UI, the page has no WCAG 2.1 AA violations reported by axe
++
++    Examples:
++      | page                                      |
++      | the administration request detail page    |
++      | the onboarding procedure update page      |
++      | the validation rules page                 |
+diff --git a/tests/features/reg-007.feature b/tests/features/reg-007.feature
+new file mode 100644
+index 0000000..5d1cf23
+--- /dev/null
++++ b/tests/features/reg-007.feature
+@@ -0,0 +1,17 @@
++Feature: REG-007 Accessibility: the tabs of the template pages are valid ARIA
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 3 suite (the run 2 fault was on the
++  same tablist), written in the step vocabulary of the run 4 suite, see ../REGRESSIONS.md. The register names NFR-10,
++  D27 and D21 for this row.
++
++  @regression @REG-007 @ui @a11y @NFR-10 @D27 @D21
++  Scenario Outline: The tabs of "<page>" are valid ARIA (WCAG 2.1 AA)
++    Given the flow template is prepared
++    When in the UI, I open <page> for an accessibility check
++    Then in the UI, the page has no WCAG 2.1 AA violations reported by axe
++
++    Examples:
++      | page                                                         |
++      | the onboarding procedure templates page                      |
++      | the onboarding procedure update page                         |
++      | the onboarding procedure update page with its Documents tab  |
+diff --git a/tests/features/reg-008.feature b/tests/features/reg-008.feature
+new file mode 100644
+index 0000000..458234b
+--- /dev/null
++++ b/tests/features/reg-008.feature
+@@ -0,0 +1,27 @@
++Feature: REG-008 Retry Failed Rules is offered only when a rule execution is in FAULT
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 1 suite (the same check in the run 2
++  suite), written in the step vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  # SIMPL-8226/AC2: all rules ended in SUCCESS, the button is not shown
++  @regression @REG-008 @ui @AC_SIMPL-8226_AC2 @D8
++  Scenario: Without a rule execution in FAULT the retry button is not shown
++    Given the flow template is prepared with rules:
++      | name | type                    | document |
++      | PC1  | DOCUMENT_PRESENCE_CHECK | A        |
++    And applicant1 has an onboarding request "R1"
++    And applicant1 has uploaded "sample.pdf" to document A of request "R1"
++    And request "R1" has been submitted and is IN_REVIEW
++    Then the rule execution of "PC1" on request "R1" is SUCCESS
++    When in the UI, I open the documents tab of request "R1" as notary1
++    Then in the UI, the "Retry Failed Rules" button is not shown
++
++  # SIMPL-8226/AC3: no rules are defined, the button is not shown
++  @regression @REG-008 @ui @AC_SIMPL-8226_AC3 @D8
++  Scenario: Without rules the retry button is not shown
++    Given the flow template is prepared
++    And applicant1 has an onboarding request "R1"
++    And applicant1 has uploaded "sample.pdf" to document A of request "R1"
++    And request "R1" has been submitted and is IN_REVIEW
++    When in the UI, I open the documents tab of request "R1" as notary1
++    Then in the UI, the "Retry Failed Rules" button is not shown
+diff --git a/tests/features/reg-009.feature b/tests/features/reg-009.feature
+new file mode 100644
+index 0000000..f0165be
+--- /dev/null
++++ b/tests/features/reg-009.feature
+@@ -0,0 +1,20 @@
++Feature: REG-009 Retry Failed Rules sends the request back to evaluation
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 3 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md. The validator answers slowly after the retry, so the
++  EVALUATING state lasts long enough to be seen (the build must send the request back to evaluation).
++
++  @regression @REG-009 @AC_SIMPL-8226_AC1 @D7 @D8 @ui
++  Scenario: Retry Failed Rules sends a request with FAULT executions back to evaluation
++    Given the flow template is prepared with rules:
++      | name | type                   | document | validator |
++      | C1   | DOCUMENT_CONTENT_CHECK | A        | fault     |
++    And applicant1 has an onboarding request "R1"
++    And applicant1 has uploaded "sample.pdf" to document A of request "R1"
++    And request "R1" has been submitted and is IN_REVIEW
++    Then the rule execution of "C1" on request "R1" is FAULT
++    When the validator of rule "C1" now answers slow-success
++    And in the UI, I open the documents tab of request "R1" as notary1
++    And in the UI, I click "Retry Failed Rules"
++    Then in the UI, the request shows the status "EVALUATING" and the failed rule as in progress
++    And the rule execution of "C1" on request "R1" is IN_PROGRESS
+diff --git a/tests/features/reg-010.feature b/tests/features/reg-010.feature
+new file mode 100644
+index 0000000..b1b36bd
+--- /dev/null
++++ b/tests/features/reg-010.feature
+@@ -0,0 +1,11 @@
++Feature: REG-010 Access denied page for a user without an administration role
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 1 suite (the same check in the run 2
++  suite), written in the step vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  # SIMPL-271/AC3: authenticated, but with neither the NOTARY nor the T2IAA_M role, trying the administration dashboard
++  @regression @REG-010 @ui @AC_SIMPL-271_AC3 @D27
++  Scenario: A user without NOTARY or T2IAA_M role is shown the access denied page
++    Given in the UI, I am logged in as other1
++    When in the UI, I open the administration dashboard
++    Then in the UI, I see the access denied page
+diff --git a/tests/features/reg-011.feature b/tests/features/reg-011.feature
+new file mode 100644
+index 0000000..4d8924d
+--- /dev/null
++++ b/tests/features/reg-011.feature
+@@ -0,0 +1,35 @@
++Feature: REG-011 Request update: a body without a supported field answers 400
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 3 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  # @D31 is dropped (8 Dec 2026); the criterion SIMPL-22405/AC4 itself still asks for 400 when no supported field is sent.
++  @regression @REG-011 @AC_SIMPL-22405_AC4 @negative @D12 @D18
++  Scenario Outline: The NOTARY sends none of the supported fields: 400 and nothing changes
++    Given applicant1 has an onboarding request "R1"
++    When notary1 sends PATCH "/v1/onboardingRequests/{R1}" with body:
++      """
++      <body>
++      """
++    Then the response status is 400
++    And the response is a Simpl problem
++    And request "R1" field "expirationTimeframe" is "30"
++    And request "R1" field "organization" is "{R1.ORG}"
++
++    Examples:
++      | body                                  |
++      | {}                                    |
++      | {"organization": "Org {RID} Renamed"} |
++      | {"status": {"value": "APPROVED"}}     |
++
++  # @D31 is dropped (8 Dec 2026); the criterion SIMPL-22405/AC8 itself still asks for 400 when no supported field is sent.
++  @regression @REG-011 @AC_SIMPL-22405_AC8 @negative @D12 @D18
++  Scenario: The owner sends no supported field: 400
++    Given applicant1 has an onboarding request "R1"
++    When applicant1 sends PATCH "/v1/onboardingRequests/{R1}" with body:
++      """
++      {}
++      """
++    Then the response status is 400
++    And the response is a Simpl problem
++    And request "R1" field "expirationTimeframe" is "30"
+diff --git a/tests/features/reg-012.feature b/tests/features/reg-012.feature
+new file mode 100644
+index 0000000..ac85e2c
+--- /dev/null
++++ b/tests/features/reg-012.feature
+@@ -0,0 +1,15 @@
++Feature: REG-012 Creation form: a failure loading the templates halts the creation
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 3 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  # SIMPL-24286/AC1 is about no template being defined; this one keeps the same rule when the template list cannot
++  # be read: no form, no creation (review SR-45).
++  @regression @REG-012 @D14 @D21 @negative @ui
++  Scenario: A failure loading the templates halts the creation
++    Given the flow template is prepared
++    And in the UI, I am logged in as applicant1
++    And in the UI, the call that loads the onboarding procedure templates fails
++    When in the UI, I open the new onboarding request creation page
++    Then in the UI, I see an error message
++    And in the UI, the "Submit" button is not shown
+diff --git a/tests/features/reg-013.feature b/tests/features/reg-013.feature
+new file mode 100644
+index 0000000..5967d2c
+--- /dev/null
++++ b/tests/features/reg-013.feature
+@@ -0,0 +1,15 @@
++Feature: REG-013 Applicant page: the upload after the review is announced
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 3 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  @regression @REG-013 @AC_SIMPL-13257_AC1 @D10 @D75 @ui
++  Scenario: While the request is in review the applicant is told the upload comes after the review
++    Given applicant1 has an onboarding request "R1" in status IN_REVIEW
++    And notary1 has requested an additional document "X" on request "R1"
++    And in the UI, I am logged in as applicant1 on the detail page of request "R1"
++    Then in the UI, I see the requested document "X" with its description and expected MIME type
++    And in the UI, the page shows the text "only after the review has completed"
++    And in the UI, document "X" shows a message that I can upload it only after the review has completed
++    And in the UI, the document upload is disabled
++    And in the UI, the detail page shows the status "IN REVIEW"
+diff --git a/tests/features/reg-014.feature b/tests/features/reg-014.feature
+new file mode 100644
+index 0000000..da265e8
+--- /dev/null
++++ b/tests/features/reg-014.feature
+@@ -0,0 +1,17 @@
++Feature: REG-014 Templates: a document template used by a rule cannot be deleted
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 3 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  @regression @REG-014 @AC_SIMPL-18911_AC1 @D21 @D5 @negative @ui
++  Scenario: A document template used by a rule cannot be deleted
++    Given a scratch template exists
++    And the scratch template has rules:
++      | name | type                    | document | required |
++      | P1   | DOCUMENT_PRESENCE_CHECK | A        | true     |
++    And in the UI, I am logged in as manager1
++    When in the UI, I try to delete document A of the scratch template
++    Then in the UI, I see a message that the document cannot be deleted because it is linked to one or more validation rules
++    When manager1 sends GET "/v1/onboardingProcedureTemplates/{STPL}"
++    Then the response status is 200
++    And the list "documentTemplates" of the response has an item whose "id" is "{STPL.A}"
+diff --git a/tests/features/reg-015.feature b/tests/features/reg-015.feature
+new file mode 100644
+index 0000000..6aa593a
+--- /dev/null
++++ b/tests/features/reg-015.feature
+@@ -0,0 +1,15 @@
++Feature: REG-015 Templates: the eIDAS document form is prefilled
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 3 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  @regression @REG-015 @AC_SIMPL-20516_AC2 @D24 @ui
++  Scenario: The eIDAS document form is prefilled
++    Given a scratch template exists
++    And in the UI, I am logged in as manager1
++    When in the UI, I click "Edit Documents" and "Add Documents" on the scratch template
++    And in the UI, I click "eIDAS document"
++    Then in the UI, the new document form field "Document Name" holds "eIDAS Document"
++    And in the UI, the new document form field "Document Description" holds "eIDAS Document. Upload your eID identity"
++    And in the UI, the new document form toggle "Mandatory" is off
++    And in the UI, the new document form field "Document Type" is read-only and holds "eIDAS document"
+diff --git a/tests/features/reg-016.feature b/tests/features/reg-016.feature
+new file mode 100644
+index 0000000..e616cc7
+--- /dev/null
++++ b/tests/features/reg-016.feature
+@@ -0,0 +1,16 @@
++Feature: REG-016 Templates: selected identity attributes are shown after saving
++
++  Regression scenarios: kept in every suite from now on. Source: Onboarding run 3 suite, written in the step
++  vocabulary of the run 4 suite, see ../REGRESSIONS.md.
++
++  # @D73 is dropped (8 Dec 2026); the scenario checks that the attribute is saved and shown, not a check against a catalogue.
++  @regression @REG-016 @AC_SIMPL-8227_AC4 @D17 @ui
++  Scenario: Selected attributes are added and saved on the template
++    Given a scratch template exists
++    And the identity attribute codes are known
++    And in the UI, I am logged in as manager1
++    When in the UI, I open the identity attributes tab of the scratch template and click "Edit Attributes" and "Add Attribute"
++    And in the UI, I select the identity attribute "{IA1}" in the popup, add it and click "Save"
++    Then in the UI, the read-only identity attribute list shows "{IA1}"
++    When manager1 sends GET "/v1/onboardingProcedureTemplates/{STPL}/identityAttributes"
++    Then the list "." of the response has an item whose "code" is "{IA1}"
+diff --git a/tests/features/requests_read_update.feature b/tests/features/requests_read_update.feature
+index cf6445c..ab288da 100644
+--- a/tests/features/requests_read_update.feature
++++ b/tests/features/requests_read_update.feature
+@@ -203,6 +203,17 @@ Feature: Reading, listing, filtering and updating onboarding requests
+     And the response field "credentialId" is "{CID}"
+     And request "R1" field "credentialId" is "{CID}"
+ 
++  @D18
++  Scenario: The credential id may be set in any status
++    Given applicant1 has an onboarding request "R1"
++    And a credential id is known as "CID"
++    When applicant1 sends PATCH "/v1/onboardingRequests/{R1}" with body:
++      """
++      {"credentialId": "{CID}"}
++      """
++    Then the response status is 200
++    And request "R1" field "credentialId" is "{CID}"
++
+   @AC_SIMPL-22405_AC3 @D12 @D18 @negative
+   Scenario Outline: The NOTARY sends an invalid value and nothing changes
+     Given applicant1 has an onboarding request "R1"
+diff --git a/tests/features/rule_evaluation.feature b/tests/features/rule_evaluation.feature
+index 89b3387..72740f0 100644
+--- a/tests/features/rule_evaluation.feature
++++ b/tests/features/rule_evaluation.feature
+@@ -269,11 +269,10 @@ Feature: Rule evaluation on submit
+ 
+   @D7 @negative
+   Scenario: Re-running rules is possible only for a request in review
+-    # D7 (confirmed) gives 409 for a wrong status; CORRECTIONS keeps 400 only for submit, approve, reject and
+-    # requestRevision, while the published OpenAPI has no 409 here. Both codes are accepted (COVERAGE question).
++    # Owner's answer: evaluateFaultRules outside IN_REVIEW answers 400, not 409.
+     Given applicant1 has an onboarding request "R1"
+     When notary1 sends POST "/v1/onboardingRequests/{R1}/evaluateFaultRules"
+-    Then the response status is one of 400, 409
++    Then the response status is 400
+     And request "R1" has status IN_PROGRESS
+ 
+   @AC_SIMPL-24263_AC1 @D8 @D52
+diff --git a/tests/features/steps/__pycache__/ui_steps.cpython-313.pyc b/tests/features/steps/__pycache__/ui_steps.cpython-313.pyc
+index 6f69189..26d567f 100644
+Binary files a/tests/features/steps/__pycache__/ui_steps.cpython-313.pyc and b/tests/features/steps/__pycache__/ui_steps.cpython-313.pyc differ
+diff --git a/tests/features/steps/api_steps.py b/tests/features/steps/api_steps.py
+index 477b645..a31519b 100644
+--- a/tests/features/steps/api_steps.py
++++ b/tests/features/steps/api_steps.py
+@@ -244,7 +244,7 @@ def tpl_known(context, var):
+ 
+ @given(r'the status (\w+) is known as "(\w+)"')
+ def status_known(context, value, var):
+-    for s in jbody(ok(call(D.MANAGER, "GET", "/v1/onboardingStatus"))):
++    for s in jbody(ok(call(D.NOTARY, "GET", "/v1/onboardingStatus"))):   # GET is APPLICANT and NOTARY only (gateway 3.0.5)
+         if s.get("value") == value:
+             context.vars[var] = s["id"]
+             context.vars[var + ".LABEL"] = s.get("label")
+@@ -260,7 +260,7 @@ D28_LABELS = {"IN_PROGRESS": "IN PROGRESS", "EVALUATING": "EVALUATING", "IN_REVI
+ @given(r"the status labels are reset to the labels of D28")
+ def labels_reset(context):
+     """Repairs labels left behind by an earlier run whose clean-up failed (setLabel takes the label as query)."""
+-    for s in jbody(ok(call(D.MANAGER, "GET", "/v1/onboardingStatus"))):
++    for s in jbody(ok(call(D.NOTARY, "GET", "/v1/onboardingStatus"))):
+         want = D28_LABELS.get(s.get("value"))
+         if want and s.get("label") != want:
+             ok(call(D.MANAGER, "PATCH", f"/v1/onboardingStatus/{s['id']}", params={"label": want}), 204, 200)
+@@ -441,14 +441,16 @@ def send_query(context, user, method, path):
+     send(context, user, method, path, params=params)
+ 
+ 
+-@action(r'' + USER + r' creates an onboarding request "(\w+)"(?: for organisation "(.*)")?')
+-def create(context, user, alias, org):
++@action(r'' + USER + r' creates an onboarding request "(\w+)"(?: for organisation "(.*)")?(?: with the traceparent "(.*)")?')
++def create(context, user, alias, org, traceparent):
+     if not context.flow_ready:
+         D.prepare_flow_template(context)
+     org = R(context, org) if org else f"Org {alias} {context.rid}"
+     body = {"organization": org, "contactEmail": f"contact-{alias.lower()}-{context.rid}@example.org",
+             "onboardingProcedureTemplate": {"id": context.vars["TPL"]}}
+-    r = send(context, user, "POST", "/tier1/v2/onboardingRequests", body)
++    # a W3C traceparent header of the caller (REG-002): the business log of the call carries its trace id
++    r = send(context, user, "POST", "/tier1/v2/onboardingRequests", body,
++             headers={"traceparent": R(context, traceparent)} if traceparent else None)
+     if r.status_code == 201:
+         D.remember_request(context, alias, r.json(), user, org)
+ 
+@@ -1211,6 +1213,14 @@ def log_structure(context):
+         raise Failure(f"no trace id: {flat[:300]}")
+ 
+ 
++@then(r'that business log carries the trace id "(.*)"')
++def log_trace_id(context, trace_id):
++    """REG-002: the trace id of the caller's traceparent header is a value of the business log line."""
++    trace_id = R(context, trace_id)
++    if trace_id not in [v.lower() for v in _log_values(context.log[0])] and trace_id not in context.log[1].lower():
++        raise Failure(f"the trace id {trace_id} is not in the business log: {context.log[1][:600]}")
++
++
+ @then(r"that business log names the applicant account of (\w+)")
+ def log_applicant(context, user):
+     sub = claims(token(user)).get("sub")
+@@ -1266,3 +1276,25 @@ def health(context, which, state):
+             return
+         raise Failure(f"{which} backend health {p}: {r.status_code} {r.text[:200]}")
+     raise Failure(f"no health endpoint answered: {seen}")
++
++
++@then(r"the (main|store-down) backend overall health is (UP|DOWN)")
++def overall_health(context, which, state):
++    """D30 as settled: upstream has no readiness group, the overall health of the management port is the signal."""
++    import requests
++    base = C.MANAGEMENT_URL if which == "main" else C.STORE_DOWN_API_URL
++    seen = []
++    for p in ("/actuator/health", "/health"):
++        try:
++            r = requests.get(base + p, timeout=C.HTTP_TIMEOUT)
++        except requests.RequestException as e:
++            seen.append(f"{p}: {e.__class__.__name__}")
++            continue
++        seen.append(f"{p}: {r.status_code}")
++        if r.status_code == 404:
++            continue
++        up = r.status_code == 200 and '"UP"' in r.text.upper().replace(" ", "")
++        if up == (state == "UP"):
++            return
++        raise Failure(f"{which} backend {p}: {r.status_code} {r.text[:200]}, expected {state}")
++    raise Failure(f"no health endpoint answered: {seen}")
+diff --git a/tests/features/steps/ui_steps.py b/tests/features/steps/ui_steps.py
+index d6552fa..3568166 100644
+--- a/tests/features/steps/ui_steps.py
++++ b/tests/features/steps/ui_steps.py
+@@ -577,6 +577,20 @@ def on_detail(context, alias):
+         raise Failure("a dialog is still open")
+ 
+ 
++@ui(r'I see the detail page of request "(\w+)"')
++def see_detail(context, alias):
++    """The detail page of that request is open: its id is in the address or on the page, and its organisation is
++    shown. No decision fixes the route of the detail page, so the path itself is not compared."""
++    pg = pg_(context)
++    req_id = context.vars[alias]
++    org = org_of(context, alias)
++    U.wait_until(lambda: req_id in pg.url or req_id in U.text_of(pg), timeout_s=15,
++                 what=f"the id of request {alias} in the address or on the page")
++    U.see_text(pg, org)
++    if U.dialog_shown(pg):
++        raise Failure("a dialog is still open")
++
++
+ @ui(r"I see the page stating that I do not have the permissions to see the page")
+ def no_permission(context):
+     U.see_text(pg_(context), re.compile(r"permission", re.I))
+@@ -1591,7 +1605,14 @@ def evaluating(context):
+     pg = pg_(context)
+     deadline = time.time() + 10
+     while time.time() < deadline:
+-        if "EVALUATING" in U.text_of(pg):
++        txt = U.text_of(pg)
++        if "EVALUATING" in txt:
++            return
++        # Race free (as T4): the stub evaluation can end before the page is read. The page's notice that the
++        # failed rules run again, a 204 on evaluateFaultRules and the request back out of FAULT count as well.
++        if re.search(r"evaluated again", txt, re.I) and any(
++                "evaluateFaultRules" in r[1] and r[2] == 204 for r in context.ui.responses) and \
++                api_request(context, 'R1')['status']['value'] in ("EVALUATING", "IN_REVIEW"):
+             return
+         U.pause(200)
+     calls = [r for r in context.ui.responses if "evaluate" in r[1].lower() or "retry" in r[1].lower()]
+@@ -2584,6 +2605,8 @@ A11Y_PAGES = {
+     "the administration request detail page": ("notary1", "detail"),
+     "the onboarding procedure templates page": ("manager1", U.TEMPLATES),
+     "the onboarding procedure update page": ("manager1", "update"),
++    "the onboarding procedure update page with its Documents tab": ("manager1", "update-documents"),
++    "the validation rules page": ("manager1", "rules"),
+     "the access denied page": ("other1", U.ADMIN_LIST),
+ }
+ 
+@@ -2606,6 +2629,12 @@ def a11y_open(context, name):
+             U.goto(context, detail_path(context, "R1"))
+         elif path == "update":
+             open_update_page(context, flow_label())
++        elif path == "update-documents":
++            open_update_page(context, flow_label())
++            U.tab(pg_(context), r"document")
++        elif path == "rules":
++            open_update_page(context, flow_label())
++            rules_tab(context)
+         else:
+             U.goto(context, path)
+     context.vars["UI.A11Y"] = name
+@@ -2711,3 +2740,152 @@ def order_next_page(context):
+     if not is_ordered([last, first], direction):
+         raise Failure(f"page 2 starts with {first}, after {last} on page 1, not {direction}")
+     rows_ordered(context, column, direction)
++
++
++# ======================================================================== added for the regression scenarios (REG-nnn)
++
++@ui(r'the page shows the text "([^"]*)"')
++def page_shows_text(context, text):
++    U.see_text(pg_(context), text)
++
++
++@ui(r'the call that loads the onboarding procedure templates fails')
++def templates_call_fails(context):
++    """REG-012: the list of onboarding procedure templates (GET .../v1/onboardingProcedureTemplates) answers 500 for
++    every page of this browser session."""
++    target = re.compile(r"/v1/onboardingProcedureTemplates(\?.*)?$")
++
++    def handler(route):
++        if route.request.method == "GET" and target.search(route.request.url):
++            route.fulfill(status=500, content_type="application/problem+json",
++                          body=json.dumps({"type": "about:blank", "title": "Internal Server Error", "status": 500}))
++        else:
++            route.continue_()
++    U.session(context).ctx.route("**/*", handler)
++
++
++@ui(r'the comment "(.*)" is shown with a timestamp and the username "(\w+)"')
++def comment_with_username(context, text, username):
++    """REG-003: the author of a comment is the preferred_username of the token, not the full name."""
++    pg = pg_(context)
++    U.tab(pg, r"comment")
++    U.see_text(pg, text)
++    # the comment list shows "<author>, <date time>" on the line above the comment text
++    lines = [ln.strip() for ln in U.main(pg).inner_text().splitlines() if ln.strip()]
++    idx = [i for i, ln in enumerate(lines) if ln == text.strip()]
++    if not idx:
++        raise Failure(f"the comment '{text}' is not a line of the page: {lines[-12:]}")
++    head = lines[idx[0] - 1] if idx[0] else ""
++    m = re.match(r"^(.*?),\s*(\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}[ ,T]+\d{1,2}:\d{2}(?::\d{2})?)\s*$", head)
++    if not m:
++        raise Failure(f"the comment '{text}' shows no author and timestamp above it: '{head}'")
++    t = head
++    if m.group(1).strip() != username:
++        raise Failure(f"the author of the comment '{text}' is '{m.group(1).strip()}', expected the username {username}")
++    c = user_claims(username)
++    full = " ".join(n for n in (c.get("given_name"), c.get("family_name")) if n)
++    if full and full in t:
++        raise Failure(f"the comment '{text}' shows the full name '{full}': {t}")
++
++
++@ui(r'the last "([^"]*)" field is required')
++def last_field_required(context, label):
++    """REG-005: the last field with this label is marked mandatory: a '*' on its label, or required on the control."""
++    pg = pg_(context)
++    want = U.norm_label(label)
++    own = pg.evaluate("""(w) => {
++      const norm = s => (s || '').replace(/[\\s*:]+/g, ' ').trim().toLowerCase();
++      const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
++      const out = [];
++      for (const el of document.querySelectorAll('label, legend, span, div, p, dt, th, strong, b, mat-label')) {
++        if (!visible(el)) continue;
++        let own = '';
++        for (const n of el.childNodes) if (n.nodeType === 3) own += n.textContent;
++        if (el.tagName === 'LABEL' || el.tagName === 'MAT-LABEL') own = el.textContent;
++        if (norm(own) === w) out.push(own);
++      }
++      return out;
++    }""", want)
++    if not own:
++        raise Failure(f"no label '{label}' on {pg.url}")
++    ctl = U.field(pg, label, last=True)
++    req = ctl.evaluate("e => e.required || e.getAttribute('aria-required') === 'true'")
++    if "*" not in own[-1] and not req:
++        raise Failure(f"the last '{label}' field is not marked mandatory: label '{own[-1].strip()}', required={req}")
++
++
++def new_doc_control(context, label):
++    return U.field(pg_(context), label, last=True)
++
++
++@ui(r'the new document form field "([^"]*)" holds "(.*)"')
++def new_doc_field_holds(context, label, text):
++    got = new_doc_control(context, label).input_value()
++    if got != text:
++        raise Failure(f"the last '{label}' field holds '{got}', expected '{text}'")
++
++
++@ui(r'the new document form toggle "([^"]*)" is (on|off)')
++def new_doc_toggle(context, label, state):
++    boxes = pg_(context).get_by_role("checkbox", name=label, exact=True)
++    if boxes.count() == 0:
++        raise Failure(f"no toggle '{label}'")
++    on = boxes.last.is_checked()
++    if on != (state == "on"):
++        raise Failure(f"the last '{label}' toggle is {'on' if on else 'off'}, expected {state}")
++
++
++@ui(r'the new document form field "([^"]*)" is read-only and holds "(.*)"')
++def new_doc_readonly(context, label, text):
++    ctl = new_doc_control(context, label)
++    ro = ctl.evaluate("e => e.readOnly || e.disabled || e.getAttribute('aria-readonly') === 'true' || e.getAttribute('aria-disabled') === 'true'")
++    got = ctl.input_value()
++    if not ro:
++        raise Failure(f"the last '{label}' field is not read-only")
++    if got != text:
++        raise Failure(f"the last '{label}' field holds '{got}', expected '{text}'")
++
++
++@ui(r'I select the identity attribute "([^"]*)" in the popup, add it and click "Save"')
++def select_named_attribute(context, code):
++    """The popup of the build is a list to pick from or a free text field for the code; both are handled."""
++    pg = pg_(context)
++    d = U.dialog(pg)
++    box = d.get_by_role("checkbox", name=re.compile(re.escape(code)))
++    opt = d.get_by_role("option", name=re.compile(re.escape(code)))
++    if box.count():
++        box.first.check()
++    elif opt.count():
++        opt.first.click()
++    else:
++        d.get_by_role("textbox").first.fill(code)
++    U.confirm(pg)
++    click_save(context)
++
++
++@ui(r'the read-only identity attribute list shows "([^"]*)"')
++def read_only_ia_list(context, code):
++    """REG-016: after saving, the section is read-only again and lists the saved attribute (not the empty message)."""
++    pg = pg_(context)
++    U.settle(pg, 800)
++    named_button(pg, "Edit Attributes")
++    U.see_text(pg, code)
++    if re.search(r"no (identity )?attributes", U.text_of(pg), re.I):
++        raise Failure(f"the page lists {code} but also says that no attributes are linked: {U.text_of(pg)[:400]}")
++
++
++@ui(r'the retry of the failed rules was sent and answered 204')
++def retry_answered_204(context):
++    """AC_SIMPL-8226_AC1, race free: the page called evaluateFaultRules and got 204. What the request does next is
++    checked by the API steps that follow (the stub evaluation can be over before the page is read)."""
++    U.wait_until(lambda: [r for r in context.ui.responses if "evaluateFaultRules" in r[1] and r[2] == 204], timeout_s=15,
++                 what=f"a 204 answer of evaluateFaultRules; calls so far: {context.ui.responses}")
++
++
++@ui(r"the page shows that the failed rules are evaluated again or that the request is back in review")
++def page_evaluated_again(context):
++    """The documents tab shows a notice while the rules run again; the status badge is EVALUATING or, when the stub
++    answer already came, IN REVIEW. Any of the three counts."""
++    pg = pg_(context)
++    U.wait_until(lambda: re.search(r"evaluated again|\bEVALUATING\b|\bIN REVIEW\b", U.text_of(pg)), timeout_s=15,
++                 what="the notice that the failed rules are evaluated again, or the status EVALUATING or IN REVIEW")
+diff --git a/tests/features/templates.feature b/tests/features/templates.feature
+index 8edaade..151f9ca 100644
+--- a/tests/features/templates.feature
++++ b/tests/features/templates.feature
+@@ -12,7 +12,7 @@ Feature: Onboarding procedure templates
+     Given no scratch template exists
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "Scratch {RID}", "expirationTimeframe": 6, "expirationTimeframeTimeUnit": "YEAR",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "Scratch {RID}", "expirationTimeframe": 6, "expirationTimeframeTimeUnit": "YEAR",
+        "applicationInstructions": "Upload your statutes {RID}",
+        "documentTemplates": [{"name": "OB-test-A", "description": "Statutes", "mandatory": true, "mimeType": {"id": "{M}"}, "type": "UPLOAD"}]}
+       """
+@@ -68,9 +68,9 @@ Feature: Onboarding procedure templates
+     Given a scratch template exists
+     When manager1 sends DELETE "/v1/onboardingProcedureTemplates/{STPL}"
+     Then the response status is 204
+-    # CORRECTIONS.md keeps 204 for an unknown template; D5 and D21 say 404. Both are accepted (COVERAGE question).
++    # Owner's answer: GET of an unknown template answers 204 (no 404).
+     When manager1 sends GET "/v1/onboardingProcedureTemplates/{STPL}"
+-    Then the response status is one of 204, 404
++    Then the response status is 204
+     When manager1 sends GET "/v1/onboardingProcedureTemplates"
+     Then the list "." of the response has no item whose "id" is "{STPL}"
+ 
+@@ -94,7 +94,7 @@ Feature: Onboarding procedure templates
+     Given a scratch template exists
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "Second {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "Second {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
+        "documentTemplates": [{"name": "OB-test-A", "description": "x", "mandatory": true, "mimeType": {"id": "{M}"}, "type": "UPLOAD"}]}
+       """
+     Then the response status is 409
+@@ -116,7 +116,7 @@ Feature: Onboarding procedure templates
+     Given no scratch template exists
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "Empty instr {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "Empty instr {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
+        "applicationInstructions": "",
+        "documentTemplates": [{"name": "OB-test-A", "description": "x", "mandatory": true, "mimeType": {"id": "{M}"}, "type": "UPLOAD"}]}
+       """
+@@ -164,7 +164,7 @@ Feature: Onboarding procedure templates
+     Given no scratch template exists
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "Null type {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "Null type {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
+        "documentTemplates": [{"name": "OB-test-A", "description": "x", "mandatory": true, "mimeType": {"id": "{M}"}, "type": null}]}
+       """
+     Then the response status is 201
+@@ -175,7 +175,7 @@ Feature: Onboarding procedure templates
+     Given no scratch template exists
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "Bad type {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "Bad type {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
+        "documentTemplates": [{"name": "OB-test-A", "description": "x", "mandatory": true, "mimeType": {"id": "{M}"}, "type": "SCAN"}]}
+       """
+     Then the response status is 400
+@@ -234,7 +234,7 @@ Feature: Onboarding procedure templates
+     Given no scratch template exists
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "Bad name {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "Bad name {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
+        "documentTemplates": [{"name": "<script>", "description": "x", "mandatory": true, "mimeType": {"id": "{M}"}, "type": "UPLOAD"}]}
+       """
+     Then the response status is 400
+@@ -267,7 +267,7 @@ Feature: Onboarding procedure templates
+     And the MIME type "application/json" is known as "J"
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "eIDAS {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "eIDAS {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
+        "documentTemplates": [{"name": "OB-test-A", "description": "a", "mandatory": true, "mimeType": {"id": "{M}"}, "type": "UPLOAD"},
+                              {"name": "OB-test-E", "description": "eID", "mandatory": false, "mimeType": {"id": "{J}"}, "type": "EIDAS"}]}
+       """
+@@ -280,7 +280,7 @@ Feature: Onboarding procedure templates
+     And the MIME type "application/json" is known as "J"
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "Two eIDAS {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "Two eIDAS {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
+        "documentTemplates": [{"name": "OB-test-E", "description": "e1", "mandatory": false, "mimeType": {"id": "{J}"}, "type": "EIDAS"},
+                              {"name": "OB-test-F", "description": "e2", "mandatory": false, "mimeType": {"id": "{J}"}, "type": "EIDAS"}]}
+       """
+@@ -313,7 +313,7 @@ Feature: Onboarding procedure templates
+     And the MIME type "application/json" is known as "J"
+     When manager1 sends POST "/v1/onboardingProcedureTemplates" to the eidas-off backend with body:
+       """
+-      {"participantType": {"id": "{PT}"}, "description": "Off {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
++      {"participantType": {"id": "{PT}"}, "identityAttributes": [], "description": "Off {RID}", "expirationTimeframe": 1, "expirationTimeframeTimeUnit": "DAY",
+        "documentTemplates": [{"name": "OB-test-E", "description": "e", "mandatory": false, "mimeType": {"id": "{J}"}, "type": "EIDAS"}]}
+       """
+     Then the response status is 403
+@@ -346,7 +346,7 @@ Feature: Onboarding procedure templates
+ 
+   @AC_SIMPL-24176_AC1 @D21 @D5 @negative
+   Scenario: A document template that a rule uses cannot be removed from the template
+-    # SIMPL-24176 says 422; D21 and D5 (confirmed) say 409 resourceInUse and win over the story (D1).
++    # Owner's answer: removing a document template that a rule uses answers 422 (SIMPL-24176), not 409.
+     Given a scratch template exists
+     And the scratch template has rules:
+       | name | type                    | document |
+@@ -356,7 +356,7 @@ Feature: Onboarding procedure templates
+       {"participantType": {"id": "{PT}"}, "description": "Scratch {RID}", "expirationTimeframe": 10, "expirationTimeframeTimeUnit": "DAY",
+        "documentTemplates": [{"id": "{STPL.A}", "name": "OB-test-A", "description": "a", "mandatory": true, "mimeType": {"id": "{M}"}, "type": "UPLOAD"}]}
+       """
+-    Then the response status is 409
++    Then the response status is 422
+     And the response is a Simpl problem
+     When manager1 sends GET "/v1/onboardingProcedureTemplates/{STPL}"
+     Then the list "documentTemplates" of the response has an item whose "name" is "OB-test-B"
+diff --git a/tests/features/ui_access.feature b/tests/features/ui_access.feature
+index bf97729..3a82c7e 100644
+--- a/tests/features/ui_access.feature
++++ b/tests/features/ui_access.feature
+@@ -25,7 +25,8 @@ Feature: UI public page, login, registration and landing routes
+     Then in the UI, I see a short text that summarises the onboarding procedure
+     And in the UI, the button "Access the onboarding portal" leads to the Keycloak page where I can register
+ 
+-  @AC_SIMPL-22684_AC2 @AC_SIMPL-246_AC1 @AC_SIMPL-255_AC1 @D66 @D3
++  # Manual (journal O53, Barry 9 Dec 2026): the test realm has no eIDAS identity provider, as upstream's realm ("identityProviders": []).
++  @AC_SIMPL-22684_AC2 @AC_SIMPL-246_AC1 @AC_SIMPL-255_AC1 @D66 @D3 @manual
+   Scenario: The portal button leads to the Keycloak login page with registration and the eIDAS link
+     Given in the UI, I am a visitor without a session
+     When in the UI, I click "Access the onboarding portal"
+diff --git a/tests/features/ui_applicant.feature b/tests/features/ui_applicant.feature
+index d19814a..90b6208 100644
+--- a/tests/features/ui_applicant.feature
++++ b/tests/features/ui_applicant.feature
+@@ -9,7 +9,7 @@ Feature: UI pages of the applicant
+   Scenario: An applicant without requests sees the empty list message and the creation button
+     Given in the UI, I am logged in as newuser2 with the APPLICANT role and no requests
+     When in the UI, I open the onboarding request list page
+-    Then in the UI, I see the message "There are no onboarding requests currently available for this profile. To start a request click the button below and fill in the form."
++    Then in the UI, I see the message "There are no onboarding requests currently available for this profile. To start a request click the button below and fill in the required info."
+     And in the UI, I see a button to create my first onboarding request
+ 
+   @AC_SIMPL-22676_AC2 @D67 @D34 @D28
+diff --git a/tests/features/ui_notary.feature b/tests/features/ui_notary.feature
+index 17612f2..6382870 100644
+--- a/tests/features/ui_notary.feature
++++ b/tests/features/ui_notary.feature
+@@ -66,7 +66,7 @@ Feature: UI pages of the NOTARY
+     Given applicant1 has an onboarding request "R1" for organisation "Detail {RID}"
+     And in the UI, I am logged in as notary1 on the onboarding request administration list
+     When in the UI, I click the row of request "R1"
+-    Then in the UI, I am on the detail page of request "R1"
++    Then in the UI, I see the detail page of request "R1"
+     And in the UI, I see the requester e-mail, participant type, organisation "Detail {RID}", contact e-mail, status and dates
+ 
+   @AC_SIMPL-278_AC1 @AC_SIMPL-278_AC2 @AC_SIMPL-278_AC4 @D17 @D28
+@@ -221,10 +221,16 @@ Feature: UI pages of the NOTARY
+     And applicant1 has an onboarding request "R1"
+     And applicant1 has uploaded "sample.pdf" to document A of request "R1"
+     And request "R1" has been submitted and is IN_REVIEW
+-    And the validator of rule "CC1" now answers success
+-    When in the UI, I open the documents tab of request "R1" as notary1
++    Then the rule execution of "CC1" on request "R1" is FAULT
++    When the validator of rule "CC1" now answers success
++    And in the UI, I open the documents tab of request "R1" as notary1
+     And in the UI, I click "Retry Failed Rules"
+-    Then in the UI, the request shows the status "EVALUATING" and the failed rule as in progress
++    Then in the UI, the retry of the failed rules was sent and answered 204
++    # The stub answers at once, so the short EVALUATING state may be over before the page is read: the request went
++    # through evaluation again when it is in EVALUATING or back in IN REVIEW and the failed rule has run again.
++    And in the UI, the page shows that the failed rules are evaluated again or that the request is back in review
++    And the rule execution of "CC1" on request "R1" is SUCCESS
++    And request "R1" reaches status IN_REVIEW
+ 
+   @AC_SIMPL-8226_AC2 @D22
+   Scenario: Without failed rules the retry button is not shown

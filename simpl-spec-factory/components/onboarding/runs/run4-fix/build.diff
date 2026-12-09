@@ -1,0 +1,1135 @@
+diff --git a/build/ADDENDUM-BUILD.md b/build/ADDENDUM-BUILD.md
+new file mode 100644
+index 0000000..86318af
+--- /dev/null
++++ b/build/ADDENDUM-BUILD.md
+@@ -0,0 +1,24 @@
++# Addendum to the build (run 4 fixes)
++
++Verification: backend `mvn verify` (24 integration tests plus unit tests, Postgres via Testcontainers) and the UI
++unit tests (81, vitest in node:24) pass. UI bugs were also reproduced against the running stack with Playwright.
++The stack was not rebuilt, so none of the fixes has run in the stack itself.
++
++| Id | Cause | Fix (files) | Verified |
++|---|---|---|---|
++| B1 | The update method never checked that the body held a supported field | `RequestService.update`: 400 when no field is set | RequestFlowIT (notary and applicant) |
++| B2 | A JSON number or boolean was coerced to text, and a code with trailing spaces was trimmed before the length check | `Dtos.IdentityAttributeInput` strict string reader, `TemplateService.codes` no trim | TemplateApiIT; live: `{"code":123}` gave 204 before |
++| B3 | The duplicate check skipped REJECTED requests | `RequestService.create`; DEVIATIONS.md (D15 row removed), TRACEABILITY.md, docs/api-notes.md | RequestFlowIT |
++| B4 | The notary mail had no status line, the REJECTED mail no cause | `Mails.notaries` adds "New status: IN REVIEW." (label from the status table), `Mails.statusChanged` adds "Rejection cause: ..." | Code review only, no test reads the mail text |
++| B5 | Dropped by the owner: upstream has no readiness group, the database stays out of readiness. Nothing changed; overall /health keeps the Spring Boot database indicator (not tested with the database down) | none | none |
++| B6 | Document rows (name, description, type) and the rule editor inputs had a label without `for` | `template-detail.html`, `rule-editor.ts`: label `for` and input `id` pairs | axe on the live page found 9 nodes (details) and 4 (rules); fix not re-run on the stack |
++| B7 | The token is read correctly (T2IAA_M is in `client-roles`, both realms). The failing path is /onboarding/administration, which needs NOTARY: manager1 got Access denied there | `administrationRootGuard` in `guards.ts`, `app.routes.ts`: a manager without NOTARY goes to the template pages | guards.spec; live: login from the start page already landed on the templates |
++| B8 | The applicant block of the summary was shown for the notary only | `request-summary.ts` shows it in both modes | build only, no unit test |
++| B9 | The notary page does not know the template document ids (templates are 403 for NOTARY), and a notary-requested slot carries its own id as template id, so it was not seen as requested | `domain.ts isRequestedByNotary`: template id equal to slot id means requested | domain.spec |
++| B10 | The create call sent no template `description` and the backend required it (400 "The field description is required"), so nothing was saved | `TemplateService.applyScalars`: optional (as in the OpenAPI) | Reproduced live with Playwright (POST 400); TemplateApiIT |
++| Q1 | Timeframe 0 was skipped by the expiry job | `Jobs.expire`; DEVIATIONS.md row removed; JobsIT renamed `zeroTimeframeExpiresAtTheNextRun` | JobsIT |
++| Q2 | No role branch on delete | `RequestService.delete`: 403 without APPLICANT or NOTARY | RequestFlowIT |
++| Q6b | The UI client had no `idp` mapper | `iaa/setup-extra.py` adds it to `frontend-cli` in both realms, idempotent | Not run against Keycloak (stack untouched); run stack.sh or the script after the rebuild |
++
++Commit note: the Q2 change needed two commits (a staging slip in the first). Integration tests for B1, B2, B3, B10, Q1
++and Q2 are in one commit.
+diff --git a/build/DEVIATIONS.md b/build/DEVIATIONS.md
+index 8f95ff3..5eb359e 100644
+--- a/build/DEVIATIONS.md
++++ b/build/DEVIATIONS.md
+@@ -10,7 +10,7 @@ Summary:
+ |---|---|
+ | Rules not followed (MUST / SHOULD / MAY) | 31 / 77 / 1 |
+ | Decision overrides rule | 63 |
+-| Decisions partly implemented or not implementable as written | 2 (D7, D15) |
++| Decisions partly implemented or not implementable as written | 1 (D7) |
+ | Stories partly implemented | 1 (SIMPL-22677) |
+ | Threat model rows with status gap, owner or partial | 12 of 20 rows (see section 4) |
+ | Open HIGH/CRITICAL scan findings | 164 (third-party images; SECURITY-SCAN.md) |
+@@ -204,7 +204,6 @@ Summary:
+ | Item | What the input says | What the build does | Why |
+ |---|---|---|---|
+ | D7 (wording) | The automatic move EVALUATING to IN_PROGRESS is called 'temporarily rejected' in prose, UI and e-mails | The UI and the mail show the status label IN PROGRESS | Not implementable as written: the mail template of SIMPL-19833 puts the status label in the subject (`[New Status]`), and the decided glossary (step 30a) retires 'temporarily reject' in favour of 'returned for correction'. The inputs contradict each other; the build follows the story template and the glossary |
+-| D15, SIMPL-22677/AC | A new request whose organisation name matches (ignoring case) one of the applicant's other requests answers 409 | Same, but REJECTED requests are not counted | D15 allows reapplication; an applicant cannot delete a final request, so counting REJECTED requests would block reapplication until the retention job purges the old request. Owner decision needed |
+ | D69 | eIDAS signature verification | Not built | Dropped by decision (beyond upstream); threat S3 below |
+ | D70 | Outbox for the approval saga | Not built | Dropped by decision; threat E2 below |
+ | D15, D16 (caps) | Request and submit caps, rule depth caps | Not built | Dropped by decision (beyond upstream); threat D1 below |
+@@ -242,7 +241,6 @@ Rows T1, T2, R1, I1, I3, I5, D2, E1 are ok or done.
+ | Users and Roles pending-role check | Skipped | No API for it in the inputs |
+ | Upload content check | A mismatch between the detected and the slot's MIME type answers 400 | R16 asks for the check; the status code is not given |
+ | evaluateFaultRules outside IN_REVIEW or without FAULT executions | 400 | Read CORRECTIONS.md "as upstream" as covering it |
+-| Expiration timeframe 0 | No expiry | Range 0 to 1000 allows 0; no meaning given |
+ | SUCCESS executions on re-evaluation | Re-run when the document content changed since | Avoids stale results; fingerprint is the sum of content versions |
+ | NOTARY e-mail lookup | Keycloak admin API with the realm's `test-client` service account, which `iaa/setup-extra.py` gives view-users, query-users and view-realm; static `NOTARY_EMAILS` fallback | The upstream realm gives the account no user-read role |
+ | Brute-force protection | Turned on in both realms by `iaa/setup-extra.py` (threat S2) | The upstream realm files have it off; the files are not changed |
+diff --git a/build/TRACEABILITY.md b/build/TRACEABILITY.md
+index 6198709..cbf1012 100644
+--- a/build/TRACEABILITY.md
++++ b/build/TRACEABILITY.md
+@@ -35,7 +35,7 @@ Status values:
+ | D12 | Expiration timeframe and expiry | `BE domain/TimeUnitValue` (YEAR 365.2425 days), `Checks.timeframe` (0 to 1000), `Jobs.expire` (cause 'Closed due to inactivity'), `Mails.expired` (upstream template) | JobsIT, TemplateApiIT, RequestFlowIT, HelpersTest (timeUnits) | implemented |
+ | D13 | Deletion by applicant, NOTARY, retention job, DELETE /user | `BE RequestService.delete`, `purge`; `Jobs.retention`, `Jobs.deleteAccounts`, `markForDeletion`; `client/KeycloakAdmin`; `web/Tier1Controller` DELETE /tier1/v2/user | RequestFlowIT, JobsIT, applicant.spec | implemented |
+ | D14 | Creating a request | `BE web/Tier1Controller` POST /tier1/v2/onboardingRequests, `RequestService.create` and `resolveTemplate` (template id wins), applicant snapshot from token, 409 same organisation; `UI request-create.ts`; APPLICANT as realm default role in `iaa/setup-realm.py` | RequestFlowIT (createReadAndAccess), smoke.sh | implemented |
+-| D15 | Several requests; duplicate organisation name | `BE RequestService.create` duplicate check; no caps | RequestFlowIT | partial |
++| D15 | Several requests; duplicate organisation name | `BE RequestService.create` duplicate check; no caps | RequestFlowIT | implemented |
+ | D16 | Limits on pages and arrays | not built (page size bound kept as upstream) | none | dropped by decision |
+ | D17 | Approval: identity attributes and cross-system steps | `BE RequestService.approveNow` (IdP create, SAP assign, status in one transaction, no compensation), `setIdentityAttributes` (any non-final status), `client/Clients`, `client/DependencyException` (503 or the dependency status) | RequestFlowIT (approvalAndCredential), smoke.sh | implemented |
+ | D18 | Credential phase belongs to the IdP; credentialId only | `BE RequestService.update` (credentialId only on APPROVED, base58 48 bytes via `service/Base58`) | RequestFlowIT, HelpersTest (base58RoundTripAndSha384Check), smoke.sh | implemented |
+@@ -218,7 +218,7 @@ Decision counts: implemented 55, partial 2, not implemented 0, dropped by decisi
+ | SIMPL-22405 | Update timeframe and credentialId (API) | D6, D12, D18 | `RequestService.update`, `Base58` | RequestFlowIT, HelpersTest | implemented |
+ | SIMPL-22408 | Download credentials (newest) | D78 | `credential.service.ts`, `credentials-panel.ts` | credential.service.spec, components.spec, smoke.sh | implemented |
+ | SIMPL-22676 | Multiple requests (UI) | D15, D67 | `applicant/request-list.ts`, `app.routes.ts` | applicant.spec | implemented |
+-| SIMPL-22677 | Multiple requests (API) | D2, D15 | `RequestService.create` | RequestFlowIT | partial (duplicate organisation check ignores REJECTED requests) |
++| SIMPL-22677 | Multiple requests (API) | D2, D15 | `RequestService.create` | RequestFlowIT | implemented |
+ | SIMPL-22684 | Create or resume after Keycloak registration (UI) | D3, D66, D67 | `start-page.ts`, `request-create.ts` | public.spec | implemented |
+ | SIMPL-22686 | Keycloak applicant creates a request (API) | D2, D14 | `Tier1Controller`, `RequestService.create` | RequestFlowIT, smoke.sh | implemented (AC3 deprecated, D2) |
+ | SIMPL-22924 | eIDAS create without prefill checks | D14 | `RequestService.create` | RequestFlowIT | implemented |
+@@ -253,8 +253,6 @@ Story counts (141): implemented 126, partial 1, not implemented 0, dropped by de
+ ## 4. Partial and not implemented (feeds DEVIATIONS.md)
+ 
+ - D7 partial: the name 'temporarily rejected' for the automatic EVALUATING to IN_PROGRESS move appears nowhere; UI and e-mails show only the status label IN PROGRESS.
+-- D15 partial: the duplicate organisation check skips REJECTED requests, so an applicant can reuse a name while the rejected request still exists; D15 and SIMPL-22677 refuse it in any status.
+-- SIMPL-22677 partial: same cause as D15 (duplicate name allowed when the other request is REJECTED).
+ 
+ Fixed after the first pass (9 Dec): D6 and SIMPL-22405/AC7 (the applicant may set only credentialId, else 400) and D34 and SIMPL-276 (e-mail filter on the applicant's e-mail only), both with tests in RequestFlowIT. smoke.sh now reads the APPROVED and Ready for Review mails from Mailpit (D20, SIMPL-19832, SIMPL-19833) and the business log record of the approval (SIMPL-32181). JobsIT.stuckEvaluationIsFinishedByTheJob covers the stuck-evaluation job (SIMPL-12206).
+ 
+diff --git a/build/backend/src/main/java/eu/simpl/onboarding/client/Clients.java b/build/backend/src/main/java/eu/simpl/onboarding/client/Clients.java
+index ee2c4f7..80ad92c 100644
+--- a/build/backend/src/main/java/eu/simpl/onboarding/client/Clients.java
++++ b/build/backend/src/main/java/eu/simpl/onboarding/client/Clients.java
+@@ -85,6 +85,40 @@ public class Clients {
+         }
+     }
+ 
++    /**
++     * Security Attributes Provider catalogue (D17, specs/consumed-api/securityattributesprovider/): GET
++     * /tier1/v2/identityAttributes with enabled=true, unpaged; returns the codes of items[].code. As upstream
++     * IdentityAttributeAdapterImpl.checkIdentityAttributes.
++     */
++    public java.util.Set<String> identityAttributeCodes() {
++        String auth = bearerOrNull();
++        try {
++            JsonNode answer = http.client(props.clients().sapUrl()).get()
++                    .uri(u -> u.path("/tier1/v2/identityAttributes").queryParam("enabled", "true")
++                            .queryParam("unpaged", "true").build())
++                    .headers(h -> {
++                        if (auth != null) {
++                            h.set("Authorization", auth);
++                        }
++                    })
++                    .retrieve()
++                    .body(JsonNode.class);
++            java.util.Set<String> codes = new java.util.HashSet<>();
++            JsonNode items = answer == null ? null : answer.get("items");
++            if (items != null) {
++                for (JsonNode i : items) {
++                    if (i.has("code")) {
++                        codes.add(i.get("code").asString());
++                    }
++                }
++            }
++            return codes;
++        } catch (RuntimeException e) {
++            LOG.warn("Security Attributes Provider catalogue call failed", e);
++            throw DependencyException.of("Security Attributes Provider", e);
++        }
++    }
++
+     /** Users and Roles: assigns the identity attributes to the new participant (D17, path is configurable). */
+     public void assignIdentityAttributes(UUID participantId, List<String> codes) {
+         String auth = bearerOrNull();
+diff --git a/build/backend/src/main/java/eu/simpl/onboarding/error/ApiException.java b/build/backend/src/main/java/eu/simpl/onboarding/error/ApiException.java
+index cd53ea5..d3c6659 100644
+--- a/build/backend/src/main/java/eu/simpl/onboarding/error/ApiException.java
++++ b/build/backend/src/main/java/eu/simpl/onboarding/error/ApiException.java
+@@ -41,6 +41,10 @@ public class ApiException extends RuntimeException {
+         return new ApiException(HttpStatus.CONFLICT, detail);
+     }
+ 
++    public static ApiException unprocessable(String detail) {
++        return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, detail);
++    }
++
+     public static ApiException forbidden(String detail) {
+         return new ApiException(HttpStatus.FORBIDDEN, detail);
+     }
+diff --git a/build/backend/src/main/java/eu/simpl/onboarding/service/Jobs.java b/build/backend/src/main/java/eu/simpl/onboarding/service/Jobs.java
+index 64387da..d1edbee 100644
+--- a/build/backend/src/main/java/eu/simpl/onboarding/service/Jobs.java
++++ b/build/backend/src/main/java/eu/simpl/onboarding/service/Jobs.java
+@@ -99,7 +99,7 @@ public class Jobs {
+         locked("expiry", LOCK_EXPIRY, () -> {
+             Instant now = Instant.now();
+             for (OnboardingRequest r : requests.findByStatus(RequestStatus.IN_PROGRESS)) {
+-                if (r.expirationTimeframe <= 0 || r.expirationUnit == null) {
++                if (r.expirationUnit == null) { // timeframe 0 expires at the next run (upstream)
+                     continue;
+                 }
+                 Duration d = r.expirationUnit.of(r.expirationTimeframe, props.expiryHourLength());
+diff --git a/build/backend/src/main/java/eu/simpl/onboarding/service/Mails.java b/build/backend/src/main/java/eu/simpl/onboarding/service/Mails.java
+index 207b714..12c2904 100644
+--- a/build/backend/src/main/java/eu/simpl/onboarding/service/Mails.java
++++ b/build/backend/src/main/java/eu/simpl/onboarding/service/Mails.java
+@@ -56,8 +56,10 @@ public class Mails {
+         String label = labels.findByValue(r.status).map(l -> l.label).orElse(r.status.name());
+         String subject = r.organization + " - Onboarding Request " + label;
+         String body = "Dear " + name(r) + ",\n\nYour onboarding request for " + r.organization + ", created on "
+-                + DATE.format(r.createdAt) + " has been updated to " + label + ".\n\n"
+-                + "To review the request, open the following link: " + link(r, false) + "\n\nThank you\n";
++                + DATE.format(r.createdAt) + " has been updated to " + label + ".\n"
++                + (r.status == RequestStatus.REJECTED && r.rejectionCause != null
++                        ? "Rejection cause: " + r.rejectionCause + "\n" : "")
++                + "\nTo review the request, open the following link: " + link(r, false) + "\n\nThank you\n";
+         notifier.send(List.of(r.applicantEmail), subject, body);
+     }
+ 
+@@ -80,12 +82,14 @@ public class Mails {
+         boolean auto = status == RequestStatus.APPROVED;
+         String subject = r.organization + " - Onboarding Request " + (auto ? "Automatically Approved" : "Ready for Review");
+         String created = DATE.format(r.createdAt);
++        String label = labels.findByValue(status).map(l -> l.label).orElse(status.name());
+         String org = r.organization;
+         String url = link(r, true);
+         Runnable task = () -> {
+             for (String email : keycloak.notaryEmails()) {
+                 String body = "Dear NOTARY,\n\nThe onboarding request for " + org + ", created on " + created
+                         + (auto ? " has been automatically approved." : " is ready for review.")
++                        + "\nNew status: " + label + "."
+                         + "\n\nTo review the request, open the following link: " + url + "\n\nThank you\n";
+                 notifier.send(List.of(email), subject, body);
+             }
+diff --git a/build/backend/src/main/java/eu/simpl/onboarding/service/ReferenceService.java b/build/backend/src/main/java/eu/simpl/onboarding/service/ReferenceService.java
+index ebdc68d..14e73ab 100644
+--- a/build/backend/src/main/java/eu/simpl/onboarding/service/ReferenceService.java
++++ b/build/backend/src/main/java/eu/simpl/onboarding/service/ReferenceService.java
+@@ -134,22 +134,19 @@ public class ReferenceService {
+             throw ApiException.badRequest("The request body is required");
+         }
+         MimeType m = find(id);
+-        if (in.value() != null) {
+-            String value = Checks.text(in.value(), "value", 255);
+-            if (!ContentTypes.isSupported(value)) {
+-                throw ApiException.badRequest("The MIME type " + value + " is not supported");
+-            }
+-            mimeTypes.findByValue(value).filter(o -> !o.id.equals(id)).ifPresent(o -> {
+-                throw ApiException.conflict("A MIME type with value " + value + " already exists");
+-            });
+-            m.value = value;
+-        }
+-        if (in.description() != null) {
+-            m.description = Checks.text(in.description(), "description", 255);
+-        }
+-        if (in.value() == null && in.description() == null) {
++        // PUT replaces the whole resource (CORRECTIONS.md, O52): value is required, an absent description is cleared.
++        if (in.value() == null) {
+             throw ApiException.badRequest("The field value is required");
+         }
++        String value = Checks.text(in.value(), "value", 255);
++        if (!ContentTypes.isSupported(value)) {
++            throw ApiException.badRequest("The MIME type " + value + " is not supported");
++        }
++        mimeTypes.findByValue(value).filter(o -> !o.id.equals(id)).ifPresent(o -> {
++            throw ApiException.conflict("A MIME type with value " + value + " already exists");
++        });
++        m.value = value;
++        m.description = in.description() == null ? null : Checks.text(in.description(), "description", 255);
+         m.updatedAt = Instant.now();
+         return mapper.mimeType(m);
+     }
+diff --git a/build/backend/src/main/java/eu/simpl/onboarding/service/RequestService.java b/build/backend/src/main/java/eu/simpl/onboarding/service/RequestService.java
+index 4a1cf14..e1a1a88 100644
+--- a/build/backend/src/main/java/eu/simpl/onboarding/service/RequestService.java
++++ b/build/backend/src/main/java/eu/simpl/onboarding/service/RequestService.java
+@@ -181,8 +181,7 @@ public class RequestService {
+         Template t = resolveTemplate(in);
+         String key = organization.toLowerCase(Locale.ROOT);
+         boolean duplicate = requests.findByApplicantId(c.subject()).stream()
+-                .anyMatch(o -> o.status != RequestStatus.REJECTED
+-                        && o.organization.trim().toLowerCase(Locale.ROOT).equals(key));
++                .anyMatch(o -> o.organization.trim().toLowerCase(Locale.ROOT).equals(key)); // any status (D15)
+         if (duplicate) {
+             throw ApiException.conflict(DUPLICATE_ORG);
+         }
+@@ -397,6 +396,10 @@ public class RequestService {
+             throw ApiException.badRequest("The request body is required");
+         }
+         OnboardingRequest r = load(id, c);
++        // SIMPL-22405/AC4 and AC8: a body without any supported field changes nothing and is refused.
++        if (in.expirationTimeframe() == null && in.expirationTimeframeTimeUnit() == null && in.credentialId() == null) {
++            throw ApiException.badRequest("The request body holds none of the supported fields");
++        }
+         // D6, SIMPL-22405/AC7: the applicant may set only credentialId.
+         if (!c.isNotary() && (in.expirationTimeframe() != null || in.expirationTimeframeTimeUnit() != null)) {
+             throw ApiException.badRequest("The applicant may update only credentialId");
+@@ -413,9 +416,7 @@ public class RequestService {
+             if (credentialId.length() > 255 || !Base58.isSha384Id(credentialId)) {
+                 throw ApiException.badRequest("Invalid value for credentialId");
+             }
+-            if (r.status != RequestStatus.APPROVED) {
+-                throw ApiException.conflict(NOT_PERMITTED);
+-            }
++            // D18 as amended (O52): allowed in any status, as upstream updateOnboardingRequest.
+             r.credentialId = credentialId;
+         }
+         r.updatedAt = Instant.now();
+@@ -424,6 +425,10 @@ public class RequestService {
+ 
+     @Transactional
+     public void delete(UUID id, Caller c) {
++        // Upstream: a user with neither APPLICANT nor NOTARY role may not delete (business-role branch).
++        if (!c.isNotary() && !c.isApplicant()) {
++            throw ApiException.forbidden("The user is not allowed to delete this onboarding request");
++        }
+         OnboardingRequest r = load(id, c);
+         boolean owner = Objects.equals(r.applicantId, c.subject());
+         if (c.isNotary() && !owner) {
+@@ -804,6 +809,7 @@ public class RequestService {
+         if (r.status.isFinal()) {
+             throw ApiException.conflict(NOT_PERMITTED);
+         }
++        TemplateService.checkKnown(codes, clients);
+         r.identityAttributes = codes;
+         r.updatedAt = Instant.now();
+     }
+diff --git a/build/backend/src/main/java/eu/simpl/onboarding/service/TemplateService.java b/build/backend/src/main/java/eu/simpl/onboarding/service/TemplateService.java
+index 4e5f766..e2c5d03 100644
+--- a/build/backend/src/main/java/eu/simpl/onboarding/service/TemplateService.java
++++ b/build/backend/src/main/java/eu/simpl/onboarding/service/TemplateService.java
+@@ -52,6 +52,24 @@ public class TemplateService {
+     private final ReferenceService reference;
+     private final Mapper mapper;
+     private final JsonMapper json;
++    private org.springframework.beans.factory.ObjectProvider<eu.simpl.onboarding.client.Clients> clients;
++
++    @org.springframework.beans.factory.annotation.Autowired
++    void setClients(org.springframework.beans.factory.ObjectProvider<eu.simpl.onboarding.client.Clients> clients) {
++        this.clients = clients;
++    }
++
++    /** Refuses codes unknown to the data space catalogue (upstream checkIdentityAttributes, D17 as amended O52). */
++    static void checkKnown(List<String> codes, eu.simpl.onboarding.client.Clients c) {
++        if (c == null || codes.isEmpty()) {
++            return;
++        }
++        java.util.Set<String> known = c.identityAttributeCodes();
++        List<String> unknown = codes.stream().filter(x -> !known.contains(x)).toList();
++        if (!unknown.isEmpty()) {
++            throw ApiException.badRequest("Invalid identity attributes: " + String.join(", ", unknown));
++        }
++    }
+ 
+     public TemplateService(TemplateRepository templates, DocumentTemplateRepository documentTemplates,
+                            ValidationRuleRepository rules, ParticipantTypeRepository participantTypes,
+@@ -141,7 +159,8 @@ public class TemplateService {
+             for (DocumentTemplate old : current) {
+                 if (!keep.contains(old.id)) {
+                     if (usedByRules.contains(old.id)) {
+-                        throw ApiException.conflict("The document template " + old.name
++                        // D21 as amended (O52): 422 as upstream and SIMPL-24176.
++                        throw ApiException.unprocessable("The document template " + old.name
+                                 + " is used by a validation rule and cannot be removed");
+                     }
+                     documentTemplates.delete(old);
+@@ -174,15 +193,19 @@ public class TemplateService {
+     @Transactional
+     public void setIdentityAttributes(UUID id, List<IdentityAttributeInput> in) {
+         Template t = find(id);
+-        t.identityAttributes = codes(Checks.required(in, "identityAttributes"));
++        List<String> codes = codes(Checks.required(in, "identityAttributes"));
++        checkKnown(codes, clients == null ? null : clients.getIfAvailable());
++        t.identityAttributes = codes;
+         t.updatedAt = Instant.now();
+     }
+ 
+     // ---------- helpers ----------
+ 
+     private void applyScalars(Template t, TemplateInput in, boolean create) {
+-        if (create || in.description() != null) {
+-            t.description = Checks.text(in.description(), "description", 255);
++        // The template description is optional in the OpenAPI and the UI has no field for it (SIMPL-4747).
++        // PUT replaces the whole resource (CORRECTIONS.md, O52): absent optional text fields are cleared.
++        {
++            t.description = Checks.optionalText(in.description(), "description", 255);
+         }
+         if (create || in.expirationTimeframe() != null) {
+             t.expirationTimeframe = Checks.timeframe(in.expirationTimeframe(), "expirationTimeframe");
+@@ -191,7 +214,7 @@ public class TemplateService {
+             t.expirationUnit = Checks.enumValue(TimeUnitValue.class, in.expirationTimeframeTimeUnit(),
+                     "expirationTimeframeTimeUnit");
+         }
+-        if (in.applicationInstructions() != null || create) {
++        {
+             t.applicationInstructions = Checks.optionalText(in.applicationInstructions(), "applicationInstructions", 2000);
+         }
+     }
+@@ -209,10 +232,10 @@ public class TemplateService {
+     static List<String> codes(List<IdentityAttributeInput> in) {
+         List<String> out = new ArrayList<>();
+         for (IdentityAttributeInput a : in) {
+-            if (a == null || a.code() == null || !ATTRIBUTE_CODE.matcher(a.code().trim()).matches()) {
++            if (a == null || a.code() == null || !ATTRIBUTE_CODE.matcher(a.code()).matches()) {
+                 throw ApiException.badRequest("Invalid value for identityAttributes.code");
+             }
+-            String code = a.code().trim();
++            String code = a.code();
+             if (!out.contains(code)) {
+                 out.add(code);
+             }
+diff --git a/build/backend/src/main/java/eu/simpl/onboarding/web/Dtos.java b/build/backend/src/main/java/eu/simpl/onboarding/web/Dtos.java
+index ec785fa..28692e5 100644
+--- a/build/backend/src/main/java/eu/simpl/onboarding/web/Dtos.java
++++ b/build/backend/src/main/java/eu/simpl/onboarding/web/Dtos.java
+@@ -3,6 +3,11 @@ package eu.simpl.onboarding.web;
+ import java.time.Instant;
+ import java.util.List;
+ import java.util.UUID;
++import tools.jackson.core.JsonParser;
++import tools.jackson.core.JsonToken;
++import tools.jackson.databind.DeserializationContext;
++import tools.jackson.databind.ValueDeserializer;
++import tools.jackson.databind.annotation.JsonDeserialize;
+ 
+ /**
+  * Wire shapes of the published OpenAPI (onboarding v1 1.7.2, tier1 v2 2.2.2). Field names bind (D1, D32).
+@@ -116,7 +121,18 @@ public final class Dtos {
+                                         String type) {
+     }
+ 
+-    public record IdentityAttributeInput(String code) {
++    public record IdentityAttributeInput(@JsonDeserialize(using = StrictText.class) String code) {
++    }
++
++    /** Reads a JSON string only: numbers and booleans are not coerced to text (SIMPL-7928/AC3). */
++    static final class StrictText extends ValueDeserializer<String> {
++        @Override
++        public String deserialize(JsonParser p, DeserializationContext ctx) {
++            if (p.currentToken() != JsonToken.VALUE_STRING) {
++                return (String) ctx.handleUnexpectedToken(String.class, p);
++            }
++            return p.getString();
++        }
+     }
+ 
+     public record TemplateInput(Ref participantType, String description, List<DocumentTemplateInput> documentTemplates,
+diff --git a/build/backend/src/test/java/eu/simpl/onboarding/it/JobsIT.java b/build/backend/src/test/java/eu/simpl/onboarding/it/JobsIT.java
+index 0150cb7..8daf95c 100644
+--- a/build/backend/src/test/java/eu/simpl/onboarding/it/JobsIT.java
++++ b/build/backend/src/test/java/eu/simpl/onboarding/it/JobsIT.java
+@@ -56,12 +56,13 @@ class JobsIT extends IntegrationTestBase {
+     }
+ 
+     @Test
+-    void zeroTimeframeNeverExpires() throws Exception {
++    void zeroTimeframeExpiresAtTheNextRun() throws Exception {
+         freshTemplate("CONSUMER", "[" + pdfDocTemplate("Doc", false) + "]", 0, "HOUR");
+         String a = applicant("forever");
+         JsonNode r = createRequest(a, "CONSUMER", "Forever " + UUID.randomUUID());
+-        Thread.sleep(2500);
+-        assertThat(status(get(R + r.get("id").asString(), a).body())).isEqualTo("IN_PROGRESS");
++        String id = r.get("id").asString();
++        JsonNode expired = waitFor(id, a, n -> n.get("status") != null && status(n).equals("REJECTED"));
++        assertThat(expired.get("rejectionCause").asString()).isEqualTo("Closed due to inactivity");
+     }
+ 
+     @Test
+diff --git a/build/backend/src/test/java/eu/simpl/onboarding/it/RequestFlowIT.java b/build/backend/src/test/java/eu/simpl/onboarding/it/RequestFlowIT.java
+index 6f04070..280d712 100644
+--- a/build/backend/src/test/java/eu/simpl/onboarding/it/RequestFlowIT.java
++++ b/build/backend/src/test/java/eu/simpl/onboarding/it/RequestFlowIT.java
+@@ -13,6 +13,7 @@ import eu.simpl.onboarding.service.Base58;
+ import java.nio.charset.StandardCharsets;
+ import java.security.MessageDigest;
+ import java.util.Base64;
++import java.util.List;
+ import java.util.UUID;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+@@ -91,7 +92,8 @@ class RequestFlowIT extends IntegrationTestBase {
+     @Test
+     void documentsCommentsAndReview() throws Exception {
+         String a1 = applicant("bob");
+-        JsonNode r = createRequest(a1, "DATA_PROVIDER", "Org " + UUID.randomUUID());
++        String org = "Org " + UUID.randomUUID();
++        JsonNode r = createRequest(a1, "DATA_PROVIDER", org);
+         String id = r.get("id").asString();
+         String docId = r.get("documents").get(0).get("id").asString();
+ 
+@@ -150,6 +152,10 @@ class RequestFlowIT extends IntegrationTestBase {
+         assertThat(post(R + id + "/documents", NOTARY, "{\"mimeType\":{\"id\":\"" + mime + "\"}}").status())
+                 .isEqualTo(400);
+ 
++        assertThat(delete(R + id, token("other-" + UUID.randomUUID(), "other1", List.of("SD_PUBLISHER"), null))
++                .status()).isEqualTo(403);
++        assertThat(patch(R + id, NOTARY, "{\"organization\":\"Other\"}").status()).isEqualTo(400);
++        assertThat(patch(R + id, a1, "{\"organization\":\"Other\"}").status()).isEqualTo(400);
+         assertThat(put(R + id + "/identityAttributes", NOTARY, "[{\"code\":\"A\"},{\"code\":\"B\"}]").status())
+                 .isEqualTo(204);
+         assertThat(get(R + id + "/identityAttributes", a1).body()).hasSize(2);
+@@ -172,6 +178,10 @@ class RequestFlowIT extends IntegrationTestBase {
+         assertThat(rejected.text("rejectionCause")).isEqualTo("Incomplete");
+         assertThat(post(R + id + "/approve", NOTARY, null).status()).isEqualTo(400);
+         assertThat(put(R + id + "/identityAttributes", NOTARY, "[]").status()).isIn(409, 404);
++        // D15: the name stays taken while the REJECTED request exists
++        assertThat(post("/tier1/v2/onboardingRequests", a1, """
++                {"participantType":{"value":"DATA_PROVIDER"},"organization":"%s","contactEmail":"c@example.org"}"""
++                .formatted(org)).status()).isEqualTo(409);
+     }
+ 
+     @Test
+diff --git a/build/backend/src/test/java/eu/simpl/onboarding/it/TemplateApiIT.java b/build/backend/src/test/java/eu/simpl/onboarding/it/TemplateApiIT.java
+index efe5b98..7907862 100644
+--- a/build/backend/src/test/java/eu/simpl/onboarding/it/TemplateApiIT.java
++++ b/build/backend/src/test/java/eu/simpl/onboarding/it/TemplateApiIT.java
+@@ -65,11 +65,28 @@ class TemplateApiIT extends IntegrationTestBase {
+         assertThat(put(T + "/" + id + "/identityAttributes", MANAGER, "[{\"code\":\"bad code!\"}]").status())
+                 .isEqualTo(400);
+ 
++        assertThat(put(T + "/" + id + "/identityAttributes", MANAGER, "[{\"code\":123}]").status()).isEqualTo(400);
++        assertThat(put(T + "/" + id + "/identityAttributes", MANAGER, "[{\"code\":\"" + "A".repeat(256) + "\"}]")
++                .status()).isEqualTo(400);
++        assertThat(put(T + "/" + id + "/identityAttributes", MANAGER, "[{\"code\":\"" + "A".repeat(255) + "  \"}]")
++                .status()).isEqualTo(400);
++
+         // In use: a request refers to it.
+         createRequest(applicant("tpl"), "CONSUMER", "Tpl Org " + UUID.randomUUID());
+         assertThat(delete(T + "/" + id, MANAGER).status()).isEqualTo(409);
+     }
+ 
++    @Test
++    void templateWithoutDescription() throws Exception {
++        JsonNode t = freshTemplate("INFRASTRUCTURE_PROVIDER", "[]", 5, "DAY");
++        assertThat(delete(T + "/" + t.get("id").asString(), MANAGER).status()).isEqualTo(204);
++        Answer a = post(T, MANAGER, """
++                {"participantType":{"id":"%s"},"documentTemplates":[],"identityAttributes":[],
++                 "expirationTimeframe":1,"expirationTimeframeTimeUnit":"DAY"}"""
++                .formatted(participantTypeId("INFRASTRUCTURE_PROVIDER")));
++        assertThat(a.status()).isEqualTo(201);
++    }
++
+     @Test
+     void templateInputChecks() throws Exception {
+         assertThat(post(T, MANAGER, "{}").status()).isEqualTo(400);
+diff --git a/build/docs/api-notes.md b/build/docs/api-notes.md
+index e8ae6f5..8ee6144 100644
+--- a/build/docs/api-notes.md
++++ b/build/docs/api-notes.md
+@@ -58,7 +58,7 @@ The files are static copies of the published contract, served as `application/ya
+ 
+ ## Behaviour choices where the contract is open
+ 
+-- Duplicate organisation name on create: 409 with the SIMPL text; the check is case-insensitive, trims spaces and ignores REJECTED requests.
++- Duplicate organisation name on create: 409 with the SIMPL text; the check is case-insensitive, trims spaces and counts requests in any status, REJECTED included (D15).
+ - Content of an upload that does not match the slot's MIME type: 400 (Tika detection; specialised types and textual content for textual types are accepted).
+ - Unknown MIME type on POST `/mimeTypes`: 422; on PUT: 400; a duplicate: 409; delete of a type in use: 409.
+ - Expiration timeframe 0 means no expiry.
+diff --git a/build/iaa/setup-extra.py b/build/iaa/setup-extra.py
+index 3d26907..9de141d 100644
+--- a/build/iaa/setup-extra.py
++++ b/build/iaa/setup-extra.py
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env python3
+ """Build-specific Keycloak set-up, run by stack.sh after setup-realm.py. Idempotent.
+ 
++Also adds the idp claim mapper to the UI client frontend-cli in both realms (as upstream).
+ Gives the authority realm's service account 'test-client' the realm-management roles view-users,
+ query-users and view-realm (needed to list the users of a role), so the backend can read the e-mail
+ addresses of NOTARY users (D20). Also turns on brute-force protection in both realms (threat model S2):
+@@ -53,6 +54,26 @@ def main():
+             print(f"brute-force setting failed for {name}: {rr.status_code} {rr.text}", file=sys.stderr)
+             return 1
+     print("onboarding, authority: brute-force protection on (10 failures, temporary lockout)")
++    # Upstream's realm puts the idp claim mapper on the UI client; a UI login through eIDAS then carries idp=eidas.
++    for name in ("onboarding", "authority"):
++        cl = requests.get(f"{BASE}/admin/realms/{name}/clients", params={"clientId": "frontend-cli"}, headers=h, timeout=20).json()
++        if not cl:
++            print(f"frontend-cli not found in realm {name}", file=sys.stderr)
++            return 1
++        cid = cl[0]["id"]
++        have = [m["name"] for m in requests.get(f"{BASE}/admin/realms/{name}/clients/{cid}/protocol-mappers/models",
++                                                 headers=h, timeout=20).json()]
++        if "idp" in have:
++            continue
++        rr = requests.post(f"{BASE}/admin/realms/{name}/clients/{cid}/protocol-mappers/models", headers=h, timeout=20,
++                           json={"name": "idp", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper",
++                                 "config": {"user.attribute": "idp", "claim.name": "idp", "jsonType.label": "String",
++                                            "access.token.claim": "true", "id.token.claim": "true",
++                                            "userinfo.token.claim": "true"}})
++        if rr.status_code not in (200, 201, 204, 409):
++            print(f"idp mapper failed for {name}: {rr.status_code} {rr.text}", file=sys.stderr)
++            return 1
++        print(f"{name}/frontend-cli: idp claim mapper added")
+     return 0
+ 
+ 
+diff --git a/build/ui/src/app/app.routes.ts b/build/ui/src/app/app.routes.ts
+index 59bf537..57d316b 100644
+--- a/build/ui/src/app/app.routes.ts
++++ b/build/ui/src/app/app.routes.ts
+@@ -1,6 +1,6 @@
+ import { Routes } from '@angular/router';
+ import { ROLE_APPLICANT, ROLE_MANAGER, ROLE_NOTARY } from './core/auth.service';
+-import { landingGuard, redirectGuard, roleGuard, startPageGuard } from './core/guards';
++import { administrationRootGuard, landingGuard, redirectGuard, roleGuard, startPageGuard } from './core/guards';
+ import { APPLICANT_CREATE, APPLICANT_LIST } from './core/domain';
+ 
+ const applicant = roleGuard(ROLE_APPLICANT, 'applicant');
+@@ -78,7 +78,7 @@ export const routes: Routes = [
+   {
+     path: 'onboarding/administration',
+     pathMatch: 'full',
+-    canActivate: [notary],
++    canActivate: [administrationRootGuard('management')],
+     loadComponent: () => import('./pages/notary/request-list').then((m) => m.NotaryRequestListPage),
+   },
+   {
+diff --git a/build/ui/src/app/core/api.interceptor.ts b/build/ui/src/app/core/api.interceptor.ts
+index 026795b..eb7cd66 100644
+--- a/build/ui/src/app/core/api.interceptor.ts
++++ b/build/ui/src/app/core/api.interceptor.ts
+@@ -12,12 +12,17 @@ import { RequestTimeoutError } from './problem';
+  */
+ export const ONBOARDING_BASE = '/__onboarding__';
+ export const IDP_BASE = '/__identityprovider__';
++/** Security Attributes Provider through the gateway route /sapApi. */
++export const SAP_BASE = '/__sap__';
+ 
+ export function resolveApiUrl(url: string, cfg: RuntimeConfig, kind: 'applicant' | 'management' | null): string | null {
+   if (url.startsWith(ONBOARDING_BASE)) {
+     const prefix = kind === 'management' ? cfg.apiManagementPrefix : cfg.apiApplicantPrefix;
+     return cfg.apiUrl + prefix + url.substring(ONBOARDING_BASE.length);
+   }
++  if (url.startsWith(SAP_BASE)) {
++    return cfg.apiUrl + '/sapApi' + url.substring(SAP_BASE.length);
++  }
+   if (url.startsWith(IDP_BASE)) {
+     return cfg.idpApiUrl + url.substring(IDP_BASE.length);
+   }
+diff --git a/build/ui/src/app/core/auth.service.ts b/build/ui/src/app/core/auth.service.ts
+index 3910ac0..740ed82 100644
+--- a/build/ui/src/app/core/auth.service.ts
++++ b/build/ui/src/app/core/auth.service.ts
+@@ -81,6 +81,10 @@ export class AuthService {
+     const hash = url.hash ?? '';
+     const isCallback = /[#&](state|code|error)=/.test(hash);
+     if (!realmParam || !isCallback) return;
++    // A silent single sign-on attempt (prompt=none) that found no Keycloak session.
++    if (/[#&]error=login_required/.test(hash)) {
++      this.silentLoginFailed = true;
++    }
+     const realm = realmParam === 'management' ? this.config.keycloakManagementRealm : this.config.keycloakRealm;
+     try {
+       const kc = this.createKeycloak(realm);
+@@ -111,6 +115,22 @@ export class AuthService {
+     }
+   }
+ 
++  /** True after a silent single sign-on attempt came back without a Keycloak session. */
++  silentLoginFailed = false;
++
++  /**
++   * Silent single sign-on (prompt=none): reuses an existing Keycloak session without showing the form and
++   * returns to returnPath; without a session Keycloak returns error=login_required (see init).
++   */
++  async silentLogin(kind: RealmKind, returnPath: string): Promise<void> {
++    const realm = this.realmNameFor(kind);
++    const kc = this.createKeycloak(realm);
++    await kc.init({ pkceMethod: 'S256', checkLoginIframe: false, responseMode: 'fragment', flow: 'standard' });
++    const target = new URL(returnPath, window.location.origin);
++    target.searchParams.set(REALM_PARAM, kind);
++    await kc.login({ redirectUri: target.toString(), prompt: 'none' });
++  }
++
+   /** Starts the login in the realm of the given kind; after login the browser returns to returnPath. */
+   async login(kind: RealmKind, returnPath = '/landing'): Promise<void> {
+     const realm = this.realmNameFor(kind);
+diff --git a/build/ui/src/app/core/domain.spec.ts b/build/ui/src/app/core/domain.spec.ts
+index 9966b26..1c8ef1c 100644
+--- a/build/ui/src/app/core/domain.spec.ts
++++ b/build/ui/src/app/core/domain.spec.ts
+@@ -7,6 +7,7 @@ import {
+   base64ToBytes,
+   expirationDate,
+   hasFaultExecutions,
++  isRequestedByNotary,
+   landingPath,
+   missingMandatoryDocuments,
+   newestFirst,
+@@ -148,4 +149,9 @@ describe('other domain rules', () => {
+     const bytes = new Uint8Array([0, 1, 2, 250, 255]);
+     expect(Array.from(base64ToBytes(bytesToBase64(bytes)))).toEqual(Array.from(bytes));
+   });
++
++  it('a slot whose template id is its own id was requested by the notary, without the template ids', () => {
++    expect(isRequestedByNotary({ id: 'x', documentTemplate: { id: 'x' } })).toBe(true);
++    expect(isRequestedByNotary({ id: 'x', documentTemplate: { id: 't1' } })).toBe(false);
++  });
+ });
+diff --git a/build/ui/src/app/core/domain.ts b/build/ui/src/app/core/domain.ts
+index 2cb0ae4..2df9c0b 100644
+--- a/build/ui/src/app/core/domain.ts
++++ b/build/ui/src/app/core/domain.ts
+@@ -90,6 +90,8 @@ export function docHasContent(d: DocLike): boolean {
+ export function isRequestedByNotary(d: DocLike, templateDocIds?: ReadonlySet<string>): boolean {
+   const tid = d.documentTemplate?.id;
+   if (!tid) return true;
++  // The backend answers a slot without a document template with the slot's own id as template id.
++  if (d.id && tid === d.id) return true;
+   return templateDocIds ? !templateDocIds.has(tid) : false;
+ }
+ 
+diff --git a/build/ui/src/app/core/guards.spec.ts b/build/ui/src/app/core/guards.spec.ts
+index b1b91bc..fefd3ab 100644
+--- a/build/ui/src/app/core/guards.spec.ts
++++ b/build/ui/src/app/core/guards.spec.ts
+@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
+ import { signal } from '@angular/core';
+ import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
+ import { AuthService, RealmKind } from './auth.service';
+-import { landingGuard, roleGuard, startPageGuard } from './guards';
++import { administrationRootGuard, landingGuard, roleGuard, startPageGuard } from './guards';
+ 
+ class FakeAuth {
+   readonly authenticated = signal(false);
+@@ -56,6 +56,14 @@ describe('role based routing (D27)', () => {
+     expect(url(run(() => roleGuard('NOTARY', 'management')(route, state)))).toBe('/access-denied');
+   });
+ 
++  it('the administration root: NOTARY passes, others with a session see Access denied', () => {
++    auth.authenticated.set(true);
++    auth.roles.set(['T2IAA_M']);
++    expect(url(run(() => administrationRootGuard('management')(route, state)))).toBe('/access-denied');
++    auth.roles.set(['NOTARY', 'T2IAA_M']);
++    expect(run(() => administrationRootGuard('management')(route, state))).toBe(true);
++  });
++
+   it('APPLICANT cannot open the template pages', () => {
+     auth.authenticated.set(true);
+     auth.roles.set(['APPLICANT']);
+diff --git a/build/ui/src/app/core/guards.ts b/build/ui/src/app/core/guards.ts
+index 9e0bcfb..710a5fe 100644
+--- a/build/ui/src/app/core/guards.ts
++++ b/build/ui/src/app/core/guards.ts
+@@ -1,6 +1,6 @@
+ import { inject } from '@angular/core';
+ import { CanActivateFn, Router } from '@angular/router';
+-import { AuthService, RealmKind } from './auth.service';
++import { AuthService, RealmKind, ROLE_NOTARY } from './auth.service';
+ import { ACCESS_DENIED, landingPath } from './domain';
+ 
+ /**
+@@ -20,6 +20,28 @@ export function roleGuard(role: string, loginRealm: RealmKind): CanActivateFn {
+   };
+ }
+ 
++/**
++ * The administration root page (D27). Without a session in the app, an existing Keycloak session is reused
++ * silently and the page is checked against it: only the NOTARY opens the request list, anyone else sees
++ * Access denied (SIMPL-271 AC3). Without a Keycloak session the login form is shown and returns to /landing,
++ * so each role lands on its own page (T2IAA_M on the template pages, SIMPL-246 AC2).
++ */
++export function administrationRootGuard(loginRealm: RealmKind): CanActivateFn {
++  return (_route, state) => {
++    const auth = inject(AuthService);
++    const router = inject(Router);
++    if (!auth.authenticated()) {
++      if (auth.silentLoginFailed) {
++        void auth.login(loginRealm, '/landing');
++      } else {
++        void auth.silentLogin(loginRealm, state.url);
++      }
++      return false;
++    }
++    return auth.hasRole(ROLE_NOTARY) ? true : router.parseUrl(ACCESS_DENIED);
++  };
++}
++
+ /** Redirects (after the other guards of the route passed) to a fixed path. */
+ export function redirectGuard(path: string): CanActivateFn {
+   return () => inject(Router).parseUrl(path);
+diff --git a/build/ui/src/app/core/identity-attribute-catalogue.service.ts b/build/ui/src/app/core/identity-attribute-catalogue.service.ts
+new file mode 100644
+index 0000000..1c002a8
+--- /dev/null
++++ b/build/ui/src/app/core/identity-attribute-catalogue.service.ts
+@@ -0,0 +1,23 @@
++import { HttpClient } from '@angular/common/http';
++import { Injectable, inject } from '@angular/core';
++import { firstValueFrom } from 'rxjs';
++import { SAP_BASE } from './api.interceptor';
++
++/**
++ * The identity attributes of the data space (D17 as amended, journal O52): Security Attributes Provider
++ * GET /tier1/v2/identityAttributes through the gateway route /sapApi (NOTARY and T2IAA_M may read it,
++ * tier-1-gateway 3.0.5). The popups offer these codes, as the upstream UI does.
++ */
++@Injectable({ providedIn: 'root' })
++export class IdentityAttributeCatalogueService {
++  private readonly http = inject(HttpClient);
++
++  async codes(): Promise<string[]> {
++    const page = await firstValueFrom(
++      this.http.get<{ items?: { code?: string }[] }>(`${SAP_BASE}/tier1/v2/identityAttributes`, {
++        params: { enabled: 'true', unpaged: 'true' },
++      }),
++    );
++    return (page?.items ?? []).map((i) => i.code ?? '').filter((c) => c !== '');
++  }
++}
+diff --git a/build/ui/src/app/pages/manager/rule-editor.ts b/build/ui/src/app/pages/manager/rule-editor.ts
+index e77a2eb..cdc2174 100644
+--- a/build/ui/src/app/pages/manager/rule-editor.ts
++++ b/build/ui/src/app/pages/manager/rule-editor.ts
+@@ -34,17 +34,17 @@ export interface EidasAttrOption {
+       </div>
+       <div class="grid">
+         <div class="field">
+-          <label>Rule Name *</label>
+-          <input euiInputText [(ngModel)]="r.name" maxlength="255" data-testid="rule-name" />
++          <label [attr.for]="'rule-name-' + uid">Rule Name *</label>
++          <input [attr.id]="'rule-name-' + uid" euiInputText [(ngModel)]="r.name" maxlength="255" data-testid="rule-name" />
+         </div>
+         <div class="field">
+-          <label>Rule Description *</label>
+-          <input euiInputText [(ngModel)]="r.description" maxlength="500" data-testid="rule-description" />
++          <label [attr.for]="'rule-description-' + uid">Rule Description *</label>
++          <input [attr.id]="'rule-description-' + uid" euiInputText [(ngModel)]="r.description" maxlength="500" data-testid="rule-description" />
+         </div>
+         @if (r.ruleType !== 'COMPOSITE') {
+           <div class="field">
+-            <label>Document *</label>
+-            <select euiSelect [(ngModel)]="r.documentTemplateId" [disabled]="r.ruleType === 'EIDAS'" data-testid="rule-document">
++            <label [attr.for]="'rule-document-' + uid">Document *</label>
++            <select [attr.id]="'rule-document-' + uid" euiSelect [(ngModel)]="r.documentTemplateId" [disabled]="r.ruleType === 'EIDAS'" data-testid="rule-document">
+               <option value="">Select a document</option>
+               @for (d of docsFor(r.ruleType); track d.id) {
+                 <option [value]="d.id">{{ d.name }}</option>
+@@ -53,23 +53,23 @@ export interface EidasAttrOption {
+           </div>
+         }
+         <div class="field">
+-          <label>Valid From *</label>
+-          <input euiInputText type="date" [(ngModel)]="r.validSince" data-testid="rule-valid-since" />
++          <label [attr.for]="'rule-valid-since-' + uid">Valid From *</label>
++          <input [attr.id]="'rule-valid-since-' + uid" euiInputText type="date" [(ngModel)]="r.validSince" data-testid="rule-valid-since" />
+         </div>
+         <div class="field">
+-          <label>Valid To</label>
+-          <input euiInputText type="date" [(ngModel)]="r.validTo" data-testid="rule-valid-to" />
++          <label [attr.for]="'rule-valid-to-' + uid">Valid To</label>
++          <input [attr.id]="'rule-valid-to-' + uid" euiInputText type="date" [(ngModel)]="r.validTo" data-testid="rule-valid-to" />
+         </div>
+         @if (r.ruleType === 'DOCUMENT_CONTENT_CHECK') {
+           <div class="field">
+-            <label>External validation endpoint *</label>
+-            <input euiInputText type="url" [(ngModel)]="r.validationUri" placeholder="https://validator.example/api" data-testid="rule-validation-uri" />
++            <label [attr.for]="'rule-validation-uri-' + uid">External validation endpoint *</label>
++            <input [attr.id]="'rule-validation-uri-' + uid" euiInputText type="url" [(ngModel)]="r.validationUri" placeholder="https://validator.example/api" data-testid="rule-validation-uri" />
+           </div>
+         }
+         @if (r.ruleType === 'COMPOSITE') {
+           <div class="field">
+-            <label>Strategy *</label>
+-            <select euiSelect [(ngModel)]="r.strategy" data-testid="rule-strategy">
++            <label [attr.for]="'rule-strategy-' + uid">Strategy *</label>
++            <select [attr.id]="'rule-strategy-' + uid" euiSelect [(ngModel)]="r.strategy" data-testid="rule-strategy">
+               <option value="ALL">All</option>
+               <option value="AT_LEAST_ONE">At least one</option>
+             </select>
+@@ -84,8 +84,8 @@ export interface EidasAttrOption {
+             </div>
+           </div>
+           <div class="field">
+-            <label>eIDAS Attribute *</label>
+-            <select euiSelect [(ngModel)]="r.eidasAttributeId" data-testid="rule-eidas-attribute">
++            <label [attr.for]="'rule-eidas-attribute-' + uid">eIDAS Attribute *</label>
++            <select [attr.id]="'rule-eidas-attribute-' + uid" euiSelect [(ngModel)]="r.eidasAttributeId" data-testid="rule-eidas-attribute">
+               <option value="">Select an attribute</option>
+               @for (a of attrsFor(r.eidasPersonType); track a.id) {
+                 <option [value]="a.id">{{ a.label }}</option>
+@@ -93,15 +93,15 @@ export interface EidasAttrOption {
+             </select>
+           </div>
+           <div class="field">
+-            <label>Condition *</label>
+-            <select euiSelect [(ngModel)]="r.eidasAttributeCondition" data-testid="rule-eidas-condition">
++            <label [attr.for]="'rule-eidas-condition-' + uid">Condition *</label>
++            <select [attr.id]="'rule-eidas-condition-' + uid" euiSelect [(ngModel)]="r.eidasAttributeCondition" data-testid="rule-eidas-condition">
+               <option value="IS_PRESENT">IS PRESENT</option>
+               <option value="CONTAINS">CONTAINS</option>
+             </select>
+           </div>
+           <div class="field">
+-            <label>Value{{ r.eidasAttributeCondition === 'CONTAINS' ? ' *' : '' }}</label>
+-            <input euiInputText [(ngModel)]="r.eidasAttributeValue" [disabled]="r.eidasAttributeCondition !== 'CONTAINS'" data-testid="rule-eidas-value" />
++            <label [attr.for]="'rule-eidas-value-' + uid">Value{{ r.eidasAttributeCondition === 'CONTAINS' ? ' *' : '' }}</label>
++            <input [attr.id]="'rule-eidas-value-' + uid" euiInputText [(ngModel)]="r.eidasAttributeValue" [disabled]="r.eidasAttributeCondition !== 'CONTAINS'" data-testid="rule-eidas-value" />
+           </div>
+         }
+       </div>
+diff --git a/build/ui/src/app/pages/manager/template-detail.html b/build/ui/src/app/pages/manager/template-detail.html
+index 78cc198..39f0a34 100644
+--- a/build/ui/src/app/pages/manager/template-detail.html
++++ b/build/ui/src/app/pages/manager/template-detail.html
+@@ -59,19 +59,19 @@
+         @for (d of docs; track $index) {
+           <div class="doc-item doc-grid" data-testid="document-template-row">
+             <div class="field">
+-              <label>Document Name *</label>
+-              <input euiInputText [(ngModel)]="d.name" maxlength="50" data-testid="doc-name" />
++              <label [attr.for]="'doc-name-' + $index">Document Name *</label>
++              <input euiInputText [attr.id]="'doc-name-' + $index" [(ngModel)]="d.name" maxlength="50" data-testid="doc-name" />
+               @if (!docNameValid(d.name)) {
+                 <span class="error">1 to 50 characters: letters, digits, space and _ - . &#64; + , =</span>
+               }
+             </div>
+             <div class="field">
+-              <label>Document Description *</label>
+-              <input euiInputText [(ngModel)]="d.description" data-testid="doc-description" />
++              <label [attr.for]="'doc-description-' + $index">Document Description *</label>
++              <input euiInputText [attr.id]="'doc-description-' + $index" [(ngModel)]="d.description" data-testid="doc-description" />
+             </div>
+             <div class="field">
+-              <label>MIME type *</label>
+-              <select euiSelect [(ngModel)]="d.mimeTypeId" data-testid="doc-mime-type">
++              <label [attr.for]="'doc-mime-type-' + $index">MIME type *</label>
++              <select euiSelect [attr.id]="'doc-mime-type-' + $index" [(ngModel)]="d.mimeTypeId" data-testid="doc-mime-type">
+                 <option value="">Select</option>
+                 @for (m of mimeTypes(); track m.id) {
+                   <option [value]="m.id">{{ m.value }}</option>
+@@ -79,8 +79,8 @@
+               </select>
+             </div>
+             <div class="field">
+-              <label>Document Type</label>
+-              <input euiInputText [value]="d.type === 'EIDAS' ? 'eIDAS' : 'User Upload'" readonly data-testid="doc-type" />
++              <label [attr.for]="'doc-type-' + $index">Document Type</label>
++              <input euiInputText [attr.id]="'doc-type-' + $index" [value]="d.type === 'EIDAS' ? 'eIDAS document' : 'User Upload'" readonly data-testid="doc-type" />
+             </div>
+             <div class="field field--inline">
+               <label><input type="checkbox" [(ngModel)]="d.mandatory" data-testid="doc-mandatory" /> Mandatory</label>
+@@ -131,19 +131,27 @@
+           @if (!attrEdit) {
+             <button euiButton euiSecondary type="button" (click)="startAttrEdit()" data-testid="edit-attributes">Edit Attributes</button>
+           } @else {
+-            <button euiButton euiSecondary type="button" (click)="attrModal = true" data-testid="add-attribute">Add Attribute</button>
++            <button euiButton euiSecondary type="button" (click)="openAttrModal()" data-testid="add-attribute">Add Attribute</button>
+             <button euiButton euiBasicButton type="button" (click)="attrEdit = false">Cancel</button>
+             <button euiButton euiPrimary type="button" [disabled]="busy()" (click)="saveAttrs()" data-testid="save-attributes">Save</button>
+           }
+         </div>
+         <app-modal [open]="attrModal" title="Add identity attribute" testId="add-attribute-modal" (dismissed)="attrModal = false">
+-          <div class="field">
+-            <label for="new-attr">Identity attribute code *</label>
+-            <input euiInputText id="new-attr" class="full" [(ngModel)]="newAttr" data-testid="attribute-code" />
+-          </div>
++          @if (catalogueError) {
++            <p class="empty" data-testid="catalogue-error">{{ catalogueError }}</p>
++          } @else if (offered.length === 0) {
++            <p class="empty">All identity attributes of the data space are already selected.</p>
++          } @else {
++            <fieldset class="field">
++              <legend>Identity attributes of the data space</legend>
++              @for (c of offered; track c) {
++                <label class="checkbox-row"><input type="checkbox" [checked]="picked.has(c)" (change)="togglePick(c)" [attr.data-testid]="'attribute-option-' + c" /> {{ c }}</label>
++              }
++            </fieldset>
++          }
+           <div class="toolbar toolbar--end">
+             <button euiButton euiSecondary type="button" (click)="attrModal = false">Cancel</button>
+-            <button euiButton euiPrimary type="button" [disabled]="!newAttr.trim()" (click)="addAttr()" data-testid="confirm-ok">Add</button>
++            <button euiButton euiPrimary type="button" [disabled]="picked.size === 0" (click)="addAttr()" data-testid="confirm-ok">Add</button>
+           </div>
+         </app-modal>
+       </section>
+diff --git a/build/ui/src/app/pages/manager/template-detail.ts b/build/ui/src/app/pages/manager/template-detail.ts
+index 85a1991..92e47f4 100644
+--- a/build/ui/src/app/pages/manager/template-detail.ts
++++ b/build/ui/src/app/pages/manager/template-detail.ts
+@@ -51,6 +51,7 @@ type Section = 'details' | 'documents' | 'attributes' | 'rules';
+  * Create or edit an onboarding procedure template (SIMPL-4747, 8227, 8887, 9746, 18234, 18911,
+  * 20516, 20517; rules: SIMPL-7923, 8500, 10511, 20250, 24262; D12, D21, D25, D52).
+  */
++import { IdentityAttributeCatalogueService } from '../../core/identity-attribute-catalogue.service';
+ @Component({
+   selector: 'app-template-detail',
+   imports: [FormsModule, RouterLink, ...EUI_BUTTON, ...EUI_INPUT_TEXT, ...EUI_SELECT, ...EUI_TEXTAREA, ModalComponent, RuleEditorComponent],
+@@ -80,6 +81,10 @@ export class TemplateDetailPage implements OnInit {
+   private readonly mimeApi = inject(MimeTypesService);
+   private readonly rulesApi = inject(OnboardingValidationRulesService);
+   private readonly eidasApi = inject(EIDASAttributesService);
++  private readonly catalogue = inject(IdentityAttributeCatalogueService);
++  protected offered: string[] = [];
++  protected picked = new Set<string>();
++  protected catalogueError = '';
+   private readonly messages = inject(MessagesService);
+   private readonly router = inject(Router);
+   protected readonly eidasEnabled = inject(RUNTIME_CONFIG).eidasEnabled;
+@@ -292,10 +297,28 @@ export class TemplateDetailPage implements OnInit {
+     this.attrEdit = true;
+   }
+ 
++  /** SIMPL-8227: the popup offers the data space identity attributes not yet on the template (D17, O52). */
++  async openAttrModal(): Promise<void> {
++    this.picked = new Set();
++    this.catalogueError = '';
++    this.offered = [];
++    try {
++      this.offered = (await this.catalogue.codes()).filter((c) => !this.attrDraft.includes(c));
++    } catch {
++      this.catalogueError = 'The identity attributes of the data space could not be loaded.';
++    }
++    this.attrModal = true;
++  }
++
++  togglePick(code: string): void {
++    if (this.picked.has(code)) this.picked.delete(code);
++    else this.picked.add(code);
++    this.picked = new Set(this.picked);
++  }
++
+   addAttr(): void {
+-    const c = this.newAttr.trim();
+-    if (c && !this.attrDraft.includes(c)) this.attrDraft.push(c);
+-    this.newAttr = '';
++    for (const c of this.picked) if (!this.attrDraft.includes(c)) this.attrDraft.push(c);
++    this.picked = new Set();
+     this.attrModal = false;
+   }
+ 
+diff --git a/build/ui/src/app/pages/notary/request-detail.ts b/build/ui/src/app/pages/notary/request-detail.ts
+index 411d90c..48235ad 100644
+--- a/build/ui/src/app/pages/notary/request-detail.ts
++++ b/build/ui/src/app/pages/notary/request-detail.ts
+@@ -16,7 +16,7 @@ import {
+ import { MessagesService } from '../../core/messages.service';
+ import { RUNTIME_CONFIG } from '../../core/runtime-config';
+ import { toProblem } from '../../core/problem';
+-import { NOTARY_LIST, hasFaultExecutions } from '../../core/domain';
++import { ADDITIONAL_DOCS_BADGE, NOTARY_LIST, hasFaultExecutions, showAdditionalDocsBadge } from '../../core/domain';
+ import { RequestSummaryComponent } from '../../shared/request-summary';
+ import { DocumentsPanelComponent, NOTARY_REVISION_TEXT } from '../../shared/documents-panel';
+ import { CommentsPanelComponent } from '../../shared/comments-panel';
+@@ -39,6 +39,7 @@ type Confirm = 'approve' | 'reject' | 'revision' | 'delete' | 'additional' | 'ad
+  * NOTARY request detail (SIMPL-277, 278, 4649, 4652, 4655, 4697, 6283, 8226, 8228, 13256, 21599,
+  * 24268, 31016, 31019; D7, D10, D13, D17).
+  */
++import { IdentityAttributeCatalogueService } from '../../core/identity-attribute-catalogue.service';
+ @Component({
+   selector: 'app-notary-request-detail',
+   imports: [
+@@ -64,6 +65,9 @@ type Confirm = 'approve' | 'reject' | 'revision' | 'delete' | 'additional' | 'ad
+       <section class="page-card">
+         <div class="toolbar"><a [routerLink]="listPath">&larr; Onboarding requests</a></div>
+         <h1>Onboarding request: {{ r.organization }}</h1>
++        @if (additionalDocsRequested()) {
++          <p><span class="app-badge app-badge--warning" role="status" data-testid="header-additional-docs-badge">{{ additionalDocsBadge }}</span></p>
++        }
+         <div class="toolbar" data-testid="notary-actions">
+           <button euiButton euiPrimary type="button" [disabled]="!inReview() || busy()" (click)="confirm.set('approve')" data-testid="approve">Approve</button>
+           <button euiButton euiDanger type="button" [disabled]="!inReview() || busy()" (click)="openReject()" data-testid="reject">Reject</button>
+@@ -202,13 +206,21 @@ type Confirm = 'approve' | 'reject' | 'revision' | 'delete' | 'additional' | 'ad
+       </app-modal>
+ 
+       <app-modal [open]="confirm() === 'addAttribute'" title="Add identity attribute" testId="add-attribute-modal" (dismissed)="confirm.set(null)">
+-        <div class="field">
+-          <label for="attr-code">Identity attribute code *</label>
+-          <input euiInputText id="attr-code" class="full" maxlength="255" [(ngModel)]="newAttributeCode" data-testid="attribute-code" />
+-        </div>
++          @if (catalogueError) {
++            <p class="empty" data-testid="catalogue-error">{{ catalogueError }}</p>
++          } @else if (offered.length === 0) {
++            <p class="empty">All identity attributes of the data space are already selected.</p>
++          } @else {
++            <fieldset class="field">
++              <legend>Identity attributes of the data space</legend>
++              @for (c of offered; track c) {
++                <label class="checkbox-row"><input type="checkbox" [checked]="picked.has(c)" (change)="togglePick(c)" [attr.data-testid]="'attribute-option-' + c" /> {{ c }}</label>
++              }
++            </fieldset>
++          }
+         <div class="toolbar toolbar--end">
+           <button euiButton euiSecondary type="button" (click)="confirm.set(null)" data-testid="confirm-cancel">Cancel</button>
+-          <button euiButton euiPrimary type="button" [disabled]="!newAttributeCode.trim()" (click)="addAttribute()" data-testid="confirm-ok">Add</button>
++          <button euiButton euiPrimary type="button" [disabled]="picked.size === 0" (click)="addAttribute()" data-testid="confirm-ok">Add</button>
+         </div>
+       </app-modal>
+     } @else if (loading()) {
+@@ -275,12 +287,24 @@ export class NotaryRequestDetailPage implements OnInit {
+   protected rejectionCause = '';
+   protected additionalDescription = '';
+   protected additionalMimeTypeId = '';
+-  protected newAttributeCode = '';
++  private readonly catalogue = inject(IdentityAttributeCatalogueService);
++  protected offered: string[] = [];
++  protected picked = new Set<string>();
++  protected catalogueError = '';
++
++  togglePick(code: string): void {
++    if (this.picked.has(code)) this.picked.delete(code);
++    else this.picked.add(code);
++    this.picked = new Set(this.picked);
++  }
+ 
+   protected readonly status = computed(() => this.request()?.status?.value ?? '');
+   protected readonly inReview = computed(() => this.status() === 'IN_REVIEW');
+   protected readonly canDelete = computed(() => ['APPROVED', 'REJECTED'].includes(this.status()));
+   protected readonly canEditAttributes = computed(() => ['IN_PROGRESS', 'EVALUATING', 'IN_REVIEW'].includes(this.status()));
++  /** D75: shown on every tab of the NOTARY's page, not only on the Recap. */
++  protected readonly additionalDocsBadge = ADDITIONAL_DOCS_BADGE;
++  protected readonly additionalDocsRequested = computed(() => showAdditionalDocsBadge(this.request()?.documents));
+   protected readonly showRetry = computed(() => this.inReview() && hasFaultExecutions(this.request()?.documents));
+   protected readonly deleteMessage = computed(() => notaryDeleteMessage(this.status(), this.request()?.organization));
+   protected readonly attributesDirty = computed(
+@@ -383,14 +407,22 @@ export class NotaryRequestDetailPage implements OnInit {
+     );
+   }
+ 
+-  openAddAttribute(): void {
+-    this.newAttributeCode = '';
++  async openAddAttribute(): Promise<void> {
++    this.picked = new Set();
++    this.catalogueError = '';
++    this.offered = [];
++    try {
++      const assigned = new Set(this.draft().map((a) => a.code));
++      this.offered = (await this.catalogue.codes()).filter((c) => !assigned.has(c));
++    } catch {
++      this.catalogueError = 'The identity attributes of the data space could not be loaded.';
++    }
+     this.confirm.set('addAttribute');
+   }
+ 
+   addAttribute(): void {
+-    const code = this.newAttributeCode.trim();
+-    if (code && !this.draft().some((a) => a.code === code)) this.draft.update((d) => [...d, { code }]);
++    const add = [...this.picked].filter((c) => !this.draft().some((a) => a.code === c));
++    this.draft.update((d) => [...d, ...add.map((code) => ({ code }))]);
+     this.confirm.set(null);
+   }
+ 
+diff --git a/build/ui/src/app/shared/request-summary.ts b/build/ui/src/app/shared/request-summary.ts
+index b26f217..6ae7301 100644
+--- a/build/ui/src/app/shared/request-summary.ts
++++ b/build/ui/src/app/shared/request-summary.ts
+@@ -34,17 +34,15 @@ import {
+         <dd data-testid="detail-organization">{{ r.organization }}</dd>
+         <dt>Organisation contact email</dt>
+         <dd data-testid="detail-contact-email">{{ r.contactEmail }}</dd>
+-        @if (mode() === 'notary') {
+-          <dt>Requester email</dt>
+-          <dd data-testid="detail-applicant-email">{{ r.applicant?.email }}</dd>
+-          <dt>Applicant</dt>
+-          <dd data-testid="detail-applicant">
+-            {{ r.applicant?.firstName }} {{ r.applicant?.lastName }}
+-            @if (r.applicant?.username) {
+-              ({{ r.applicant?.username }})
+-            }
+-          </dd>
+-        }
++        <dt>Requester email</dt>
++        <dd data-testid="detail-applicant-email">{{ r.applicant?.email }}</dd>
++        <dt>Applicant</dt>
++        <dd data-testid="detail-applicant">
++          {{ r.applicant?.firstName }} {{ r.applicant?.lastName }}
++          @if (r.applicant?.username) {
++            ({{ r.applicant?.username }})
++          }
++        </dd>
+         <dt>Participant type</dt>
+         <dd data-testid="detail-participant-type">{{ participantType() }}</dd>
+         <dt>Request date</dt>
