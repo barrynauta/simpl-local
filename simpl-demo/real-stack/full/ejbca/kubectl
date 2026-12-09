@@ -1,0 +1,18 @@
+#!/bin/sh
+# kubectl shim for ejbca-preconfig v1.0.3 entrypoint.sh (plan 2.2, deviation D7). The script only needs two calls:
+#   kubectl -n NS get secret ejbca-rest-api-secret                       -> exit 1 until the keystore was stored (so the branch runs once)
+#   kubectl -n NS create secret generic ejbca-rest-api-secret --from-file=client-cert=X --from-file=ca-truststore=Y
+# Instead of a Kubernetes secret the two files go to the shared folder /out (host: state/ejbca-out) as keystore.p12 and truststore.jks.
+OUT=/out
+case "$*" in
+  *"get secret"*) [ -s "$OUT/keystore.p12" ] && [ -s "$OUT/truststore.jks" ]; exit $? ;;
+  *"create secret"*)
+    for a in "$@"; do
+      case "$a" in
+        --from-file=client-cert=*) cp "${a#--from-file=client-cert=}" "$OUT/keystore.p12" ;;
+        --from-file=ca-truststore=*) cp "${a#--from-file=ca-truststore=}" "$OUT/truststore.jks" ;;
+      esac
+    done
+    chmod 644 "$OUT"/keystore.p12 "$OUT"/truststore.jks; exit 0 ;;
+esac
+echo "kubectl shim: unsupported: $*" >&2; exit 1

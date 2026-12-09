@@ -1,0 +1,724 @@
+name: simpl-full
+# Full Simpl-Open R4.1 dataspace, local. Phase 0 (foundations) and phase 1 (authority full IAA). Plan: ../FULL-STACK-PLAN.md.
+# Every pinned version cites its source in a comment: authority-iaa-chart v1.9.25 = cross-cutting/agents/agent-iaa/authority-iaa-chart,
+# "application.yaml" = charts/templates/application.yaml of that tag, all paths relative to /Users/barrynauta/src/gitlab.
+x-common: &common
+  restart: unless-stopped
+  platform: linux/amd64
+  networks: [full]
+  # JVM trust: a copy of the JDK cacerts plus the local CA (plan 2.1), mounted into every JVM container
+x-jvm-trust: &jvm-trust
+  - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+x-jvm-opts: &jvm-opts "-XX:-UseBASE64Intrinsics -Xmx256m -Xss512k -Djavax.net.ssl.trustStore=/etc/simpl-full/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
+# -XX:-UseBASE64Intrinsics: chart application.yaml:106-107 (JAVA_OPTS_APPEND / JAVA_TOOL_OPTIONS)
+
+services:
+  # ---------------------------------------------------------------- phase 0
+  certgen:
+    # one-shot: local CA, server certificate, JVM truststore (plan 2.1). eclipse-temurin has openssl and keytool.
+    image: eclipse-temurin:21-jre
+    volumes:
+      - ./certgen/gen.sh:/gen.sh:ro
+      - ./certs:/out
+    entrypoint: ["sh", "/gen.sh"]
+    networks: [full]
+    restart: "no"
+
+  postgres:
+    # [CC] common-components-chart v4.1.2 uses the Zalando operator; we keep one plain instance (deviation D3)
+    image: postgres:16-alpine
+    # phase 3: with 2 agents the stack opens more than the default 100 connections ("remaining connection slots are reserved", D44)
+    command: ["postgres", "-c", "max_connections=400", "-c", "shared_buffers=64MB"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 30
+    networks: [full]
+    restart: unless-stopped
+
+  kafka:
+    # D23 fixed in phase 3: apache/kafka 4.1.1 (KRaft, one node) replaces Redpanda. Image and KRaft env as the Off-boarding run5 compose
+    # (/Users/barrynauta/src/spec-factory-runs/simpl-open-offboarding-run5/build/work/docker-compose.yml:99-125, apache/kafka:4.1.1).
+    # Two client listeners: PLAINTEXT :9092 (every service except the Tier 2 proxies, deviation D4 stays) and SASL_PLAINTEXT :9093 with the
+    # PLAIN mechanism (chart: SASL_PLAINTEXT PLAIN, users <ns>_usersroles, _authprovider, _tier2gw: authority-iaa-chart v1.9.25 application.yaml:726-760, 880-916,
+    # 1085-1108; passwords as seeded by openbao/seed.sh: common-kafka-credentials-<ns>). Tier 2 proxy 1.7.2 application.properties hard-wires
+    # kafka.consumer.security.protocol=SASL_PLAINTEXT and sasl.mechanism=PLAIN, which Redpanda cannot serve.
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,SASL://:9093,CONTROLLER://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,SASL://kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,SASL:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_LISTENER_NAME_SASL_PLAIN_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        user_auth_usersroles="usersroles-secret" user_auth_authprovider="authprovider-secret" user_auth_tier2gw="tier2gw-secret"
+        user_prov_usersroles="usersroles-secret" user_prov_authprovider="authprovider-secret" user_prov_tier2gw="tier2gw-secret"
+        user_cons_usersroles="usersroles-secret" user_cons_authprovider="authprovider-secret" user_cons_tier2gw="tier2gw-secret";
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_NUM_PARTITIONS: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_HEAP_OPTS: "-Xmx384m -Xms256m"
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 20s
+      retries: 20
+      start_period: 15s
+    networks: [full]
+    restart: unless-stopped
+
+  # one Redis per agent, password "redis": authority-iaa-chart v1.9.25 app-values/Redis/values.yaml:22-24, bitnami redis 19.6.0 (image redis 7.2)
+  redis-auth: &redis
+    image: redis:7.2-alpine
+    command: ["redis-server", "--requirepass", "redis", "--save", "", "--appendonly", "no"]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a redis ping | grep -q PONG"]
+      interval: 5s
+      retries: 20
+    networks: [full]
+    restart: unless-stopped
+  redis-prov: *redis
+  redis-cons: *redis
+
+  openbao:
+    # dev mode, one node, root token "root" (D6). Image tag 2.7.3: openbao-chart v1.5.5 charts/values.yaml "imageTag: 2.7.3"
+    image: quay.io/openbao/openbao:2.7.3
+    command: ["server", "-dev", "-dev-root-token-id=root", "-dev-listen-address=0.0.0.0:8200"]
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200
+      BAO_DEV_ROOT_TOKEN_ID: root
+    cap_add: [IPC_LOCK]
+    mem_limit: 192m
+    healthcheck:
+      test: ["CMD-SHELL", "BAO_ADDR=http://127.0.0.1:8200 bao status >/dev/null 2>&1"]
+      interval: 5s
+      retries: 20
+    networks: [full]
+    restart: unless-stopped
+
+  openbao-seed:
+    image: quay.io/openbao/openbao:2.7.3
+    entrypoint: ["sh", "/seed.sh"]
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BAO_TOKEN: root
+    volumes:
+      - ./openbao/seed.sh:/seed.sh:ro
+    depends_on:
+      openbao: {condition: service_healthy}
+    networks: [full]
+    restart: "no"
+
+  proxy:
+    # Caddy replaces nginx-ingress and cert-manager (D1). Network aliases make every container resolve the public names to the proxy (plan 2.1).
+    image: caddy:2
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./proxy/agents.Caddyfile:/etc/caddy/agents.Caddyfile:ro   # phase 3, generated by agents/gen.py
+      - ./certs:/certs:ro
+    ports: ["127.0.0.1:8443:8443"]   # loopback only; 0.0.0.0:8443 clashes with another listener on this Mac
+    mem_limit: 64m
+    depends_on:
+      certgen: {condition: service_completed_successfully}
+    networks:
+      full:
+        aliases:
+          - authority.be.auth.simpl.test
+          - authority.fe.auth.simpl.test
+          - simpl.auth.simpl.test
+          - schema-manager-fe.auth.simpl.test
+          - schema-manager-be.auth.simpl.test
+          - vocabulary-manager.auth.simpl.test
+          - participant.be.prov.simpl.test
+          - participant.fe.prov.simpl.test
+          - simpl.prov.simpl.test
+          - catalogue-ui.prov.simpl.test
+          - sd-ui.prov.simpl.test
+          - files.prov.simpl.test
+          - participant.be.cons.simpl.test
+          - participant.fe.cons.simpl.test
+          - simpl.cons.simpl.test
+          - catalogue-ui.cons.simpl.test
+          - mailpit.simpl.test
+          - offboarding.simpl.test
+          - offboarding-ui.simpl.test
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- phase 1: authority IAA
+  ejbca:
+    # Image: authority-iaa-chart v1.9.25 application.yaml:216-239 runs development/iaa/ejbca-preconfig:1.0.3 as init container of the EJBCA helm chart
+    # 1.0.7 (keyfactor/ejbca-ce 8.2.0.1 is its FROM, cross-cutting/samples/ejbca-preconfig v1.0.3 Dockerfile:1). We run that image as the server (D8).
+    # entrypoint.sh starts start.sh in the background, configures the CAs, then our wrapper keeps the container alive (plan 2.2).
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/development/iaa/ejbca-preconfig:1.0.3
+    <<: *common
+    entrypoint: ["bash", "-c", "cd /opt/keyfactor && ./entrypoint.sh; tail -f /opt/keyfactor/starting-ejbca.log"]
+    environment:
+      HTTPSERVER_HOSTNAME: ejbca-community-helm.auth.simpl.test   # application.yaml:225 (chart: ejbca-community-helm.<ns>.svc.cluster.local); same name as the alias below
+      MANAGEMENT_END_ENTITY_USERNAME: SuperAdmin                  # application.yaml:226-227
+      MANAGEMENT_END_ENTITY_PASSWORD: changeit                    # vault:secret/data/auth-ejbca#keystorepass (application.yaml:227), seeded by openbao/seed.sh
+      DATABASE_JDBC_URL: jdbc:postgresql://postgres:5432/auth_ejbca   # application.yaml:229-231
+      DATABASE_USER: auth_ejbca
+      DATABASE_PASSWORD: auth_ejbca                               # vault:secret/data/auth-postgres-passwords#auth-ejbca
+      TLS_SETUP_ENABLED: "true"                                   # app-values/ejbca/values.yaml:4
+      T1_GATEWAY: authority.be.auth.simpl.test:8443               # application.yaml:236-237; used for CRL, OCSP and CA issuer URLs in issued certificates (port: D21)
+      NAMESPACE: auth                                             # application.yaml:238
+    volumes:
+      - ./ejbca/kubectl:/bin/kubectl:ro
+      - ./state/ejbca-out:/out
+    mem_limit: 1536m
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "[ -s /out/keystore.p12 ] && [ -s /out/truststore.jks ]"]
+      interval: 15s
+      retries: 80
+      start_period: 120s
+    networks:
+      full:
+        aliases: [ejbca-community-helm.auth.simpl.test]
+
+  keycloak:
+    # authority-iaa-chart v1.9.25 application.yaml:68-72 (image keycloak/keycloak:26.4, bitnami chart 25.2.0). Ours: quay.io 26.4.7, start-dev (D5)
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: https://authority.be.auth.simpl.test:8443/auth         # application.yaml:111 (chart: https://authority.be.<tag>.<suffix>/auth; port: D21)
+      KC_HOSTNAME_ADMIN: https://authority.be.auth.simpl.test:8443/auth   # application.yaml:109-110
+      KC_PROXY_HEADERS: xforwarded                       # chart arg --proxy-headers xforwarded (application.yaml:79-80)
+      KC_HTTP_ENABLED: "true"
+      KC_TRUSTSTORE_PATHS: /etc/simpl-full/ca.crt        # local CA, for the plugin's calls to the public URL
+      JAVA_OPTS_APPEND: "-XX:-UseBASE64Intrinsics -Xmx512m -Djavax.net.ssl.trustStore=/etc/simpl-full/cacerts -Djavax.net.ssl.trustStorePassword=changeit"   # application.yaml:106-107 plus heap cap
+      KC_DB: postgres                                    # application.yaml:121-135
+      KC_DB_URL_HOST: postgres
+      KC_DB_URL_PORT: "5432"
+      KC_DB_URL_DATABASE: auth_keycloak
+      KC_DB_USERNAME: auth_keycloak
+      KC_DB_PASSWORD: auth_keycloak                      # vault:secret/data/auth-postgres-passwords#auth-keycloak
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin                 # application.yaml:136-139
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin                 # vault:secret/data/auth-keycloak#admin
+      # Simpl Keycloak plugin 2.9.2, env names from application.yaml:112-122 (cluster URLs replaced by service names)
+      USERS_ROLES_BASE_URL: http://users-roles-be:8080/tier1/v2
+      KEYCLOAK_BASE_URL: https://authority.be.auth.simpl.test:8443/auth
+      AUTHENTICATION_PROVIDER_BASE_URL: http://authentication-provider-be:8080/tier1/v2
+      REALM: authority
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    volumes:
+      # REAL realm files: authority-iaa-chart v1.9.25 charts/data/keycloak/authority.json and onboarding.json, unpatched (D18)
+      - ./keycloak/authority-realm.json:/opt/keycloak/data/import/authority-realm.json:ro
+      - ./keycloak/onboarding-realm.json:/opt/keycloak/data/import/onboarding-realm.json:ro
+      # plugin keycloak-authenticator 2.9.2: https://code.europa.eu/api/v4/projects/2214/packages/maven/eu/europa/ec/simpl/keycloak-authenticator/2.9.2/keycloak-authenticator-2.9.2.jar (application.yaml:159)
+      - ./keycloak/providers/keycloak-authenticator.jar:/opt/keycloak/providers/keycloak-authenticator.jar:ro
+      - ./certs/ca.crt:/etc/simpl-full/ca.crt:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+    ports: ["127.0.0.1:52180:8080"]   # admin API for seed.sh (the public URL works too)
+    mem_limit: 1g
+    depends_on:
+      postgres: {condition: service_healthy}
+      certgen: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/authority/.well-known/openid-configuration HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+      interval: 10s
+      retries: 60
+      start_period: 30s
+    networks: [full]
+    restart: unless-stopped
+
+  authentication-provider-be:
+    # authentication-provider-be 3.0.7 (authority-iaa-chart v1.9.25 values.yaml:195 auth_provider; plan 1.2). Secret location: database (plan finding 3)
+    <<: *common
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/authentication-provider-federation/authentication-provider/authentication-provider-be:3.0.7
+    environment:
+      JAVA_TOOL_OPTIONS: *jvm-opts
+      CRYPTO_SECRETKEYBASE64: "Cy7ta3fB/dae577+XrC5mYYxuL+cpwzgJMkFb5lOoYU="   # chart: db-cipher-secret-job.yaml, openssl rand -base64 32 (local dev value)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_authenticationprovider   # application.yaml:1056-1058
+      SPRING_DATASOURCE_USERNAME: auth_authenticationprovider
+      SPRING_DATASOURCE_PASSWORD: auth_authenticationprovider   # vault:secret/data/auth-postgres-passwords#auth-authenticationprovider
+      SPRING_DATA_REDIS_PASSWORD: redis                  # application.yaml:1099-1103
+      SPRING_JPA_SHOW_SQL: "false"
+      LOGGING_LEVEL_EU_EUROPA_EC_SIMPL: INFO             # chart sets DEBUG
+    volumes:
+      - ./config/ap.yml:/config/application.yml:ro
+      - ./config/ap-kafka.yml:/config/kafka.yml:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+      - ./certs/ca.crt:/etc/simpl-full/ca.crt:ro
+    mem_limit: 896m   # raised from 768m in phase 2: 98.6 percent used (8 Dec 2026)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      retries: 60
+      start_period: 40s
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-auth: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      certgen: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:52105:8080"]   # debug access for the smoke test and curl; loopback only
+
+  users-roles-be:
+    <<: *common
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/governance/participant-management/user-roles/user-roles/users-roles-be:3.0.4
+    environment:
+      JAVA_TOOL_OPTIONS: *jvm-opts
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_usersroles    # users-roles-be charts/templates/configmap.yaml:7-9
+      SPRING_DATASOURCE_USERNAME: auth_usersroles
+      SPRING_DATASOURCE_PASSWORD: auth_usersroles        # vault:secret/data/auth-postgres-passwords#auth-usersroles
+      SPRING_CONFIG_IMPORT: /config/kafka.yml            # configmap.yaml:10
+      KEYCLOAK_URL: https://authority.be.auth.simpl.test:8443/auth   # configmap.yaml:12, the public URL through the gateway as in the chart
+      KEYCLOAK_APP_REALM: authority                      # configmap.yaml:13, app-values/Users-Roles/values.yaml:5
+      KEYCLOAK_MASTER_USER: admin                        # app-values/Users-Roles/values.yaml:4
+      KEYCLOAK_MASTER_PASSWORD: admin                    # vault:secret/data/auth-keycloak#admin
+      CLIENT_AUTHORITY_URL: https://tls.authority.auth.simpl.test:8443   # configmap.yaml:17
+      DATABASESEEDING_ROLE_IDENTITY_ATTRIBUTES_MAPPING_ENABLED: "true"   # app-values/Users-Roles/values.yaml:13
+      MICROSERVICE_AUTHENTICATION_PROVIDER_URL: http://authentication-provider-be:8080   # configmap.yaml:26
+      SPRING_DATA_REDIS_PASSWORD: redis
+      SPRING_JPA_SHOW_SQL: "false"
+    volumes:
+      - ./config/users-roles.yml:/config/application.yml:ro
+      - ./config/users-roles-kafka.yml:/config/kafka.yml:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+    ports: ["127.0.0.1:52104:8080"]
+    mem_limit: 768m   # raised from 640m in phase 2: docker stats showed 92 to 93 percent used (8 Dec 2026)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      retries: 60
+      start_period: 40s
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      tier1-gateway: {condition: service_healthy}
+
+  security-attributes-provider-be:
+    <<: *common
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/security-attribute-provider-federation/security-attributes-provider/security-attributes-provider-be:3.0.5
+    environment:
+      JAVA_TOOL_OPTIONS: *jvm-opts
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_securityattributesprovider   # application.yaml:650-652
+      SPRING_DATASOURCE_USERNAME: auth_securityattributesprovider
+      SPRING_DATASOURCE_PASSWORD: auth_securityattributesprovider   # vault:secret/data/auth-postgres-passwords#auth-securityattributesprovider
+      SPRING_DATA_REDIS_PASSWORD: redis
+      SPRING_JPA_SHOW_SQL: "false"
+    volumes:
+      - ./config/sap.yml:/config/application.yml:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+    ports: ["127.0.0.1:52103:8080"]
+    mem_limit: 768m   # raised from 640m in phase 2: docker stats showed 92 to 93 percent used (8 Dec 2026)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      retries: 60
+      start_period: 40s
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-auth: {condition: service_healthy}
+
+  identity-provider-be:
+    <<: *common
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/identity-provider-federation/identity-provider/identity-provider-be:3.0.5
+    environment:
+      JAVA_TOOL_OPTIONS: *jvm-opts
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_identityprovider   # application.yaml:927-929
+      SPRING_DATASOURCE_USERNAME: auth_identityprovider
+      SPRING_DATASOURCE_PASSWORD: auth_identityprovider  # vault:secret/data/auth-postgres-passwords#auth-identityprovider
+      SPRING_DATA_REDIS_PASSWORD: redis
+      SPRING_SSL_BUNDLE_JKS_EJBCA_KEYSTORE_PASSWORD: changeit   # vault:secret/data/auth-ejbca#keystorepass (application.yaml:905-906)
+      SPRING_JPA_SHOW_SQL: "false"
+    volumes:
+      - ./config/idp.yml:/config/application.yml:ro
+      - ./state/ejbca-out/keystore.p12:/etc/certs/keystore.p12:ro      # REAL SuperAdmin keystore written by the EJBCA init (kubectl shim)
+      - ./state/ejbca-out/truststore.jks:/etc/certs/truststore.jks:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+    ports: ["127.0.0.1:52102:8080"]
+    mem_limit: 768m   # raised from 640m in phase 2: docker stats showed 92 to 93 percent used (8 Dec 2026)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      retries: 60
+      start_period: 40s
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-auth: {condition: service_healthy}
+      ejbca: {condition: service_healthy}
+
+  onboarding-be:
+    <<: *common
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/governance/participant-management/onboarding/onboarding/onboarding-be:3.0.4
+    environment:
+      JAVA_TOOL_OPTIONS: *jvm-opts
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_onboarding    # application.yaml:785-787
+      SPRING_DATASOURCE_USERNAME: auth_onboarding
+      SPRING_DATASOURCE_PASSWORD: auth_onboarding        # vault:secret/data/auth-postgres-passwords#auth-onboarding
+      MICROSERVICE_IDENTITY_PROVIDER_URL: http://identity-provider-be:8080          # onboarding-be configmap.yaml:11
+      MICROSERVICE_USERS_ROLES_URL: http://users-roles-be:8080                      # configmap.yaml:12
+      MICROSERVICE_SECURITY_ATTRIBUTES_PROVIDER_URL: http://security-attributes-provider-be:8080   # configmap.yaml:13
+      KEYCLOAK_SERVICE_ACCOUNT_CLIENT_SECRET: etpHbOnfoRQIXzzBUoa9gEPp2ophrqCS      # vault:secret/data/auth-keycloak#onboarding_sa; value = client onboarding-sa in onboarding.json
+      SPRING_JPA_SHOW_SQL: "false"
+    volumes:
+      - ./config/onboarding.yml:/config/application.yml:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+    ports: ["127.0.0.1:52101:8080"]
+    mem_limit: 768m   # raised from 640m in phase 2: docker stats showed 92 to 93 percent used (8 Dec 2026)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      retries: 60
+      start_period: 40s
+    depends_on:
+      postgres: {condition: service_healthy}
+      tier1-gateway: {condition: service_healthy}
+      users-roles-be: {condition: service_healthy}
+      identity-provider-be: {condition: service_healthy}
+      security-attributes-provider-be: {condition: service_healthy}
+
+  tier1-gateway:
+    <<: *common
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/supporting-security-services/gateway/tier-1-gateway:3.0.5
+    environment:
+      JAVA_TOOL_OPTIONS: *jvm-opts
+      SPRING_PROFILES_ACTIVE: authority                  # app-values/tier1-gateway/values.yaml:3-4
+      GATEWAY_URL: https://authority.be.auth.simpl.test:8443   # tier-1-gateway charts/templates/env-configmap.yaml:21 (https://<hostT1>); issuer and JWKS URLs derive from it
+      KEYCLOAK_URL: http://keycloak:8080                 # env-configmap.yaml:23, application.yaml:269
+      USERSROLES_URL: http://users-roles-be:8080         # application.yaml:268
+      SAP_URL: http://security-attributes-provider-be:8080   # application.yaml:270
+      ONBOARDING_URL: http://onboarding-be:8080          # application.yaml:271
+      IDENTITY_PROVIDER_URL: http://identity-provider-be:8080   # application.yaml:273
+      AUTHENTICATION_PROVIDER_URL: http://authentication-provider-be:8080   # application.yaml:274
+      EJBCA_URL: http://ejbca:8080                       # application.yaml:272 (chart port 30080; ours is the container port, plan 2.2)
+      CORS_ALLOWED_ORIGINS: https://authority.fe.auth.simpl.test:8443,https://authority.be.auth.simpl.test:8443,https://schema-manager-fe.auth.simpl.test:8443,http://localhost:4202,http://localhost:3000   # application.yaml:267
+      CORS_ALLOWED_HEADERS: "*"
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_TRUSTED_PROXIES: ".*"   # env-configmap.yaml:29-31, behind our proxy (chart default is the 10.x pod range)
+    volumes:
+      - ./config/gateway.yml:/config/application.yaml:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+    ports: ["127.0.0.1:52100:9000"]
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/actuator/health | grep -q UP"]
+      interval: 10s
+      retries: 60
+      start_period: 40s
+    depends_on:
+      keycloak: {condition: service_healthy}
+      proxy: {condition: service_started}
+
+  authority-init:
+    # one-shot: the chart's own initialisation job (authority-iaa-chart v1.9.25 charts/templates/init-authority/job.yaml:128-400, off by default there), as python
+    image: python:3.13-alpine
+    command: ["python3", "/init.py"]
+    environment:
+      AP: http://authentication-provider-be:8080
+      IDP: http://identity-provider-be:8080
+      CSR_CN: tls.authority.auth.simpl.test
+    volumes:
+      - ./authority-init/init.py:/init.py:ro
+    depends_on:
+      authentication-provider-be: {condition: service_healthy}
+      identity-provider-be: {condition: service_healthy}
+      ejbca: {condition: service_healthy}
+    networks: [full]
+    restart: "no"
+
+  tier2-gateway:
+    # tier-2-gateway 3.0.7, env from charts/templates/env-configmap.yaml, config from spring-configmap.yaml (plan 2.1: terminates mTLS itself, never behind the proxy)
+    <<: *common
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/supporting-security-services/gateway/tier-2-gateway:3.0.7
+    environment:
+      JAVA_TOOL_OPTIONS: *jvm-opts
+      SPRING_PROFILES_ACTIVE: authority                  # values.yaml profile; app-values/tier2-gateway/values.yaml:1
+      SPRING_CONFIG_IMPORT: /config/kafka.yml,classpath:config/routes-authority.yml   # values.yaml extraConfigImport
+      SERVER_PORT: "8443"                                # application.yml:56 default 9443, chart service maps 443 to it; ours 8443 (D21, D10)
+      SAP_URL: http://security-attributes-provider-be:8080
+      IDENTITY_PROVIDER_URL: http://identity-provider-be:8080
+      AUTHENTICATION_PROVIDER_URL: http://authentication-provider-be:8080
+      USERS_ROLES_URL: http://users-roles-be:8080
+      SPRING_DATA_REDIS_HOST: redis-auth
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_USERNAME: default                # app-values/tier2-gateway/values.yaml:6
+      SPRING_DATA_REDIS_PASSWORD: redis
+      KEYPAIR_ALGORITHM: EC                              # app-values/tier2-gateway/values.yaml:3-4
+      SPRING_JPA_SHOW_SQL: "false"
+    volumes:
+      - ./config/t2gw.yml:/config/application.yml:ro
+      - ./config/t2gw-kafka.yml:/config/kafka.yml:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+      interval: 10s
+      retries: 60
+      start_period: 40s
+    depends_on:
+      authority-init: {condition: service_completed_successfully}
+      kafka: {condition: service_healthy}
+      redis-auth: {condition: service_healthy}
+    networks:
+      full:
+        aliases: [tls.authority.auth.simpl.test]
+
+  tier2-proxy:
+    # tier-2-proxy 1.7.2 (authority-iaa-chart v1.9.25 values.yaml tier2_proxy). Outbound proxy; used by the EDC from phase 4.
+    <<: *common
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/supporting-security-services/gateway/tier-2-proxy:1.7.2
+    environment:
+      JAVA_TOOL_OPTIONS: *jvm-opts
+      CERTS_FOLDER: /app/certs                           # tier-2-proxy charts/values.yaml env:
+      PROXY_CERTIFICATES_SERVER_PORT: "3000"
+      PROXY_HTTP_SERVER_PORT: "3001"
+      PROXY_SOCKS_SERVER_PORT: "3002"
+      SIMPL_AUTHENTICATION_PROVIDER_BASEURL: http://authentication-provider-be:8080
+      KAFKA_PASSWORD: usersroles-secret                  # application.yaml:946-948, vault:secret/data/common-kafka-credentials-auth#auth_usersroles
+    volumes:
+      - ./config/t2proxy.properties:/config/application.properties:ro
+      - ./certs/cacerts:/etc/simpl-full/cacerts:ro
+      - t2proxy-certs:/app/certs
+    user: "0:0"          # the image runs as 1001 and cannot create /app/certs/_ca on a fresh named volume (D22)
+    mem_limit: 640m
+    depends_on:
+      authority-init: {condition: service_completed_successfully}
+      kafka: {condition: service_healthy}
+
+  # ---------------------------------------------------------------- phase 2: front ends (plan 2.7, D9), mail, landing page
+  # Front end init in three steps as in the chart (onboarding-fe v3.0.5 charts/templates/deployment.yaml:35-100):
+  #   1. <fe>-copy (FE image, one-shot): copy /usr/share/nginx/html and /nginx.conf.template into the volume fe-<name> (chart: copy-web-content, copy-nginx-template)
+  #   2. fe-prep (nginx:1.31-alpine, one-shot, fe/prep.sh): env.js, language files, <base href>, nginx.conf (chart: process-web-assets, same image tag, deployment.yaml:63)
+  #   3. <fe> (FE image): its own nginx on port 3000 with the volume's html and nginx.conf (chart main container, deployment.yaml:122-150)
+
+  onboarding-fe-copy:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/governance/participant-management/onboarding/onboarding/onboarding-fe:3.0.5   # onboarding-fe v3.0.5 charts/templates/deployment.yaml; authority-iaa-chart v1.9.25 values.yaml fe_onboarding targetRevision 3.0.5
+    platform: linux/amd64
+    user: "0:0"          # the new named volume is root owned; cp -a keeps the image owner (nginx)
+    entrypoint: ["sh", "-c", "mkdir -p /fe/web /fe/cfg && cp -a /usr/share/nginx/html/. /fe/web/ && cp /nginx.conf.template /fe/cfg/nginx.conf.template"]
+    volumes:
+      - fe-onboarding:/fe
+    networks: [full]
+    restart: "no"
+
+  users-roles-fe-copy:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/governance/participant-management/user-roles/user-roles/users-roles-fe:3.0.4   # values.yaml fe_users_roles targetRevision 3.0.4
+    platform: linux/amd64
+    user: "0:0"          # the new named volume is root owned; cp -a keeps the image owner (nginx)
+    entrypoint: ["sh", "-c", "mkdir -p /fe/web /fe/cfg && cp -a /usr/share/nginx/html/. /fe/web/ && cp /nginx.conf.template /fe/cfg/nginx.conf.template"]
+    volumes:
+      - fe-users-roles:/fe
+    networks: [full]
+    restart: "no"
+
+  identity-provider-fe-copy:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/identity-provider-federation/identity-provider/identity-provider-fe:3.0.8   # values.yaml fe_identity_provider targetRevision 3.0.8
+    platform: linux/amd64
+    user: "0:0"          # the new named volume is root owned; cp -a keeps the image owner (nginx)
+    entrypoint: ["sh", "-c", "mkdir -p /fe/web /fe/cfg && cp -a /usr/share/nginx/html/. /fe/web/ && cp /nginx.conf.template /fe/cfg/nginx.conf.template"]
+    volumes:
+      - fe-identity-provider:/fe
+    networks: [full]
+    restart: "no"
+
+  authentication-provider-fe-copy:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/authentication-provider-federation/authentication-provider/authentication-provider-fe:3.0.5   # values.yaml fe_auth_provider targetRevision 3.0.5
+    platform: linux/amd64
+    user: "0:0"          # the new named volume is root owned; cp -a keeps the image owner (nginx)
+    entrypoint: ["sh", "-c", "mkdir -p /fe/web /fe/cfg && cp -a /usr/share/nginx/html/. /fe/web/ && cp /nginx.conf.template /fe/cfg/nginx.conf.template"]
+    volumes:
+      - fe-authentication-provider:/fe
+    networks: [full]
+    restart: "no"
+
+  sap-fe-copy:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/security-attribute-provider-federation/security-attributes-provider/security-attribute-provider-fe:3.0.2   # values.yaml fe_security_attribute_provider targetRevision 3.0.2
+    platform: linux/amd64
+    user: "0:0"          # the new named volume is root owned; cp -a keeps the image owner (nginx)
+    entrypoint: ["sh", "-c", "mkdir -p /fe/web /fe/cfg && cp -a /usr/share/nginx/html/. /fe/web/ && cp /nginx.conf.template /fe/cfg/nginx.conf.template"]
+    volumes:
+      - fe-sap:/fe
+    networks: [full]
+    restart: "no"
+
+  fe-prep:
+    image: nginx:1.31-alpine   # onboarding-fe v3.0.5 charts/templates/deployment.yaml:63 (process-web-assets)
+    platform: linux/amd64
+    entrypoint: ["sh", "/prep.sh"]
+    volumes:
+      - ./fe/prep.sh:/prep.sh:ro
+      - fe-onboarding:/fe/onboarding
+      - fe-users-roles:/fe/users-roles
+      - fe-identity-provider:/fe/identity-provider
+      - fe-authentication-provider:/fe/authentication-provider
+      - fe-sap:/fe/sap
+    depends_on:
+      onboarding-fe-copy: {condition: service_completed_successfully}
+      users-roles-fe-copy: {condition: service_completed_successfully}
+      identity-provider-fe-copy: {condition: service_completed_successfully}
+      authentication-provider-fe-copy: {condition: service_completed_successfully}
+      sap-fe-copy: {condition: service_completed_successfully}
+    networks: [full]
+    restart: "no"
+
+  onboarding-fe:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/governance/participant-management/onboarding/onboarding/onboarding-fe:3.0.5   # onboarding-fe v3.0.5 charts/templates/deployment.yaml; authority-iaa-chart v1.9.25 values.yaml fe_onboarding targetRevision 3.0.5
+    <<: *common
+    volumes:
+      - type: volume
+        source: fe-onboarding
+        target: /usr/share/nginx/html
+        volume: {subpath: web}
+      - type: volume
+        source: fe-onboarding
+        target: /etc/nginx/nginx.conf
+        volume: {subpath: cfg/nginx.conf}
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/remoteEntry.js >/dev/null"]   # chart probe path /remoteEntry.js (charts/values.yaml:55-66)
+      interval: 10s
+      retries: 30
+      start_period: 5s
+    depends_on:
+      fe-prep: {condition: service_completed_successfully}
+
+  users-roles-fe:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/governance/participant-management/user-roles/user-roles/users-roles-fe:3.0.4   # values.yaml fe_users_roles targetRevision 3.0.4
+    <<: *common
+    volumes:
+      - type: volume
+        source: fe-users-roles
+        target: /usr/share/nginx/html
+        volume: {subpath: web}
+      - type: volume
+        source: fe-users-roles
+        target: /etc/nginx/nginx.conf
+        volume: {subpath: cfg/nginx.conf}
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/remoteEntry.js >/dev/null"]   # chart probe path /remoteEntry.js (charts/values.yaml:55-66)
+      interval: 10s
+      retries: 30
+      start_period: 5s
+    depends_on:
+      fe-prep: {condition: service_completed_successfully}
+
+  identity-provider-fe:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/identity-provider-federation/identity-provider/identity-provider-fe:3.0.8   # values.yaml fe_identity_provider targetRevision 3.0.8
+    <<: *common
+    volumes:
+      - type: volume
+        source: fe-identity-provider
+        target: /usr/share/nginx/html
+        volume: {subpath: web}
+      - type: volume
+        source: fe-identity-provider
+        target: /etc/nginx/nginx.conf
+        volume: {subpath: cfg/nginx.conf}
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/remoteEntry.js >/dev/null"]   # chart probe path /remoteEntry.js (charts/values.yaml:55-66)
+      interval: 10s
+      retries: 30
+      start_period: 5s
+    depends_on:
+      fe-prep: {condition: service_completed_successfully}
+
+  authentication-provider-fe:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/authentication-provider-federation/authentication-provider/authentication-provider-fe:3.0.5   # values.yaml fe_auth_provider targetRevision 3.0.5
+    <<: *common
+    volumes:
+      - type: volume
+        source: fe-authentication-provider
+        target: /usr/share/nginx/html
+        volume: {subpath: web}
+      - type: volume
+        source: fe-authentication-provider
+        target: /etc/nginx/nginx.conf
+        volume: {subpath: cfg/nginx.conf}
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/remoteEntry.js >/dev/null"]   # chart probe path /remoteEntry.js (charts/values.yaml:55-66)
+      interval: 10s
+      retries: 30
+      start_period: 5s
+    depends_on:
+      fe-prep: {condition: service_completed_successfully}
+
+  sap-fe:
+    image: ${REG:-code.europa.eu:4567/simpl/simpl-open}/security/access-control-and-trust/security-attribute-provider-federation/security-attributes-provider/security-attribute-provider-fe:3.0.2   # values.yaml fe_security_attribute_provider targetRevision 3.0.2
+    <<: *common
+    volumes:
+      - type: volume
+        source: fe-sap
+        target: /usr/share/nginx/html
+        volume: {subpath: web}
+      - type: volume
+        source: fe-sap
+        target: /etc/nginx/nginx.conf
+        volume: {subpath: cfg/nginx.conf}
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/remoteEntry.js >/dev/null"]   # chart probe path /remoteEntry.js (charts/values.yaml:55-66)
+      interval: 10s
+      retries: 30
+      start_period: 5s
+    depends_on:
+      fe-prep: {condition: service_completed_successfully}
+
+  landing:
+    # chart greetings-static-page: python http.server over the ConfigMap index.html (authority-iaa-chart v1.9.25 charts/templates/frontend/root/deployment.yaml, config-map.yaml)
+    image: python:3.13-alpine   # chart: python:3.14.4 (we reuse the image authority-init already pulls)
+    command: ["python3", "-m", "http.server", "--directory", "/data", "8000"]
+    volumes:
+      - ./fe/landing:/data:ro
+    mem_limit: 64m
+    networks: [full]
+    restart: unless-stopped
+
+  mailpit:
+    # common-components-chart v4.1.2 values.yaml mailpit: chart jouve/mailpit 0.39.1, appVersion 1.34.0, image docker.io/axllent/mailpit:v1.34.0 (chart values.yaml image.tag)
+    # Deviation D32: the chart enables UI and SMTP auth files; here SMTP accepts any login (the mail URL uses smtp:smtppass) and the UI has no login.
+    image: axllent/mailpit:v1.34.0
+    <<: *common
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"      # mail-url-template has mode=insecure (application.yaml:718)
+      MP_MAX_MESSAGES: "500"
+    mem_limit: 128m
+    networks: [full]
+
+  apprise:
+    # common-components-chart v4.1.2 values.yaml apprise_notification: chart apprise-notification-service 1.0.2 (project 1614), appriseVersion 1.5.0, image docker.io/caronc/apprise
+    image: caronc/apprise:1.5.0
+    <<: *common
+    environment:
+      APPRISE_STATEFUL_MODE: simple         # chart templates/apprise.yaml container env
+      APPRISE_WORKER_COUNT: "2"             # D33: image default is 2 x CPUs + 1 (gunicorn.conf.py:54), 37 workers on this 18 CPU VM, killed at 512 MiB (found 8 Dec)
+    volumes:
+      # the chart's init container patches /notify to buffer requests ("proxy_request_buffering on"); apprise/nginx.conf is that patched file
+      - ./apprise/nginx.conf:/opt/apprise/webapp/etc/nginx.conf:ro
+    mem_limit: 512m
+    networks: [full]
+
+networks:
+  full:
+
+volumes:
+  pgdata:
+  t2proxy-certs:
+  fe-onboarding:
+  fe-users-roles:
+  fe-identity-provider:
+  fe-authentication-provider:
+  fe-sap:

@@ -1,0 +1,49 @@
+# appConfig of identity-provider-be: charts/values.yaml (v3.0.5) merged with
+# authority-iaa-chart v1.9.25 app-values/identity-provider/values.yaml and charts/templates/application.yaml:915-960
+spring:
+  ssl:
+    bundle:
+      jks:
+        ejbca:
+          key:
+            alias: "superadmin"          # app-values/identity-provider/values.yaml:8
+          keystore:
+            location: "file:/etc/certs/keystore.p12"    # the SuperAdmin P12 written by the kubectl shim (state/ejbca-out)
+            password: "changeit"                         # chart: vault:secret/data/auth-ejbca#keystorepass; set by env too
+            type: "PKCS12"
+          truststore:
+            location: "file:/etc/certs/truststore.jks"  # ManagementCA chain written by ejbca-preconfig entrypoint.sh:241
+            password: "changeit"                         # app-values/identity-provider/values.yaml:11
+            type: "JKS"
+  data:
+    redis:
+      host: redis-auth
+      port: 6379
+      username: default
+microservice:
+  security-attributes-provider:
+    url: "http://security-attributes-provider-be:8080"
+  authentication-provider:
+    url: "http://authentication-provider-be:8080"
+ejbca:
+  url: "https://ejbca-community-helm.auth.simpl.test:8443"   # application.yaml:996 (chart port 30443, ours is the container port 8443)
+  profile-name: "Onboarding TLS Profile"
+  end-entity-name: "Onboarding End Entity"
+  ca-name: "OnBoardingCA"
+simpl:
+  authority-participant-type-placeholder: GOVERNANCE_AUTHORITY
+  federated-authorities-cache:
+    time-to-live: 3m
+    unavailability-timeout: 90s
+  notification:
+    apprise:
+      enabled: true    # as the chart (application.yaml:1005-1010); phase 2: apprise and mailpit run, D26 closed
+      url: http://apprise:8000    # chart: apprise-notification-apprise service (port 80); ours is the container port 8000
+      mail-url-template: mailto://smtp:smtppass@mailpit:1025/?from=noreply@simpl.eu&mode=insecure&to={recipient}   # chart: mailpit smtp service port 587 (D32: 1025, non-root)
+management:
+  tracing:
+    sampling:
+      probability: 0.0      # DEVIATION D11: no collector, tracing off
+  otlp:
+    tracing:
+      endpoint: http://localhost:4318/v1/traces
