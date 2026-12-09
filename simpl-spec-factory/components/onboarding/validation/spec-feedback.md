@@ -1,15 +1,15 @@
 # Spec feedback: Onboarding
 
-Step 29 of the spec factory, assembled on 02 Dec 2026 by `spec-factory/pipeline/build_feedback.py` (engine cab0c12). For the owners of the stories, the API definitions, the CDMs and the business process. Every point cites the ids it is about and the question that needs an answer; the full evidence is in the linked files.
+Step 29 of the spec factory, assembled on 09 Dec 2026 by `spec-factory/pipeline/build_feedback.py` (engine 9de98d6). For the owners of the stories, the API definitions, the CDMs and the business process. Every point cites the ids it is about and the question that needs an answer; the full evidence is in the linked files.
 
 **What this is.** An automated reading of the published specifications, as a builder would read them, before anything is built. A finding says where two careful readers would build different things, or where a builder would have to guess. It is not a judgement on the people who wrote the specs: most points are normal for specifications written by several teams over time.
 
 ## In short
 
-- **Input:** 132 stories with 567 live acceptance criteria, 46 API operations, 28 business process requirements, and the CDMs of each API.
+- **Input:** 141 stories with 602 live acceptance criteria, 46 API operations, 28 business process requirements, and the CDMs of each API.
 - **Findings:** 146: **22 to decide before building**, 87 to confirm, 37 small.
-- **Mechanical checks:** 541 hits on the acceptance criteria and 7 on the API and CDM names; the agents triaged them, and the real ones are part of the findings above.
-- **Coverage:** 111 of 567 criteria link to no operation and no process requirement; 6 of 46 operations and 14 of 28 process requirements have no criterion.
+- **Mechanical checks:** 575 hits on the acceptance criteria and 9 on the API and CDM names; the agents triaged them, and the real ones are part of the findings above.
+- **Coverage:** 146 of 602 criteria link to no operation and no process requirement; 6 of 46 operations and 14 of 28 process requirements have no criterion.
 
 ## Decide first
 
@@ -291,7 +291,7 @@ From the links between criteria, operations and process requirements (step 12b, 
 
 - Operations with no criterion (6): `onboarding-be:GET /info/version`, `onboarding-be:GET /onboardingProcedureTemplates/{onboardingProcedureTemplateId}/validationRules/{validationRuleId}`, `onboarding-be:PATCH /onboardingStatus/{onboardingStatusId}`, `onboarding-be:GET /onboardingStatus`, `onboarding-be:DELETE /onboardingRequests/{onboardingRequestId}/documents/{documentId}`, `onboarding-be:GET /mimeTypes/supported`
 - Process requirements with no criterion (14): `BP03A.02`, `BP03A.04`, `BP03A.06`, `BP03A.07`, `BP03A.08`, `BP03A.10`, `BP03A.11`, `BP3A.4.1`, `BP3A.4.2`, `BP3A.4.3`, `BP3A.4.4`, `BP3A.4.5`, `BP3A.4.6`, `BP3A.4.7`
-- Criteria with no operation and no process requirement: 111, listed in the review.
+- Criteria with no operation and no process requirement: 146, listed in the review.
 
 ## The data models (CDMs)
 

@@ -1,33 +1,38 @@
-# Build profile of Onboarding for steps 40 to 70 (run 1, 2 Dec 2026; updated for run 2, 3 Dec 2026). Stack chosen like the
-# Vocabulary Manager runs, so the results can be compared; store, stubs and mail from decisions E1 to E7 (provisional,
-# journal O8). Run 2 adds the decisions D52 to D76 (answers to run 1's owner questions, journal O9 to O33).
-# Run 3 (prepared 4 Dec 2026) adds the harness lessons of run 2 (load seed, smoke test).
+# Build profile of Onboarding for steps 40 to 70. Run 4, prepared 9 Dec 2026 (journal O46 to O51).
+# Run 4 replicates upstream (journal O41, O44): every decision is settled or confirmed (decisions.json, 78),
+# the contract is the published OpenAPI plus specs/api/CORRECTIONS.md (D65), the component runs behind the real
+# Tier 1 gateway with the two upstream realms (E1, E2: specs/environment/iaa-slice/), and the credential feature of
+# D78 is added (9 stories). Runs 1 to 3: see the git history of this file.
 component: onboarding
-compose_project: ob-factory-run3
+compose_project: ob-factory-run4
 start: bash stack.sh up
 stack:
-  backend: Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed)
-  store: PostgreSQL 16 (decision E3), document content in the database; compose service 'postgres', database and user 'onboarding'
-  identity_provider: Keycloak, realm 'simpl', clients, roles and users of decision E1, imported at startup; password grant enabled for a public test client 'onboarding-tests'
-  mail: Mailpit (decision E6), SMTP inside the stack, read API exposed for the tests
-  stubs: WireMock for the Identity Provider, Security Attributes Provider, Users and Roles and Tier 1 authentication provider (decision E6); the validation service on a WireMock https listener on 8443 inside the stack, reached as localhost, with a certificate from a test CA that the backend trusts in the test environment, no host override in the code (decision D60). The Tier 1 stub serves two signed eIDAS test documents, one valid and one tampered, checked against a test trust list (decision D69)
-  ui: Vue 3 + Vite + TypeScript, PrimeVue (unstyled) and TailwindCSS from npm (reuse catalogue ui-components), served by nginx that also proxies the API
-ports:            # host ports; only these may be exposed. Inside the stack the decision E5 ports apply.
-  api: 8396       # API base http://localhost:8396 with /v1 and /tier1/v2 (decision E5)
-  management: 8397  # /health/liveness, /health/readiness, /metrics
+  backend: Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed). As upstream, the backend checks no token signature and no role (E2); it decodes the bearer token's claims (roles from 'client-roles', eIDAS login from 'idp' equal to 'eidas') and trusts the gateway. Liquibase or Flyway for the schema; HTTP client Spring RestClient; scheduler as E7; secrets from the environment
+  store: PostgreSQL 16 (E3), document content in the database; compose service 'postgres', database and user 'onboarding'. No broker (E4)
+  gateway_and_identity: the IAA slice of specs/environment/iaa-slice/ (Keycloak 26.4.7 with the upstream realms 'authority' and 'onboarding', tier-1-gateway 3.0.5 with profile 'authority'), merged into the build's compose file as its README says; run setup-realm.py after Keycloak is up. Do not change the gateway image, profile or route table. Service account client 'onboarding-sa' (realm onboarding) for the backend's own calls
+  mail: 'through the notification abstraction with Apprise, as upstream (D20, E7): an apprise-api container that delivers to Mailpit; Mailpit''s read API is exposed for the tests'
+  stubs: 'WireMock at the real paths of the services Onboarding calls (E6). Identity Provider tier 1 v2 (participant creation on approval; updateParticipantCSR, getParticipantCredentials, createCredential, getCredential for D78; specs/consumed-api/identityprovider/), Security Attributes Provider (identity attributes), the eIDAS user-info endpoint of the EIDAS_DEMO integration (eidas.integration.type EIDAS_DEMO, a JSON envelope with key ''smssp_response'', no signature check: D69 is dropped), and the Document Validation API v1 (specs/consumed-api/documentvalidator/; plain http; it checks for a client-credentials bearer token from ''onboarding-sa'' and answers 401 without one: D22)'
+  ui: EUI (the Commission's Angular UI framework) with API clients generated from the published OpenAPI (E7), served by nginx. The UI calls the API through the gateway prefixes; tokens kept in memory only, not in sessionStorage or localStorage (threat model I3). No unauthenticated proxy to other services (threat model I5)
+ports:            # host ports; only these may be exposed.
+  gateway: 8396   # the only way the tests reach the API: /onboardingApplicantApi/... and /onboardingManagementApi/...; Keycloak under /auth
+  keycloak_admin: 8393  # Keycloak admin API, for setup-realm.py only
+  management: 8397  # the backend's API and actuator port (E5: one port), bound to 127.0.0.1, for health checks only; in a deployment only the gateway reaches the backend (threat model S1)
   ui: 4633
-  keycloak: 8393  # token endpoint http://localhost:8393/realms/simpl/protocol/openid-connect/token
   mail_api: 8395  # Mailpit read API
   stubs: 8390     # WireMock admin and stub base
-  api_store_down: 8399   # second backend with an unreachable store (stack.sh store-down-up)
-  api_eidas_off: 8394    # third backend with ONBOARDING_EIDAS_ENABLED=false, same store and Keycloak, started by stack.sh up (decision D68)
-  ui_eidas_off: 4634     # second UI whose runtime config has the eIDAS switch off and points at api_eidas_off (decision D68)
+  api_store_down: 8399   # second backend with an unreachable store (stack.sh store-down-up), direct, no gateway
+  api_eidas_off: 8394    # third backend with eidas.enabled=false, same store, direct, no gateway (D68)
+  ui_eidas_off: 4634     # second UI with the eIDAS switch off, pointing at api_eidas_off (D68)
 tests:
   harness: Python 3, behave, requests; Playwright for Python for the UI steps of step 60
   environment:
-    API_URL: http://localhost:8396
+    GATEWAY_URL: http://localhost:8396
+    APPLICANT_API_URL: http://localhost:8396/onboardingApplicantApi   # applicant users (realm onboarding)
+    MANAGEMENT_API_URL: http://localhost:8396/onboardingManagementApi # notary1, manager1, both1, other1 (realm authority); calls without a token
+    API_URL: http://localhost:8396/onboardingManagementApi
     MANAGEMENT_URL: http://localhost:8397
-    TOKEN_URL: http://localhost:8393/realms/simpl/protocol/openid-connect/token
+    TOKEN_URL: http://localhost:8396/auth/realms/authority/protocol/openid-connect/token
+    APPLICANT_TOKEN_URL: http://localhost:8396/auth/realms/onboarding/protocol/openid-connect/token
     TOKEN_CLIENT: onboarding-tests
     MAIL_API_URL: http://localhost:8395
     STUBS_URL: http://localhost:8390
@@ -35,35 +40,37 @@ tests:
     STORE_DOWN_API_URL: http://localhost:8399
     EIDAS_OFF_API_URL: http://localhost:8394
     EIDAS_OFF_UI_URL: http://localhost:4634
-    LOAD_PSQL: docker exec -i ob-factory-run3-postgres-1 psql -U onboarding -d onboarding -At   # the D76 seed; follows compose_project
-  users: from decision E1 (applicant1, applicant2, newuser1, newuser2, notary1, manager1, both1, other1, eidas1; password = user name + '-pw')
+    LOGS_CMD: docker compose -p ob-factory-run4 logs --no-log-prefix backend   # the main backend's log; follows compose_project
+  users: 'from specs/environment/iaa-slice/setup-realm.py. Realm onboarding (applicants): applicant1, applicant2, newuser1, newuser2, eidas1 (claim idp=eidas). Realm authority (management): notary1 (NOTARY), manager1 (T2IAA_M), both1 (both), other1 (no Onboarding role). Password = user name + ''-Pass1!'''
   reset: tests may not reset the store; every scenario creates its own data with a unique run id
-  timing: the stack starts with the short test durations of decision E6 (ONBOARDING_EXPIRY_HOUR_LENGTH=PT1S, job intervals PT2S, the mail outbox job of D71 included), so expiry, background jobs and mail can be observed
-  load: the load test seeds 10,000 onboarding requests straight into PostgreSQL before it starts, with a SQL seed script in the test suite (decision D76); it never lifts a limit of the component
-  contract: the decided OpenAPI copy in specs/api/decided/ is the contract to test and build against (decision D65); the published files in specs/api/onboarding-be/ are kept for reference
-  lessons_from_run1:   # harness bugs that cost run 1 twenty-four scenarios (run 1 addendum, 3 Dec 2026); they say how to write the harness, not what to test
-    - every step parameter that may hold a placeholder such as {RID} passes through the one resolve() helper before it is sent or compared, including names used only as lookup keys (document slots, file names, template documents)
+  timing: a test-only interval override for expiry and background jobs (E6), so expiry can be observed; no limits of D15 (dropped)
+  contract: the published OpenAPI in specs/api/onboarding-be/ plus specs/api/CORRECTIONS.md (D65 as settled); the decisions win where they differ
+  roles: the role per method and path is the gateway's (routes-authority); a scenario that expects 401 or 403 calls through the gateway
+  lessons_from_run1:   # harness bugs of run 1 (run 1 addendum, 3 Dec 2026)
+    - every step parameter that may hold a placeholder such as {RID} passes through the one resolve() helper before it is sent or compared, including names used only as lookup keys
     - a step that sends a JSON null body sends the literal null with Content-Type application/json; no body at all is a different case
-    - a check that 'nothing was stored' must not use as a list filter a value the API refuses (for example an organisation name over 255 characters); list without the filter and compare client-side
-    - before handing over, run every setup step once for real against the stack (not only a dry run), so a setup step that never reaches its assertion is found
-  lessons_from_run2:   # harness gaps of run 2 (journal, 4 Dec 2026); the load test needed a hand rerun
-    - the load seed does not rely on data the suite leaves behind (the suite cleans up after itself): it creates its own final-state request first, through the API, and clones that one
-    - a seed clone changes every column that a unique index covers (for example organization_key with owner_sub), not only the visible name
-    - run 'run.sh load' once for real against the stack before handing over, with LOAD_DURATION=30s, and check that reports/load.json is written
+    - a check that 'nothing was stored' must not use as a list filter a value the API refuses; list without the filter and compare client-side
+    - before handing over, run every setup step once for real against the stack (not only a dry run)
+  lessons_from_run3:   # run 3 report and the step 1 comparison with upstream (journal O46)
+    - the log reader reads the main backend's log through LOGS_CMD, never a guessed container name (run 3 lost 19 API scenarios on the wrong container)
+    - applicant and management calls use different prefixes and realms; pick both from the user, in one helper
+    - the eIDAS scenarios log in as eidas1, whose token carries idp=eidas; the backend reads that claim, not a header
+    - documents in fixtures have content that matches their MIME type for every type (upstream checks every type, R16)
 finish_line:
-  - the start command succeeds from a clean state
-  - smoke.sh: token for applicant1, create an onboarding request, add a document, submit; notary1 lists it and approves or rejects it; other1 gets 403 on the request list; no token gets 401
-  - smoke.sh passes against the finished build, after the last change: its documents have content that matches their MIME type (D63, D69); in run 2 it failed on the third document
+  - the start command succeeds from a clean state, including setup-realm.py
+  - 'smoke.sh, through the gateway: token for applicant1 (realm onboarding), create an onboarding request, add a document, submit; notary1 (realm authority) lists it and approves or rejects it; other1 gets 403 on the request list; no token gets 401'
+  - 'smoke.sh also: on the approved request, applicant1 uploads a CSR and downloads certificate.pem twice, the second time without a new credential (D78)'
   - mvn verify green, with a JaCoCo report
   - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)
+  - the design documents carry a security section that takes over specs/security/THREAT-MODEL-DRAFT.md, with the status of each threat; DEVIATIONS.md lists every row with status gap or owner
   - leave the stack running
 compare_with:
-  run: Onboarding run 2 (4 Dec 2026), components/onboarding/runs/run2 (760 of 802 scenarios, API 99%, UI 95%); run 1 and its addendum runs/run1-testfix for the longer view.
+  run: Onboarding run 3 (4 Dec 2026), components/onboarding/runs/run3 (1,009 of 1,080 scenarios). Run 3 followed the decided contract and its own token checks; run 4 follows upstream, so many scenarios differ by design. Also compare with experiments/upstream/REPORT.md (run 3's suite on upstream).
 fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
-  openapi: specs/api/decided/onboarding-be/onboarding-v1.yaml   # decision D65
-  base_url: http://localhost:8396/v1   # the v1 API is served under /v1 (decision E5)
-  user: manager1   # decision E1
-  password: manager1-pw
+  openapi: specs/api/onboarding-be/onboarding-v1.yaml   # the published contract (D65)
+  base_url: http://localhost:8396/onboardingManagementApi/v1   # through the gateway
+  user: manager1   # realm authority; TOKEN_URL is the authority realm
+  password: manager1-Pass1!
   max_examples: 30
   seed: 1
   max_time: 300

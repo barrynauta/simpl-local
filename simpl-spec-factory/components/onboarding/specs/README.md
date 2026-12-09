@@ -8,7 +8,7 @@ Frozen input set for the Onboarding run, collected **2026-12-02** with `collect_
 |---|---|---|
 | `stories/` | 132 user stories, one file each, converted on the local model (Mistral Small 3.2 through Ollama), so the story text did not leave the machine. 2 fell back to the plain conversion (SIMPL-5114, SIMPL-7923). Kinds: {'UI': 71, 'API': 56, 'other': 5}. | Jira SIMPL: every non-cancelled Story in the onboarding epics, without the three agent-credential epics (journal O5) |
 | `api/onboarding-be/` | `onboarding-v1.yaml` (42 operations), `onboarding-tier1-v2.yaml` (3), `applicationinfo-v1.yaml` (1) | code.europa.eu `simpl/simpl-open/governance/participant-management/onboarding/onboarding/onboarding-be`, commit `6b7b9d1` (2026-11-26) |
-| `api/documentvalidator/` | **Added 8 Dec 2026 (journal O40), not in the set of 2 Dec; used from run 4.** `documentvalidator-v1.yaml`: the external validation service that content check rules call (D22) | code.europa.eu `simpl/simpl-open/security/access-control-and-trust/supporting-security-services/common/iaa-common`, `simpl-api-iaa/src/main/resources/static/openapi/`, commit `7a4b390f` (2026-11-17) |
+| `consumed-api/documentvalidator/` | **Added 8 Dec 2026 (journal O40), not in the set of 2 Dec; used from run 4. Moved 9 Dec from `api/` to `consumed-api/`: Onboarding calls it, it does not serve it.** `documentvalidator-v1.yaml`: the external validation service that content check rules call (D22) | code.europa.eu `simpl/simpl-open/security/access-control-and-trust/supporting-security-services/common/iaa-common`, `simpl-api-iaa/src/main/resources/static/openapi/`, commit `7a4b390f` (2026-11-17) |
 | `functional/bp03a-onboarding-participant-providers/` | BP03A: README, 3A.1 to 3A.6, dynamic view, TCV dynamic view, 8 figures | code.europa.eu `simpl/simpl-open/foundations/business-processes`, commit `027b831` (2026-11-30) |
 | `functional/confluence-onboarding-request-state-machine/` | **Added 8 Dec 2026 (journal O35), not in the set of 2 Dec; used from run 4.** Page text, transition tables per diagram page (V2 current, V1 old, draft v3), rule evaluation and composite rule logic, the four pictures and the draw.io source | Confluence page 'Onboarding Request State Machine', id 25329978, version 55 (2026-03-12) |
 | data model | `cdm/onboarding-be-6b7b9d1.md` in the project folder | onboarding-be at the API commit (journal O4) |
@@ -156,3 +156,13 @@ Frozen input set for the Onboarding run, collected **2026-12-02** with `collect_
 | [SIMPL-31515](stories/SIMPL-31515.md) | API | DevTeam PBI is ready for Implementation check | [API] Applicant deletes an onboarding request |
 | [SIMPL-31516](stories/SIMPL-31516.md) | other | DevTeam PBI is ready for Implementation check | Governance Authority tracks business actions on onboarding data deletions |
 | [SIMPL-32181](stories/SIMPL-32181.md) | other | DevTeam PBI is ready for Implementation check | [IMPROVEMENT] Governance Authority tracks onboarding requests status changes via business logs |
+
+## Additions for run 4 (9 December 2026)
+
+| Folder | Content | Source |
+|---|---|---|
+| `stories/` | +9 stories (now 141): SIMPL-268, 4636, 5488, 5594, 15726, 17750, 17944, 17945, 22408, the credential feature upstream builds in the Onboarding UI (journal O47). Comparison with the upstream UI: `stories-added-run4/CHECK.md`; decision D78 | Jira, collected 9 Dec 2026 with `collect_stories.py`, local model, 9 of 9 word match 1.000 |
+| `api/CORRECTIONS.md` | The contract of run 4: the published OpenAPI plus the story-backed corrections (D65 as settled, O44). The decided copy of runs 2 and 3 is retired to `../superseded/decided-api-run3/` | decisions |
+| `consumed-api/identityprovider/` | `identityprovider-tier1-v2.yaml`: participant creation on approval, CSR upload and credentials (D78) | code.europa.eu `.../identity-provider-federation/identity-provider/identity-provider-be`, commit `6b1a2366` |
+| `environment/iaa-slice/` | Keycloak with the two upstream realms and the real Tier 1 gateway 3.0.5, for the test environment (E1, E2); tested 9 Dec 2026 | simpl-demo/real-stack/iaa (R4.1) |
+| `security/THREAT-MODEL-DRAFT.md` | Threat model draft (journal O48) for the design step to take over | written 9 Dec 2026 |
