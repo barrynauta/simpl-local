@@ -135,6 +135,7 @@ Run 1 raised 25 owner questions (R-001 to R-025, report section 6). The operator
 | Id | Topic | Decision | Status | Closes |
 |---|---|---|---|---|
 | D77 | Author of a comment | The author of a comment is the commenter's username (preferred_username of the token), not the display name; API and UI show the same value. Settled 8 Dec 2026 (journal O44, rule: spec first, upstream closes gaps; evidence decisions/review-against-upstream.md): class B, spec clear, build follows the spec. Build becomes: author = preferred_username (spec); if the purge anonymiser is built, key it on the same value. | settled (O44) | R2-001 |
+| D78 | CSR upload and credential download (added for run 4) | On an APPROVED request: CSR upload to the Identity Provider, disabled once a credential is linked; download hidden until a CSR is uploaded; first click issues and links the credential, later clicks download the same credential again (SIMPL-22408, newest). Confirmed by Barry 9 Dec 2026 (O50). | confirmed | O47, O50 |
 
 ## Environment
 

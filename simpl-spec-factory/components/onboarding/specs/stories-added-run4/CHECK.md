@@ -31,7 +31,7 @@ Newest story first, as rule D1 says (newest live story wins):
 3. **Archive.** SIMPL-268 asks for a compressed archive; every newer story and upstream download one PEM file. Superseded by SIMPL-22408 (D1).
 4. **Renewal.** SIMPL-5594 AC2 asks for "the latest renewed credential". Newer SIMPL-22408 downloads the credential linked to the request; renewal is the Dataspace Governance Authority's work (SIMPL-15726, 17750). Superseded.
 
-## Proposed decision (D78, for Barry)
+## Decision D78 (confirmed by Barry, 9 December 2026)
 
 Spec first, newest story wins (D1), upstream fills the gaps (O44):
 - CSR upload: as upstream; disabled with the message once the request has a credentialId (upstream's reading of "installed", SIMPL-15726; no other signal exists).
