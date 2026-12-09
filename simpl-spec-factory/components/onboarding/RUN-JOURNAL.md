@@ -453,3 +453,36 @@ Resumed from the UI step after the usage reset and finished (exit 0). Agent cost
 - Test bugs: escaped whitespace in an examples cell, eIDAS-off setup, tampering a JAdES document (eIDAS document format not decided).
 - Design review (70c): in-house parts missing from REUSE.md, no threat model, eIDAS revocation checks off in code, trace id breaks at the evaluation pool, 7 methods over the Q6 limit of 50 lines.
 - More scenarios than run 2 (1080 against 802), so the percentages are not like for like.
+
+## Run 4 results (9 Dec 2026)
+
+Started at 08:58 with `./factory run onboarding run4` (engine 9de98d6), output in logs/run4.log. Finished at 15:06. Agent cost about 116 USD (test writer 20, code writer 49, review and fix 30, UI 10, the rest for design review and report). Report: runs/run4/report/REPORT.md.
+
+- What changed from run 3: the build follows upstream (E2, O44). The Tier 1 gateway checks tokens and roles, the backend only decodes the claims. The IAA slice (Keycloak 26.4.7, tier-1-gateway 3.0.5) runs unchanged in the stack. The 9 credential stories are in (O47, O50). Q1 to Q8 are dropped (O42), so there is no load test.
+- Interruptions:
+  - The UI step (60) hit the 5-hour usage limit. Its results were complete.
+  - The scan step stopped on the image reference "(local" from stack.sh. Fixed in the engine (scans take only image references, pushed at 14:18), then resumed from the rerun step.
+
+| Measure | Run 3 | Run 4 |
+|---|---|---|
+| Scenarios | 1,009 passed, 49 failed, 22 not run, of 1,080 | 420 passed, 43 failed, 29 not run, of 492 |
+| API | 778 of 810 | 292 passed, 28 failed, 13 not run, of 333 |
+| UI | 222 of 239 | 128 passed, 15 failed, 16 not run, of 159 |
+| Live criteria with a scenario | 491 of 495 | 480 of 530 |
+| Live criteria all passing | 434 of 495 | 414 of 530 |
+| Decisions all passing | 29 of 77 | 18 of 78 |
+| Load | all targets passed, 20.1 rps | not run (Q1 to Q8 dropped) |
+| Fuzz | 1 server error, 8 findings (direct) | 0 server errors, 82 findings (through the gateway) |
+| Trivy | 0 HIGH or CRITICAL in shipped images | 0 in own images; 155 HIGH and 9 CRITICAL in the mandated Keycloak, gateway and Apprise images |
+
+- Not like for like: run 4's suite checks the upstream behaviour and is about half the size.
+- Acceptance is blocked: none of REG-001 to REG-016 has a scenario in the suite.
+- The 43 failures:
+  - 14 build bugs. The empty PATCH (SIMPL-22405) comes back from run 3. Others: SIMPL-7928 AC3, D15 rejected names, D20 mail label and cause, D30 readiness, accessibility, T2IAA_M landing, applicant data, requested-document messages, UI procedure save.
+  - 10 test bugs. 7 template POSTs leave out the required identityAttributes.
+  - 19 from 6 spec gaps: D26 against the gateway route table (6 scenarios), timeframe 0, missing SAP contract, PUT semantics, HTML mail, eIDAS in the test environment.
+- Design review (70c): the full API is reachable on host ports 8397 and 8394 without the gateway, with unsigned tokens. REUSE.md is not accurate. No CI and no linters.
+- Coverage 80.2% of lines. The stack check did not run (no technology_stack in build.yaml).
+- The run 3 lessons worked: LOGS_CMD fixed the business-log scenarios (6 passed, 0 failed, 1 not run).
+- Report section 7 holds 15 new spec questions for step 30, section 6 ten candidate regressions.
+- Next: answer the 15 questions in step 30, decide on the candidate regressions, run the run 4 suite on upstream onboarding-be 3.0.4 (experiments/upstream).

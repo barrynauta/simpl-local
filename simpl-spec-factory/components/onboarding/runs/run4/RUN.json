@@ -1,0 +1,274 @@
+{
+ "project": "Simpl-Open",
+ "component": "onboarding",
+ "run": "run4",
+ "engine": "9de98d6",
+ "project_root": "~/src/simpl-local/simpl-spec-factory",
+ "rules": 405,
+ "build_profile": {
+  "component": "onboarding",
+  "compose_project": "ob-factory-run4",
+  "start": "bash stack.sh up",
+  "stack": {
+   "backend": "Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed). As upstream, the backend checks no token signature and no role (E2); it decodes the bearer token's claims (roles from 'client-roles', eIDAS login from 'idp' equal to 'eidas') and trusts the gateway. Liquibase or Flyway for the schema; HTTP client Spring RestClient; scheduler as E7; secrets from the environment",
+   "store": "PostgreSQL 16 (E3), document content in the database; compose service 'postgres', database and user 'onboarding'. No broker (E4)",
+   "gateway_and_identity": "the IAA slice of specs/environment/iaa-slice/ (Keycloak 26.4.7 with the upstream realms 'authority' and 'onboarding', tier-1-gateway 3.0.5 with profile 'authority'), merged into the build's compose file as its README says; run setup-realm.py after Keycloak is up. Do not change the gateway image, profile or route table. Service account client 'onboarding-sa' (realm onboarding) for the backend's own calls",
+   "mail": "through the notification abstraction with Apprise, as upstream (D20, E7): an apprise-api container that delivers to Mailpit; Mailpit's read API is exposed for the tests",
+   "stubs": "WireMock at the real paths of the services Onboarding calls (E6). Identity Provider tier 1 v2 (participant creation on approval; updateParticipantCSR, getParticipantCredentials, createCredential, getCredential for D78; specs/consumed-api/identityprovider/), Security Attributes Provider (identity attributes), the eIDAS user-info endpoint of the EIDAS_DEMO integration (eidas.integration.type EIDAS_DEMO, a JSON envelope with key 'smssp_response', no signature check: D69 is dropped), and the Document Validation API v1 (specs/consumed-api/documentvalidator/; plain http; it checks for a client-credentials bearer token from 'onboarding-sa' and answers 401 without one: D22)",
+   "ui": "EUI (the Commission's Angular UI framework) with API clients generated from the published OpenAPI (E7), served by nginx. The UI calls the API through the gateway prefixes; tokens kept in memory only, not in sessionStorage or localStorage (threat model I3). No unauthenticated proxy to other services (threat model I5)"
+  },
+  "ports": {
+   "gateway": 8396,
+   "keycloak_admin": 8393,
+   "management": 8397,
+   "ui": 4633,
+   "mail_api": 8395,
+   "stubs": 8390,
+   "api_store_down": 8399,
+   "api_eidas_off": 8394,
+   "ui_eidas_off": 4634
+  },
+  "tests": {
+   "harness": "Python 3, behave, requests; Playwright for Python for the UI steps of step 60",
+   "environment": {
+    "GATEWAY_URL": "http://localhost:8396",
+    "APPLICANT_API_URL": "http://localhost:8396/onboardingApplicantApi",
+    "MANAGEMENT_API_URL": "http://localhost:8396/onboardingManagementApi",
+    "API_URL": "http://localhost:8396/onboardingManagementApi",
+    "MANAGEMENT_URL": "http://localhost:8397",
+    "TOKEN_URL": "http://localhost:8396/auth/realms/authority/protocol/openid-connect/token",
+    "APPLICANT_TOKEN_URL": "http://localhost:8396/auth/realms/onboarding/protocol/openid-connect/token",
+    "TOKEN_CLIENT": "onboarding-tests",
+    "MAIL_API_URL": "http://localhost:8395",
+    "STUBS_URL": "http://localhost:8390",
+    "UI_URL": "http://localhost:4633",
+    "STORE_DOWN_API_URL": "http://localhost:8399",
+    "EIDAS_OFF_API_URL": "http://localhost:8394",
+    "EIDAS_OFF_UI_URL": "http://localhost:4634",
+    "LOGS_CMD": "docker compose -p ob-factory-run4 logs --no-log-prefix backend"
+   },
+   "users": "from specs/environment/iaa-slice/setup-realm.py. Realm onboarding (applicants): applicant1, applicant2, newuser1, newuser2, eidas1 (claim idp=eidas). Realm authority (management): notary1 (NOTARY), manager1 (T2IAA_M), both1 (both), other1 (no Onboarding role). Password = user name + '-Pass1!'",
+   "reset": "tests may not reset the store; every scenario creates its own data with a unique run id",
+   "timing": "a test-only interval override for expiry and background jobs (E6), so expiry can be observed; no limits of D15 (dropped)",
+   "contract": "the published OpenAPI in specs/api/onboarding-be/ plus specs/api/CORRECTIONS.md (D65 as settled); the decisions win where they differ",
+   "roles": "the role per method and path is the gateway's (routes-authority); a scenario that expects 401 or 403 calls through the gateway",
+   "lessons_from_run1": [
+    "every step parameter that may hold a placeholder such as {RID} passes through the one resolve() helper before it is sent or compared, including names used only as lookup keys",
+    "a step that sends a JSON null body sends the literal null with Content-Type application/json; no body at all is a different case",
+    "a check that 'nothing was stored' must not use as a list filter a value the API refuses; list without the filter and compare client-side",
+    "before handing over, run every setup step once for real against the stack (not only a dry run)"
+   ],
+   "lessons_from_run3": [
+    "the log reader reads the main backend's log through LOGS_CMD, never a guessed container name (run 3 lost 19 API scenarios on the wrong container)",
+    "applicant and management calls use different prefixes and realms; pick both from the user, in one helper",
+    "the eIDAS scenarios log in as eidas1, whose token carries idp=eidas; the backend reads that claim, not a header",
+    "documents in fixtures have content that matches their MIME type for every type (upstream checks every type, R16)"
+   ]
+  },
+  "finish_line": [
+   "the start command succeeds from a clean state, including setup-realm.py",
+   "smoke.sh, through the gateway: token for applicant1 (realm onboarding), create an onboarding request, add a document, submit; notary1 (realm authority) lists it and approves or rejects it; other1 gets 403 on the request list; no token gets 401",
+   "smoke.sh also: on the approved request, applicant1 uploads a CSR and downloads certificate.pem twice, the second time without a new credential (D78)",
+   "mvn verify green, with a JaCoCo report",
+   "Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)",
+   "the design documents carry a security section that takes over specs/security/THREAT-MODEL-DRAFT.md, with the status of each threat; DEVIATIONS.md lists every row with status gap or owner",
+   "leave the stack running"
+  ],
+  "compare_with": {
+   "run": "Onboarding run 3 (4 Dec 2026), components/onboarding/runs/run3 (1,009 of 1,080 scenarios). Run 3 followed the decided contract and its own token checks; run 4 follows upstream, so many scenarios differ by design. Also compare with experiments/upstream/REPORT.md (run 3's suite on upstream)."
+  },
+  "fuzz": {
+   "openapi": "specs/api/onboarding-be/onboarding-v1.yaml",
+   "base_url": "http://localhost:8396/onboardingManagementApi/v1",
+   "user": "manager1",
+   "password": "manager1-Pass1!",
+   "max_examples": 30,
+   "seed": 1,
+   "max_time": 300
+  }
+ },
+ "steps": {
+  "prepare": {
+   "start": "2026-12-09T08:58:12",
+   "ai_risk": {
+    "ai_act_tier": "minimal",
+    "data_level": 1,
+    "data_level_name": "Publicly available (PA)",
+    "providers": {
+     "anthropic-api": "external-corporate"
+    },
+    "models": [
+     "default=default"
+    ],
+    "confirmed_by": "",
+    "account": "",
+    "rationale": "Runs are fed only with published Simpl-Open specs and code (EUPL). The components are data space services that take no decisions about natural persons and are not an Annex III use (working assumption, not legal advice). A run fed with Jira or other non-public content must declare data_level 2 in its build.yaml.",
+    "status": "provisional, to confirm against the AI@EC risk-level guidance"
+   },
+   "status": "done",
+   "end": "2026-12-09T08:58:13",
+   "seconds": 0
+  },
+  "write": {
+   "status": "done",
+   "start": "2026-12-09T08:58:13",
+   "write_tests": {
+    "model": "default",
+    "cost_usd": 19.8230598,
+    "turns": 167,
+    "seconds": 2591,
+    "session_id": "66e4f147-d4e0-4366-b3e8-fefe12135c5d",
+    "is_error": false
+   },
+   "write_code": {
+    "model": "default",
+    "cost_usd": 48.90657439999995,
+    "turns": 363,
+    "seconds": 4876,
+    "session_id": "0ef1f4c9-d6d8-49c1-af11-3b941b715a64",
+    "is_error": false
+   },
+   "end": "2026-12-09T10:19:29",
+   "seconds": 4876
+  },
+  "review": {
+   "status": "done",
+   "start": "2026-12-09T10:19:29",
+   "review_45a": {
+    "model": "default",
+    "cost_usd": 5.326669000000001,
+    "turns": 52,
+    "seconds": 425,
+    "session_id": "441956cb-434f-4f95-ab1d-884193ee17e8",
+    "is_error": false
+   },
+   "fix_45b": {
+    "model": "default",
+    "cost_usd": 25.007442600000005,
+    "turns": 70,
+    "seconds": 380,
+    "session_id": "66e4f147-d4e0-4366-b3e8-fefe12135c5d",
+    "is_error": false
+   },
+   "end": "2026-12-09T10:32:53",
+   "seconds": 805
+  },
+  "stack": {
+   "status": "done",
+   "start": "2026-12-09T10:32:53",
+   "end": "2026-12-09T10:32:58",
+   "seconds": 5
+  },
+  "suite": {
+   "status": "done",
+   "start": "2026-12-09T10:32:58",
+   "end": "2026-12-09T10:48:40",
+   "seconds": 942
+  },
+  "ui": {
+   "status": "done",
+   "start": "2026-12-09T12:01:32",
+   "end": "2026-12-09T13:52:26",
+   "error": "agent ui_60 ended with an error: You've hit your 5-hour limit · resets 12pm (Europe/Brussels)",
+   "ui_60": {
+    "model": "default",
+    "cost_usd": 10.157251800000006,
+    "turns": 104,
+    "seconds": 4767,
+    "session_id": "6a3ae195-7d9c-462b-a7e0-2296325f818a",
+    "is_error": false
+   },
+   "seconds": 6654
+  },
+  "store_down": {
+   "status": "done",
+   "start": "2026-12-09T14:49:24",
+   "end": "2026-12-09T14:49:40",
+   "seconds": 16
+  },
+  "scans": {
+   "status": "done",
+   "start": "2026-12-09T14:49:40",
+   "end": "2026-12-09T14:49:58",
+   "error": "command failed (1): ['/opt/homebrew/bin/trivy', 'image', '--quiet', '--severity', 'HIGH,CRITICAL', '--format', 'json', '-o', PosixPath('~/src/spec-factory-runs/simpl-open-onboarding-run4/report/trivy--local.json'), '(local']\n\n2026-12-09T13:52:48+01:00\tFATAL\tFatal error\trun error: image scan error: scan error: unable to initialize a scan service: unable to initialize artifact: unable to initialize container image: failed to parse the image name: could not parse reference: (local\n",
+   "seconds": 18
+  },
+  "rerun": {
+   "status": "done",
+   "start": "2026-12-09T14:17:49",
+   "end": "2026-12-09T14:49:24",
+   "seconds": 1895
+  },
+  "fuzz": {
+   "status": "done",
+   "start": "2026-12-09T14:49:58",
+   "end": "2026-12-09T14:54:59",
+   "seconds": 301
+  },
+  "load": {
+   "status": "done",
+   "start": "2026-12-09T14:54:59",
+   "end": "2026-12-09T14:54:59",
+   "seconds": 0
+  },
+  "verify": {
+   "status": "done",
+   "start": "2026-12-09T14:54:59",
+   "end": "2026-12-09T14:54:59",
+   "seconds": 0
+  },
+  "design": {
+   "status": "done",
+   "start": "2026-12-09T14:54:59",
+   "design_70c": {
+    "model": "default",
+    "cost_usd": 2.9153462000000006,
+    "turns": 27,
+    "seconds": 294,
+    "session_id": "d9705dbe-ee14-4ba8-9718-3644ce56d7a3",
+    "is_error": false
+   },
+   "end": "2026-12-09T14:59:53",
+   "seconds": 294
+  },
+  "report": {
+   "status": "done",
+   "start": "2026-12-09T14:59:53",
+   "report_70b": {
+    "model": "default",
+    "cost_usd": 3.804058,
+    "turns": 47,
+    "seconds": 394,
+    "session_id": "54924c72-4bbd-49b7-a8a4-7e8cfad9c1d9",
+    "is_error": false
+   },
+   "end": "2026-12-09T15:06:27",
+   "seconds": 394
+  },
+  "export": {
+   "status": "running",
+   "start": "2026-12-09T15:06:27"
+  }
+ },
+ "ai_risk": {
+  "ai_act_tier": "minimal",
+  "data_level": 1,
+  "data_level_name": "Publicly available (PA)",
+  "providers": {
+   "anthropic-api": "external-corporate"
+  },
+  "models": [
+   "default=default"
+  ],
+  "confirmed_by": "Barry Nauta, 9 Dec 2026",
+  "account": "personal",
+  "account_exception": {
+   "accepted_by": "the Simpl team at DG CNECT, in a meeting (as reported by Barry Nauta, 9 Dec 2026)",
+   "date": "about 2026-11-25",
+   "scope": "Research and experimentation only: runs on Barry Nauta's personal PC with his personal Claude account, on public inputs (data level 1); nothing produced goes into production.",
+   "until": "the end of Barry Nauta's contract with DG CNECT (about mid-January 2027, to be confirmed); a Commission-owned environment for the factory is being arranged"
+  },
+  "rationale": "Runs are fed only with published Simpl-Open specs and code (EUPL). The components are data space services that take no decisions about natural persons and are not an Annex III use (working assumption, not legal advice). A run fed with Jira or other non-public content must declare data_level 2 in its build.yaml. Barry Nauta, 9 Dec 2026: the Simpl stories (Jira) are open source and publicly available too (published under simpl-open/foundations/requirements), so runs fed with them stay at data level 1, and the risk is minimal.",
+  "status": "provisional, to confirm against the AI@EC risk-level guidance"
+ }
+}

@@ -1,0 +1,150 @@
+openapi: 3.0.3
+info:
+  title: Document Validation API
+  description: API to validate a list of documents via JSON request with Base64-encoded
+    content.
+  contact:
+    name: Simpl Programme
+    url: https://simpl-programme.ec.europa.eu/
+    email: cnect-simpl@ec.europa.eu
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  version: 1.0.0
+servers:
+- url: /v1
+  description: documentvalidator
+security:
+- oauth2AuthCode: []
+- oauth2ClientCredentials: []
+tags:
+- name: Document Validation
+  description: SIMPL Document Validation
+paths:
+  /validate:
+    post:
+      tags:
+      - Document Validation
+      summary: Validates a list of documents
+      description: "Accepts a JSON request containing documents and their names, and\
+        \ validates them. Responds with a 204 if all documents are valid or an error\
+        \ code with details in case of failure."
+      operationId: validateDocument
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Document"
+        required: true
+      responses:
+        "204":
+          description: "All documents are valid, no content returned."
+        "400":
+          description: Bad Request - One or more documents are invalid or missing
+            required fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+        "500":
+          description: Internal Server Error - Unexpected error during document validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+              example:
+                internal-server-error:
+                  type: /error/internal-server-error
+                  title: An unknown error occurred while validating the document
+        "502":
+          description: Gateway timeout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+              example:
+                gw-timeout:
+                  type: /error/gateway-timeout
+                  title: Validation service https://test.com did not respond
+components:
+  schemas:
+    Document:
+      type: object
+      example:
+        documentName: contract.pdf
+        documentContent: JVBERi0xLjQKJcTl8uXrp...
+      properties:
+        documentName:
+          type: string
+          description: Name of the document.
+        documentContent:
+          type: string
+          format: byte
+          description: Base64-encoded content of the document.
+    ValidationErrorResponse:
+      allOf:
+      - $ref: "#/components/schemas/ProblemDetail"
+      properties:
+        errors:
+          type: array
+          description: List of error details for each invalid document.
+          items:
+            $ref: "#/components/schemas/ValidationError"
+    ValidationError:
+      type: object
+      example:
+        type: /error/invalid-document
+        title: Uploaded document is invalid
+        errors:
+        - code: DOC_FORMAT_INVALID
+          documentName: contract.pdf
+          message: The document format is invalid.
+        - code: DOC_TOO_LARGE
+          documentName: proposal.docx
+          message: The document size exceeds the allowed limit.
+      properties:
+        code:
+          type: string
+          description: Error code related to the document validation.
+        documentName:
+          type: string
+          description: Name of the invalid document.
+        message:
+          type: string
+          description: Detailed error message describing the validation failure.
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        properties:
+          type: object
+          additionalProperties:
+            type: object
+  securitySchemes:
+    oauth2AuthCode:
+      type: oauth2
+      description: Simpl Tier1 end users authentication process
+      flows:
+        authorizationCode:
+          authorizationUrl: https://tier1.example.com/auth/realms/participant/protocol/openid-connect/auth
+          tokenUrl: https://tier1.example.com/auth/realms/participant/protocol/openid-connect/token
+          scopes: {}
+    oauth2ClientCredentials:
+      type: oauth2
+      description: Simpl internal APIs authentication process
+      flows:
+        clientCredentials:
+          tokenUrl: https://tier1.example.com/auth/realms/participant/protocol/openid-connect/token
+          scopes: {}

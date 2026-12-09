@@ -1,0 +1,114 @@
+# Onboarding backend. Every setting can be changed with an environment variable (E6, E7); secrets have no
+# default that works outside the test stack and come from the environment.
+server:
+  port: 8080
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+  mime-mappings:
+    yaml: application/yaml
+  tomcat:
+    max-swallow-size: 16MB
+    max-http-form-post-size: 1MB
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application:
+    name: onboarding-be
+  threads:
+    virtual:
+      enabled: false
+  datasource:
+    url: ${ONBOARDING_DB_URL:jdbc:postgresql://postgres:5432/onboarding}
+    username: ${ONBOARDING_DB_USER:onboarding}
+    password: ${ONBOARDING_DB_PASSWORD:}
+    hikari:
+      connection-timeout: 3000
+      validation-timeout: 2000
+      initialization-fail-timeout: -1
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        boot.allow_jdbc_metadata_access: ${ONBOARDING_JDBC_METADATA:true}
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: ${ONBOARDING_FLYWAY_ENABLED:true}
+  jackson:
+    default-property-inclusion: non_null
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    mail:
+      enabled: false
+    diskspace:
+      enabled: false
+
+logging:
+  structured:
+    format:
+      console: eu.simpl.onboarding.logging.JsonLineFormatter
+  level:
+    root: INFO
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: ERROR
+    com.zaxxer.hikari: WARN
+
+eidas:
+  enabled: ${ONBOARDING_EIDAS_ENABLED:true}
+
+onboarding:
+  eidas-enabled: ${eidas.enabled}
+  expiry-hour-length: ${ONBOARDING_EXPIRY_HOUR_LENGTH:PT1H}
+  expiry-job-interval: ${ONBOARDING_EXPIRY_JOB_INTERVAL:PT5M}
+  evaluation-timeout: ${ONBOARDING_EVALUATION_TIMEOUT:PT15M}
+  stuck-job-interval: ${ONBOARDING_STUCK_JOB_INTERVAL:PT5M}
+  retention-period: ${ONBOARDING_RETENTION_PERIOD:P30D}
+  retention-job-interval: ${ONBOARDING_RETENTION_JOB_INTERVAL:PT1H}
+  account-deletion-job-interval: ${ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL:PT1M}
+  max-document-bytes: ${ONBOARDING_MAX_DOCUMENT_BYTES:10485760}
+  cors-allowed-origins: ${ONBOARDING_CORS_ALLOWED_ORIGINS:}
+  ui-base-url: ${ONBOARDING_UI_BASE_URL:http://localhost:4633}
+  clients:
+    connect-timeout: ${ONBOARDING_CONNECT_TIMEOUT:PT3S}
+    read-timeout: ${ONBOARDING_READ_TIMEOUT:PT10S}
+    validation-timeout: ${ONBOARDING_VALIDATION_TIMEOUT:PT10S}
+    identity-provider-url: ${IDENTITY_PROVIDER_URL:http://stubs:8080}
+    sap-url: ${SAP_URL:http://stubs:8080}
+    sap-assign-path: ${SAP_ASSIGN_PATH:/tier1/v2/participants/{participantId}/identityAttributes}
+    eidas-userinfo-url: ${EIDAS_USERINFO_URL:http://stubs:8080/realms/onboarding/protocol/openid-connect/userinfo}
+    keycloak-url: ${KEYCLOAK_URL:http://keycloak:8080}
+    keycloak-realm: ${KEYCLOAK_REALM:onboarding}
+    service-client-id: ${KEYCLOAK_CLIENT_ID:onboarding-sa}
+    service-client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+    notary-realm: ${NOTARY_REALM:authority}
+    notary-client-id: ${NOTARY_CLIENT_ID:}
+    notary-client-secret: ${NOTARY_CLIENT_SECRET:}
+    notary-role: ${NOTARY_ROLE:NOTARY}
+    notary-emails: ${NOTARY_EMAILS:}
+  notification:
+    enabled: ${NOTIFICATION_ENABLED:true}
+    apprise-url: ${APPRISE_URL:http://apprise:8000}
+    mail-url: ${APPRISE_MAIL_URL:mailto://mailpit:1025?from=onboarding@simpl.local&to={to}}
+    max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:4}
+    backoff: ${NOTIFICATION_BACKOFF:PT2S}

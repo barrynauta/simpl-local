@@ -1,0 +1,235 @@
+@if (loading()) {
+  <p class="note">Loading...</p>
+} @else {
+  <section class="page-card">
+    <div class="toolbar"><a [routerLink]="listPath">&larr; Onboarding procedures</a></div>
+    <h1>{{ isNew() ? 'Define onboarding procedure' : 'Onboarding procedure' }}: {{ ptLabel(participantTypeId) }}</h1>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" [attr.aria-selected]="section() === 'details'" (click)="section.set('details')" data-testid="tab-details">Details and documents</button>
+    @if (!isNew()) {
+      <button type="button" role="tab" [attr.aria-selected]="section() === 'attributes'" (click)="section.set('attributes')" data-testid="tab-attributes">Identity Attributes</button>
+      <button type="button" role="tab" [attr.aria-selected]="section() === 'rules'" (click)="section.set('rules')" data-testid="tab-rules">Rules</button>
+    }
+  </nav>
+
+  @switch (section()) {
+    @case ('details') {
+      <section class="page-card" data-testid="template-form">
+        <div class="field">
+          <label for="pt">Participant type *</label>
+          @if (isNew() && !participantType()) {
+            <select euiSelect id="pt" [(ngModel)]="participantTypeId" data-testid="template-participant-type">
+              <option value="">Select a participant type</option>
+              @for (t of types(); track t.id) {
+                <option [value]="t.id">{{ ptLabel(t.id ?? '') }}</option>
+              }
+            </select>
+          } @else {
+            <input euiInputText id="pt" [value]="ptLabel(participantTypeId)" readonly data-testid="template-participant-type-readonly" />
+          }
+        </div>
+        <div class="filters">
+          <div class="field">
+            <label for="tf">Expiration timeframe *</label>
+            <input euiInputText id="tf" type="number" min="0" max="1000" step="1" [(ngModel)]="expirationTimeframe" data-testid="template-expiration" />
+          </div>
+          <div class="field">
+            <label for="unit">Time unit *</label>
+            <select euiSelect id="unit" [(ngModel)]="expirationUnit" data-testid="template-unit">
+              <option value="">Select a time unit</option>
+              <option value="HOUR">Hours</option>
+              <option value="DAY">Days</option>
+              <option value="YEAR">Years</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="instr">Application instructions</label>
+          <textarea euiTextArea id="instr" rows="6" class="full" maxlength="2000" [(ngModel)]="instructions" data-testid="template-instructions"></textarea>
+          <span class="hint">Plain text, several lines allowed, at most 2000 characters.</span>
+        </div>
+
+        <h2>Documents</h2>
+        <p class="note" data-testid="instructions-warning">{{ instructionsWarning }}</p>
+        @if (docMessage) {
+          <p class="error" data-testid="document-linked-message">{{ docMessage }}</p>
+        }
+        @for (d of docs; track $index) {
+          <div class="doc-item doc-grid" data-testid="document-template-row">
+            <div class="field">
+              <label>Document Name *</label>
+              <input euiInputText [(ngModel)]="d.name" maxlength="50" data-testid="doc-name" />
+              @if (!docNameValid(d.name)) {
+                <span class="error">1 to 50 characters: letters, digits, space and _ - . &#64; + , =</span>
+              }
+            </div>
+            <div class="field">
+              <label>Document Description *</label>
+              <input euiInputText [(ngModel)]="d.description" data-testid="doc-description" />
+            </div>
+            <div class="field">
+              <label>MIME type *</label>
+              <select euiSelect [(ngModel)]="d.mimeTypeId" data-testid="doc-mime-type">
+                <option value="">Select</option>
+                @for (m of mimeTypes(); track m.id) {
+                  <option [value]="m.id">{{ m.value }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label>Document Type</label>
+              <input euiInputText [value]="d.type === 'EIDAS' ? 'eIDAS' : 'User Upload'" readonly data-testid="doc-type" />
+            </div>
+            <div class="field field--inline">
+              <label><input type="checkbox" [(ngModel)]="d.mandatory" data-testid="doc-mandatory" /> Mandatory</label>
+            </div>
+            <button euiButton euiDanger euiSizeS euiOutline type="button" (click)="removeDoc($index)" data-testid="doc-remove">&#128465;</button>
+          </div>
+        }
+        <div class="toolbar">
+          <button euiButton euiSecondary type="button" (click)="addDocMenu = !addDocMenu" data-testid="add-documents">Add Documents</button>
+          @if (addDocMenu) {
+            <div class="menu" role="menu" data-testid="add-documents-menu">
+              <button euiButton euiBasicButton type="button" role="menuitem" (click)="addDoc('UPLOAD')" data-testid="add-doc-upload">User Upload</button>
+              @if (eidasEnabled) {
+                <span>
+                  <button euiButton euiBasicButton type="button" role="menuitem" [disabled]="hasEidasDoc()" (click)="addDoc('EIDAS')" data-testid="add-doc-eidas">eIDAS document</button>
+                  @if (hasEidasDoc()) {
+                    <span class="note" data-testid="one-eidas-doc">{{ oneEidasDoc }}</span>
+                  }
+                </span>
+              }
+            </div>
+          }
+        </div>
+        <div class="toolbar toolbar--end">
+          <a euiButton euiSecondary [routerLink]="listPath">Cancel</a>
+          <button euiButton euiPrimary type="button" [disabled]="busy() || !detailsValid()" (click)="save()" data-testid="template-save">Save Changes</button>
+        </div>
+      </section>
+    }
+
+    @case ('attributes') {
+      <section class="page-card" data-testid="template-attributes">
+        <h2>Identity attributes</h2>
+        @if ((attrEdit ? attrDraft : attrSaved).length === 0) {
+          <p class="empty">No identity attributes are selected.</p>
+        }
+        <ul>
+          @for (c of attrEdit ? attrDraft : attrSaved; track c) {
+            <li data-testid="template-attribute">
+              {{ c }}
+              @if (attrEdit) {
+                <button type="button" class="sort-button" (click)="removeAttr(c)" [attr.aria-label]="'Remove ' + c" data-testid="template-attribute-remove">&#128465;</button>
+              }
+            </li>
+          }
+        </ul>
+        <div class="toolbar">
+          @if (!attrEdit) {
+            <button euiButton euiSecondary type="button" (click)="startAttrEdit()" data-testid="edit-attributes">Edit Attributes</button>
+          } @else {
+            <button euiButton euiSecondary type="button" (click)="attrModal = true" data-testid="add-attribute">Add Attribute</button>
+            <button euiButton euiBasicButton type="button" (click)="attrEdit = false">Cancel</button>
+            <button euiButton euiPrimary type="button" [disabled]="busy()" (click)="saveAttrs()" data-testid="save-attributes">Save</button>
+          }
+        </div>
+        <app-modal [open]="attrModal" title="Add identity attribute" testId="add-attribute-modal" (dismissed)="attrModal = false">
+          <div class="field">
+            <label for="new-attr">Identity attribute code *</label>
+            <input euiInputText id="new-attr" class="full" [(ngModel)]="newAttr" data-testid="attribute-code" />
+          </div>
+          <div class="toolbar toolbar--end">
+            <button euiButton euiSecondary type="button" (click)="attrModal = false">Cancel</button>
+            <button euiButton euiPrimary type="button" [disabled]="!newAttr.trim()" (click)="addAttr()" data-testid="confirm-ok">Add</button>
+          </div>
+        </app-modal>
+      </section>
+    }
+
+    @case ('rules') {
+      <section class="page-card" data-testid="template-rules">
+        <h2>Validation rules</h2>
+        <p class="note">{{ instructionsWarning }}</p>
+        @if (!rulesEdit) {
+          @if (savedDocOptions().length === 0) {
+            <p class="empty" data-testid="no-docs-for-rules">{{ noDocsForRules }}</p>
+          } @else if (rules().length === 0) {
+            <p class="empty" data-testid="no-rules">{{ noRulesText }}</p>
+          }
+          @for (r of rules(); track r.id) {
+            <div class="rule-item" data-testid="rule-item">
+              <div class="status-row rule-summary" (click)="expandedRule.set(expandedRule() === r.id ? null : (r.id ?? null))">
+                <strong data-testid="rule-item-name">{{ r.name }}</strong>
+                <span class="note">{{ ruleTypeLabels[r.ruleType] }}</span>
+                <span class="note">{{ r.active ? 'enabled' : 'disabled' }}{{ r.required ? ', required' : '' }}{{ r.forApproval ? ', autoapprove' : '' }}</span>
+              </div>
+              @if (expandedRule() === r.id) {
+                <div class="plain-text">{{ r.description }}</div>
+                @if (r.documentTemplate?.id) {
+                  <div class="note">Document: {{ docNameOf(r.documentTemplate?.id) }}</div>
+                }
+                @if (r.validationUri) {
+                  <div class="note">Endpoint: {{ r.validationUri }}</div>
+                }
+                @if (r.ruleType === 'COMPOSITE') {
+                  <div class="children-preview">
+                    <div class="note">Strategy: {{ r.strategy }}</div>
+                    @for (c of childRules(r); track $index) {
+                      <div>{{ c.name }} ({{ ruleTypeLabels[c.ruleType] }})</div>
+                    }
+                  </div>
+                }
+              }
+            </div>
+          }
+          @if (savedDocOptions().length > 0) {
+            <div class="toolbar">
+              <button euiButton euiPrimary type="button" (click)="startRulesEdit()" data-testid="edit-rules">Edit Rules</button>
+            </div>
+          }
+        } @else {
+          @for (r of ruleDrafts; track $index) {
+            <app-rule-editor
+              [rule]="r"
+              [documents]="savedDocOptions()"
+              [eidasAttributes]="eidasAttrOptions()"
+              [eidasEnabled]="eidasEnabled"
+              (remove)="ruleToRemove = $index"
+            />
+          }
+          <div class="toolbar">
+            <button euiButton euiSecondary type="button" (click)="addRuleMenu = !addRuleMenu" data-testid="add-rules">Add Rules</button>
+            @if (addRuleMenu) {
+              <div class="menu" role="menu" data-testid="add-rules-menu">
+                @for (t of ruleTypes(); track t.type) {
+                  <span>
+                    <button euiButton euiBasicButton type="button" role="menuitem" [disabled]="!t.enabled" (click)="addRule(t.type)" [attr.data-testid]="'add-rule-' + t.type">
+                      {{ t.type === 'EIDAS' ? 'eIDAS rule' : ruleTypeLabels[t.type] + ' rule' }}
+                    </button>
+                    @if (t.type === 'EIDAS' && !t.enabled) {
+                      <span class="note" data-testid="eidas-rule-needs-doc">{{ eidasRuleNeedsDoc }}</span>
+                    }
+                  </span>
+                }
+              </div>
+            }
+          </div>
+          <div class="toolbar toolbar--end">
+            <button euiButton euiBasicButton type="button" (click)="cancelRulesEdit()">Cancel</button>
+            <button euiButton euiPrimary type="button" [disabled]="busy() || !rulesValid()" (click)="saveRules()" data-testid="save-rules">Save Changes</button>
+          </div>
+        }
+        <app-modal [open]="ruleToRemove !== null" title="Delete the rule" testId="confirm-rule-delete" (dismissed)="ruleToRemove = null">
+          <p>Do you want to delete this rule? Onboarding requests that already use it keep their copy of the rule.</p>
+          <div class="toolbar toolbar--end">
+            <button euiButton euiSecondary type="button" (click)="ruleToRemove = null" data-testid="confirm-cancel">Cancel</button>
+            <button euiButton euiDanger type="button" (click)="confirmRemoveRule()" data-testid="confirm-ok">Delete</button>
+          </div>
+        </app-modal>
+      </section>
+    }
+  }
+}
