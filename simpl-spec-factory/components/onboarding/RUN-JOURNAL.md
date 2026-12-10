@@ -531,3 +531,7 @@ Run 5 again, with the engine and input fixes of O56: the fix round, the review g
 - The run 5 stack (ob-factory-run5) was stopped first, not removed.
 - Baseline: run 5 (773 of 806, blocked by REG-002) and run4-fix.
 - Started with `./factory run onboarding run6`, output in logs/run6.log.
+
+## 10 Dec 2026: good enough bar, run6 is the baseline
+
+The engine now judges runs against a fixed bar (pipeline/acceptance.py, commit 97489ac): only regressions of severity blocker or major, fuzz server errors and live criteria below 90 % block; the rest is a known issue. run6 is judged ACCEPTED WITH KNOWN ISSUES and is the baseline of this cycle. Fixes are patches on it (./factory baseline), at most 2 rounds; a new full run only when the specification changes.
