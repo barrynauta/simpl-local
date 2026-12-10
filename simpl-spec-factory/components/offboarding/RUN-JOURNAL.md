@@ -343,3 +343,7 @@ Scans, the design review (70c) and the report (70b) were run again on the final 
 - **Report:** functionally complete. Open work: hardening (TLS to Kafka and the database, a rate limit, a time limit on the token call, purging forced requests) and the CDM.
 
 Process finding for the review: nothing checks that a deliverable accepted in the spec steps (here the A20 CDM) is actually produced.
+
+## 10 Dec 2026: good enough bar, run7 is the baseline
+
+The engine now judges runs against a fixed bar (pipeline/acceptance.py, commit 97489ac): only regressions of severity blocker or major, fuzz server errors and live criteria below 90 % block; the rest is a known issue. run7 is judged ACCEPTED and is the baseline of this cycle. Fixes are patches on it (./factory baseline), at most 2 rounds; a new full run only when the specification changes.
