@@ -82,6 +82,7 @@ Every question to Barry, why it was asked, and the answer.
 | O52 | 9 Dec | run 4 questions | The 15 spec questions of run 4 (report section 7) | Answered against upstream onboarding-be, tier-1-gateway v3.0.5 and the SAP OpenAPI (decisions/review-run4-questions.md) | 11 settled by the rules: D5, D7, D12, D17, D18, D20, D21, D26, D30 amended; route table published (specs/environment/iaa-slice/routes-authority-3.0.5.yml); SAP contract added (specs/consumed-api/securityattributesprovider/); CORRECTIONS.md extended; fuzz-known.yaml rewritten for the run 4 contract. Escalated by Barry: Q2 (missing DELETE route in gateway 3.0.5), Q14 (backend ports published with unsigned tokens accepted), Q15b (no business log for template and rule changes). Owner choice open: Q6a (eIDAS link in the test realm) |
 | O53 | 9 Dec | run 4 questions | Q6a: eIDAS link on the login page in the test environment (SIMPL-22684 AC2, SIMPL-246 AC1, SIMPL-255 AC1)? | Upstream's onboarding realm has no identity provider ("identityProviders": []) | Barry: mark the scenario manual, as upstream; no stub eIDAS provider in the slice |
 | O54 | 9 Dec | run 4 fix | Make run 4 work: fix the build in a copy and rerun? | Barry chose fix copy and rerun, like run1-testfix | All suites green: API 325/0, store-down 4/4, UI 162/0 (runs/run4-fix/ADDENDUM.md); escalations Q2, Q14, Q15b stay with Barry |
+| O56 | 10 Dec | run 5 lessons | Run 5 (factory alone) ended at 773 of 806, blocked by REG-002: fix the engine first, then run 6? | Run 5 report: 18 build bugs, mostly readable in the inputs; no step gave them back to the code writer; step 45 lost its 47 findings (answer held only a closing note); run4-fix hand fixes B7 and Q6b not in the inputs; O53 in no decision | Barry: fix the engine, then run 6. Engine 88de1a6: step fix (code writer resumed once with the failed scenarios as a bug list, then the suites again), review guard (asked once more, else stop). Inputs: REG-017 to REG-021, D22 clarified, D66 amended (O53), coverage gate 80 %. No technology_stack for Onboarding yet (the participant management profile is on the off-boarding branch; adopting it is a separate decision) |
 
 ## Sources found before step 10 (2 Dec 2026)
 
@@ -507,3 +508,26 @@ Barry asked for a clean run 5: the factory alone, no hand fixes, to show it reac
 - The run 4 stack (ob-factory-run4) was stopped first, not removed. Stack unchanged from run 4 (no technology_stack file for Onboarding, so the stack check does not run).
 - Baseline: run 4 and run4-fix. Off-boarding run 6 was still finishing in parallel.
 - Started with `./factory run onboarding run5`, output in logs/run5.log.
+
+## Run 5 results (10 Dec 2026)
+
+Stopped at 00:41 on the 5-hour usage limit in the UI step, resumed at about 10:25 with `--from ui` (engine 8860eb4), finished at 11:35. Agent cost about 116 USD. Report: runs/run5/report/REPORT.md.
+
+- 773 passed, 23 failed, 10 not run, of 806. API 594 of 610, UI 179 of 196, store down 7 of 7. No unstable scenarios. Line coverage 85.8%.
+- Better than run 4: 453 of 530 live criteria and 29 of 78 decisions with all scenarios passing (run 4: 414 and 18). Short of run4-fix.
+- Acceptance blocked: REG-002 came back (the backend does not read the incoming traceparent; checked directly on 8397, not the gateway). 26 of 27 regression scenarios pass.
+- 18 build bugs, 5 spec or input gaps, 0 test bugs. API: rule type change accepted (4, same class as REG-004), eIDAS attributes error text (2), empty 200 from the validator taken as SUCCESS against D22 (1), REG-002 (1).
+- Lessons for the engine and inputs:
+  - Hand fixes of run4-fix did not reach the run 5 inputs: B7 (access denied for T2IAA_M) and Q6b (idp mapper on frontend-cli) failed again.
+  - The O53 answers are not in any decision text, so the suite kept a scenario run4-fix made @manual.
+  - Step 45 wrote no findings file: 47 findings (4 blockers) reached nobody.
+  - No fix round after verify; no coverage target and no technology_stack in build.yaml, so neither gate ran.
+- Open for the owner: the backend also reads roles from realm_access.roles (DEVIATIONS.md B).
+
+## Run 6 started (10 Dec 2026, journal O56)
+
+Run 5 again, with the engine and input fixes of O56: the fix round, the review guard, REG-001 to REG-021, D22 and D66 amended, the coverage gate (80 %).
+- Engine: onboarding-run2 branch at 88de1a6; project.yaml still pins 68e5ac2.
+- The run 5 stack (ob-factory-run5) was stopped first, not removed.
+- Baseline: run 5 (773 of 806, blocked by REG-002) and run4-fix.
+- Started with `./factory run onboarding run6`, output in logs/run6.log.
