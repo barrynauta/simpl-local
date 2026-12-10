@@ -1,0 +1,161 @@
+server:
+  port: 8080
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+  tomcat:
+    threads:
+      max: 100
+    max-swallow-size: 64KB
+    relaxed-query-chars: "[,],|,{,},^,\\,`,\",<,>"
+    relaxed-path-chars: "[,],|,{,},^,\\,`,\",<,>"
+  error:
+    whitelabel:
+      enabled: false
+
+spring:
+  application:
+    name: offboarding-be
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  threads:
+    virtual:
+      enabled: false
+  main:
+    banner-mode: off
+  autoconfigure:
+    exclude:
+      - eu.europa.ec.simpl.common.autoconfigurations.RestExceptionHandlerAutoConfiguration
+      - eu.europa.ec.simpl.common.autoconfigurations.AuthorizationHeaderInterceptorAutoConfiguration
+      - eu.europa.ec.simpl.common.autoconfigurations.NotificationAutoConfiguration
+      - eu.europa.ec.simpl.common.autoconfigurations.AuthServiceAutoConfiguration
+      - eu.europa.ec.simpl.common.autoconfigurations.LoggingHttpAutoConfiguration
+  servlet:
+    multipart:
+      enabled: false
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${OFFBOARDING_DB_USER}
+    password: ${OFFBOARDING_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 2000
+      initialization-fail-timeout: -1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate.boot.allow_jdbc_metadata_access: false
+      hibernate.dialect: org.hibernate.dialect.PostgreSQLDialect
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    user: ${OFFBOARDING_DB_OWNER_USER}
+    password: ${OFFBOARDING_DB_OWNER_PASSWORD}
+    parameters:
+      appRole: ${OFFBOARDING_DB_USER}
+      retentionRole: ${OFFBOARDING_DB_RETENTION_USER:offboarding_retention}
+  kafka:
+    bootstrap-servers: ${OFFBOARDING_KAFKA_BOOTSTRAP}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        max.block.ms: 3000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
+        enable.idempotence: true
+  jackson:
+    default-property-inclusion: non_null
+
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      base-path: /
+      path-mapping:
+        prometheus: metrics
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      access: read-only
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+    prometheus:
+      access: read-only
+  health:
+    kafka:
+      enabled: false
+  observations:
+    key-values:
+      application: offboarding-be
+
+logging:
+  config: classpath:log4j2-offboarding.xml
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+offboarding:
+  management-port: 8081
+  jwt:
+    issuer: ${OFFBOARDING_JWT_ISSUER}
+    jwk-set-uri: ${OFFBOARDING_JWT_JWK_SET_URI}
+    audience: ${OFFBOARDING_JWT_AUDIENCE:offboarding-be}
+  db:
+    retention-user: ${OFFBOARDING_DB_RETENTION_USER:offboarding_retention}
+    retention-password: ${OFFBOARDING_DB_RETENTION_PASSWORD}
+  call-timeout: ${OFFBOARDING_CALL_TIMEOUT:PT10S}
+  retry-waits: ${OFFBOARDING_RETRY_WAITS:PT1S,PT2S}
+  checks-deadline: ${OFFBOARDING_CHECKS_DEADLINE:PT30S}
+  call-deadline: ${OFFBOARDING_CALL_DEADLINE:PT60S}
+  lock-ttl: ${OFFBOARDING_LOCK_TTL:PT120S}
+  breaker-failures: ${OFFBOARDING_BREAKER_FAILURES:5}
+  breaker-open: ${OFFBOARDING_BREAKER_OPEN:PT60S}
+  forced-request-expiry-working-days: ${OFFBOARDING_FORCED_REQUEST_EXPIRY_WORKING_DAYS:3}
+  forced-request-expiry: ${OFFBOARDING_FORCED_REQUEST_EXPIRY:}
+  time-zone: ${OFFBOARDING_TIME_ZONE:Europe/Brussels}
+  expiry-job-interval: ${OFFBOARDING_EXPIRY_JOB_INTERVAL:PT1M}
+  recovery-job-interval: ${OFFBOARDING_RECOVERY_JOB_INTERVAL:PT1M}
+  outbox-relay-interval: ${OFFBOARDING_OUTBOX_RELAY_INTERVAL:PT5S}
+  retention-job-interval: ${OFFBOARDING_RETENTION_JOB_INTERVAL:PT1H}
+  audit-retention: ${OFFBOARDING_AUDIT_RETENTION:P10Y}
+  data-space-name: ${OFFBOARDING_DATA_SPACE_NAME}
+  authority-name: ${OFFBOARDING_AUTHORITY_NAME}
+  authority-contact: ${OFFBOARDING_AUTHORITY_CONTACT}
+  max-agents: 20
+  max-body-bytes: 16384
+  max-response-bytes: 1048576
+  test-clock: ${OFFBOARDING_TEST_CLOCK:false}
+  kafka-topic: ${OFFBOARDING_KAFKA_TOPIC:notifications}
+  neighbours:
+    idp-base-url: ${OFFBOARDING_IDP_BASE_URL}
+    catalogue-base-url: ${OFFBOARDING_CATALOGUE_BASE_URL}
+    onboarding-base-url: ${OFFBOARDING_ONBOARDING_BASE_URL}
+    usersroles-base-url: ${OFFBOARDING_USERSROLES_BASE_URL}
+  agents:
+    client-cert: ${OFFBOARDING_AGENT_CLIENT_CERT}
+    client-key: ${OFFBOARDING_AGENT_CLIENT_KEY}
+    ca: ${OFFBOARDING_AGENT_CA}
+    allowed-suffixes: ${OFFBOARDING_ALLOWED_AGENT_SUFFIXES}
+    blocked-ranges: ${OFFBOARDING_BLOCKED_ADDRESS_RANGES:}
+    own-ranges: ${OFFBOARDING_OWN_ADDRESS_RANGES:}
+    port: ${OFFBOARDING_AGENT_PORT:443}
+    path: /contract/v1/activeContractSummary
+  tokens:
+    token-uri: ${OFFBOARDING_TOKEN_URI}
+    client-id: ${OFFBOARDING_CLIENT_ID}
+    client-secret: ${OFFBOARDING_CLIENT_SECRET}
+    exchange-audience: ${OFFBOARDING_EXCHANGE_AUDIENCE}
