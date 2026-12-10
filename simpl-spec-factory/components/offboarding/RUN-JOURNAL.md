@@ -346,4 +346,4 @@ Process finding for the review: nothing checks that a deliverable accepted in th
 
 ## 10 Dec 2026: good enough bar, run7 is the baseline
 
-The engine now judges runs against a fixed bar (pipeline/acceptance.py, commit 97489ac): only regressions of severity blocker or major, fuzz server errors and live criteria below 90 % block; the rest is a known issue. run7 is judged ACCEPTED and is the baseline of this cycle. Fixes are patches on it (./factory baseline), at most 2 rounds; a new full run only when the specification changes.
+The engine now judges runs by one definition (pipeline/acceptance.py): a run is good enough when no earlier bug comes back, fuzzing causes no server error, and at least 90 % of the tested criteria pass all their tests; everything else is a known issue and never decides. run7 is judged GOOD ENOUGH and is the baseline of this cycle. Fixes are patches on it (./factory baseline), at most 2 rounds; a new full run only when the specification changes.
