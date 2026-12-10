@@ -233,3 +233,4 @@ The 17 owner questions of run 4 (report section 6) became R-055 to R-071, and th
 | E122 | Backup and restore run as the schema owner; drop and create as the administrator | provisional | R-065 |
 | E123 | Restart time and lock scenarios | provisional | R-059 |
 | E124 | Stub credential state is per test participant | provisional | R-072 |
+| E125 | A real PostgreSQL (zonky or Testcontainers) for the build's own store and job tests; no H2 | provisional | run 6 coverage gate |
