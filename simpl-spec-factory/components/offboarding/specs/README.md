@@ -2,6 +2,8 @@
 
 Frozen input set for Offboarding run 2, prepared **2026-12-06** from commit `9c56a293` (run 1 used the set of 2026-12-05 from `e9fc2ce7`, in git history) of the simpl-local repository (branch `offboarding`, folder `simpl-offboarding/`): the approved steps 1 to 5 of the off-boarding experiment, with the validation decisions and the assumed IAA answers carried in. The specs are local files, not Jira or GitLab, so `collect_specs.py` did not run: every file was taken with `git show 9c56a293:<path>`, and its sha256 is in `SOURCES.json`. Do not refresh in place: a new copy is a new, dated input set. Run journal: `../RUN-JOURNAL.md`.
 
+Update of **2026-12-09** for run 6, from commit `1dce17ec`: `requirements/REQUIREMENTS.md` and `functional/bp-ob-offboarding/README.md` only. The requirements now hold every rule in one place and the business process README the flow only; no rule changed in content (rules that were notes or README text became part of OB-R01, R04, R07, R12, R13 and R16). Other files unchanged.
+
 ## What is here
 
 | Folder | Content | Source (under simpl-offboarding/ at 9c56a293) |
@@ -11,7 +13,7 @@ Frozen input set for Offboarding run 2, prepared **2026-12-06** from commit `9c5
 | `api/identity-provider/`, `api/catalogue/`, `api/contract-manager/` | the decided changes to the neighbours (Tier 1 and Tier 2 changes of the Identity Provider, the Catalogue count and refusals, the Contract Manager check): 16 operations, built here as stubs (decision D102) | `02-architecture/openapi/` |
 | `asyncapi/` | `offboarding-v1.yaml`: the EmailNotification the service publishes | `02-architecture/asyncapi/` |
 | `functional/bp-ob-offboarding/` | BP-OB: README with steps BP-OB.01 to BP-OB.09, the ArchiMate model and two figures | `01-requirements/business-process/` (without `views.py`) |
-| `requirements/` | REQUIREMENTS.md, OB-R01 to OB-R16 | `01-requirements/` |
+| `requirements/` | REQUIREMENTS.md, OB-R01 to OB-R17, the only place for the rules | `01-requirements/` |
 | `architecture/` | ARCHITECTURE.md (states, sequences, interfaces I1 to I15, mechanisms, AD-01 to AD-25, known limits), QUESTIONS.md (F, V, A1 to A42, O1 to O11 with the assumed answers), ADR-001 (`adr/`), dynamic views | `02-architecture/` (without `dynamic_views.py`) |
 | `ux/` | SCREENS, NAVIGATION, PATTERNS, TEXTS, QUESTIONS (U1 to U24), `texts.json` (159 texts), 24 wireframes | `05-ux-ui/` (without `wireframes.py`) |
 | `questions/` | the answered questions S1 to S12 and C1 to C33, the step 3 and step 4 READMEs, the 11 validation decisions and VERIFIED.md (majors M, minors m) that the specs cite | `03-user-stories/`, `04-acceptance-criteria/`, `validation/` |

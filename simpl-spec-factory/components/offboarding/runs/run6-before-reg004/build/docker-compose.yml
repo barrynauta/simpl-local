@@ -1,0 +1,418 @@
+# Test stack of the Offboarding build, compose project offb-factory-run6 (see INTERFACES.md and stack/README.md).
+# Start: bash stack.sh up. Networks: internal 172.30.106.0/24, participants ${PARTICIPANTS_SUBNET:-198.18.6.0/24}.
+name: offb-factory-run6
+
+x-backend-env: &backend-env
+  OFFBOARDING_DB_URL: jdbc:postgresql://postgres:5432/offboarding
+  OFFBOARDING_DB_USER: offboarding
+  OFFBOARDING_DB_PASSWORD: offboarding-pw
+  OFFBOARDING_DB_OWNER_USER: offboarding_owner
+  OFFBOARDING_DB_OWNER_PASSWORD: offboarding_owner-pw
+  OFFBOARDING_DB_MIGRATE: "true"
+  OFFBOARDING_ISSUER_URI: http://localhost:8483/realms/simpl
+  OFFBOARDING_JWKS_URI: http://keycloak:8180/realms/simpl/protocol/openid-connect/certs
+  OFFBOARDING_TOKEN_URI: http://keycloak:8180/realms/simpl/protocol/openid-connect/token
+  OFFBOARDING_CLIENT_ID: offboarding-be
+  OFFBOARDING_CLIENT_SECRET: offboarding-be-secret
+  OFFBOARDING_AUDIENCE: offboarding-be
+  OFFBOARDING_IDP_AUDIENCE: identity-provider
+  OFFBOARDING_IDP_BASE_URL: http://stubs:8080/idp/tier1/v2
+  OFFBOARDING_CATALOGUE_BASE_URL: http://stubs:8080/catalogue/v1
+  OFFBOARDING_ONBOARDING_BASE_URL: http://stubs:8080/onboarding/v1
+  OFFBOARDING_USERSROLES_BASE_URL: http://stubs:8080/usersroles
+  OFFBOARDING_KAFKA_BOOTSTRAP: kafka:9092
+  OFFBOARDING_KAFKA_TOPIC: notifications
+  OFFBOARDING_AGENT_PORT: "443"
+  OFFBOARDING_TLS_CA: /certs/ca.crt
+  OFFBOARDING_TLS_CLIENT_CERT: /certs/ga-client.crt
+  OFFBOARDING_TLS_CLIENT_KEY: /certs/ga-client.key
+  OFFBOARDING_ALLOWED_AGENT_SUFFIXES: .example
+  OFFBOARDING_OWN_ADDRESS_RANGES: 172.30.106.0/24
+  OFFBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+  OFFBOARDING_RECOVERY_JOB_INTERVAL: PT2S
+  OFFBOARDING_OUTBOX_RELAY_INTERVAL: PT2S
+  OFFBOARDING_TEST_CLOCK: "true"
+  OFFBOARDING_DATA_SPACE_NAME: Example Health Data Space
+  OFFBOARDING_AUTHORITY_NAME: Example Governance Authority
+  OFFBOARDING_AUTHORITY_CONTACT: support@ga.example
+  OFFBOARDING_TIME_ZONE: Europe/Brussels
+
+x-backend: &backend
+  image: offb-factory-run6-backend:local
+  restart: unless-stopped
+  stop_grace_period: 25s
+  cpus: 1
+  mem_limit: 1g
+  networks: [internal, participants]
+  volumes:
+    - certs:/certs:ro
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://localhost:8081/health/readiness >/dev/null"]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+    start_period: 5s
+
+services:
+  certs:
+    build: ./stack/certs
+    image: offb-factory-run6-certs:local
+    volumes:
+      - certs:/certs
+      - seed:/seed
+    networks: [internal]
+    restart: "no"
+
+  postgres:
+    image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-pw
+      POSTGRES_DB: postgres
+    volumes:
+      - ./stack/postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d offboarding"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-pw
+      KC_HTTP_PORT: "8180"
+      KC_HOSTNAME: http://localhost:8483
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx768m"
+    volumes:
+      - ./stack/keycloak/realm-simpl.json:/opt/keycloak/data/import/realm-simpl.json:ro
+      - ./stack/keycloak/realm-other.json:/opt/keycloak/data/import/realm-other.json:ro
+    ports:
+      - "127.0.0.1:8483:8180"
+    networks: [internal]
+    restart: unless-stopped
+    cpus: 1.5
+    mem_limit: 1280m
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  kafka:
+    image: apache/kafka:4.0.0@sha256:3f7b939115cd4872e9cee9369d80bd69712fde55f9902f46d793f64848dedc75
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:8485,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:8485
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: "1"
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
+    ports:
+      - "127.0.0.1:8485:8485"
+    networks: [internal]
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 768m
+    healthcheck:
+      # creates the topic 'notifications' (idempotent), so healthy means the topic exists
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic notifications --partitions 1 --replication-factor 1 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 30s
+      retries: 20
+      start_period: 15s
+
+  agents:
+    image: offb-factory-run6-stubs:local
+    build: ./stack/stubs
+    environment:
+      JAVA_OPTS: "-Xmx384m"   # run 6: the default heap (25 percent) ran out with a 50,000-entry journal
+      SEED_DIR: /seed/agents
+    volumes:
+      - seed:/seed:ro
+    ports:
+      - "127.0.0.1:8481:8080"
+    networks: [internal, participants]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/__admin/health >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  stubs:
+    image: offb-factory-run6-stubs:local
+    environment:
+      JAVA_OPTS: "-Xmx512m"   # run 6: the default heap (25 percent) ran out with a 50,000-entry journal
+      SEED_DIR: /seed/stubs
+    volumes:
+      - seed:/seed:ro
+    ports:
+      - "127.0.0.1:8480:8080"
+    networks: [internal]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      agents:
+        condition: service_healthy
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/__admin/health >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  agents-tls:
+    image: nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    command: ["nginx", "-c", "/certs/nginx-agents.conf", "-g", "daemon off;"]
+    volumes:
+      - certs:/certs:ro
+    networks:
+      participants:
+        aliases:
+          - agent-default.example
+          - agent-01.example
+          - agent-02.example
+          - agent-03.example
+          - agent-04.example
+          - agent-05.example
+          - agent-06.example
+          - agent-07.example
+          - agent-08.example
+          - agent-09.example
+          - agent-10.example
+          - agent-11.example
+          - agent-12.example
+          - agent-13.example
+          - agent-14.example
+          - agent-15.example
+          - agent-16.example
+          - agent-17.example
+          - agent-18.example
+          - agent-19.example
+          - agent-20.example
+          - agent-21.example
+          - agent-22.example
+          - agent-23.example
+          - agent-24.example
+          - agent-25.example
+          - agent-26.example
+          - agent-27.example
+          - agent-28.example
+          - agent-29.example
+          - agent-30.example
+          - agent-31.example
+          - agent-32.example
+          - agent-33.example
+          - agent-34.example
+          - agent-35.example
+          - agent-36.example
+          - agent-37.example
+          - agent-38.example
+          - agent-39.example
+          - agent-40.example
+          - agent-41.example
+          - agent-42.example
+          - agent-43.example
+          - agent-44.example
+          - agent-45.example
+          - agent-46.example
+          - agent-47.example
+          - agent-48.example
+          - agent-49.example
+          - agent-50.example
+          - agent-51.example
+          - agent-52.example
+          - agent-53.example
+          - agent-54.example
+          - agent-55.example
+          - agent-56.example
+          - agent-57.example
+          - agent-58.example
+          - agent-59.example
+          - agent-60.example
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      agents:
+        condition: service_healthy
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8088/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  agent-untrusted:
+    image: nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    command: ["nginx", "-c", "/certs/nginx-untrusted.conf", "-g", "daemon off;"]
+    volumes:
+      - certs:/certs:ro
+    networks:
+      participants:
+        aliases:
+          - agent-untrusted.example
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      agents:
+        condition: service_healthy
+    restart: unless-stopped
+    cpus: 0.25
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8088/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  agent-private:
+    image: nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    command: ["nginx", "-c", "/certs/nginx-private.conf", "-g", "daemon off;"]
+    volumes:
+      - certs:/certs:ro
+    networks:
+      internal:
+        aliases:
+          - agent-private.example
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      agents:
+        condition: service_healthy
+    restart: unless-stopped
+    cpus: 0.25
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8088/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    <<: *backend
+    build: ./offboarding-be
+    environment:
+      <<: *backend-env
+    ports:
+      - "127.0.0.1:8486:8080"
+      - "127.0.0.1:8487:8081"
+    depends_on: &backend-deps
+      certs:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      stubs:
+        condition: service_healthy
+      agents-tls:
+        condition: service_healthy
+      agent-untrusted:
+        condition: service_healthy
+      agent-private:
+        condition: service_healthy
+
+  backend-short:
+    <<: *backend
+    pull_policy: never
+    environment:
+      <<: *backend-env
+      OFFBOARDING_DB_MIGRATE: "false"
+      OFFBOARDING_FORCED_REQUEST_EXPIRY: PT20S
+      OFFBOARDING_LOCK_TTL: PT20S
+    ports:
+      - "127.0.0.1:8484:8080"
+    depends_on:
+      <<: *backend-deps
+      backend:
+        condition: service_healthy
+
+  # Only started by stack.sh store-down-up (profile store-down): same image, unreachable store.
+  backend-store-down:
+    <<: *backend
+    pull_policy: never
+    profiles: [store-down]
+    restart: "no"
+    environment:
+      <<: *backend-env
+      OFFBOARDING_DB_URL: jdbc:postgresql://store-unreachable.invalid:5432/offboarding?connectTimeout=3&loginTimeout=3
+      OFFBOARDING_DB_MIGRATE: "false"
+    ports:
+      - "127.0.0.1:8489:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/health/liveness >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    depends_on:
+      <<: *backend-deps
+      backend:
+        condition: service_healthy
+
+  ui:
+    image: offb-factory-run6-ui:local
+    build: ./offboarding-fe
+    restart: unless-stopped
+    stop_grace_period: 25s
+    cpus: 0.5
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:4733:80"
+    networks: [internal]
+    depends_on:
+      stubs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.30.106.0/24
+  participants:
+    ipam:
+      config:
+        - subnet: ${PARTICIPANTS_SUBNET:-198.18.6.0/24}
+
+volumes:
+  certs:
+  seed:
+  pgdata:

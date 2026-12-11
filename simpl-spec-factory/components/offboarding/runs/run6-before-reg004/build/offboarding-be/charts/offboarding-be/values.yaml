@@ -1,0 +1,105 @@
+# Values for the offboarding-be chart. Defaults follow src/main/resources/application.yaml.
+# Secrets (database passwords, client secret, TLS key) are not set here: take them from OpenBao or a Kubernetes secret.
+
+image:
+  repository: offboarding-be
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+service:
+  type: ClusterIP
+  ports:
+    api: 8080          # the /v1 API
+    management: 8081   # /health/liveness, /health/readiness, /metrics
+
+env:
+  OFFBOARDING_DB_URL: jdbc:postgresql://postgres:5432/offboarding
+  OFFBOARDING_DB_USER: offboarding
+  OFFBOARDING_DB_OWNER_USER: offboarding_owner
+  OFFBOARDING_DB_RETENTION_USER: offboarding_retention
+  OFFBOARDING_DB_MIGRATE: "true"
+  OFFBOARDING_KAFKA_BOOTSTRAP: kafka:9092
+  OFFBOARDING_KAFKA_TOPIC: notifications
+  OFFBOARDING_ISSUER_URI: ""
+  OFFBOARDING_JWKS_URI: ""
+  OFFBOARDING_TOKEN_URI: ""
+  OFFBOARDING_CLIENT_ID: offboarding-be
+  OFFBOARDING_AUDIENCE: offboarding-be
+  OFFBOARDING_IDP_AUDIENCE: identity-provider
+  OFFBOARDING_IDP_BASE_URL: ""
+  OFFBOARDING_CATALOGUE_BASE_URL: ""
+  OFFBOARDING_ONBOARDING_BASE_URL: ""
+  OFFBOARDING_USERSROLES_BASE_URL: ""
+  OFFBOARDING_AGENT_PORT: "443"
+  OFFBOARDING_ALLOWED_AGENT_SUFFIXES: ""
+  OFFBOARDING_BLOCKED_ADDRESS_RANGES: "127.0.0.0/8,::1/128,169.254.0.0/16,fe80::/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,0.0.0.0/8"
+  OFFBOARDING_OWN_ADDRESS_RANGES: ""
+  OFFBOARDING_TLS_CA: /etc/offboarding/tls/ca.pem
+  OFFBOARDING_TLS_CLIENT_CERT: /etc/offboarding/tls/client.pem
+  OFFBOARDING_TLS_CLIENT_KEY: /etc/offboarding/tls/client-key.pem
+  OFFBOARDING_CALL_TIMEOUT: PT10S
+  OFFBOARDING_RETRY_WAITS: PT1S,PT2S
+  OFFBOARDING_CHECKS_DEADLINE: PT30S
+  OFFBOARDING_CALL_DEADLINE: PT60S
+  OFFBOARDING_LOCK_TTL: PT120S
+  OFFBOARDING_BREAKER_FAILURES: "5"
+  OFFBOARDING_BREAKER_OPEN: PT60S
+  OFFBOARDING_FORCED_REQUEST_EXPIRY_WORKING_DAYS: "3"
+  OFFBOARDING_FORCED_REQUEST_EXPIRY: ""
+  OFFBOARDING_TIME_ZONE: Europe/Brussels
+  OFFBOARDING_EXPIRY_JOB_INTERVAL: PT1M
+  OFFBOARDING_RECOVERY_JOB_INTERVAL: PT1M
+  OFFBOARDING_OUTBOX_RELAY_INTERVAL: PT5S
+  OFFBOARDING_RETENTION_JOB_INTERVAL: PT1H
+  OFFBOARDING_AUDIT_RETENTION: P3650D
+  OFFBOARDING_MAX_AGENTS: "20"
+  OFFBOARDING_DATA_SPACE_NAME: ""
+  OFFBOARDING_AUTHORITY_NAME: ""
+  OFFBOARDING_AUTHORITY_CONTACT: ""
+  OFFBOARDING_TEST_CLOCK: "false"   # never true outside a test stack
+
+# Names of the secret keys that hold OFFBOARDING_DB_PASSWORD, OFFBOARDING_DB_OWNER_PASSWORD,
+# OFFBOARDING_DB_RETENTION_PASSWORD and OFFBOARDING_CLIENT_SECRET.
+existingSecret: offboarding-be-secrets
+
+livenessProbe:
+  httpGet:
+    path: /health/liveness
+    port: 8081
+  initialDelaySeconds: 20
+  periodSeconds: 10
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health/readiness
+    port: 8081
+  initialDelaySeconds: 10
+  periodSeconds: 5
+  failureThreshold: 3
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+terminationGracePeriodSeconds: 25
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

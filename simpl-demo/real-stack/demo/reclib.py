@@ -1,9 +1,42 @@
 """Playwright helpers for the demo video: one browser context per act (one clip each), burnt-in captions and full-screen cards
-(overlay HTML injected into every page), highlight before click. No audio. Phase 4."""
-import json, os, shutil, time
+(overlay HTML injected into every page), highlight before click. Voice-over: every caption and card is spoken (tts.py, Kokoro,
+local) and stays on screen at least as long as its spoken line; record.sh mixes the lines into each clip at the logged times."""
+import json, os, shutil, subprocess, time
 from playwright.sync_api import sync_playwright
 
 W, H = 1920, 1080
+HERE = os.path.dirname(os.path.abspath(__file__))
+KOKORO_PY = os.environ.get("KOKORO_PY", os.path.expanduser("~/.venvs/kokoro/bin/python"))
+
+
+class Voice:
+    """The tts.py process, kept open for the whole recording."""
+
+    def __init__(self, cache):
+        self.p = subprocess.Popen([KOKORO_PY, os.path.join(HERE, "tts.py"), cache], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self._read()
+
+    def _read(self):
+        while True:
+            line = self.p.stdout.readline()
+            if not line:
+                raise RuntimeError("tts.py stopped")
+            if line.startswith("{"):
+                return json.loads(line)
+
+    def render(self, text):
+        self.p.stdin.write(json.dumps({"text": text}) + "\n")
+        self.p.stdin.flush()
+        r = self._read()
+        return r["path"], r["secs"]
+
+    def close(self):
+        try:
+            self.p.stdin.close()
+            self.p.wait(10)
+        except Exception:
+            self.p.kill()
 OVERLAY_JS = r"""
 (() => {
   const css = `
@@ -64,6 +97,10 @@ class Rec:
         self.name = None
         self.t0 = 0.0
         self.log = []
+        self.lines = []  # (seconds from the clip start, wav) per clip
+        self.voice = None
+        if os.environ.get("DEMO_VOICE", "1") != "0" and os.path.exists(KOKORO_PY):
+            self.voice = Voice(os.path.join(HERE, "voice-cache"))
 
     # ------------------------------------------------------------ clips
     def start(self, name, act="", scale=1.0):
@@ -79,15 +116,21 @@ class Rec:
         self.page = self.ctx.new_page()
         self.name = name
         self.state.update(caption="", act=act, card=None, cappos="bottom", ovz=round(1 / scale, 4))
+        self.lines = []
         self.t0 = time.time()
         return self.page
 
     def stop(self):
         vid = self.page.video
+        self.page.wait_for_timeout(500)
+        with open(os.path.join(self.out, self.name + ".end"), "w") as f:
+            f.write("%.2f" % (time.time() - self.t0))  # record.sh cuts the clip here: Playwright keeps writing the last frame until close
         self.ctx.close()
         dst = os.path.join(self.out, self.name + ".webm")
         vid.save_as(dst)
         shutil.rmtree(os.path.join(self.out, "_v_" + self.name), ignore_errors=True)
+        with open(os.path.join(self.out, self.name + ".voice.json"), "w") as f:
+            json.dump(self.lines, f, indent=1)
         dur = time.time() - self.t0
         print("clip %s recorded, about %.0f s" % (self.name, dur), flush=True)
         self.page = self.ctx = None
@@ -96,6 +139,22 @@ class Rec:
     def close(self):
         self.browser.close()
         self.pw.stop()
+        if self.voice:
+            self.voice.close()
+
+    # ------------------------------------------------------------ voice
+    def prepare(self, text):
+        """Render the spoken line before it is shown, so picture and voice start together. Returns (wav, seconds) or None."""
+        if not (self.voice and text and text.strip()):
+            return None
+        return self.voice.render(text.strip())
+
+    def speak(self, line):
+        """Log the rendered line at this moment of the clip; returns how long it lasts."""
+        if not line:
+            return 0.0
+        self.lines.append([round(time.time() - self.t0, 3), line[0]])
+        return line[1]
 
     # ------------------------------------------------------------ overlay
     def draw(self):
@@ -104,12 +163,17 @@ class Rec:
         except Exception:
             pass
 
-    def caption(self, text, secs=None):
-        """Show a caption. With secs it stays on screen that long (reading time); default is about 0.33 s per word, at least 2.5 s."""
+    def caption(self, text, secs=None, say=None):
+        """Show a caption and speak it (say: other spoken words, for example without an id). It stays on screen secs (reading time;
+        default about 0.33 s per word, at least 2.5 s), and at least as long as the spoken line plus a short pause."""
+        line = self.prepare(text if say is None else say)
         self.state["caption"] = text
         self.draw()
+        spoken = self.speak(line)
         if secs is None:
             secs = max(2.5, 0.33 * len(text.split()))
+        if spoken:
+            secs = max(secs, spoken + 0.6)
         if secs:
             self.page.wait_for_timeout(int(secs * 1000))
 
@@ -120,8 +184,10 @@ class Rec:
     def hold(self, secs):
         self.page.wait_for_timeout(int(secs * 1000))
 
-    def card(self, kind, title, lines, caption="", secs=None):
-        """kind text or term. lines: list of (class, text); class one of cmd ok bad dim hd sub row or empty."""
+    def card(self, kind, title, lines, caption="", secs=None, say=None):
+        """kind text or term. lines: list of (class, text); class one of cmd ok bad dim hd sub row or empty.
+        say: what the voice tells about the card (default the caption); the card stays at least as long as that, plus a pause."""
+        line = self.prepare(caption if say is None else say)
         self.state["card"] = {"kind": kind, "title": title, "lines": lines}
         self.state["caption"] = caption
         pos, self.state["cappos"] = self.state["cappos"], "bottom"  # a card has its own space for the caption at the bottom
@@ -129,6 +195,9 @@ class Rec:
         if secs is None:
             words = len(" ".join(t for _, t in lines).split()) * (0.18 if kind == "term" else 0.3) + len(caption.split()) * 0.25
             secs = max(5.0, min(18.0, words))
+        spoken = self.speak(line)
+        if spoken:
+            secs = max(secs, spoken + 1.0)
         self.page.wait_for_timeout(int(secs * 1000))
         self.state["card"] = None
         self.state["caption"] = ""

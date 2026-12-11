@@ -3,7 +3,7 @@
 # so the results compare. Scope, stubs and environment from decisions D102, D103 and E101 to E110 (all provisional,
 # RUN-JOURNAL.md). The harness lessons of Onboarding runs 1 and 2 are carried over below.
 component: offboarding
-compose_project: offb-factory-run5
+compose_project: offb-factory-run7
 start: bash stack.sh up
 agents:           # cost-saving settings for this run (read by run.py, which merges them over project.yaml agents)
   models:         # step label -> model; write_code stays on the CLI default model
@@ -11,14 +11,17 @@ agents:           # cost-saving settings for this run (read by run.py, which mer
     review_45a: sonnet
     design_70c: sonnet
     report_70b: sonnet
-  max_budget_usd: 25      # per agent call; run 1 stopped write_code at 10 before the UI (it needed 15.35 more)
+  max_budget_usd: 40      # per agent call; run 1 stopped write_code at 10 before the UI (it needed 15.35 more); run 6 left own tests at 33 % "out of time and budget" at 25 (run 7: 40)
+technology_stack: guidelines/technology-stack-participant-management.yaml   # per upstream domain; decision D160
 stack:
-  backend: Java 21, Spring Boot 4 (4.1.2 or a newer 4.x patch), Maven (one project, modules allowed); the Offboarding service offboarding-be only (decision D102)
+  backend: as guidelines/technology-stack-participant-management.yaml of the project (simpl-parent 3.3.0, Java 21, Spring Boot 4.1.2, Simpl libraries, Liquibase), decision D160; the Offboarding service offboarding-be only (decision D102)
   store: PostgreSQL 16 (decision E104); compose service 'postgres', database and user 'offboarding'; the application role may insert attempt entries but not update or delete them
   identity_provider: Keycloak 26.2 or later, realm 'simpl', clients, scopes, token exchange, roles and users of decision E101, imported at startup; password grant enabled for the public test client 'offboarding-tests'; also 'offboarding-tests-short' (access tokens live 5 seconds), 'offboarding-tests-other-aud' (another audience) and a second realm 'other' with the same users and client 'offboarding-tests' (another issuer) (decision E111); user operator-clientrole with IATTR_M only as a client role of offboarding-be (decision E114)
   messaging: Kafka, one KRaft broker, topic 'notifications' (decision E105); no Notification Service and no mail server in the stack
   stubs: WireMock 3 'stubs' for the Identity Provider (/idp/tier1/v2), Catalogue (/catalogue/v1), Onboarding (/onboarding/v1) and Users and Roles (/usersroles), answers as the decided OpenAPI files and specs/reference/published (decisions E102, D105); the Identity Provider stub keeps the participant status the service sets, and each credential status the service sets, for participants a test created (decisions E113, E116); participant agents on the network 'participants' (PARTICIPANTS_SUBNET, default 198.18.0.0/24, another /24 in 198.18.0.0/15 allowed, decision E118) with a pool agent-01.example to agent-60.example plus agent-default.example, each with its own server certificate from the test CA (TLS with SNI in front of WireMock, client certificate required, Host header passed on), WireMock answers per host; 'agent-untrusted.example' (certificate not from the test CA) and 'agent-private.example' (private address); fixture GET /test-fixtures/agent-credential-id/{host} on the agents admin port (decisions E112, D119); every nginx re-resolves its upstream (resolver 127.0.0.11, a variable in proxy_pass, decision E119); a test CA generated at stack start for the agents, the governance authority client certificate and the untrusted case
-  ui: Vue 3 + Vite + TypeScript, PrimeVue (unstyled) and TailwindCSS from npm (reuse catalogue ui-components), served by nginx that also proxies /v1/ to offboarding-be and /tier1/v2/ to the Identity Provider stub (decision E109); routes /identity-provider/participants and /identity-provider/participants/{participantId}; texts from specs/ux/texts.json
+  ui: as guidelines/technology-stack-participant-management.yaml (Angular with @eui/deps-base 21.4.4, a module-federation micro-frontend, yarn, Jest), decision D160; the stack has no Simpl shell, so the micro-frontend also runs standalone, served by nginx that also proxies /v1/ to offboarding-be and /tier1/v2/ to the Identity Provider stub (decision E109); routes /identity-provider/participants and /identity-provider/participants/{participantId}; texts from specs/ux/texts.json
+quality:          # checked in step 70a by check_coverage.py; below it the run is not accepted (spec-factory 5eb708a)
+  line_coverage_min: 80   # Q106 (provisional); run 6 reached 33.3 % and was blocked on it
 ports:            # host ports; only these may be exposed. Inside the stack the decision E106 ports apply.
   api: 8486              # API base http://localhost:8486/v1
   management: 8487       # /health/liveness, /health/readiness, /metrics
@@ -36,18 +39,19 @@ tests:
     MANAGEMENT_URL: http://localhost:8487
     TOKEN_URL: http://localhost:8483/realms/simpl/protocol/openid-connect/token
     TOKEN_CLIENT: offboarding-tests
-    KAFKA_BOOTSTRAP: localhost:8485
+    KAFKA_BOOTSTRAP: "127.0.0.1:8485"  # not localhost: macOS tries ::1 first, the port is published on IPv4 only (run 6)
     KAFKA_TOPIC: notifications
     STUBS_URL: http://localhost:8480
     AGENTS_ADMIN_URL: http://localhost:8481
     UI_URL: http://localhost:4733
     SHORT_EXPIRY_API_URL: http://localhost:8484
     STORE_DOWN_API_URL: http://localhost:8489
-    BACKEND_CONTAINER: offb-factory-run5-backend-1   # follows compose_project; the code writer names the service 'backend'
-    KAFKA_CONTAINER: offb-factory-run5-kafka-1       # the service 'kafka'
+    BACKEND_CONTAINER: offb-factory-run6-backend-1   # follows compose_project; the code writer names the service 'backend'
+    LOCKTEST_CONTAINER: offb-factory-run6-backend-short-1   # the lock tests stop it and need its name again (run 6)
+    KAFKA_CONTAINER: offb-factory-run6-kafka-1       # the service 'kafka'
     SHORT_TOKEN_CLIENT: offboarding-tests-short      # decision E111
     OTHER_AUDIENCE_CLIENT: offboarding-tests-other-aud
-    POSTGRES_CONTAINER: offb-factory-run5-postgres-1   # the service 'postgres' (decision E115)
+    POSTGRES_CONTAINER: offb-factory-run6-postgres-1   # the service 'postgres' (decision E115)
     POSTGRES_OWNER_USER: offboarding_owner   # decision E122: pg_dump and restore run as the schema owner
     LOCK_TTL_API_URL: http://localhost:8484   # decision E123: the second backend runs OFFBOARDING_LOCK_TTL PT20S for the lock-expiry scenarios
     TEST_CLOCK_URL: http://localhost:8487/test/clock   # decision E117; the stack sets OFFBOARDING_TEST_CLOCK=true
@@ -117,6 +121,41 @@ tests:
     - "every check runs and shows its own outcome (D152)"
     - "the UI filter toggle button: its accessible name must contain its visible text (WCAG 2.5.3, D129); run axe on the list and both dialogs before handing over"
     - "the IdP stub keeps credential state per test participant (E124): run two off-boardings on the same agent host in a row before handing over"
+  lessons_from_offboarding_run6:   # suite and stack faults of Off-boarding run 6 (RUN-JOURNAL.md, run 6); the test writer brief has the general form
+    - "give each input contract its own file name: the OpenAPI and the AsyncAPI file of the same name overwrote each other (42 errors)"
+    - "pin kafka-python>=2.2.3,<3 and use 127.0.0.1, not localhost, for Kafka (IPv6 first); the advertised listener is EXTERNAL://127.0.0.1:8485"
+    - "write each path once relative to API_URL, which already ends in /v1 (23 scenarios got /v1/v1 and 404)"
+    - "count calls in a shared stub journal only from the scenario's own start (marks0) or a mark set after the setup's own calls; poll up to 2 s before judging 'called' or 'not called'"
+    - "a setup gives the state the GIVEN names: 'after an interrupted attempt whose checks passed' needs that attempt in the store (OFFB-9 m22), not only a stub status"
+    - "timing scenarios put the delay after the observed event (OFFB-11/AC16, AC18); recovery and lock scenarios run on the lock-test backend"
+    - "both backends share the store and run the recovery job: read attempt records in the logs of both"
+    - "a step that drops the database restores it as the postgres administrator from init.sql (the owner has no CREATEDB); remember a container's name before stopping it"
+    - "stub mappings are cleaned up by owner metadata on both WireMock servers (stubs and agents): one leaked agents mapping answered for the next participant on the pooled host"
+    - "after an error the UI reads P again before it shows its text: wait for the expected text, never read the dialog once (x_ui 409 scenario)"
+    - "UI Back: open the detail page from the list first; observe the leave warning with a reload, not a close"
+    - "the load script fetches a fresh token on refresh, uses participant ids unique per load run (10ad0000-<run>-...), and keeps the ids the seed stubs match"
+    - "scenarios that leave an attempt open close it or keep its participant's stub until the end: open attempts of unknown participants pile up in the store"
+  build_notes_from_offboarding_run6:   # run 6 report, design review 70c and the two service bugs; for the code writer
+    - "own tests to 80 % line coverage (Q106) on every package: service, store, jobs and config too. Test the store and jobs against a real PostgreSQL 16 (H2 cannot run this SQL): zonky embedded-postgres or Testcontainers in test scope, started by the Maven build; Docker is available on the build host (decision E125, provisional). Run PIT mutation testing (upstream uses PIT in 10 modules) and report the score; JaCoCo report in mvn verify"
+    - "REG-004: a request whose parameters cannot be read because of its Content-Type answers 400 invalidInput, never 500 (D161)"
+    - "REG-005: a backlog job (recovery, relay) gives every item its turn each round; items that keep failing never hold back newer ones. Test with more failing items than one page"
+    - "MACH-07: no default passwords in application.yaml or the jar; secrets come from the environment only, and the service refuses to start without them"
+    - "CODE-20: a failed suspension, revocation or account disable is logged with which item failed and why, not only counted"
+    - "CODE-06 and CODE-11: methods under 50 lines; services depend on interfaces for their neighbours and store"
+    - "fail closed: a missing CA file stops the start (no silent default trust); an agent host name that does not resolve is not called"
+    - "bound data from outside: limit response body sizes (agents included) and keep lists within the contract's maxItems (disabledUserIds at most 100)"
+    - "use the declared stack (D160): the Simpl libraries the stack file names where they fit, eUI components in the UI; say in REUSE.md where you did not and why"
+    - "NFR-13: QUALITY.md has a table of every NFR with how it was measured, the result, or that it was not measured"
+  lessons_from_offboarding_run7:   # suite and stub faults of Off-boarding run 7 (RUN-JOURNAL.md, run 7)
+    - "a stub that keeps state (E124) never overrides what a test mapping answers for a final state: a credential the test makes read REVOKED stays REVOKED (run 7: OFFB-9/AC6 failed on the stub, not the build)"
+    - "a check of the caller's id reads the subject of the token that was sent, not the scenario's user (run 7: OFFB-11/AC4 wrong role)"
+    - "after D1 closes, Cancel included, SC1 is read again with the same filter and page and SC2 reads P again (OFFB-20 AC10, P6, SCREENS lines 61 and 111); OFFB-18 AC5 'no call' is about the Offboarding service only"
+  build_notes_from_offboarding_run7:   # build faults of Off-boarding run 7, found by the suite
+    - "REG-006: map every store failure to 503, also the ones Spring raises while opening a transaction (TransactionException, not a DataAccessException); failed in runs 3, 4 and 7"
+    - "REG-004 holds for every operation: a request without a body whose Content-Type cannot be read (no boundary on multipart, not parseable) answers 400 invalidInput, the list reads included"
+    - "scheduled job locks (ShedLock lockAtMostFor) end with the attempt lock TTL (Q107), never after minutes: a lock left by a stopped instance, or by a round that could not unlock while the store was down, stopped recovery and the outbox relay for 10 minutes in run 7"
+    - "D161 covers only operations that read query parameters (the list read); others are not affected"
+    - "the stack's notice values are those of E121 (Example Health Data Space, Example Governance Authority, support@ga.example), not invented test names"
 finish_line:
   - the start command succeeds from a clean state
   - "smoke.sh, against the finished build after the last change: a token for operator1; POST /v1/participants/{id}/offboardings with a valid reason for a smoke participant (id starting with 5a0e0000-, a fresh one each run) whose default stubs say ACTIVE, one agent agent-default.example whose Contract Manager reports 0 agreements and 0 negotiations, 0 active resource descriptions, one VALID credential and one recorded Tier 1 account; the answer is 201 with result COMPLETED; the same call with a token of other1 (no IATTR_M) gets 403; the call without a token gets 401"
@@ -124,7 +163,7 @@ finish_line:
   - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)
   - leave the stack running
 compare_with:
-  run: run4, in components/offboarding/runs/run4 (282 passed, 26 failed of 308 scenarios; 186 of 210 live criteria, after the stub and harness fixes of build/ADDENDUM-STACK.md). Same input set; run 5 adds decisions D144 to D158 and E122 to E124; compare per criterion and say which run 4 failures are gone. The failed list is in runs/run4/report/verification.md.
+  run: "run6, in components/offboarding/runs/run6 (309 of 309 scenarios after several passes and two build fixes, REG-004 and REG-005; 208 of 210 live criteria; own backend coverage 33.3 % blocked acceptance; 5 MUST rules not met in 70c). Run 7 changes: own tests with a real PostgreSQL and PIT, the build notes and suite lessons of run 6, write_code budget 40. Say whether coverage, the MUST rules and the as-found failures improved, and how many fixes the suite needed this time. Earlier: run5, in components/offboarding/runs/run5 (304 passed, 15 failed of 321 scenarios; 197 of 210 live criteria). Run 6 changes: the technology stack of participant management (D160: simpl-parent 3.3.0, Spring Boot 4.1.2, Simpl libraries, Liquibase, Angular with EUI 21.4.4, upstream repository layout), microsecond timestamps (D159), the regressions REG-001 to REG-003, the requirements in one place (input set update of 2026-12-09). Compare per criterion; say which run 5 failures are gone, and whether the new stack cost or gained anything."
 fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
   openapi: specs/api/offboarding-be/offboarding-v1.yaml
   base_url: http://localhost:8486/v1   # the API is served under /v1 (decision E106)
@@ -133,3 +172,13 @@ fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipel
   max_examples: 30
   seed: 1
   max_time: 300
+
+# Good enough bar (engine pipeline/acceptance.py, 10 Dec 2026). Frozen for this cycle: a new check is observed
+# until the next cycle. Fixes in this cycle are patches on the baseline (./factory baseline), at most 2 rounds.
+acceptance:
+  cycle: "2026-12-10"
+  baseline: run7          # judged GOOD ENOUGH on 10 Dec 2026 (report/acceptance.md of the run)
+  block: [regressions, server_errors, criteria]
+  criteria_min: 90
+  regression_block_severity: [blocker, major]
+  max_fix_rounds: 2

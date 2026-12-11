@@ -1,0 +1,333 @@
+# Offboarding factory build, run 5: the test stack of decisions E101 to E124 (test values only, no real secrets).
+name: offb-factory-run5
+
+x-backend-env: &backend-env
+  OFFBOARDING_DB_URL: jdbc:postgresql://postgres:5432/offboarding
+  OFFBOARDING_DB_USER: offboarding
+  OFFBOARDING_DB_PASSWORD: offboarding-app-pw
+  OFFBOARDING_DB_OWNER_USER: offboarding_owner
+  OFFBOARDING_DB_OWNER_PASSWORD: offboarding-owner-pw
+  OFFBOARDING_DB_RETENTION_USER: offboarding_retention
+  OFFBOARDING_DB_RETENTION_PASSWORD: offboarding-retention-pw
+  OFFBOARDING_IDP_BASE_URL: http://stubs:8080/idp/tier1/v2
+  OFFBOARDING_CATALOGUE_BASE_URL: http://stubs:8080/catalogue/v1
+  OFFBOARDING_ONBOARDING_BASE_URL: http://stubs:8080/onboarding/v1
+  OFFBOARDING_USERSROLES_BASE_URL: http://stubs:8080/usersroles
+  OFFBOARDING_TOKEN_URL: http://keycloak:8180/realms/simpl/protocol/openid-connect/token
+  OFFBOARDING_JWK_SET_URI: http://keycloak:8180/realms/simpl/protocol/openid-connect/certs
+  OFFBOARDING_JWT_ISSUER: http://localhost:8483/realms/simpl
+  OFFBOARDING_CLIENT_ID: offboarding-be
+  OFFBOARDING_CLIENT_SECRET: offboarding-be-secret
+  OFFBOARDING_KAFKA_BOOTSTRAP: kafka:9092
+  OFFBOARDING_ALLOWED_AGENT_SUFFIXES: .example
+  OFFBOARDING_OWN_ADDRESS_RANGES: 172.31.85.0/24
+  OFFBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+  OFFBOARDING_RECOVERY_JOB_INTERVAL: PT2S
+  OFFBOARDING_OUTBOX_RELAY_INTERVAL: PT2S
+  OFFBOARDING_DATA_SPACE_NAME: Example Health Data Space
+  OFFBOARDING_AUTHORITY_NAME: Example Governance Authority
+  OFFBOARDING_AUTHORITY_CONTACT: support@ga.example
+  OFFBOARDING_TIME_ZONE: Europe/Brussels
+
+x-backend: &backend
+  image: offb-factory-run5-backend:local
+  restart: unless-stopped
+  stop_grace_period: 25s
+  deploy:
+    resources:
+      limits: {cpus: "1", memory: 1g}
+  volumes:
+    - certs:/certs:ro
+  networks: [internal, participants]
+
+services:
+  certgen:
+    build: ./certgen
+    image: offb-factory-run5-certgen:local
+    restart: "no"
+    networks: [internal]
+    volumes:
+      - certs:/out
+
+  postgres:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-admin-pw
+      POSTGRES_DB: offboarding
+      OFFBOARDING_OWNER_PASSWORD: offboarding-owner-pw
+      OFFBOARDING_APP_PASSWORD: offboarding-app-pw
+      OFFBOARDING_RETENTION_PASSWORD: offboarding-retention-pw
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d offboarding"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: {cpus: "1", memory: 512m}
+    networks: [internal]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.5@sha256:45ae20191531eb608ddb0b775d012b40d3e4f942697f3214694887dd7c108d13
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-test-pw
+      KC_HTTP_PORT: "8180"
+      KC_HOSTNAME: http://localhost:8483
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/realm-simpl.json:/opt/keycloak/data/import/realm-simpl.json:ro
+      - ./keycloak/realm-other.json:/opt/keycloak/data/import/realm-other.json:ro
+    ports: ["8483:8180"]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+    deploy:
+      resources:
+        limits: {cpus: "1", memory: 1g}
+    networks: [internal]
+
+  kafka:
+    image: apache/kafka:4.1.1@sha256:0bc1bb2478f45b6cea78864df86acdc11e8df2c5172477819a4d12942cbe5d40
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:8485
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_NUM_PARTITIONS: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports: ["8485:9094"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic notifications --partitions 1 --replication-factor 1 >/dev/null 2>&1; /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list | grep -q notifications"]
+      interval: 10s
+      timeout: 20s
+      retries: 20
+      start_period: 10s
+    deploy:
+      resources:
+        limits: {cpus: "1", memory: 1g}
+    networks: [internal]
+
+  stubs:
+    build: ./stubs
+    image: offb-factory-run5-stubs:local
+    command: ["--port", "8080", "--extensions", "eu.simpl.stubs.IdpState", "--async-response-enabled", "true", "--container-threads", "300", "--disable-banner"]
+    ports: ["8480:8080"]
+    volumes:
+      - type: volume
+        source: certs
+        target: /home/wiremock/mappings/generated
+        read_only: true
+        volume: {subpath: stub-mappings}
+    depends_on:
+      certgen: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/__admin/health >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    networks: [internal]
+
+  agents:
+    image: wiremock/wiremock:3.13.2@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    command: ["--port", "8080", "--async-response-enabled", "true", "--container-threads", "300", "--disable-banner"]
+    ports: ["8481:8080"]
+    volumes:
+      - type: volume
+        source: certs
+        target: /home/wiremock/mappings/generated
+        read_only: true
+        volume: {subpath: agent-mappings}
+    depends_on:
+      certgen: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/__admin/health >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    networks: [internal]
+
+  agents-tls:
+    build: ./agents-tls
+    image: offb-factory-run5-agents-tls:local
+    volumes:
+      - certs:/certs:ro
+      - type: volume
+        source: certs
+        target: /etc/nginx/conf.d
+        read_only: true
+        volume: {subpath: nginx}
+    depends_on:
+      certgen: {condition: service_completed_successfully}
+      agents: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 443"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      participants:
+        aliases:
+          - agent-01.example
+          - agent-02.example
+          - agent-03.example
+          - agent-04.example
+          - agent-05.example
+          - agent-06.example
+          - agent-07.example
+          - agent-08.example
+          - agent-09.example
+          - agent-10.example
+          - agent-11.example
+          - agent-12.example
+          - agent-13.example
+          - agent-14.example
+          - agent-15.example
+          - agent-16.example
+          - agent-17.example
+          - agent-18.example
+          - agent-19.example
+          - agent-20.example
+          - agent-21.example
+          - agent-22.example
+          - agent-23.example
+          - agent-24.example
+          - agent-25.example
+          - agent-26.example
+          - agent-27.example
+          - agent-28.example
+          - agent-29.example
+          - agent-30.example
+          - agent-31.example
+          - agent-32.example
+          - agent-33.example
+          - agent-34.example
+          - agent-35.example
+          - agent-36.example
+          - agent-37.example
+          - agent-38.example
+          - agent-39.example
+          - agent-40.example
+          - agent-41.example
+          - agent-42.example
+          - agent-43.example
+          - agent-44.example
+          - agent-45.example
+          - agent-46.example
+          - agent-47.example
+          - agent-48.example
+          - agent-49.example
+          - agent-50.example
+          - agent-51.example
+          - agent-52.example
+          - agent-53.example
+          - agent-54.example
+          - agent-55.example
+          - agent-56.example
+          - agent-57.example
+          - agent-58.example
+          - agent-59.example
+          - agent-60.example
+          - agent-default.example
+          - agent-untrusted.example
+      internal:
+        aliases:
+          - agent-private.example
+
+  backend:
+    <<: *backend
+    build: ./backend
+    environment:
+      <<: *backend-env
+      OFFBOARDING_TEST_CLOCK: "true"
+    ports: ["8486:8080", "8487:8081"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      stubs: {condition: service_healthy}
+      agents-tls: {condition: service_healthy}
+      kafka: {condition: service_started}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/health/readiness || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  backend-short:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      OFFBOARDING_FORCED_REQUEST_EXPIRY: PT20S
+      OFFBOARDING_LOCK_TTL: PT20S
+    ports: ["8484:8080"]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/health/readiness || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  backend-storedown:
+    <<: *backend
+    profiles: [storedown]
+    restart: "no"
+    environment:
+      <<: *backend-env
+      OFFBOARDING_DB_URL: jdbc:postgresql://store-unreachable.invalid:5432/offboarding
+      OFFBOARDING_MIGRATION_REQUIRED: "false"
+    ports: ["8489:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/health/liveness || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  ui:
+    build: ./ui
+    image: offb-factory-run5-ui:local
+    environment:
+      UI_ISSUER: http://localhost:8483/realms/simpl
+      UI_CLIENT_ID: offboarding-ui
+      UI_API_BASE: /v1
+      UI_IDP_BASE: /tier1/v2
+    ports: ["4733:8080"]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [internal]
+
+networks:
+  internal:
+    ipam:
+      config: [{subnet: 172.31.85.0/24}]
+  participants:
+    ipam:
+      config: [{subnet: "${PARTICIPANTS_SUBNET:-198.18.5.0/24}"}]
+
+volumes:
+  certs:
+  pgdata:

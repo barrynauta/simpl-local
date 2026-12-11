@@ -1,0 +1,383 @@
+# COVERAGE
+
+Generated from the tags in `features/`. Every scenario carries a criterion tag `@AC_<story>_<ACn>` or a decision tag. The scenarios tagged `@ui` are written for a browser run and are not run by the HTTP harness. Scenarios tagged `@wip` are not run: none is tagged `@wip` at the moment.
+
+## 1. Criteria
+
+Built stories (D102): OFFB-1 to OFFB-12, OFFB-18, OFFB-19, OFFB-20, OFFB-25, OFFB-26, OFFB-27. That is 223 criteria in the stories; 208 have at least one scenario, 15 have none (all listed in section 1.2 with the reason). The stories of the stubbed neighbours (OFFB-13 to OFFB-17, OFFB-21 to OFFB-24, OFFB-28 to OFFB-31) are input for the stubs and have no scenarios of their own (D102, D117).
+
+### 1.1 Criteria with scenarios
+
+- **OFFB-1/AC1**: offb01_complete.feature: a participant whose checks pass is off-boarded and the attempt shows every count
+- **OFFB-1/AC2**: offb01_complete.feature: the participant is Offboarded and every credential that was VALID or SUSPENDED is revoked, as the journal and the stub show
+- **OFFB-1/AC3**: offb01_complete.feature: the mark comes first, every suspension comes before the first revocation, the lists are read per status and each change carries its reason
+- **OFFB-1/AC5**: offb01_complete.feature: an expired and a revoked older credential are left alone
+- **OFFB-1/AC6**: offb01_complete.feature: a participant that never held a credential is off-boarded without any revocation
+- **OFFB-1/AC7**: offb01_complete.feature: the tokens of the calls to the neighbours are the ones the architecture fixes
+- **OFFB-1/AC8**: offb01_complete.feature: the Location header is a path and a read of it gives the same attempt
+- **OFFB-2/AC1**: offb02_authorisation.feature: a caller with IATTR_M in realm_access.roles is not refused
+- **OFFB-2/AC2**: offb02_authorisation.feature: a caller without the role is refused with 403 before anything is checked or changed
+- **OFFB-2/AC3**: offb02_authorisation.feature: a call without a token is refused with 401 by the service itself
+- **OFFB-2/AC4**: offb02_authorisation.feature: an expired token is refused with 401; offb02_authorisation.feature: a token with a changed signature is refused with 401; offb02_authorisation.feature: a token of another issuer is refused with 401; offb02_authorisation.feature: a token with another audience is refused with 401
+- **OFFB-2/AC6**: offb02_authorisation.feature: a call without a token is refused with 401 by the service itself
+- **OFFB-2/AC7**: offb02_authorisation.feature: the role check comes before the path check
+- **OFFB-2/AC8**: offb02_authorisation.feature: a refused call raises the counter of refused requests; x_cross_cutting.feature: a refused call raises the refused-call counter for its operation and status
+- **OFFB-3/AC1**: offb03_refusals.feature: an unknown participant answers 404 and nothing is checked or recorded
+- **OFFB-3/AC2**: offb03_refusals.feature: an offboarded participant answers 409 invalidState and nothing is called or written
+- **OFFB-3/AC3**: offb03_refusals.feature: the governance authority itself cannot be off-boarded
+- **OFFB-3/AC4**: offb03_refusals.feature: a participant id that is not a UUID answers 400 and the Identity Provider is not called
+- **OFFB-3/AC5**: offb03_refusals.feature: an Accept header that allows neither JSON type answers 406 and nothing changes
+- **OFFB-3/AC6**: offb03_refusals.feature: the Identity Provider cannot be reached when P is read: 503 and one log line with the correlation id
+- **OFFB-3/AC7**: offb03_refusals.feature: the store is unavailable, so the start entry cannot be written: 503 and nothing is touched
+- **OFFB-3/AC8**: offb03_refusals.feature: a refused call has the problem form and leaks nothing internal
+- **OFFB-3/AC9**: offb03_refusals.feature: the mark is refused with 503 and the participant is still ACTIVE: 503, nothing touched, no attempt
+- **OFFB-3/AC11**: offb03_refusals.feature: the mark times out but the Identity Provider made the change: the service goes on
+- **OFFB-3/AC12**: offb03_refusals.feature: a missing or invalid reason answers 400 and the Identity Provider is not called; offb03_refusals.feature: a reason of 19 or 2001 characters or only spaces is refused; offb03_refusals.feature: the limits of the reason are accepted
+- **OFFB-3/AC13**: offb03_refusals.feature: a body that is not sent as application/json answers 415 and nothing is called
+- **OFFB-3/AC14**: offb03_refusals.feature: a body above 16 KiB answers 413 and nothing is called
+- **OFFB-3/AC15**: regression.feature: the mark fails and reading back fails: 503, and the recovery job closes the start entry as void
+- **OFFB-3/AC16**: offb03_refusals.feature: a method the path does not declare answers 405 with an Allow header
+- **OFFB-4/AC1**: offb04_lock.feature: a second call while an attempt runs answers 409 resourceInUse and the running attempt ends with its own result
+- **OFFB-4/AC2**: offb04_lock.feature: two calls at the same moment on two instances: one runs, the other gets 409
+- **OFFB-4/AC3**: offb04_lock.feature: after a STOPPED attempt a new attempt runs; offb04_lock.feature: after an INTERRUPTED attempt a new attempt runs
+- **OFFB-4/AC4**: offb04_lock.feature: after an error answer the lock is not held; offb04_lock.feature: after a crash and more than the lock expiry the lock does not hold
+- **OFFB-4/AC5**: offb04_lock.feature: an attempt for another participant is not refused
+- **OFFB-4/AC6**: offb04_lock.feature: after a crash and less than the lock expiry the lock still holds
+- **OFFB-4/AC7**: offb04_lock.feature: a revocation that is never answered ends INTERRUPTED within 60 seconds and the lock is released
+- **OFFB-4/AC10**: offb04_lock.feature: an offboarded participant with a held lock answers invalidState, not resourceInUse
+- **OFFB-5/AC1**: offb05_06_checks.feature: one agent with nothing active: the contract check passes
+- **OFFB-5/AC2**: offb05_06_checks.feature: agreements and a negotiation are counted together
+- **OFFB-5/AC3**: offb05_06_checks.feature: a negotiation in progress counts as active
+- **OFFB-5/AC4**: offb05_06_checks.feature: an agent that is not asked makes the check NOT_POSSIBLE, and the total is the sum when all are asked; offb05_06_checks.feature: with every agent asked the count is the total over all agents
+- **OFFB-5/AC5**: offb05_06_checks.feature: a consumer gets the contract check on every agent like a provider
+- **OFFB-5/AC6**: offb05_06_checks.feature: no agent and no credential in any status: NOT_APPLICABLE, with every status list read with one token
+- **OFFB-5/AC7**: offb05_06_checks.feature: no agent but a credential in some status: NOT_POSSIBLE and STOPPED
+- **OFFB-5/AC8**: offb05_06_checks.feature: the agent is called with the governance authority's own credential and without the operator's token
+- **OFFB-5/AC9**: offb05_06_checks.feature: the attempt holds only the outcome and the count of the contract check
+- **OFFB-5/AC10**: offb05_06_checks.feature: an agent whose latest credential is SUSPENDED is not asked
+- **OFFB-5/AC11**: offb05_06_checks.feature: agents whose latest credential is REVOKED or EXPIRED are not asked, and the check is not PASSED
+- **OFFB-5/AC12**: offb05_06_checks.feature: the checks run before anything is suspended
+- **OFFB-5/AC13**: offb05_06_checks.feature: with 21 agents only the first 20 in the order of the agent list are asked
+- **OFFB-6/AC1**: offb05_06_checks.feature: a provider with no active resource description passes the check
+- **OFFB-6/AC2**: offb05_06_checks.feature: active resource descriptions fail the check with their count
+- **OFFB-6/AC3**: offb05_06_checks.feature: a consumer only: the Catalogue is not called and the check is NOT_APPLICABLE
+- **OFFB-6/AC4**: offb05_06_checks.feature: provider and consumer: both checks run and are listed
+- **OFFB-6/AC5**: offb05_06_checks.feature: the roles of the participant read decide: both roles run both checks, a consumer role only skips the Catalogue
+- **OFFB-6/AC6**: offb05_06_checks.feature: the Catalogue is called with the Identity Provider id and a service token
+- **OFFB-6/AC7**: offb05_06_checks.feature: a provider that never held a credential: the Catalogue is not called and the check is NOT_APPLICABLE
+- **OFFB-7/AC1**: offb07_08_not_possible_stopped.feature: a Contract Manager that never answers makes the contract check NOT_POSSIBLE
+- **OFFB-7/AC2**: offb07_08_not_possible_stopped.feature: a Catalogue that answers 503 every time makes the resource description check NOT_POSSIBLE
+- **OFFB-7/AC3**: offb07_08_not_possible_stopped.feature: one agent counts 1 and the other cannot be reached: NOT_POSSIBLE without a count
+- **OFFB-7/AC5**: offb07_08_not_possible_stopped.feature: an agent with an open circuit breaker is not called
+- **OFFB-7/AC6**: offb07_08_not_possible_stopped.feature: a Contract Manager that answers 500 is called once and the check is NOT_POSSIBLE; offb07_08_not_possible_stopped.feature: a Contract Manager that answers 504 every time ends NOT_POSSIBLE
+- **OFFB-7/AC7**: offb07_08_not_possible_stopped.feature: an answer that is not a valid summary makes the check NOT_POSSIBLE
+- **OFFB-7/AC8**: offb07_08_not_possible_stopped.feature: a timeout and then a good answer on the first retry gives PASSED
+- **OFFB-7/AC9**: offb07_08_not_possible_stopped.feature: an agent that answers 503 is called three times with waits of 1 and 2 seconds; offb07_08_not_possible_stopped.feature: an agent that answers 500 or a 4xx is called once
+- **OFFB-7/AC10**: offb07_08_not_possible_stopped.feature: nothing answers: the checks end after 30 seconds and the answer comes within 60 seconds
+- **OFFB-7/AC11**: offb07_08_not_possible_stopped.feature: the Catalogue cannot translate the participant id: NOT_POSSIBLE, never PASSED
+- **OFFB-7/AC13**: offb07_08_not_possible_stopped.feature: an agent that presents the certificate of another participant is not trusted
+- **OFFB-8/AC1**: offb07_08_not_possible_stopped.feature: a failed contract check and a passed resource description check are both shown
+- **OFFB-8/AC2**: offb07_08_not_possible_stopped.feature: a stopped attempt changes nothing anywhere
+- **OFFB-8/AC3**: offb07_08_not_possible_stopped.feature: the Catalogue is still called after a failed contract check
+- **OFFB-8/AC4**: offb07_08_not_possible_stopped.feature: both checks fail with their own counts
+- **OFFB-8/AC5**: offb07_08_not_possible_stopped.feature: a contract check that is NOT_POSSIBLE stops the attempt
+- **OFFB-8/AC6**: offb07_08_not_possible_stopped.feature: the stopped attempt can be read again with the same outcomes
+- **OFFB-8/AC7**: offb07_08_not_possible_stopped.feature: after the contracts end a repeated attempt can complete
+- **OFFB-8/AC8**: offb07_08_not_possible_stopped.feature: a consumer with a failed contract check: the resource description check is NOT_APPLICABLE
+- **OFFB-8/AC9**: offb07_08_not_possible_stopped.feature: activeCount is present exactly when the outcome is FAILED
+- **OFFB-9/AC1**: offb09_interrupted.feature: one revocation fails: all three are tried and the attempt is INTERRUPTED
+- **OFFB-9/AC2**: offb09_interrupted.feature: repeating after an interruption revokes only the credentials still open and runs no check; regression.feature: the repeat after an interruption skips the checks, revokes what is left and completes
+- **OFFB-9/AC3**: offb09_interrupted.feature: nothing is left to revoke: P is set to OFFBOARDED and the result is COMPLETED
+- **OFFB-9/AC4**: offb09_interrupted.feature: the Identity Provider refuses OFFBOARDED with 503: INTERRUPTED, not a 500
+- **OFFB-9/AC5**: offb09_interrupted.feature: the Identity Provider refuses OFFBOARDED with 409 invalidState: INTERRUPTED and a repeat can complete
+- **OFFB-9/AC6**: offb09_interrupted.feature: a credential revoked by someone else after it was listed is not revoked again and is not counted
+- **OFFB-9/AC7**: offb09_interrupted.feature: another operator repeats: a new attempt with its own id, and the first attempt is unchanged; regression.feature: the repeat after an interruption skips the checks, revokes what is left and completes
+- **OFFB-9/AC8**: offb09_interrupted.feature: both revocations fail: both credentials stay SUSPENDED
+- **OFFB-9/AC9**: offb09_interrupted.feature: a credential still VALID in an OFFBOARDING participant is suspended before it is revoked
+- **OFFB-9/AC10**: offb09_interrupted.feature: 150 credentials are read in pages of 100 and all are suspended and revoked
+- **OFFB-9/AC11**: offb09_interrupted.feature: after a crash with P already OFFBOARDED the recovery job writes COMPLETED, recovered true; regression.feature: the service stops while P is OFFBOARDING: the recovery job records INTERRUPTED and no e-mail
+- **OFFB-9/AC12**: offb09_interrupted.feature: P is OFFBOARDING but no attempt passed its checks: the checks run and fail and nothing is touched
+- **OFFB-9/AC13**: offb09_interrupted.feature: a refusal of the revocation calls leaves the attempt INTERRUPTED; offb09_interrupted.feature: a refusal on the read of P before the mark answers 503 and changes nothing
+- **OFFB-10/AC1**: offb10_accounts.feature: the recorded accounts are disabled, an unrecorded account with the same organisation is not
+- **OFFB-10/AC2**: offb10_accounts.feature: every recorded account is disabled before P is set to OFFBOARDED
+- **OFFB-10/AC3**: offb10_accounts.feature: one account fails: both are tried, the attempt is INTERRUPTED and no e-mail is written
+- **OFFB-10/AC4**: offb10_accounts.feature: the repeat disables the account that failed and completes
+- **OFFB-10/AC5**: offb10_accounts.feature: Onboarding answers 503 to the read of the recorded ids: INTERRUPTED, no account touched
+- **OFFB-10/AC6**: offb10_accounts.feature: no recorded user id: Users and Roles is not called and the attempt completes
+- **OFFB-10/AC7**: offb10_accounts.feature: accounts are never matched by organisation name, also in another letter case
+- **OFFB-10/AC8**: offb10_accounts.feature: an account that is already disabled is read, not written, and not listed
+- **OFFB-10/AC9**: offb10_accounts.feature: after completion the accounts still exist, disabled
+- **OFFB-10/AC10**: offb10_accounts.feature: a recorded user that Users and Roles no longer knows counts as done
+- **OFFB-10/AC11**: offb10_accounts.feature: disabling keeps the roles and the personal data of the account
+- **OFFB-11/AC1**: offb11_record.feature: a completed attempt reads back with every member and the reason and operator of the call
+- **OFFB-11/AC2**: offb11_record.feature: a stopped attempt shows every check and the count of each failed one
+- **OFFB-11/AC3**: offb11_record.feature: an interrupted attempt reads back with the counts as answered
+- **OFFB-11/AC4**: offb11_record.feature: a refused call leaves no attempt record but one log line; offb11_record.feature: a 404 for an unknown participant leaves a log line with the user id and no record; offb11_record.feature: a 409 for an offboarded participant leaves a log line and no record; offb11_record.feature: a 503 before any change leaves no attempt record
+- **OFFB-11/AC5**: offb11_record.feature: reading an attempt without the role IATTR_M gives 403
+- **OFFB-11/AC6**: offb11_record.feature: reading an unknown attempt gives 404; offb11_record.feature: reading an attempt through another participant gives 404
+- **OFFB-11/AC7**: offb11_record.feature: reading without a token gives 401
+- **OFFB-11/AC8**: offb11_record.feature: ids that are not UUIDs give 400
+- **OFFB-11/AC9**: offb11_record.feature: an Accept header that allows no JSON gives 406
+- **OFFB-11/AC10**: offb11_record.feature: with the store down the read gives 503
+- **OFFB-11/AC12**: offb11_record.feature: a later attempt does not change an attempt that was read before; regression.feature: a read gives the same values later, also after a later attempt
+- **OFFB-11/AC13**: offb11_record.feature: the instants are in order and have at most 6 fractional digits
+- **OFFB-11/AC14**: offb11_record.feature: neither the logs nor the attempt hold the e-mail address of the participant or the bearer token
+- **OFFB-11/AC15**: offb11_record.feature: the log line holds the record as a nested object; offb11_record.feature: the database role of the service cannot update or delete attempt entries
+- **OFFB-11/AC16**: offb11_record.feature: an attempt that is still running is not found, and is found once it ended
+- **OFFB-11/AC17**: offb11_record.feature: refused reads answer in the problem form
+- **OFFB-11/AC18**: offb11_record.feature: the store is lost after OFFBOARDED: the answer is 503 and the recovery job completes the record later
+- **OFFB-12/AC1**: offb12_email.feature: exactly one EmailNotification for the address, with the id of the attempt
+- **OFFB-12/AC2**: offb12_email.feature: the attempt reads SENT once the message is handed to the topic
+- **OFFB-12/AC3**: offb12_email.feature: a stopped attempt writes no message and the notification is NOT_APPLICABLE; offb12_email.feature: an interrupted attempt writes no message; offb12_email.feature: a completed attempt for a participant without an address: NO_ADDRESS, still COMPLETED
+- **OFFB-12/AC4**: offb12_email.feature: with Kafka down the attempt completes, the notification stays QUEUED and is sent when Kafka is back
+- **OFFB-12/AC5**: offb12_email.feature: an interrupted attempt and a completed repeat give exactly one message, from the repeat
+- **OFFB-12/AC6**: offb12_email.feature: after a restart the message is published and every copy carries the same attempt id
+- **OFFB-12/AC7**: offb12_email.feature: a repeat that is refused with 409 writes no new message
+- **OFFB-12/AC9**: offb12_email.feature: the message is the plain EmailNotification with the rendered subject and body
+- **OFFB-12/AC10**: offb12_email.feature: the date in the body is in the time zone of the governance authority
+- **OFFB-12/AC12**: offb12_email.feature: line breaks in the organization do not reach the subject or the message
+- **OFFB-18/AC1**: x_ui.feature: the Off-board action is offered in the participant list for an ACTIVE participant that is not the authority
+- **OFFB-18/AC2**: x_ui.feature: the Off-board action is offered on the detail page
+- **OFFB-18/AC3**: x_ui.feature: choosing Off-board shows the confirmation dialog and makes no call yet
+- **OFFB-18/AC4**: x_ui.feature: confirming sends one call with the reason
+- **OFFB-18/AC5**: x_ui.feature: cancelling the dialog makes no call
+- **OFFB-18/AC6**: x_ui.feature: the Off-board action is not offered for OFFBOARDED, the authority, a missing isAuthority or a user without IATTR_M
+- **OFFB-18/AC7**: x_ui.feature: an OFFBOARDING participant gets the repeat action instead of Off-board
+- **OFFB-18/AC8**: x_ui.feature: while the answer is awaited the dialog shows that the off-boarding is running, for at most 75 seconds
+- **OFFB-18/AC9**: x_ui.feature: a reason that is empty, short or only spaces disables Confirm, shows the error on leaving the field, and the repeat dialog starts empty
+- **OFFB-18/AC10**: x_ui.feature: while running the dialog cannot be left by Escape, a click outside, a link or Back without a warning
+- **OFFB-18/AC11**: x_ui.feature: keyboard focus follows the dialog from running to result to the list
+- **OFFB-19/AC1**: x_ui.feature: COMPLETED shows the completed text and P as Offboarded
+- **OFFB-19/AC2**: x_ui.feature: STOPPED with a FAILED contract check shows the count
+- **OFFB-19/AC3**: x_ui.feature: a check that was NOT_POSSIBLE is shown as not performed, not as failed
+- **OFFB-19/AC4**: x_ui.feature: both FAILED checks are shown together
+- **OFFB-19/AC5**: x_ui.feature: INTERRUPTED shows the interrupted text and the repeat action
+- **OFFB-19/AC6**: x_ui.feature: the repeat asks for confirmation first and then shows the new result
+- **OFFB-19/AC7**: x_ui.feature: a NOT_APPLICABLE check is not shown as failed or not possible
+- **OFFB-19/AC8**: x_ui.feature: 409 invalidState shows the not-allowed text and the status read again
+- **OFFB-19/AC9**: x_ui.feature: 409 resourceInUse shows that another off-boarding runs and does not resend
+- **OFFB-19/AC10**: x_ui.feature: 403, 404, 500 and 503 show a matching error text and the status read again
+- **OFFB-19/AC11**: x_ui.feature: back in the list P shows its current status
+- **OFFB-19/AC12**: x_ui.feature: COMPLETED with NO_ADDRESS tells the operator to inform P another way
+- **OFFB-19/AC13**: x_ui.feature: 401 shows that the session ended and leads to the login
+- **OFFB-19/AC14**: x_ui.feature: 400, 406 and unknown answers get the matching or the unexpected-answer text
+- **OFFB-19/AC15**: x_ui.feature: no answer in 75 seconds tells the operator to wait a minute
+- **OFFB-19/AC16**: x_ui.feature: 409 invalidState is explained from the status read again, never from the problem detail
+- **OFFB-19/AC17**: x_ui.feature: an error with P read as OFFBOARDING offers the repeat action
+- **OFFB-19/AC18**: x_ui.feature: a STOPPED result shows the advice that matches its outcomes
+- **OFFB-20/AC1**: x_ui.feature: the list has a status column
+- **OFFB-20/AC2**: x_ui.feature: the detail page shows the status
+- **OFFB-20/AC3**: x_ui.feature: an OFFBOARDED participant stays listed without a filter
+- **OFFB-20/AC4**: x_ui.feature: filtering on Offboarded shows only those
+- **OFFB-20/AC5**: x_ui.feature: OFFBOARDING is not shown as a final state, and a read-only role sees no repeat action
+- **OFFB-20/AC6**: x_ui.feature: clearing the filter shows every status again
+- **OFFB-20/AC7**: x_ui.feature: filtering on Active and Offboarding together hides Offboarded
+- **OFFB-20/AC8**: x_ui.feature: for an OFFBOARDING participant only Revoke is available and the others say why they are disabled
+- **OFFB-20/AC9**: x_ui.feature: for an OFFBOARDED participant every action is disabled and says why
+- **OFFB-20/AC10**: x_ui.feature: the filter and the second page are kept when the operator comes back or reloads
+- **OFFB-20/AC11**: x_ui.feature: a status in the page address that is not known is dropped with a note
+- **OFFB-25/AC1**: offb25_forced_request.feature: a request is recorded as PENDING and nothing else changes
+- **OFFB-25/AC2**: offb25_forced_request.feature: a reason that is missing, too short, only spaces or too long gives 400 and records nothing; offb25_forced_request.feature: a reason of spaces only gives 400
+- **OFFB-25/AC3**: offb25_forced_request.feature: a latest attempt with a FAILED check is never overridden; offb25_forced_request.feature: a participant without an attempt cannot be forced
+- **OFFB-25/AC4**: offb25_forced_request.feature: an OFFBOARDING or OFFBOARDED participant cannot be forced; offb25_forced_request.feature: the governance authority cannot be forced
+- **OFFB-25/AC5**: offb25_forced_request.feature: a second request while one is PENDING gives 409 resourceInUse; offb25_forced_request.feature: a request while an attempt is running gives 409 resourceInUse
+- **OFFB-25/AC6**: offb25_forced_request.feature: a request is listed as PENDING and after 3 working days as EXPIRED, and cannot be confirmed
+- **OFFB-25/AC7**: offb25_forced_request.feature: the requester or another operator can cancel, a second cancellation gives 409; offb25_forced_request.feature: the requester can cancel their own request; offb25_forced_request.feature: a CONFIRMED request cannot be cancelled
+- **OFFB-25/AC8**: offb25_forced_request.feature: without the role IATTR_M the calls give 403, without a token 401, and nothing changes; offb25_forced_request.feature: without a token the calls give 401
+- **OFFB-25/AC9**: offb25_forced_request.feature: a body that is not application/json gives 415
+- **OFFB-25/AC10**: offb25_forced_request.feature: an unknown participant gives 404 and records nothing
+- **OFFB-25/AC11**: offb25_forced_request.feature: an Accept header that allows no JSON gives 406
+- **OFFB-25/AC13**: offb25_forced_request.feature: the Identity Provider cannot be reached: 503 on creation
+- **OFFB-25/AC14**: offb25_forced_request.feature: listing for an unknown participant gives 404, never an empty list
+- **OFFB-25/AC15**: offb25_forced_request.feature: listing with an Accept header that allows no JSON gives 406
+- **OFFB-25/AC17**: offb25_forced_request.feature: listing while the Identity Provider cannot be reached gives 503
+- **OFFB-25/AC18**: offb25_forced_request.feature: cancelling a request that does not exist gives 404; offb25_forced_request.feature: cancelling for an unknown participant gives 404
+- **OFFB-25/AC19**: offb25_forced_request.feature: cancelling with an Accept header that allows no JSON gives 406 and the request stays PENDING
+- **OFFB-25/AC21**: offb25_forced_request.feature: cancelling while the Identity Provider cannot be reached gives 503 and the request stays PENDING
+- **OFFB-25/AC22**: offb25_forced_request.feature: a request made on a Saturday counts from Monday and expires after three working days
+- **OFFB-25/AC23**: offb25_forced_request.feature: the local time of day is kept across the end of summer time
+- **OFFB-26/AC1**: offb26_forced_confirm.feature: a second operator confirms and the off-boarding runs with result FORCED
+- **OFFB-26/AC2**: offb26_forced_confirm.feature: the requester cannot confirm their own request
+- **OFFB-26/AC3**: offb26_forced_confirm.feature: a check that now finds something active stops the confirmation
+- **OFFB-26/AC4**: offb26_forced_confirm.feature: a CANCELLED request cannot be confirmed; offb26_forced_confirm.feature: a CONFIRMED request cannot be confirmed again
+- **OFFB-26/AC5**: offb26_forced_confirm.feature: the forced run goes through the same steps in the same order as a COMPLETED attempt
+- **OFFB-26/AC6**: offb26_forced_confirm.feature: one revocation fails: INTERRUPTED, and an ordinary repeat runs no check and completes
+- **OFFB-26/AC7**: offb26_forced_confirm.feature: P was set to OFFBOARDING or OFFBOARDED in the meantime
+- **OFFB-26/AC8**: offb26_forced_confirm.feature: an attempt is running: 409 resourceInUse and the request stays PENDING
+- **OFFB-26/AC9**: offb26_forced_confirm.feature: without the role IATTR_M the confirmation gives 403 and nothing runs; offb26_forced_confirm.feature: without a token the confirmation gives 401
+- **OFFB-26/AC10**: offb26_forced_confirm.feature: a requestId that is not a UUID gives 400
+- **OFFB-26/AC11**: offb26_forced_confirm.feature: a request that does not exist gives 404
+- **OFFB-26/AC12**: offb26_forced_confirm.feature: an Accept header that allows no JSON gives 406 and the request stays PENDING
+- **OFFB-26/AC14**: offb26_forced_confirm.feature: the state is checked before the operator: the requester gets invalidState on a closed request
+- **OFFB-27/AC1**: x_ui.feature: Request forced off-boarding is offered only when a check was NOT_POSSIBLE and none FAILED
+- **OFFB-27/AC2**: x_ui.feature: the request dialog explains, validates the reason and sends once
+- **OFFB-27/AC3**: x_ui.feature: a pending request shows on the detail page and replaces Off-board
+- **OFFB-27/AC4**: x_ui.feature: the second operator reviews, confirms or cancels
+- **OFFB-27/AC5**: x_ui.feature: the requester cannot confirm their own request
+- **OFFB-27/AC6**: x_ui.feature: a FORCED result shows who asked and who confirmed
+- **OFFB-27/AC7**: x_ui.feature: 409 answers on confirm or cancel show their own text and are not resent
+
+### 1.2 Criteria without a scenario, and why
+
+- **OFFB-1/AC4**: retired by D102 (the OCSP refusal at the governance authority Tier 2 gateway, not built)
+- **OFFB-2/AC5**: retired by D154. The own-client-role half of D154 has a scenario (tagged @D154 in offb02_authorisation.feature). The replacement case (IATTR_M only as a client role of another client gets 403) has none: the test profile has no such user (build.yaml lists only operator-clientrole, whose role is on offboarding-be).
+- **OFFB-3/AC10**: D118: needs a forced internal fault (A35); covered by the service tests
+- **OFFB-4/AC8**: D118: not verifiable black box (a lock that outlived its owner, A35); covered by the service tests
+- **OFFB-4/AC9**: D118: not verifiable black box (two attempts that both reach the end entry); covered by the service tests
+- **OFFB-7/AC4**: D118 and A34: a test stack offers no TLS failure toward an agent host; covered by the service tests
+- **OFFB-7/AC12**: D118 and A34: no host outside .example and no endpoint behind a private address; covered by the service tests
+- **OFFB-7/AC14**: D118 and A34: the allowed suffix list cannot be changed from outside; covered by the service tests
+- **OFFB-11/AC11**: D118: needs a forced internal fault (A35); covered by the service tests
+- **OFFB-12/AC8**: D155: a check of the AsyncAPI artefact by the build gate, not a behaviour of the running service; no scenario
+- **OFFB-12/AC11**: D118: needs a restart with a missing configuration value, which the profile does not offer; covered by the service tests
+- **OFFB-25/AC12**: D118 (A35): forced internal fault; covered by the service tests
+- **OFFB-25/AC16**: D118 (A35): forced internal fault; covered by the service tests
+- **OFFB-25/AC20**: D118 (A35): forced internal fault; covered by the service tests
+- **OFFB-26/AC13**: D118 (A35): forced internal fault; covered by the service tests
+
+The 12 criteria of D118 (OFFB-3/AC10, OFFB-4/AC8, OFFB-4/AC9, OFFB-11/AC11, OFFB-12/AC11, OFFB-25/AC12, AC16, AC20, OFFB-26/AC13, OFFB-7/AC4, AC12, AC14) leave the live count. OFFB-1/AC4 and OFFB-2/AC5 are retired by decisions. OFFB-12/AC8 is the build gate. The criterion OFFB-12/AC12 is tested for its line-break half only (D151).
+
+## 2. Decisions
+
+- **D103** (A neighbour's state is observed through the stub's request journal): offb01_complete.feature: the participant is Offboarded and every credential that was VALID or SUSPENDED is revoked, as the journal and the stub show
+- **D112** (3 working days: Monday to Friday in the time zone of the governance authority agent): offb25_forced_request.feature: a request is recorded as PENDING and nothing else changes; offb25_forced_request.feature: a request made on a Saturday counts from Monday and expires after three working days; offb25_forced_request.feature: the local time of day is kept across the end of summer time
+- **D113** (Refused calls are counted for the alert): offb02_authorisation.feature: a refused call raises the counter of refused requests
+- **E101** (Identity provider: Keycloak, realm simpl, with token exchange): offb02_authorisation.feature: a caller with IATTR_M in realm_access.roles is not refused
+- **E109** (UI: a standalone app in place of the Identity Provider frontend): regression.feature: the participant list SC1 has no WCAG 2.1 AA violation
+- **Q101** (Response time (performance efficiency)): offb07_08_not_possible_stopped.feature: nothing answers: the checks end after 30 seconds and the answer comes within 60 seconds
+- **Q103** (Limits and bounded resources (NFR-04, NFR-05)): offb03_refusals.feature: a body above 16 KiB answers 413 and nothing is called; offb09_interrupted.feature: 150 credentials are read in pages of 100 and all are suspended and revoked; offb25_forced_request.feature: a reason that is missing, too short, only spaces or too long gives 400 and records nothing
+- **Q104** (Availability, recovery and backup (NFR-06)): z_restore.feature: after a dump, drop, restore and restart an attempt reads back with the same body
+- **Q107** (Recoverability of jobs and shutdown (NFR-07)): regression.feature: the service stops while P is OFFBOARDING: the recovery job records INTERRUPTED and no e-mail; x_cross_cutting.feature: the management port answers the health probes and serves metrics; x_cross_cutting.feature: SIGTERM stops the service within 20 seconds while an attempt runs, and the attempt gets an end entry
+- **E111** (Test tokens: short lifespan, other audience, other issuer (O9)): offb02_authorisation.feature: an expired token is refused with 401; offb02_authorisation.feature: a token with a changed signature is refused with 401; offb02_authorisation.feature: a token of another issuer is refused with 401; offb02_authorisation.feature: a token with another audience is refused with 401
+- **D120** (Body checks: 415 before 400, and no body is 400): offb03_refusals.feature: a missing or invalid reason answers 400 and the Identity Provider is not called; offb03_refusals.feature: a body that is not sent as application/json answers 415 and nothing is called; offb03_refusals.feature: a body above 16 KiB answers 413 and nothing is called; offb25_forced_request.feature: a reason that is missing, too short, only spaces or too long gives 400 and records nothing; offb25_forced_request.feature: a body that is not application/json gives 415; x_cross_cutting.feature: a body of 16 KiB plus one answers 413 after the media type is accepted (and 1 more)
+- **D121** (Reads allowed before the confirm, Accept and same-operator checks): offb03_refusals.feature: an Accept header that allows neither JSON type answers 406 and nothing changes
+- **E114** (Test user with IATTR_M as a client role only): offb02_authorisation.feature: IATTR_M held as a client role of offboarding-be is accepted like the realm role
+- **E117** (Test clock for the forced-request expiry): offb12_email.feature: the date in the body is in the time zone of the governance authority; offb25_forced_request.feature: a request is listed as PENDING and after 3 working days as EXPIRED, and cannot be confirmed; offb25_forced_request.feature: a request made on a Saturday counts from Monday and expires after three working days; offb25_forced_request.feature: the local time of day is kept across the end of summer time
+- **D122** (No clock skew on token expiry): offb02_authorisation.feature: an expired token is refused with 401
+- **D125** (Restore and shutdown are tested by the suite): offb09_interrupted.feature: after a crash with P already OFFBOARDED the recovery job writes COMPLETED, recovered true; offb11_record.feature: the store is lost after OFFBOARDED: the answer is 503 and the recovery job completes the record later; offb12_email.feature: after a restart the message is published and every copy carries the same attempt id; x_cross_cutting.feature: SIGTERM stops the service within 20 seconds while an attempt runs, and the attempt gets an end entry; z_restore.feature: after a dump, drop, restore and restart an attempt reads back with the same body
+- **D126** (What the per-agent circuit breaker counts): offb07_08_not_possible_stopped.feature: an agent with an open circuit breaker is not called
+- **D127** (Correlation id end to end): offb03_refusals.feature: the Identity Provider cannot be reached when P is read: 503 and one log line with the correlation id; offb11_record.feature: a refused call leaves no attempt record but one log line; x_cross_cutting.feature: a valid correlation id is returned unchanged; x_cross_cutting.feature: an invalid correlation id is replaced by a generated one
+- **D129** (The UI counts in the build verdict): offb09_interrupted.feature: another operator repeats: a new attempt with its own id, and the first attempt is unchanged; regression.feature: the participant list SC1 has no WCAG 2.1 AA violation
+- **D130** (All suspensions before the first revocation): offb01_complete.feature: the mark comes first, every suspension comes before the first revocation, the lists are read per status and each change carries its reason; offb05_06_checks.feature: the checks run before anything is suspended; offb09_interrupted.feature: one revocation fails: all three are tried and the attempt is INTERRUPTED; offb10_accounts.feature: every recorded account is disabled before P is set to OFFBOARDED; offb26_forced_confirm.feature: the forced run goes through the same steps in the same order as a COMPLETED attempt
+- **D131** (The forced-request list needs the Identity Provider): offb25_forced_request.feature: the Identity Provider cannot be reached: 503 on creation; offb25_forced_request.feature: listing for an unknown participant gives 404, never an empty list; offb25_forced_request.feature: listing while the Identity Provider cannot be reached gives 503
+- **D132** (Order of status and lock checks per operation): offb04_lock.feature: a second call while an attempt runs answers 409 resourceInUse and the running attempt ends with its own result; offb04_lock.feature: an offboarded participant with a held lock answers invalidState, not resourceInUse
+- **D133** (Retry for neighbour writes and reads): offb03_refusals.feature: the Identity Provider cannot be reached when P is read: 503 and one log line with the correlation id; offb07_08_not_possible_stopped.feature: a Contract Manager that never answers makes the contract check NOT_POSSIBLE; offb07_08_not_possible_stopped.feature: a Catalogue that answers 503 every time makes the resource description check NOT_POSSIBLE; offb07_08_not_possible_stopped.feature: a Contract Manager that answers 500 is called once and the check is NOT_POSSIBLE; offb07_08_not_possible_stopped.feature: a Contract Manager that answers 504 every time ends NOT_POSSIBLE; offb07_08_not_possible_stopped.feature: a timeout and then a good answer on the first retry gives PASSED (and 2 more)
+- **D134** (How a failed read-back after the mark is set up): regression.feature: the mark fails and reading back fails: 503, and the recovery job closes the start entry as void
+- **D135** (Agent certificate matches any VALID agent credential of P): offb05_06_checks.feature: an agent that is not asked makes the check NOT_POSSIBLE, and the total is the sum when all are asked
+- **D137** (Location header is a path): offb01_complete.feature: the Location header is a path and a read of it gives the same attempt; x_cross_cutting.feature: the Location header of an attempt is a path without scheme and host
+- **D138** (Header injection: only line breaks are removed): offb12_email.feature: line breaks in the organization do not reach the subject or the message
+- **D139** (Trace context, log fields and metric names): offb11_record.feature: the log line holds the record as a nested object; offb11_record.feature: the database role of the service cannot update or delete attempt entries
+- **D142** (405 for every method a path does not declare): offb03_refusals.feature: a method the path does not declare answers 405 with an Allow header; x_cross_cutting.feature: TRACE and other undeclared methods answer 405 like any other; x_cross_cutting.feature: a path that does not exist answers 404, not 405
+- **D143** (Unknown and malformed query parameters): x_cross_cutting.feature: a query string that cannot be parsed or has a wrong value answers 400, never 500; x_cross_cutting.feature: a query parameter the operation does not declare is ignored
+- **E120** (The test clock does not drive token validation): offb12_email.feature: the date in the body is in the time zone of the governance authority; offb25_forced_request.feature: a request is listed as PENDING and after 3 working days as EXPIRED, and cannot be confirmed; offb25_forced_request.feature: a request made on a Saturday counts from Monday and expires after three working days; offb25_forced_request.feature: the local time of day is kept across the end of summer time
+- **D144** (One refused-call counter): offb02_authorisation.feature: a refused call raises the counter of refused requests; x_cross_cutting.feature: a refused call raises the refused-call counter for its operation and status
+- **D145** (Agent order for the 20-agent limit): offb05_06_checks.feature: with 21 agents only the first 20 in the order of the agent list are asked
+- **D146** (A passed expiresAt shows EXPIRED at once): offb25_forced_request.feature: a request is listed as PENDING and after 3 working days as EXPIRED, and cannot be confirmed
+- **D147** (Breaker opens after 5 consecutive failures): offb07_08_not_possible_stopped.feature: an agent with an open circuit breaker is not called
+- **D148** (An OFFBOARDED participant always answers 409): offb03_refusals.feature: an offboarded participant answers 409 invalidState and nothing is called or written; offb04_lock.feature: an offboarded participant with a held lock answers invalidState, not resourceInUse; offb09_interrupted.feature: P is OFFBOARDING but no attempt passed its checks: the checks run and fail and nothing is touched
+- **D149** (Credential lists: VALID once, then SUSPENDED): offb01_complete.feature: the mark comes first, every suspension comes before the first revocation, the lists are read per status and each change carries its reason; offb09_interrupted.feature: 150 credentials are read in pages of 100 and all are suspended and revoked
+- **D150** (One exchanged token for all credential lists): offb01_complete.feature: the mark comes first, every suspension comes before the first revocation, the lists are read per status and each change carries its reason; offb05_06_checks.feature: no agent and no credential in any status: NOT_APPLICABLE, with every status list read with one token
+- **D152** (Every check runs and shows its own outcome): offb01_complete.feature: a participant whose checks pass is off-boarded and the attempt shows every count; offb05_06_checks.feature: a consumer gets the contract check on every agent like a provider; offb05_06_checks.feature: a provider with no active resource description passes the check; offb07_08_not_possible_stopped.feature: the Catalogue is still called after a failed contract check; offb25_forced_request.feature: a request is recorded as PENDING and nothing else changes
+- **D153** (Order of 401, 403, 404, 405, 415 and 400): offb02_authorisation.feature: the role check comes before the path check; offb03_refusals.feature: a participant id that is not a UUID answers 400 and the Identity Provider is not called; offb03_refusals.feature: a method the path does not declare answers 405 with an Allow header; x_cross_cutting.feature: a request is judged in the order token, role, path, method, media type, size, then input; x_cross_cutting.feature: an undeclared method that the server does not know answers 405 with Allow; x_cross_cutting.feature: TRACE and other undeclared methods answer 405 like any other (and 1 more)
+- **D154** (E114 stands: IATTR_M as a client role of offboarding-be is accepted): offb02_authorisation.feature: IATTR_M held as a client role of offboarding-be is accepted like the realm role
+- **D155** (Two criteria without a suite scenario): offb11_record.feature: an attempt that is still running is not found, and is found once it ended
+- **D156** (A confirmation answers the attempt as the schema declares): offb01_complete.feature: a participant whose checks pass is off-boarded and the attempt shows every count; offb11_record.feature: a completed attempt reads back with every member and the reason and operator of the call; offb12_email.feature: the attempt reads SENT once the message is handed to the topic; offb12_email.feature: the message is the plain EmailNotification with the rendered subject and body; offb26_forced_confirm.feature: a second operator confirms and the off-boarding runs with result FORCED; regression.feature: the confirmation answer equals the attempt as read
+- **D159** (Timestamps have microsecond precision): offb11_record.feature: the instants are in order and have at most 6 fractional digits
+- **E122** (Backup and restore run as the schema owner): offb09_interrupted.feature: after a crash with P already OFFBOARDED the recovery job writes COMPLETED, recovered true; offb11_record.feature: the store is lost after OFFBOARDED: the answer is 503 and the recovery job completes the record later; offb12_email.feature: after a restart the message is published and every copy carries the same attempt id; z_restore.feature: after a dump, drop, restore and restart an attempt reads back with the same body
+- **E123** (Restart time and lock scenarios): offb04_lock.feature: after a crash and more than the lock expiry the lock does not hold; offb04_lock.feature: after a crash and less than the lock expiry the lock still holds; regression.feature: the mark fails and reading back fails: 503, and the recovery job closes the start entry as void; regression.feature: the service stops while P is OFFBOARDING: the recovery job records INTERRUPTED and no e-mail
+- **E124** (Stub credential state is per test participant): regression.feature: the repeat after an interruption skips the checks, revokes what is left and completes
+
+### 2.1 Decisions without a scenario of their own, and why
+
+- **D101** (Source hierarchy; the decisions of steps 1 to 5 stand as written): rule about the source hierarchy, not a behaviour
+- **D102** (Scope of the build: what is built, what is a stub): scope of the build; shapes this suite (stubs, no tests of the neighbours)
+- **D104** (credentialId of an agent's server certificate): stub detail (agent credential id); used by the stub builders
+- **D105** (Onboarding getParticipantTier1Users: the answer the stub gives): stub answer shape of Onboarding; used by the stub builders
+- **D106** (O3: the Catalogue counts by issuer): Catalogue counts by issuer: stub side
+- **D107** (O4: negotiations are read through the EDC Connector Adapter): negotiations through the adapter: Contract Manager stub side
+- **D108** (O5: an agent without the active contract check): used by the stubs (an unmapped agent answers 404); effect covered through OFFB-5/AC10 and AC11
+- **D109** (C1: an active negotiation is any state other than FINALIZED or TERMINATED): Contract Manager stub side (what counts as active)
+- **D110** (C2: an expired agreement is not counted): Contract Manager stub side (expired agreement)
+- **D111** (U1: participant list layout as the design assumes): UI layout assumption; the @ui scenarios do not check layout
+- **D114** (The conceptual model of section 7 holds the domain names): conceptual model, documentation
+- **D115** (Glossary terms for the build): glossary, wording only
+- **E102** (Stubs of the governance authority side: WireMock): stack profile
+- **E103** (Participant agents: network, host names, certificates): stack profile
+- **E104** (Store: PostgreSQL): stack profile
+- **E105** (Messaging: Kafka; the Notification Service is not run): stack profile
+- **E106** (Ports and base paths): stack profile
+- **E107** (Configuration and test durations): test durations: used by the suite through the short-expiry and lock-test backends
+- **E108** (Fault injection and test controls): test controls: used by the suite (docker only, D118)
+- **E110** (Reuse choices for the remaining capabilities): reuse choices, build side
+- **Q102** (Throughput): load: see section 3
+- **Q105** (Design load and scaling (NFR-12)): design load and scaling: not observable through HTTP in this suite
+- **Q106** (Maintainability (NFR-09)): maintainability: not observable through HTTP
+- **Q108** (Observability (NFR-08)): observability: the correlation id is tested (D127), the trace context (traceparent) is not
+- **D116** (Answers to factory run 1 are in the specs and win over earlier decisions): precedence rule
+- **D117** (Scope of run 2: the new story OFFB-31 and the new criteria of stubbed stories are not built): scope rule
+- **D118** (Criteria not verifiable black box (A34, A35)): scope rule, applied in section 1.2
+- **D119** (credentialId within the published 64 characters (O8 assumed)): credential id length: stub side (O8 assumed)
+- **E112** (Agent hosts: one per participant, own certificate, a default host (A33, A34, A41)): stub design, used by the suite
+- **E113** (Identity Provider stub keeps the participant status (C32)): stub design, used by the suite
+- **E115** (PostgreSQL container name in the build profile): container name in the profile, used by the restore scenario
+- **E116** (Identity Provider stub keeps credential state): stub design, used by the suite
+- **D123** (Audit retention through a separate purge role): audit retention through a purge role: database internals; only the grant check of OFFB-11/AC15 is tested
+- **E118** (Participants network range is configurable): network range of the stack
+- **D124** (Stack-only build: rules in scope and documents to ship): documents to ship
+- **D128** (Third-party test image findings): third-party image findings, build side
+
+- **D140** (Every job runs under a lock; notices carry an event id): job locks and event ids: not observable through HTTP; the event id header is not checked
+- **D141** (Data models are delivered, never "not applicable"): documents to ship
+- **E119** (Proxies re-resolve their upstreams): proxy configuration of the stack
+- **E121** (Notice configuration of the stack follows OFFB-12/AC10): stack configuration that the e-mail scenarios rely on
+- **D151** (The 255 cut is defence in depth, not a suite case): the over 255 half is retired from the suite by the decision
+- **D157** (Provisional availability, RTO and RPO): documents
+- **D158** (More platform rules not applicable; CDM style): documents
+- **D160** (The technology stack is the project's, from upstream participant management): technology stack, build side
+
+## 3. Quality targets (Q decisions, NFR-13)
+
+- **Q101** (p95 at most 3 s for offboardParticipant and confirm, 300 ms for the reads, 500 ms for create and cancel): load/locustfile.py (tasks offboardParticipant, getOffboarding, listForcedOffboardingRequests, createForcedOffboardingRequest, cancelForcedOffboardingRequest, confirmForcedOffboardingRequest); result in reports/load.json with p50, p95, p99 and the error rate per operation, and q101_met per operation. The 30 and 60 second limits of OFFB-7/AC10 are checked by a scenario.
+- **Q102** (5 requests per second in total, 1 off-boarding per second): load/locustfile.py: 5 users with one request per second each, task weights give 1 off-boarding per second and the rest reads and forced-request calls
+- **Q103** (16 KiB body, reason 20 to 2000 characters, 20 agents): scenarios tagged @Q103: the 413 at 16 KiB plus one, the reason limits, 150 credentials; the 20 agents limit of OFFB-5/AC13 is tagged @D145
+- **Q104** (restore from a dump): z_restore.feature (D125, E122)
+- **Q105** (design load and scaling): no check: not observable through HTTP
+- **Q106** (maintainability): no check: not observable through HTTP
+- **Q107** (graceful shutdown within 20 s and recovery after a crash): x_cross_cutting.feature SIGTERM scenario; the lock expiry and recovery scenarios of OFFB-4, OFFB-9/AC11, OFFB-11/AC18, OFFB-12/AC6 and the REG-002 regression
+- **Q108** (observability): partial: correlation id (D127) and the refused-call counter (D144) are tested, the trace context is not
+
+## 4. Regressions
+
+- **REG-001**: a read gives the same values later, also after a later attempt; the confirmation answer equals the attempt as read; the repeat after an interruption skips the checks, revokes what is left and completes
+- **REG-002**: the mark fails and reading back fails: 503, and the recovery job closes the start entry as void; the service stops while P is OFFBOARDING: the recovery job records INTERRUPTED and no e-mail
+- **REG-003**: the participant list SC1 has no WCAG 2.1 AA violation
+
+None is tagged @wip: no regression scenario contradicts a decision.
+
+## 5. Unclear or contradictory decisions, and open points
+
+- D154 replaces OFFB-2/AC5 but keeps E114: the client role of offboarding-be is accepted. One scenario follows D154 (accept the own client role). The other half, a token with IATTR_M only as a client role of another client, cannot be tested: the test profile has no such user.
+- OFFB-3/AC7 says "repeat for Q after the store is back": a second participant after the restart is not part of the store-down mode; only the first half is tested.
+- OFFB-6/AC5 (attribute mapping of the roles) is an Identity Provider stub matter: the scenario sets participantRoles on the stub and checks what the service does with them.
+- D136 now has a scenario (offb09). D136 names a member `failedCredentials` that the schema does not have; the scenario assumes the failed read counts in failedRevocations.
+- D126 and D147: only the open breaker is tested, not the count of 5 failures.
+- The contract path of an agent is matched as /contract/v1/activeContractSummary or /v1/activeContractSummary; the Onboarding and Users and Roles paths are matched with the same tolerance. If the component uses another path the stub answers 404 and the scenarios fail for that reason.
+- The lock-test container is found by the published port of LOCK_TTL_API_URL when LOCKTEST_CONTAINER is not set.
+- The UI scenarios use only steps that begin with "in the UI". They are implemented in features/steps/ui_steps.py and support/ui.py (Playwright for Python); see section 6.
+- behave --dry-run lists every step as resolved and no step as undefined or ambiguous, but it reports the feature x_cross_cutting.feature as failed without naming a scenario; the cause was not found.
+- D126, D147, D139, D140: not tested beyond the open breaker. The 5-failure count would need five failed attempts against one agent in order; the traceparent and the event id header are not checked. Left out on purpose, not forgotten.
+- REG-003 is only a @ui scenario: it is checked in the browser run, not by `./run.sh api`.
+- REG-002, second scenario: the register step "in the background on the lock-test backend" is split into "the calls go to the lock-test backend" and a plain background start; the behaviour is the same.
+- The e-mail scenarios give each participant its own address (the given address with the participant id added), so mails of earlier scenarios on the topic are not counted. "No notice" checks wait 15 seconds, three times the relay interval of 5 seconds (E107).
+- D156: the confirmation body must equal the read body. The schema declares forcedRequest, so OFFB-26/AC1 and AC6 stay; D156 forbids members beyond the schema.
+
+## 6. Browser run (`./run.sh ui`, reports/ui.json)
+
+- Every @ui scenario has browser steps (47 in x_ui.feature, 3 @a11y in x_ui_a11y.feature, REG-003 in regression.feature). No scenario is tagged @manual. Every scenario opens a new browser context, so no stored session is reused.
+- Elements are found by the visible texts of specs/ux/texts.json, labels and standard roles. A 401, 403, 500, 503, 400, 406, unknown or lost answer the service cannot be made to give is given by the browser (route) for that one call.
+- Last run: 50 scenarios passed, 1 failed, 0 manual. The accessibility scenarios (participant list, detail page, confirmation dialog) report no WCAG 2.1 AA violation.
+- Difference between build and spec (scenario kept as written): OFFB-18/AC10 (x_ui.feature:63). A link click shows the leave warning with the text of `offb.running.leaveWarning`, but the Back button only triggers the browser's own prompt, which cannot carry that text. The criterion asks for the text on Back too.
+- Not checked in the browser (UI-Q1): the padlock in the list and Renew on the detail page of OFFB-20/AC8 and AC9. Their accessible names are in no decision. The steps check Revoke, Suspend and Re-activate. SCREENS.md says the list control suspends or re-activates by the state of the credential in use, so the steps require that at least one of Suspend and Re-activate is shown and disabled with its reason.
+- The detail-page reason of a disabled action is read from the element the button points to with aria-describedby (a standard attribute), else from the page text.
+- Where the forced-off-boarding user names are shown, the steps accept the user name or the user id, as SCREENS.md E1 allows ("else the user id").
+- OFFB-19/AC6 starts from a real interrupted attempt (made through the API), not only a status set in the stub.

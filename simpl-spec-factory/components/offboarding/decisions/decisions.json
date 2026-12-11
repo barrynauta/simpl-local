@@ -618,7 +618,8 @@
    "tests"
   ],
   "level": "environment",
-  "bp_effect": "none"
+  "bp_effect": "none",
+  "superseded_by": "D160 (UI framework only)"
  },
  {
   "id": "E110",
@@ -1930,13 +1931,59 @@
   "bp_effect": "none"
  },
  {
+  "id": "D159",
+  "theme": "API behaviour",
+  "topic": "Timestamps have microsecond precision",
+  "closes": [
+   "R-073"
+  ],
+  "decision": "Every instant the service stores, logs or returns (requestedAt, finishedAt and every other timestamp) is truncated to microseconds before it is used, the precision of PostgreSQL timestamptz. An answer therefore carries the same value a later read returns (D156, OFFB-11/AC3, AC12). Truncate at the one place the service takes the time (its clock), not per field. The contract's date-time format stays as it is.",
+  "options": [],
+  "basis": "Run 5 REPORT gap 1 and failures 3 to 7 (build bug); fixed on the real stack on 9 Dec 2026 (DomainClock truncated to microseconds); regression REG-001.",
+  "status": "approved",
+  "approval": "asked by the operator on 9 Dec 2026 ('Run 6 fix it'); approved by the operator on 9 Dec 2026",
+  "owner_question": "For the owners: should offboarding-v1.yaml state the precision of its timestamps? Until then this decision holds.",
+  "affects": [
+   "api",
+   "tests",
+   "code"
+  ],
+  "level": "contract",
+  "bp_effect": "none"
+ },
+ {
+  "id": "D160",
+  "theme": "Build",
+  "topic": "The technology stack is the project's, from upstream participant management",
+  "closes": [
+   "R-074"
+  ],
+  "decision": "The build follows guidelines/technology-stack-participant-management.yaml (named in build.yaml) of the project exactly: backend on eu.europa.ec.simpl:simpl-parent 3.3.0 (Java 21, Spring Boot 4.1.2), the Simpl libraries (simpl-spring-boot-starter, simpl-api-iaa, simpl-test-lib), Spring MVC and the listed starters, Liquibase for migrations, Spotless from the parent; frontend in Angular with @eui/deps-base 21.4.4 as a module-federation micro-frontend, yarn, Jest; the upstream repository layout (charts/, documents/, openapi/, LICENSE EUPL-1.2, NOTICE, CHANGELOG.md, sonar-project.properties, pipeline.variables.sh). Replaces the UI framework part of E109 (Vue, PrimeVue, Tailwind) and the backend line of build.yaml (Spring Boot 4.x of its own, Flyway). Another library or version only with a decision a person approves.",
+  "options": [
+   "keep the factory's own stack",
+   "the upstream stack of the domain (participant management)"
+  ],
+  "basis": "Barry, 9 Dec 2026: 'Fix the tech stack in the next run. The used libraries and their versions should be part of the specifications, the outer layer, next to API guidelines, coding guidelines.' Upstream: identity-provider-be and -fe main (simpl-parent 3.3.0, EUI 21.4.4); every participant management and IAA frontend is EUI 21.4.4, Vue is used in the data and integration domains. Goal: a shape that could be considered for the Simpl source base after PSO validation.",
+  "status": "approved",
+  "approval": "instructed by the operator on 9 Dec 2026",
+  "owner_question": "For the owners: is the shared Vue library participant-fe-components (reuse catalogue ui-components) meant for participant management screens? Upstream participant management uses EUI today.",
+  "affects": [
+   "code",
+   "tests",
+   "ui",
+   "build"
+  ],
+  "level": "guidelines",
+  "bp_effect": "none"
+ },
+ {
   "id": "E122",
   "theme": "Environment",
   "topic": "Backup and restore run as the schema owner",
   "closes": [
    "R-065"
   ],
-  "decision": "Refines D125. The restore scenario runs pg_dump and the restore in POSTGRES_CONTAINER as the schema owner role (offboarding_owner, E104), never as the application role. The suite gets the owner user from build.yaml (POSTGRES_OWNER_USER).",
+  "decision": "Refines D125. The restore scenario runs pg_dump and the restore in POSTGRES_CONTAINER as the schema owner role (offboarding_owner, E104), never as the application role. The suite gets the owner user from build.yaml (POSTGRES_OWNER_USER). Dropping and creating the database before the restore is done as the database administrator (postgres), replaying the stack's init.sql from CREATE DATABASE on, so the grants are as at start; the owner has no CREATEDB (run 6: the database stayed dropped).",
   "options": [],
   "basis": "Run 4: pg_dump as the application role was denied on flyway_schema_history.",
   "status": "provisional",
@@ -1946,7 +1993,8 @@
    "tests"
   ],
   "level": "environment",
-  "bp_effect": "none"
+  "bp_effect": "none",
+  "previous_decision": "The restore scenario runs pg_dump and the restore as the schema owner role (offboarding_owner, E104), never as the application role."
  },
  {
   "id": "E123",
@@ -1985,5 +2033,52 @@
   ],
   "level": "environment",
   "bp_effect": "none"
+ },
+ {
+  "id": "D161",
+  "theme": "API",
+  "topic": "A request whose parameters cannot be read because of its Content-Type",
+  "closes": [
+   "run 6 report gap 2"
+  ],
+  "decision": "Refines D120 for operations without a body. When the servlet container cannot read the query parameters because of the Content-Type (multipart/form-data without a boundary), the answer is 400 invalidInput in the problem form, never 500. An operation that reads no parameter is not affected. D120 stays as it is for the POSTs with a body (415).",
+  "options": [
+   "400 invalidInput (chosen)",
+   "415 unsupportedMediaType, as D120 for bodies",
+   "ignore the Content-Type on a GET"
+  ],
+  "basis": "Run 6 fuzzing (Schemathesis ST102): GET forcedOffboardingRequests?states=PENDING with Content-Type multipart/form-data answered 500. REG-004.",
+  "status": "provisional",
+  "approval": "taken by Claude on 9 Dec 2026 to fix REG-004; not yet approved by the operator",
+  "owner_question": "For a GET, should an unreadable Content-Type give 400, 415, or be ignored?",
+  "affects": [
+   "build",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none"
+ },
+ {
+  "id": "E125",
+  "theme": "Environment",
+  "topic": "A real PostgreSQL for the build's own tests",
+  "closes": [
+   "run 6 coverage gate"
+  ],
+  "decision": "The build's own integration tests of the store and the scheduled jobs run against a real PostgreSQL 16 started by the Maven build: zonky embedded-postgres or Testcontainers, in test scope only. H2 is not used: the store relies on PostgreSQL features (SKIP LOCKED, partial unique indexes, grants, a SECURITY DEFINER function). Docker is available on the build host. This does not change the test stack or the black-box suite.",
+  "options": [
+   "zonky embedded-postgres or Testcontainers (chosen; upstream uses zonky in 2 and Testcontainers in 1 module)",
+   "H2 (12 upstream modules, cannot run this SQL)",
+   "no store tests (run 6: 33 % coverage)"
+  ],
+  "basis": "Run 6 DEVIATIONS 2: backend unit coverage 33 % because Postgres was not reachable from the host; Q106 asks 80 %.",
+  "status": "provisional",
+  "approval": "taken by Claude on 10 Dec 2026 for run 7; not yet approved by the operator",
+  "affects": [
+   "build"
+  ],
+  "level": "environment",
+  "bp_effect": "none",
+  "owner_question": "Is a real PostgreSQL in the build tests acceptable, and which: zonky or Testcontainers?"
  }
 ]

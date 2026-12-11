@@ -1,0 +1,358 @@
+openapi: 3.0.3
+info:
+  title: Catalogue, active resource description check
+  description: |
+    Tells the Offboarding service how many resource descriptions of a participant are published in the
+    data space catalogue and not withdrawn (OB-R03, OB-R09). Served by the Catalogue on the governance
+    authority agent and built on its existing self-description query (filters issuers and statuses), so no
+    new data is kept (AD-08). Only the Offboarding service may call it (service token, scope
+    resourceDescription:read).
+    A second change to the Catalogue changes two existing fc-service operations (M10): addSelfDescription
+    (POST /self-descriptions) and addResource (POST /self-descriptions/resource, also used for a new version) refuse a
+    description whose issuer is not ACTIVE in the Identity Provider with 409 invalidState (AD-14, OB-R10). They are
+    listed below under their published paths, which have no /v1 prefix. fc-service has no approval step today; the
+    approval named in A16 exists only as the proposed BP05B requirement 5B.5.13, and the same refusal applies to it only
+    if that step is built. A third rule (m21): the Catalogue refuses any change that would make a description of an
+    issuer that is not ACTIVE active again.
+    Fail closed (C22): when the issuer's status cannot be read from the Identity Provider (getParticipantStatus, scope
+    participantStatus:read, m23), publication is refused with 503 dependencyUnavailable; when the issuer id maps to no
+    participant, with 409 invalidState.
+    Fail closed for the count as well (decision 9): a participant id that cannot be translated to an issuer id answers
+    409 invalidState, never 0, so the Offboarding service records the check as NOT_POSSIBLE.
+    Step 2 (architecture), approved 4 Dec 2026; corrected after the step 4 questions C21 and C22, and after the
+    validation decision 9 (4 Dec 2026), which reverses the first half of C21, and after round 2 of the validation
+    (M10, m21, m14; 4 Dec 2026).
+    Servers: the new count operation sits under a new /v1 prefix next to the unversioned fc-service paths; the
+    gateway routes /v1 to it. No apiName segment (API-24), recorded deviation as for the Offboarding API (m14).
+  contact:
+    name: Simpl Programme
+    url: https://simpl-programme.ec.europa.eu/
+    email: cnect-simpl@ec.europa.eu
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  version: 1.0.0-draft
+servers:
+- url: https://catalogue.ga.example/v1
+  description: Catalogue on the governance authority agent (count operation); the changed fc-service operations keep their unversioned published paths
+security:
+- oauth2ClientCredentials:
+  - resourceDescription:read
+tags:
+- name: Active resource descriptions
+  description: Published resource descriptions of a participant that are not withdrawn
+- name: Changed publication
+  description: Existing fc-service operations that gain the refusal of AD-14 (M10)
+  description: Published resource descriptions of a participant that are not withdrawn
+paths:
+  /participants/{participantId}/activeResourceDescriptionSummary:
+    get:
+      tags:
+      - Active resource descriptions
+      summary: Count the active resource descriptions of a participant
+      description: |
+        Counts the self-descriptions whose issuer is the participant and whose status counts as active.
+        Status active and deprecated count; revoked (withdrawn) and eol do not (A6).
+        The participant id is translated to the catalogue's issuer id through the participant's credential
+        subject; the same mapping is used the other way round to find the Identity Provider id of an issuer (A3, S8).
+        A participant with an issuer id but without any description gets 0, not 404: the catalogue does not keep
+        participants. A participant whose id cannot be translated to an issuer id (for example no credential subject)
+        answers 409 invalidState and never 0: the count would be unknown, and 0 would let a provider whose mapping
+        failed pass while its descriptions are live (decision 9, fail closed, OB-R08). A participant that the Identity
+        Provider confirms never held a credential (A18) is not asked at all: the Offboarding service records the check
+        as NOT_APPLICABLE (F6).
+        Whether to count by issuer or by the participant id claim that the SD tooling writes into the description is
+        open with the catalogue owners (O3); the claim is used if they confirm it. The answer is the same either way.
+        Descriptions submitted and waiting for approval are not counted: they are not published (Q4),
+        and the refusal of AD-14 stops them from being approved afterwards (C21).
+      operationId: getActiveResourceDescriptionSummary
+      parameters:
+      - name: participantId
+        in: path
+        description: The id of the participant, as in the Identity Provider
+        required: true
+        schema:
+          type: string
+          format: uuid
+        examples:
+          default:
+            summary: Default example
+            value: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+      responses:
+        "200":
+          description: The count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveResourceDescriptionSummary"
+              examples:
+                none:
+                  summary: Nothing active
+                  value:
+                    participantId: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                    active: 0
+                    countedAt: 2026-12-04T10:15:32Z
+                some:
+                  summary: Three published descriptions not withdrawn
+                  value:
+                    participantId: 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f
+                    active: 3
+                    countedAt: 2026-12-04T09:02:15Z
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+      - oauth2ClientCredentials:
+        - resourceDescription:read
+      x-decision: AD-08, AD-09
+      x-requirements: OB-R03, OB-R08, OB-R09, OB-R14
+      x-open: O3 (count by issuer or by the participant id claim, catalogue owners)
+  /self-descriptions:
+    post:
+      tags:
+      - Changed publication
+      summary: Add a new Service-Offering SelfDescription (changed, adds 409 and 503)
+      description: |
+        As published in fc-service (t2-fc-openapi.yaml, addSelfDescription), plus (AD-14, OB-R10, M10): 409 invalidState
+        when the issuer of the description is not ACTIVE in the Identity Provider, or maps to no participant; 503
+        dependencyUnavailable when the issuer's status cannot be read. The status is read with getParticipantStatus
+        after the issuer is mapped to the participant id (S8). Path published without /v1 (server
+        https://catalogue.ga.example). Reached over Tier 2; an offboarded agent is normally refused earlier by its
+        revoked certificate, so this refusal matters while the GA's Tier 2 gateway still holds a validated proof for
+        it (A15) and for a description already submitted.
+      operationId: addSelfDescription
+      servers:
+      - url: https://catalogue.ga.example
+        description: fc-service, published paths
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+      - mtlsWithEphemeralProof: []
+      x-change: only the 409 for an issuer that is not ACTIVE and the 503 are new; request, other answers and the ABAC roles as published
+      x-decision: AD-14
+      x-requirements: OB-R06, OB-R10
+  /self-descriptions/resource:
+    post:
+      tags:
+      - Changed publication
+      summary: Add a new Resource SelfDescription or a new version (changed, adds 409 and 503)
+      description: |
+        As published in fc-service (t2-fc-openapi.yaml, addResource), with the same new answers as addSelfDescription
+        (AD-14, OB-R10, M10). A new version of a description of an issuer that is not ACTIVE is refused as well.
+      operationId: addResource
+      servers:
+      - url: https://catalogue.ga.example
+        description: fc-service, published paths
+      responses:
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+      - mtlsWithEphemeralProof: []
+      x-change: only the 409 for an issuer that is not ACTIVE and the 503 are new; request, other answers and the ABAC roles as published
+      x-decision: AD-14
+      x-requirements: OB-R06, OB-R10
+components:
+  schemas:
+    ActiveResourceDescriptionSummary:
+      type: object
+      required:
+      - participantId
+      - active
+      - countedAt
+      additionalProperties: false
+      properties:
+        participantId:
+          type: string
+          format: uuid
+          description: The participant the count is for
+        active:
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many resource descriptions of the participant are published and not withdrawn
+        countedAt:
+          type: string
+          format: date-time
+          description: When the count was taken
+    Problem:
+      type: object
+      description: |
+        RFC 9457 problem details with exactly the members of D4. type is 'urn:problem-type:simpl:catalogue:'
+        plus one of the listed types.
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri
+          enum:
+          - urn:problem-type:simpl:catalogue:invalidInput
+          - urn:problem-type:simpl:catalogue:authenticationRequired
+          - urn:problem-type:simpl:catalogue:accessDenied
+          - urn:problem-type:simpl:catalogue:notAcceptable
+          - urn:problem-type:simpl:catalogue:invalidState
+          - urn:problem-type:simpl:catalogue:internalError
+          - urn:problem-type:simpl:catalogue:dependencyUnavailable
+        title:
+          type: string
+          maxLength: 100
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          maxLength: 1000
+        instance:
+          type: string
+          format: uri
+          pattern: ^urn:uuid:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+  responses:
+    BadRequest:
+      description: A path id that is not a UUID
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            invalidInput:
+              summary: Invalid input
+              value:
+                type: urn:problem-type:simpl:catalogue:invalidInput
+                title: Invalid input
+                status: 400
+                detail: Path parameter 'participantId' must be a UUID
+                instance: urn:uuid:77a8b9c0-d1e2-4f3a-8b4c-5d6e7f8a9b0c
+    Unauthorized:
+      description: No token, or an invalid token
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            authenticationRequired:
+              summary: Authentication required
+              value:
+                type: urn:problem-type:simpl:catalogue:authenticationRequired
+                title: Authentication required
+                status: 401
+                detail: A valid bearer token is required
+                instance: urn:uuid:88b9c0d1-e2f3-4a4b-9c5d-6e7f8a9b0c1d
+    Forbidden:
+      description: The token lacks scope resourceDescription:read
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            accessDenied:
+              summary: Access denied
+              value:
+                type: urn:problem-type:simpl:catalogue:accessDenied
+                title: Access denied
+                status: 403
+                detail: Operation not permitted
+                instance: urn:uuid:99c0d1e2-f3a4-4b5c-8d6e-7f8a9b0c1d2e
+    NotAcceptable:
+      description: The Accept header allows neither application/json nor application/problem+json
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            notAcceptable:
+              summary: Not acceptable
+              value:
+                type: urn:problem-type:simpl:catalogue:notAcceptable
+                title: Not acceptable
+                status: 406
+                detail: The Accept header allows no supported media type
+                instance: urn:uuid:aad1e2f3-a4b5-4c6d-9e7f-8a9b0c1d2e3f
+    Conflict:
+      description: For the count, the participant id cannot be translated to an issuer id, so the count cannot be given (D5 step 8, decision 9; never answered as 0). For addSelfDescription and addResource, the issuer is not ACTIVE or maps to no participant (AD-14, C22).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            noIssuer:
+              summary: No issuer id for the participant
+              value:
+                type: urn:problem-type:simpl:catalogue:invalidState
+                title: Invalid state
+                status: 409
+                detail: The participant has no issuer id in the catalogue
+                instance: urn:uuid:2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d
+            issuerNotActive:
+              summary: The issuer of the description is not active (AD-14)
+              value:
+                type: urn:problem-type:simpl:catalogue:invalidState
+                title: Invalid state
+                status: 409
+                detail: The issuer of the resource description is not active
+                instance: urn:uuid:3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d6e
+    InternalServerError:
+      description: An unexpected error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            internalError:
+              summary: Internal error
+              value:
+                type: urn:problem-type:simpl:catalogue:internalError
+                title: Internal error
+                status: 500
+                detail: An unexpected error occurred
+                instance: urn:uuid:bbe2f3a4-b5c6-4d7e-8f8a-9b0c1d2e3f4a
+    ServiceUnavailable:
+      description: For the count, the catalogue store cannot be read, so the count would be incomplete. For addSelfDescription and addResource, the issuer's status cannot be read from the Identity Provider (C22).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            dependencyUnavailable:
+              summary: Dependency unavailable
+              value:
+                type: urn:problem-type:simpl:catalogue:dependencyUnavailable
+                title: Dependency unavailable
+                status: 503
+                detail: The catalogue store is unavailable
+                instance: urn:uuid:ccf3a4b5-c6d7-4e8f-9a9b-0c1d2e3f4a5b
+  securitySchemes:
+    oauth2ClientCredentials:
+      type: oauth2
+      description: Simpl internal service-to-service authentication (client credentials with scopes)
+      flows:
+        clientCredentials:
+          tokenUrl: https://tier1.example.com/auth/realms/authority/protocol/openid-connect/token
+          scopes:
+            resourceDescription:read: Read counts of resource descriptions
+    mtlsWithEphemeralProof:
+      type: http
+      description: Simpl Tier 2 mTLS authentication process with Ephemeral Proof exchange (as published)
+      scheme: mutual

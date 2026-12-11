@@ -1,0 +1,71 @@
+# Rendered at container start by the nginx image (20-envsubst-on-templates.sh); only ${KEYCLOAK_URL} is a template variable.
+# Docker's embedded DNS is re-asked every 10 seconds and the upstream is a variable, so the container starts
+# before backend and stubs exist and follows their address changes (E119).
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+server {
+    listen 8080;
+    listen [::]:8080;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+    absolute_redirect off;
+    server_tokens off;
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # The Offboarding API: the bearer token and the correlation id go through, the service answers within 60 seconds
+    location /v1/ {
+        include /etc/nginx/conf.d/security-headers.inc;
+        set $backend_upstream http://backend:8080;
+        proxy_pass $backend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Correlation-Id $http_x_correlation_id;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 80s;
+        proxy_read_timeout 80s;
+    }
+
+    # The Identity Provider (stub): /tier1/v2/... is /idp/tier1/v2/... on the stubs
+    location /tier1/v2/ {
+        include /etc/nginx/conf.d/security-headers.inc;
+        set $stubs_upstream http://stubs:8080;
+        rewrite ^/tier1/v2/(.*)$ /idp/tier1/v2/$1 break;
+        proxy_pass $stubs_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Correlation-Id $http_x_correlation_id;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 80s;
+        proxy_read_timeout 80s;
+    }
+
+    # Runtime configuration, written at container start from the environment
+    location = /config.json {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-store" always;
+        try_files /config.json =404;
+    }
+
+    # Built files have a hash in their name
+    location ~* \.(?:js|css|woff2?|svg|ico|png)$ {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # The single page application: /identity-provider/participants and /identity-provider/participants/{id} fall back to index.html
+    location / {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}
