@@ -1,6 +1,6 @@
 # Run a factory build on your own machine
 
-The spec factory generated these Simpl-Open components from their specifications. Each one comes with a test stack: the service, its user interface, Keycloak with test users and stand-ins for the services it talks to. You only need Docker.
+The spec factory generated these three Simpl-Open components (Schema Manager, Off-boarding, Onboarding) from their specifications. Each one comes with a test stack: the service, its user interface, Keycloak with test users and stand-ins for the services it talks to. You only need Docker.
 
 This is an experiment, not a product. Use it to look at the result, never in a real environment.
 
@@ -9,6 +9,7 @@ This is an experiment, not a product. Use it to look at the result, never in a r
 - Git.
 - Docker Desktop (Mac or Windows) or Docker Engine with Compose v2 (Linux). Give Docker at least 8 GB of memory.
 - Free ports, listed per component below.
+- For Onboarding only: bash, curl and Python 3, as on any Mac or Linux machine (on Windows: WSL).
 
 Nothing else: Java, Maven and Node run inside Docker. The first start downloads and builds everything: count 5 to 15 minutes. Later starts take about a minute.
 
@@ -50,15 +51,34 @@ The `cp` line gives the stack its test passwords; they are random and only for t
 
 Ports used: 4733, 8480, 8481, 8483 to 8487. Stop with `docker compose -p offboarding down` (add `-v` to delete the data too).
 
+## Onboarding (run 6)
+
+```
+git clone --depth 1 -b onboarding-run2 https://github.com/barrynauta/simpl-local.git simpl-onboarding
+cd simpl-onboarding/simpl-spec-factory/components/onboarding/runs/run6/build
+bash stack.sh up
+```
+
+Onboarding starts with a script instead of `docker compose up`: after Keycloak is up, the script loads the test users and roles, then waits until the gateway answers. It also writes `.env` with a random database password the first time. It prints `stack is up` at the end.
+
+| What | Address | Log in (password: user name plus `-Pass1!`) |
+|---|---|---|
+| User interface | http://localhost:4633 | `applicant1` (applicant), `notary1` (role NOTARY), `manager1` (role T2IAA_M) |
+| API, through the real Simpl-Open Tier 1 gateway | http://localhost:8396 | a token from Keycloak, client `onboarding-tests` (see `smoke.sh`) |
+| Keycloak (realms `onboarding` and `authority`) | http://localhost:8393 | |
+| Mailpit (e-mails the service sends) | http://localhost:8395 | |
+
+Example: `applicant1` / `applicant1-Pass1!`. Ports used: 4633, 4634, 8390, 8393 to 8397. Stop with `bash stack.sh down` (this also deletes the data).
+
 ## If something goes wrong
 
 - **"port is already allocated"**: another program uses one of the ports. Stop it, or change the left-hand number of that port in `docker-compose.yml`.
 - **The start stops with "unhealthy"**: run `docker compose -p <name> logs <service>` and look at the last lines. Often Docker has too little memory: raise it in Docker Desktop, then run the `up` command again.
 - **"set in .env"** (Off-boarding): the `cp .env.example .env` line was skipped.
-- **Start again from scratch**: `docker compose -p <name> down -v`, then the `up` command.
+- **Start again from scratch**: `docker compose -p <name> down -v` (Onboarding: `bash stack.sh down`), then the start command.
 
 ## What else is in the folder
 
 Next to the code, every build has its own documents: `TRACEABILITY.md` (which code answers which requirement), `DEVIATIONS.md` (where the build differs from the specifications, and why), `QUALITY.md`, `SECURITY-SCAN.md`, `docs/` and a software bill of materials in `sbom/`. The test results and the factory's verdict are one folder up, in `report/` (start with `report/acceptance.md`).
 
-Tested on 11 December 2026: Schema Manager from a fresh clone with exactly these commands (Docker Desktop on a Mac), all services healthy, log-in and API answer. Off-boarding: the configuration was checked from a fresh clone; its full start was not repeated there because the factory's own copy was using the same ports.
+Tested on 11 December 2026 (Docker Desktop on a Mac): Schema Manager from a fresh clone with exactly these commands, all services healthy, log-in and API answer. Off-boarding and Onboarding: not yet started from a fresh clone, because the factory's own copies were using the same ports; the Off-boarding configuration was checked.
