@@ -21,17 +21,24 @@ AI generated the code of the Off-boarding component, nothing else. The data spac
 | Folder | Compose project | What it is | Start |
 |---|---|---|---|
 | [`real-stack/full/`](./real-stack/full/README.md) | `simpl-full` | **The complete one.** Authority agent with full IAA (EJBCA, Keycloak, Onboarding, Identity Provider, Tier 1 and Tier 2), all authority UIs with mail, a provider and a consumer agent with their own IAA, the catalogue chain and the data parts (SD tooling, EDC, contract consumption). Off-boarding is the generated component (run 5, or run 7 with `offboarding/run7/switch.sh run7`). About 68 containers, about 20 GiB memory | `cd real-stack/full && ./up.sh`, then `./smoke-phase0.sh` to `./smoke-phase5.sh` |
-| [`real-stack/`](./real-stack/README.md) | `simpl-real` | The first, smaller stack: the catalogue chain, provider and consumer side, without IAA (a router stands in for the Tier 1 gateway). Used for the current video | `cd real-stack && docker compose -p simpl-real up -d`, then `bash smoke/smoke.sh` |
+| [`real-stack/`](./real-stack/README.md) | `simpl-real` | The first, smaller stack: the catalogue chain, provider and consumer side, without IAA (a router stands in for the Tier 1 gateway). Used for the earlier video | `cd real-stack && docker compose -p simpl-real up -d`, then `bash smoke/smoke.sh` |
 | [`real-stack/iaa/`](./real-stack/iaa/README.md) | `simpl-iaa` | The real Onboarding backends and Tier 1 gateway only, no UIs; an onboarding runs with curl | see its README |
-| [`builds/`](./builds) | | The generated Onboarding and Off-boarding builds used in the current video, each with its build log, deviations, traceability and security scan | `bash stack.sh up` in each folder |
+| [`builds/`](./builds) | | The generated Onboarding and Off-boarding builds used in the earlier video, each with its build log, deviations, traceability and security scan | `bash stack.sh up` in each folder |
 
 The full stack needs OrbStack (or Docker Desktop) with enough memory; check `memory_pressure` before starting it. Users and passwords are in [`real-stack/full/README.md`](./real-stack/full/README.md).
 
-## The video
+## The videos
 
-[`real-stack/demo/demo.mp4`](./real-stack/demo/demo.mp4), about 8 minutes, captions and a spoken voice-over (Kokoro, a local text-to-speech model). How it is recorded: [`VIDEO.md`](./real-stack/demo/VIDEO.md).
+**Current: [`real-stack/demo/demo-full.mp4`](./real-stack/demo/demo-full.mp4)**, 10 minutes (9:57), captions and a spoken voice-over (Kokoro, a local text-to-speech model, nothing leaves the laptop). Recorded on 11 December 2026 on the full stack (`real-stack/full`) with identity and access switched on. One participant's life in a data space, through the real user interfaces:
 
-The current video still tells the older story: it uses the smaller `simpl-real` stack and the generated Onboarding build. A new recording on the full stack is in preparation, with the real R4.1 Onboarding and only Off-boarding generated.
+1. Joining: the governance authority's onboarding templates, an application in the real R4.1 Onboarding UI, the notary's approval, then the provider's agent gets a credential signed by EJBCA.
+2. Sharing: the provider publishes a data offering in the SD tooling; a consumer finds it, the two EDC connectors negotiate over mutual TLS and the file lands in the consumer's storage (Garage).
+3. Leaving: the generated Off-boarding (spec factory run 7) stops the first attempt while an offering is active; the second attempt revokes the credential and disables the user.
+4. The effect: two Tier 2 gateways refuse the provider within 6 s; the authority's gateway keeps its certificate check (OCSP) answer in a cache and refuses only after it expires (65 s in this recording).
+
+Only Off-boarding is generated. Everything else is the published R4.1 code, unchanged, configuration only. The participant status is a shim, and three services are stubs (Contract Manager count, VC issuer, workflow call). Recorded with `bash demo/record_full.sh` (`demo/record_full.py`).
+
+**Earlier: [`real-stack/demo/demo.mp4`](./real-stack/demo/demo.mp4)**, about 8 minutes, the story of 7 December with a voice-over added: the smaller `simpl-real` stack without identity and access, and the generated Onboarding build. How it is recorded: [`VIDEO.md`](./real-stack/demo/VIDEO.md).
 
 ## Other files
 
