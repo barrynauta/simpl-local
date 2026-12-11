@@ -1,0 +1,180 @@
+# Schema Manager local stack (build profile: compose project sm-factory-run2).
+# Start with: bash stack.sh up
+name: sm-factory-run2
+
+x-backend-env: &backend-env
+  FUSEKI_URL: http://fuseki:3030/schemas
+  KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/simpl/protocol/openid-connect/certs
+  TOKEN_ISSUER: http://localhost:8293/realms/simpl
+  TOKEN_AUDIENCE: schema-manager
+  VOCABULARY_MANAGER_BASE_URL: http://stubs:8086
+  INTERNAL_VOCABULARY_BASE: https://authority.example/vocabulary-manager
+  NOTIFICATION_ENABLED: "true"
+  APPRISE_ENABLED: "true"
+  APPRISE_BASE_URL: http://apprise:8000
+  APPRISE_TARGET: "mailto://mailpit:1025?from=schema-manager@simpl.local&to={email}"
+  IDENTITY_PROVIDER_BASE_URL: http://stubs:8081
+  AUTHENTICATION_PROVIDER_BASE_URL: http://stubs:8082
+
+x-limits-small: &limits-small
+  resources:
+    limits:
+      memory: 128M
+      cpus: "0.25"
+
+services:
+  fuseki:
+    build: ./infra/fuseki
+    image: sm-factory-run2/fuseki:6.3.0
+    volumes:
+      - fuseki-data:/fuseki/databases
+    restart: unless-stopped
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: "1.0"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8293
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_LOG_CONSOLE_OUTPUT: json
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=70"
+    volumes:
+      - ./infra/keycloak/simpl-realm.json:/opt/keycloak/data/import/simpl-realm.json:ro
+    ports:
+      - "8293:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
+
+  mailpit:
+    build: ./infra/mailpit
+    image: sm-factory-run2/mailpit:1
+    environment:
+      MP_MAX_MESSAGES: "5000"
+    ports:
+      - "8295:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    deploy: *limits-small
+
+  apprise:
+    build: ./infra/apprise
+    image: sm-factory-run2/apprise:1
+    environment:
+      APPRISE_STATEFUL_MODE: disabled
+      APPRISE_WORKER_COUNT: "1"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/status >/dev/null || wget -q -O /dev/null http://127.0.0.1:8000/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
+  stubs:
+    build: ./infra/stubs
+    image: sm-factory-run2/stubs:1
+    restart: unless-stopped
+    deploy: *limits-small
+
+  schema-manager-be:
+    build: ./schema-manager-be
+    image: sm-factory-run2/schema-manager-be:2.0.0
+    environment: *backend-env
+    ports:
+      - "8296:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      fuseki:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      stubs:
+        condition: service_healthy
+      apprise:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    stop_grace_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: "1.5"
+
+  schema-manager-fe:
+    build: ./schema-manager-fe
+    image: sm-factory-run2/schema-manager-fe:2.0.0
+    environment:
+      API_UPSTREAM: http://schema-manager-be:8080
+      KEYCLOAK_URL: http://localhost:8293
+      KEYCLOAK_REALM: simpl
+      KEYCLOAK_CLIENT_ID: schema-manager-ui
+      API_BASE: /v1
+    ports:
+      - "4533:8080"
+    depends_on:
+      schema-manager-be:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy: *limits-small
+
+  # The backend with an unreachable store, for the dependency-down checks (port 8299).
+  schema-manager-be-store-down:
+    profiles: ["store-down"]
+    image: sm-factory-run2/schema-manager-be:2.0.0
+    environment:
+      <<: *backend-env
+      FUSEKI_URL: http://fuseki-unreachable.invalid:3030/schemas
+      FUSEKI_CONNECT_TIMEOUT: 1s
+    ports:
+      - "8299:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/v1/actuator/health/liveness"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: "1.0"
+
+volumes:
+  fuseki-data:
