@@ -1,0 +1,48 @@
+# Off-boarding run 7 instead of run 5 (11 Dec 2026, for the demo video). Overlay on docker-compose.offboarding.yml; leave this file out to get run 5 back.
+# Use: offboarding/run7/switch.sh run7 | run5. Run 7 has its own database (offboarding7, Liquibase), because run 5's tables live in `offboarding`.
+# The setting names that changed between run 5 and run 7 are set here; the old names stay in the environment and are not read by run 7.
+# Agent addresses: run 7 refuses every private address for the agent contract check (AD-25, AddressPolicy; run 5 had it configurable). Like run 7's own
+# test stack, the two Tier 2 gateways get a second address in the non-private test range 198.18.172.0/24 (network agents7), and the Off-boarding service
+# reaches the agents' names at those addresses (extra_hosts, read before DNS). The generated code is unchanged.
+networks:
+  agents7:
+    ipam:
+      config: [{subnet: 198.18.172.0/24}]
+services:
+  tier2-gateway-prov:
+    networks:
+      agents7: {ipv4_address: 198.18.172.11}
+  tier2-gateway-cons:
+    networks:
+      agents7: {ipv4_address: 198.18.172.12}
+  offboarding-be:
+    image: simpl-full-offboarding-be:run7
+    networks: [full, agents7]
+    extra_hosts:
+      - "tls.participant.prov.simpl.test:198.18.172.11"
+      - "tls.participant.cons.simpl.test:198.18.172.12"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/offboarding7
+      OFFBOARDING_TOKEN_URI: http://keycloak:8080/realms/authority/protocol/openid-connect/token
+      OFFBOARDING_JWT_JWK_SET_URI: http://keycloak:8080/realms/authority/protocol/openid-connect/certs
+      OFFBOARDING_JWT_AUDIENCE: offboarding-be
+      OFFBOARDING_EXCHANGE_AUDIENCE: identity-provider
+      OFFBOARDING_AGENT_CA: /certs/ca.pem
+      OFFBOARDING_AGENT_CLIENT_CERT: /certs/ga-client.pem
+      OFFBOARDING_AGENT_CLIENT_KEY: /certs/ga-client.key
+    mem_limit: 1g
+    healthcheck:
+      start_period: 90s
+  offboarding-ui:
+    image: simpl-full-offboarding-ui:run7
+    environment:
+      KEYCLOAK_URL: https://authority.be.auth.simpl.test:8443/auth
+      KEYCLOAK_REALM: authority
+      KEYCLOAK_CLIENT_ID: offboarding-ui
+      API_BASE: /v1
+      IDP_BASE: /tier1/v2
+    volumes: !override
+      - ./offboarding/run7/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]

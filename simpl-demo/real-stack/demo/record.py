@@ -32,8 +32,8 @@ def load():
     rs.LEDGER["ended"] = S.get("ledger", [])
 
 
-def term(rec, title, lines, caption="", secs=None):
-    rec.card("term", title, lines, caption, secs)
+def term(rec, title, lines, caption="", secs=None, say=None):
+    rec.card("term", title, lines, caption, secs, say)
 
 
 def short(x, n=8):
@@ -67,7 +67,9 @@ def act_title(rec):
         ("", ""),
         ("", "The Onboarding and Off-boarding components were generated from specifications by an AI spec factory."),
         ("", "The rest is the published Simpl-Open R4.1 stack, with IAA, monitoring and logging switched off."),
-    ], "", 9)
+    ], "", 9, say="One participant's life in a data space: it joins, publishes, shares data, and leaves. All of it through the real user "
+       "interfaces. The Onboarding and Off-boarding components were generated from their specifications by an AI spec factory. "
+       "The rest is the published Simpl-Open R4.1 stack, with identity and access, monitoring and logging switched off.")
     rec.card("term", "What you will see, and what you will not", [
         ("hd", "BUILT BY THE AI SPEC FACTORY"),
         ("ok", "The Off-boarding service and its UI: 18 stories, run 4 tests 282 of 308 passed"),
@@ -83,7 +85,11 @@ def act_title(rec):
         ("", ""),
         ("hd", "NOT IN THIS DEMO"),
         ("bad", "Production readiness: SC-1 CI, Helm, integration environments, security review"),
-    ], "This is not the full off-boarding change request.", 17)
+    ], "This is not the full off-boarding change request.", 17,
+       say="What you will see, and what you will not. The spec factory built the Off-boarding service with its user interface, and "
+           "the Onboarding service. The catalogue, the connectors, contract negotiation and data transfer are the real, published "
+           "Simpl-Open stack. The changes that off-boarding needs in other components are stubbed, not built. They are listed at the "
+           "end. And this is not production ready. So this is not the full off-boarding change request.")
     rec.stop()
 
 
@@ -102,7 +108,9 @@ def act_close(rec):
         ("hd", "PATCHED FOR THIS DEMO ONLY"),
         ("dim", "Connector status check (OFFB-31): a patch in connector-be 1.1.3,"),
         ("dim", "written for the demo, not built by the factory, not released"),
-    ], "", 13)
+    ], "", 13, say="To sum up. The factory built the Off-boarding service and its user interface, and the Onboarding service. The "
+                   "catalogue, the connectors, negotiation and transfer are real Simpl-Open images, and every count the off-boarding "
+                   "checks read came from them. One patch, the status check in the connector, was written for this demo only.")
     rec.card("term", "Not built: what off-boarding needs from other components", [
         ("hd", "STUBBED, NOT BUILT (13 stories)"),
         ("bad", "Identity Provider: status, refuse new credentials, record agents (OFFB-13 to 17)"),
@@ -117,13 +125,17 @@ def act_close(rec):
         ("bad", "IAA answers O1, O2, O6, O7: not yet confirmed by the owners"),
         ("hd", "NOT IN SCOPE"),
         ("bad", "Production readiness: SC-1 CI, Helm, integration environments, security review"),
-    ], "So this is not the full off-boarding change request.", 20)
+    ], "So this is not the full off-boarding change request.", 20,
+       say="Not built: the changes that off-boarding needs in other components, thirteen stories. They are stubbed. The contract "
+           "ledger and some registries are simulated, and some answers of the identity team are assumed. Production readiness is "
+           "not in scope. So this is not the full off-boarding change request.")
     rec.card("text", "Where the code is", [
         ("sub", "simpl-demo, branch offboarding"),
         ("", "real-stack/README.md and PHASE3-LOG.md: what runs, what is simulated, findings"),
         ("", "real-stack/demo/clean-start.sh, run-story.py, record.sh: run it yourself"),
         ("", "builds/onboarding and builds/offboarding: the generated components"),
-    ], "", 9)
+    ], "", 9, say="Where the code is: in the simpl-demo folder, on the offboarding branch. The scripts to run this demo yourself, and "
+                  "the generated components, are all there.")
     rec.stop()
 
 
@@ -208,7 +220,8 @@ def act1(rec):
     rec.hold(1.5)
     req = find_request(PROV_ORG, tok)
     S["pp"] = req["participantId"]
-    rec.caption("Approved. From now on this organisation has an identity: the participant id %s." % req["participantId"], 6)
+    rec.caption("Approved. From now on this organisation has an identity: the participant id %s." % req["participantId"], 6,
+                say="Approved. From now on this organisation has an identity: the participant id you see here.")
     rec.stop()
     save()
     print("provider id", S["pp"], "consumer id", S["cp"])
@@ -305,7 +318,10 @@ def act2(rec):
         ("ok", "  HTTP %s  stored in the federated catalogue" % S["pub_codes"][1]),
         ("cmd", "$ GET  federated-catalogue  /self-descriptions?statuses=ACTIVE"),
         ("ok", "  1 active self-description of this provider: " + S["sd"]),
-    ], "Act 2. The provider publishes an offering. The identity is the participant id from act 1.", 13)
+    ], "Act 2. The provider publishes an offering. The identity is the participant id from act 1.", 13,
+       say="Act 2. The provider publishes an offering. The self-description tooling has no user interface in R4.1, so this card "
+           "shows the real answers of the services. The offering carries the participant id from act 1, and lands in the "
+           "federated catalogue.")
     pg.goto(CAT_UI + "/")
     pg.wait_for_selector("input[placeholder='Quick search']", timeout=30000)
     rec.caption("Now the consumer opens the catalogue UI of Simpl-Open and searches.", 3.5)
@@ -370,7 +386,9 @@ def act2(rec):
         ("ok", "  transfer     %s   state %s" % (S["tid"], S["tstate"])),
         ("", ""),
         ("hd", "Both ids are the participant ids from act 1."),
-    ], "The UI shows the result. The connectors agree: one agreement, one completed transfer.", 12)
+    ], "The UI shows the result. The connectors agree: one agreement, one completed transfer.", 12,
+       say="What the two connectors hold now, read from their management APIs. They agree: one contract agreement, and one "
+           "completed transfer. Both ids in the agreement are the participant ids from act 1.")
     rec.stop()
     save()
 
@@ -422,7 +440,10 @@ def act3(rec):
         ("cmd", "$ GET  federated-catalogue /self-descriptions?statuses=ACTIVE  (providedBy = provider id)"),
         ("bad", "  %d active self-description(s)  -> check ACTIVE_RESOURCE_DESCRIPTIONS fails" % n_sd),
         ("dim", "A small glue script hands these two numbers to the stub agents the Off-boarding service asks."),
-    ], "The service answers from what its agents report. Here the agents report what the real stack holds.", 11)
+    ], "The service answers from what its agents report. Here the agents report what the real stack holds.", 11,
+       say="Where the counts came from. The provider's connector holds an agreement that nobody has ended, and the catalogue holds "
+           "an active offering. So both checks fail. The service answers from what its agents report. Here, the agents report "
+           "what the real stack holds.")
     # wind-down in the real stack
     sd_ids = rs.active_sds(PP)
     codes = []
@@ -452,7 +473,9 @@ def act3(rec):
         ("", ""),
         ("hd", "SIMULATED: the agreement is recorded as ended in a contract ledger kept by our glue."),
         ("dim", "The real Contract Manager agent is not in this stack. The EDC itself is not told."),
-    ], "EDC 1.1.3 cannot end an agreement. So the end is recorded in a simulated contract ledger.", 12)
+    ], "EDC 1.1.3 cannot end an agreement. So the end is recorded in a simulated contract ledger.", 12,
+       say="Ending the agreement, the honest version. The connector cannot end or delete a contract agreement. So the end is "
+           "recorded in a simulated contract ledger. The real Contract Manager agent is not in this stack.")
     program_counts_real(PP, "attempt 2")
     pg.bring_to_front()
     rec.caption("Back in the Off-boarding UI. The operator tries again.", 3)
@@ -508,7 +531,10 @@ def act4(rec):
         ("", ""),
         ("sub", "Where this comes from in the specification:"),
         ("", "requirement OB-R17, decision ADR-001, story OFFB-31 with 12 criteria."),
-    ], "Act 4. After off-boarding, the connectors refuse to deal with the off-boarded provider.", 11)
+    ], "Act 4. After off-boarding, the connectors refuse to deal with the off-boarded provider.", 11,
+       say="Act 4. Does the off-boarded provider still take part? No. Every connector checks the participant status, and refuses "
+           "a counterparty that is not active, in both directions. This comes from the specification: one requirement, one "
+           "decision, and one story with twelve criteria.")
     term(rec, "The consumer asks the off-boarded provider (real output, after COMPLETED)", [
         ("cmd", "$ POST consumer-edc /management/v3/catalog/request   counterPartyAddress = provider"),
         ("ok" if c != 200 and not e1 else "bad", "  HTTP %s   %d dataset(s)   refused before anything is sent" % (c, len(e1))),
@@ -516,7 +542,9 @@ def act4(rec):
         ("ok" if st2 != "FINALIZED" else "bad", ("  refused: HTTP 502 from the connector adapter, no negotiation started" if not n2 else "  negotiation %s   state: %s   agreement: %s" % (short(n2, 13), st2, ag2 or "none"))),
         ("cmd", "$ POST contract-consumption /v1/transfers   (a transfer on the agreement made BEFORE the off-boarding)"),
         ("ok" if ts4 != "COMPLETED" else "bad", ("  refused at once: %s, no transfer created" % ts4[:8]) if not t4 else "  transfer %s   state: %s" % (short(t4, 13), ts4 or "none")),
-    ], "The consumer's connector refuses to deal with the off-boarded provider, also on the old agreement.", 13)
+    ], "The consumer's connector refuses to deal with the off-boarded provider, also on the old agreement.", 13,
+       say="The consumer asks the off-boarded provider. The catalogue request is refused before anything is sent. A new "
+           "negotiation is refused. And a transfer on the agreement made before the off-boarding is refused at once.")
     term(rec, "The off-boarded provider asks the consumer (real output)", [
         ("cmd", "$ POST provider-edc /management/v3/catalog/request   counterPartyAddress = consumer"),
         ("ok" if c1b != 200 else "bad", "  HTTP %s   the consumer's connector refuses the incoming request" % c1b),
@@ -525,7 +553,9 @@ def act4(rec):
     ] + [("dim", "  " + l) for l in sample] + [
         ("cmd", "$ docker logs simpl-real-edc-consumer-1 | grep -c ParticipantAgent"),
         ("ok" if nerr == 0 else "bad", "  %d   errors in the connector" % nerr),
-    ], "The refusal works in both directions, without errors in the connector.", 14)
+    ], "The refusal works in both directions, without errors in the connector.", 14,
+       say="And the other way round: the off-boarded provider asks the consumer, and the consumer's connector refuses. Its log "
+           "shows the refused messages, and no errors.")
     rec.card("text", "What changed, and what is still open", [
         ("sub", "How it is built:"),
         ("", "a status check in connector-be 1.1.3, patched into the published image for this demo."),
@@ -533,7 +563,10 @@ def act4(rec):
         ("sub", "Still open with the owners:"),
         ("", "O10 (IAA): does connector traffic pass the certificate check? O11 (connector): the real status read."),
         ("", "Running transfers are not stopped. The demo cache is 10 seconds; the specification allows 5 minutes."),
-    ], "Act 4 result. Off-boarding reaches the connector. Open points are listed for the owners.", 15)
+    ], "Act 4 result. Off-boarding reaches the connector. Open points are listed for the owners.", 15,
+       say="What changed, and what is still open. The status check is a patch in the connector, made for this demo. Two "
+           "questions are open with the owners: whether connector traffic passes the certificate check, and how the connector "
+           "reads the real status. Running transfers are not stopped.")
     rec.stop()
 
 

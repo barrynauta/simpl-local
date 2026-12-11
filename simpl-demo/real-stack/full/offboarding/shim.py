@@ -197,6 +197,15 @@ class H(BaseHTTPRequestHandler):
         self.send_response(status); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
         log(self.command, self.path.split("?")[0], status)
     def body(self):
+        # chunked bodies too: Off-boarding run 7 (Spring RestClient) sends PUT bodies with Transfer-Encoding: chunked and no Content-Length (11 Dec 2026)
+        if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
+            out = b""
+            while True:
+                size = int(self.rfile.readline().split(b";")[0].strip() or b"0", 16)
+                if size == 0:
+                    while self.rfile.readline().strip(): pass
+                    return out or None
+                out += self.rfile.read(size); self.rfile.readline()
         n = int(self.headers.get("Content-Length") or 0); return self.rfile.read(n) if n else None
     def handle_any(self):
         u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query); p = u.path.rstrip("/"); m = self.command; b = self.body()
