@@ -2,7 +2,7 @@
 
 A monorepo of **local-evaluation stacks for Simpl-Open components**, designed to prove component modularity by running each in isolation on a single 16 GB Mac (OrbStack or Docker Desktop). Each subdirectory is a self-contained scripts-and-documentation project that clones the relevant upstream source from [`code.europa.eu/simpl`](https://code.europa.eu/simpl) at build time, builds it, and runs it under Docker Compose against only the dependencies that component genuinely needs.
 
-No upstream Simpl-Open code is committed to this repo. Each subproject's `start.sh` clones what it needs into a gitignored `repos/` directory.
+No upstream Simpl-Open source code is committed to this repo. Each stack's `start.sh` clones what it needs into a gitignored `repos/` directory; the demo stacks use the published images. The spec factory and its generated components, the requirements pages and the documentation drafts are this repo's own work.
 
 ## Spec factory: presentations
 
@@ -11,6 +11,7 @@ The [spec factory](./simpl-spec-factory/README.md) checks if specifications are 
 - **General deck:** [PowerPoint](./simpl-spec-factory/presentations/spec-factory.pptx) · [PDF](./simpl-spec-factory/presentations/spec-factory.pdf)
 - **Simpl deck:** [PowerPoint](./simpl-spec-factory/presentations/spec-factory-simpl.pptx) · [PDF](./simpl-spec-factory/presentations/spec-factory-simpl.pdf), the question, the answer so far, the method applied to Simpl-Open and the results
 - **In plain words:** [How the spec factory works](./simpl-spec-factory/HOW-IT-WORKS.md)
+- **Run a generated component yourself:** [installation guide](./simpl-spec-factory/INSTALL.md), a `git clone` and one start command per component (Schema Manager, Off-boarding, Onboarding)
 
 ---
 
@@ -23,17 +24,21 @@ The [spec factory](./simpl-spec-factory/README.md) checks if specifications are 
 | [`simpl-orchestration/`](./simpl-orchestration/README.md) | Orchestration Platform (Dagster) | Demonstration stack — re-verified 2026-06-12: bruno 13/13 ✓, Dagster webserver healthy (UI on :3001). Note: `repos/` clones were absent; verified from existing images (re-tagged `simpl-orchestration-local-*` → `simpl-orchestration-*` after the folder rename) | Local Dagster-based orchestration stack with seed data and a Bruno collection for exploring the pipeline. |
 | [`simpl-vocabulary-manager/`](./simpl-vocabulary-manager/README.md) | Vocabulary Manager + UI (`simpl-vocabulary-manager`, `simpl-vocabulary-manager-ui`) | Verified end-to-end 2026-06-12 incl. UI (health, seed, JWT-free upload 201, content roundtrip, UI render + proxy) | Spring Boot REST service + Vue 3 UI managing Turtle vocabularies (versioned uploads, external-vocabulary registration, semantic validation incl. bounded OWL reasoning). Single backing service: Apache Jena Fuseki on host port 3031 (clash-free next to the schema-manager stack); UI on 4323. **No auth machinery needed** — backend `JWT.decode()`s the Bearer token without signature verification; the UI's Keycloak switch is disabled via empty env-config values, with a planted long-lived `token` cookie carrying `GA_VOCABULARY_ADMIN` + `email` to open the role gates and feed the API client. UI pinned to branch `release-1.0.0` (upstream `main` is an empty stub); production builds bake base `/vocabulary-ui/`, overridden to `/` at image build. Internal deps resolve anonymously (Maven SDK + npm `@simpl/vue-components` from public code.europa.eu registries). |
 | [`simpl-schema-manager/`](./simpl-schema-manager/README.md) | Schema Manager + UI (`simpl-schema-manager`, `simpl-schema-manager-ui`) | Re-verified 2026-06-12: bruno 14/14 ✓ (API, Fuseki 4/4 datasets, UI, proxy-auth, Kafka producer) — against mid-May clones; upstream `main` has drifted (commits to 2026-06-04). **Upstream notification recipient defaults to a public Mailinator inbox; every schema lifecycle event leaks audit trail there** (see subproject README) | Spring Boot REST service + Vue 3 UI managing JSON-LD/SHACL schemas, versions, and webhook subscribers. Comes with Apache Jena Fuseki (RDF triplestore), Kafka, and Kafka UI. Auto-creates four Fuseki datasets at boot. **Keycloak deliberately bypassed** via empty UI env vars (built-in `isAuthenticationEnabled()` switch) + nginx auth-header injection of a hand-crafted JWT (backend uses `JWT.decode()`, no signature verification). Mechanics in [`docs/schema-manager-bypass.md`](./simpl-schema-manager/docs/schema-manager-bypass.md). |
-
 | [`simpl-edc/`](./simpl-edc/README.md) | EDC connector — two-agent (provider + consumer) | Verified end-to-end 2026-06-13: negotiation FINALIZED, MinioS3-PUSH transfer COMPLETED, file confirmed in consumer-bucket (needs Java 21 runtime — vendored Gaia-X S3 extension) | **The first two-agent stack**: two Simpl EDC connectors (same image, provider/consumer configs) driving a real DSP exchange — catalogue → contract negotiation → `MinioS3-PUSH` transfer of an object from `provider-bucket` to `consumer-bucket`. Backing: 2× Postgres + MinIO. **No auth machinery** — inherits upstream `local/` bypasses: hardcoded `mocked.agent.identity.attributes` (no Tier-1/Keycloak), `contractmanager.extension.enabled=false` (auto-finalize, no contract-manager mock), in-memory vault (no OpenBao), and `start.sh` flips `transfer.extension.enabled=false` (no Dagster callback). `start.sh` regenerates containerized configs from upstream (localhost→service-name) each run. First build ~10 min (EDC Maven tree). Design + wiring in [`docs/edc-two-agent-design.md`](./simpl-edc/docs/edc-two-agent-design.md). |
 | [`simpl-contract/`](./simpl-contract/README.md) | Contract service (`contract` backend + `contract-ui` shell) | Verified 2026-06-26: backend health-green (Postgres + Kafka, env-driven `default` profile); UI **read path** renders a seeded agreement through nginx; **create-contract-data Kafka round-trip** green (`errorCode 0`, rendered HTML + SHA-256). **`contract-ui` is a non-integrated stub upstream** (copied Monitoring FE — `package.json` still `monitoring-reporting-fe`, `httpClient` never called, fake "Alexander WILLIAMS" header) — this stack adds the integration. | Spring Boot contract-establishment backend (R17 family) + React/Vite UI behind nginx. **Configurable auth switch** (`VITE_PUBLIC_AUTH_MODE`) added via a pull-safe `ui-overlay/` to disable Keycloak (contract-ui has no upstream switch and hardwires a remote sandbox + `localhost:3001` redirect). nginx injects the backend's `X-Api-Key` (OpenAPI `ApiKeyAuth`), keeping the secret out of the browser bundle. `ContractViewPage` overlay calls `GET /contract/v1/agreements/{id}`; `seed.sh` seeds data. A WireMock `catalogue-stub/` + `drive-create.sh` exercise the create-contract-data flow end to end. **Full create/sign is out of scope** — agreements persist only in the EDC-connector-driven *sign* flow (signer `/v1/documents/sign` + vc-issuer + wallet `/v1/wallets` + catalogue); `wallet-service` is develop-only and the shipped `stubs` service is stale (wrong signer path, no vc/wallet) → the component is **not independently runnable end to end**. Design in [`docs/architecture.md`](./simpl-contract/docs/architecture.md); upstream-stub findings in [`docs/contract-ui-stub-findings.md`](./simpl-contract/docs/contract-ui-stub-findings.md). |
-
 | [`simpl-sd-tooling/`](./simpl-sd-tooling/README.md) | SD Tooling (`simpl-sd-ui` + `sdtooling-api-be` + `sdtooling-validation-api-be`) | Verified end-to-end 2026-07-06: 3 seeded schemas served, SHACL-driven 8-step wizard renders, full API authoring loop green (enrich → finalize/sign → publish) against one WireMock standing in for all peers | The Creation Wizard a provider uses to author, SHACL-validate, sign, and publish Self-Descriptions. Astro SSR UI (BFF pattern) + two Spring Boot backends, **no datastores at all** - schemas are static TTL/JSON pairs on a volume (replacing the schema-sync-adapter chain: Postgres + Kafka + IAA not needed). **No auth** (`WEB_MVC_BEARER_TOKEN_REQUIRED=false` + empty Keycloak env in the UI; validation-api has no security upstream at all). One WireMock stubs authentication-provider, connector-adapter (echoes the SD + injects the EDC fields the real adapter adds), asset-orchestrator, vc-issuer, catalogue-adapter, federated-catalogue, and the tier2 clients' mTLS keypair bootstrap (throwaway self-signed key, generated + gitignored). Upstream gotchas documented: `${env.PROJECT_RELEASE_VERSION}` poms, any-non-empty `USE_MOCK_APIS` enables UI mocks. |
 | [`simpl-files/`](./simpl-files/README.md) | Simpl-Files (contract/SLA template server) | Verified standalone 2026-07-21: one nginx container, **zero dependencies**; `/status` UP and the contract-template JSON served | Stock nginx serving static contract/SLA templates (JSON + PDF, baked into the image) that a provider references by URL when authoring a Self-Description via SD-Tooling. **No auth, no datastore, no dependencies**: Docker `run` is the whole local form (the repo's Helm chart is the k8s / agent-embedded form; the shipped install/deployment guides are ignored, their `docker run` mounts the wrong path). Tier-2 Provider-Agent leaf, mis-listed as a flat "Mandatory Component" though only a provider needs it. |
-| [`simpl-spec-factory/`](./simpl-spec-factory/README.md) | Spec factory: checks if specifications are good enough to build from, by letting AI agents test and build a component from them. First component: Vocabulary Manager (backend + UI) | Run 14 done 2026-11-23: 664 of 668 test scenarios pass (one build bug, one test bug), list speed target met, 94 points found in the specifications (14 blocking), 224 written decisions. Run 1 (2026-10-27): 74 of 74 API scenarios on the factory build, 58 of 74 on upstream | **Not an upstream stack**: a personal experiment, no upstream source code used. Start with [How the spec factory works](./simpl-spec-factory/HOW-IT-WORKS.md) (plain words) or the [presentations](./simpl-spec-factory/presentations/README.md) (PowerPoint and PDF). Every gap in the specifications becomes a written decision with a question for its owner; tests and code are written by separate agents that never see each other's work. |
+| [`simpl-spec-factory/`](./simpl-spec-factory/README.md) | Spec factory: checks if specifications are good enough to build from, by letting AI agents test and build a component from them | Latest runs (December 2026), each judged against one fixed definition of good enough: Off-boarding run 7 (353 of 354 scenarios, own tests 99.5% line coverage), Onboarding run 6 (GOOD ENOUGH, 481 of 502 criteria), Schema Manager run 2 (GOOD ENOUGH, 171 of 188 criteria). Earlier: Vocabulary Manager run 14 (2026-11-23, 664 of 668 scenarios) | **Not an upstream stack**: a personal experiment. The generated components live on their own branches (`offboarding`, `onboarding-run2`, `schema-manager`); [run one yourself](./simpl-spec-factory/INSTALL.md) with `git clone` and `docker compose up`. Start with [How the spec factory works](./simpl-spec-factory/HOW-IT-WORKS.md) (plain words) or the [presentations](./simpl-spec-factory/presentations/README.md). Every gap in the specifications becomes a written decision with a question for its owner; tests and code are written by separate agents that never see each other's work. |
 | [`requirements-poc/`](./requirements-poc/README.md) | Requirements publication proof of concept: ten Jira requirements items (L0 to user story) as readable, traceable pages | Built 2026-11-10 from the PSO export of the same ten items: 3 of 10 trace to a business process in Jira, 1 only from the public process page, 6 tagged as orphans | **Not an upstream stack**: a one-off counter proposal to the first publication attempt in `simpl/pso/jira-test-issues`, for internal PSO review. Start page, levels from the Development Handbook, a view per business process, an item table, a trace-gap check against the handbook linking rules, and a [proposal](./requirements-poc/proposal.md) with 11 requirements for the generator PSO will build. One page per item, named after the Jira key. |
 | [`Requirements/`](./Requirements/README.md) | Simpl-Open requirements by business process: one folder per business process, its page is the L0 item with the L1 folders directly inside, plus the business process description and dynamic view | Built 2026-12-08 from the foundations `requirements` export (7 Dec 2026) and `business-processes`: 24 processes with requirements, 1876 items, 0 dead links; the non-functional L0 (SIMPL-10886) left out | **Not an upstream stack**: generated by [`tools/build-requirements/build.py`](./tools/build-requirements/README.md). Run it again after each export; it rebuilds `Requirements/` from scratch. |
+| [`simpl-offboarding/`](./simpl-offboarding/README.md) | Off-boarding a participant: a new business process, written from scratch | Experiment of the AI mini-lab (4 Dec 2026) | **Not an upstream stack**: the process taken through the eight steps from business process to specifications; the specifications the spec factory builds Off-boarding from. |
+| `simpl-demo/` | Demo stacks: one participant's life in a data space (join, publish, share, leave) through the real user interfaces | `real-stack/`: published R4.1 images (catalogue chain, provider and consumer side), smoke test 44 checks; `builds/`: the factory-built Onboarding and Off-boarding used in the [demo video](./simpl-demo/real-stack/demo/demo.mp4) (8 min, with voice; see [`VIDEO.md`](./simpl-demo/real-stack/demo/VIDEO.md)) | Published Simpl-Open R4.1 images, not rebuilt; the parts that are not R4.1 (factory builds, stubs, glue) are named in [`real-stack/README.md`](./simpl-demo/real-stack/README.md). The full stack with IAA (`real-stack/full/`) lives on the `offboarding` branch. |
+| [`simpl-infrastructure/`](./simpl-infrastructure/README.md) | Infrastructure provisioning (`infrastructure-be`, `infrastructure-fe`) | Built and verified 2026-07-12 | Backend for deployment scripts, provisioner templates and cloud environments, plus the React UI, with Postgres and Kafka. The external provisioner it talks to is not part of the stack. |
+| [`simpl-infrastructure-provisioner/`](./simpl-infrastructure-provisioner/README.md) | Crossplane Infrastructure Provisioner | Experiment: validation of the upstream installation guides | **Kubernetes based** (Helm on OrbStack's built-in Kubernetes), because the component has no Docker Compose form. |
+| `sd-ui-guide-walkthrough/` | Walkthrough of the SD UI user guide | Bug reports only | Findings in [`simpl-sd-ui`](./sd-ui-guide-walkthrough/bug-reports/simpl-sd-ui.md) and [`simpl-vue-components`](./sd-ui-guide-walkthrough/bug-reports/simpl-vue-components.md). |
+| [`documentation-restructure/`](./documentation-restructure/README.md) | Draft structure for the Simpl-Open documentation | Work in progress, not validated | **Not an upstream stack**: the structural blueprint of Simpl-Open as one navigable tree. |
 
-*Status dates are per-stack verification dates against upstream `main` at that time. Matrix last reviewed: 2026-07-06.*
+*Status dates are per-stack verification dates against upstream `main` at that time. Matrix last reviewed: 2026-12-11 (new rows and the spec factory row; older statuses kept with their own dates).*
 
 ---
 
@@ -154,7 +159,9 @@ cd simpl-orchestration && ./start.sh         # Dagster orchestration stack
 cd simpl-schema-manager && ./start.sh        # Schema Manager (Fuseki + Kafka) stack
 ```
 
-First runs take 8–20 minutes per component (Maven dependency download + Docker image builds). Subsequent starts are under 30 seconds. Each subproject's README has component-specific verification steps.
+The other stacks start the same way; see each folder's README. For a component built by the spec factory, follow the [installation guide](./simpl-spec-factory/INSTALL.md).
+
+First runs take 8 to 20 minutes per component (Maven dependency download + Docker image builds). Subsequent starts are under 30 seconds. Each subproject's README has component-specific verification steps.
 
 To stop:
 
@@ -173,7 +180,7 @@ Common to all subprojects:
 |------|---------|-------|
 | Docker | 20.10+ | [OrbStack](https://orbstack.dev/) recommended on Mac |
 | Docker Compose | 2.0+ | Bundled with OrbStack and Docker Desktop |
-| Java JDK | 17 or 21 | Per subproject — `simpl-catalogue` compiles to 17, `simpl-notification-service` requires 21 |
+| Java JDK | 17 or 21 | Only for stacks that build on the host: `simpl-catalogue` compiles to 17, `simpl-notification-service` and `simpl-edc` need 21. The spec factory components build inside Docker. |
 | Git | 2.30+ | |
 
 System minimums vary per subproject. Allocate at least 8 GB to Docker if running `simpl-catalogue`; 4 GB suffices for `simpl-notification-service`. See each subproject's README for exact recommendations.
@@ -182,39 +189,7 @@ System minimums vary per subproject. Allocate at least 8 GB to Docker if running
 
 ## Repository structure
 
-```
-simpl-local/
-├── README.md                         This file — umbrella index.
-├── documentation/                    Repo-wide reference docs (not tied to one stack).
-│   ├── README.md                     Documentation index.
-│   ├── simpl-dataspace-landscape.md  Non-technical map of the European data-space landscape.
-│   ├── simpl-dssc-mapping.md         Simpl-Open ↔ DSSC Blueprint V3.0 mapping.
-│   └── simpl-tractusx-comparison.md  Simpl-Open ↔ Tractus-X / Catena-X technical comparison.
-├── simpl-catalogue/                  Federated Catalogue local stack.
-│   ├── README.md                     Walkthrough, status, architecture observations.
-│   ├── docker-compose.yml
-│   ├── start.sh, stop.sh, seed.sh
-│   ├── docs/                         Per-service architecture + manual-setup docs.
-│   └── bruno/                        Bruno HTTP smoke-test collection.
-├── simpl-notification-service/       Notification Service local stack.
-│   ├── README.md                     Walkthrough, status, architectural observations.
-│   ├── docker-compose.yml
-│   ├── start.sh, stop.sh
-│   └── docs/                         Architecture diagram + manual-setup walkthrough.
-├── simpl-orchestration/              Orchestration Platform (Dagster) local stack.
-│   ├── README.md                     Purpose, quickstart, Dagster walkthrough.
-│   ├── docker-compose.yml
-│   ├── start.sh
-│   ├── dagster/, dagster-patches/    Dagster runtime and local patches.
-│   ├── seed/                         Seed data for the sample pipeline.
-│   ├── bruno/                        Bruno API collection for exploration.
-│   └── scripts/
-└── simpl-schema-manager/             Schema Manager local stack.
-    ├── README.md                     Walkthrough, status, smoke test.
-    ├── docker-compose.yml, Dockerfile.local
-    ├── start.sh, stop.sh
-    └── docs/                         Architecture diagram + manual-setup walkthrough.
-```
+One folder per stack or experiment, listed in the [subprojects table](#subprojects) above. A stack folder usually holds a `README.md` (walkthrough, status, findings), `docker-compose.yml`, `start.sh` and `stop.sh`, a `docs/` folder and often a `bruno/` smoke-test collection. Cross-cutting documents are in [`documentation/`](./documentation/README.md), helper scripts in `tools/`.
 
 Each subproject was previously a standalone repository (`simpl-catalogue-local`, `simpl-notification-service-local`, `simpl-orchestration-local`) and was absorbed into this monorepo via `git subtree add`, preserving full commit history. The original repositories on GitHub have been archived. `simpl-schema-manager/` was added directly into the monorepo (no prior standalone repo).
 
