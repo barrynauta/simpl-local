@@ -1,0 +1,17 @@
+export * from './eidas-attributes.service';
+import { EIDASAttributesService } from './eidas-attributes.service';
+export * from './mime-types.service';
+import { MimeTypesService } from './mime-types.service';
+export * from './onboarding-requests-management.service';
+import { OnboardingRequestsManagementService } from './onboarding-requests-management.service';
+export * from './onboarding-statuses.service';
+import { OnboardingStatusesService } from './onboarding-statuses.service';
+export * from './onboarding-templates.service';
+import { OnboardingTemplatesService } from './onboarding-templates.service';
+export * from './onboarding-users.service';
+import { OnboardingUsersService } from './onboarding-users.service';
+export * from './onboarding-validation-rules.service';
+import { OnboardingValidationRulesService } from './onboarding-validation-rules.service';
+export * from './participant-types.service';
+import { ParticipantTypesService } from './participant-types.service';
+export const APIS = [EIDASAttributesService, MimeTypesService, OnboardingRequestsManagementService, OnboardingStatusesService, OnboardingTemplatesService, OnboardingUsersService, OnboardingValidationRulesService, ParticipantTypesService];

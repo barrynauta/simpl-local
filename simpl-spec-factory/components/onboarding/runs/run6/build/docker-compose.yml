@@ -1,0 +1,214 @@
+# Onboarding build stack (compose project ob-factory-run6). Start with: bash stack.sh up
+# Host ports are the build profile's only: 8390 stubs, 8393 Keycloak admin, 8394 eIDAS-off API, 8395 Mailpit API,
+# 8396 gateway, 8397 backend (127.0.0.1, API and actuator, one port), 8399 store-down API, 4633 UI, 4634 eIDAS-off UI.
+# Every image is pinned by digest. Secrets come from the environment (.env, written by stack.sh), never from an image.
+name: ob-factory-run6
+
+x-backend-env: &backend-env
+  DB_URL: jdbc:postgresql://postgres:5432/onboarding
+  DB_USERNAME: onboarding
+  DB_PASSWORD: ${ONBOARDING_DB_PASSWORD:?run stack.sh up}
+  FLYWAY_ENABLED: "true"
+  EIDAS_ENABLED: "true"
+  KEYCLOAK_URL: http://keycloak:8080
+  KEYCLOAK_SERVICE_REALM: onboarding
+  KEYCLOAK_SERVICE_CLIENT_ID: onboarding-sa
+  KEYCLOAK_SERVICE_CLIENT_SECRET: ${KEYCLOAK_SERVICE_CLIENT_SECRET:?run stack.sh up}
+  KEYCLOAK_NOTARY_REALM: authority
+  KEYCLOAK_NOTARY_CLIENT_ID: test-client
+  KEYCLOAK_NOTARY_CLIENT_SECRET: ${KEYCLOAK_NOTARY_CLIENT_SECRET:?run stack.sh up}
+  KEYCLOAK_APPLICANT_REALM: onboarding
+  IDENTITY_PROVIDER_URL: http://stubs:8080
+  SECURITY_ATTRIBUTES_PROVIDER_URL: http://stubs:8080
+  EIDAS_USERINFO_URL: http://stubs:8080/eidas/userinfo
+  APPRISE_URL: http://apprise:8000/notify/
+  # OWA-API7: rules may only send documents to these validation services
+  DOCUMENT_VALIDATOR_ALLOWED_PREFIXES: "http://stubs:8080/"
+  APPRISE_MAIL_TARGET: "mailto://mailpit:1025?from=onboarding@simpl.local&to={to}&mode=insecure"
+  # CORS belongs to the gateway (it answers for 4633 and 4634); a backend behind it adds none, or browsers see two headers.
+  CORS_ALLOWED_ORIGINS: ""
+  # Test-only timing knobs (E6, build profile 'timing'): one HOUR of an expiration timeframe lasts 1 s here.
+  ONBOARDING_EXPIRY_HOUR_LENGTH: PT1S
+  ONBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+  ONBOARDING_EVALUATION_TIMEOUT: PT30S
+  ONBOARDING_STUCK_JOB_INTERVAL: PT5S
+  ONBOARDING_RETENTION_PERIOD: P30D
+  ONBOARDING_RETENTION_JOB_INTERVAL: PT1M
+  ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL: PT5S
+  ONBOARDING_JOB_LOCK_AT_MOST: PT30S
+  JAVA_TOOL_OPTIONS: "-Xmx384m"
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+    environment:
+      POSTGRES_DB: onboarding
+      POSTGRES_USER: onboarding
+      POSTGRES_PASSWORD: ${ONBOARDING_DB_PASSWORD:?run stack.sh up}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onboarding -d onboarding"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8396/auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    volumes:
+      - ./iaa-slice/keycloak/authority-realm.json:/opt/keycloak/data/import/authority-realm.json:ro
+      - ./iaa-slice/keycloak/onboarding-realm.json:/opt/keycloak/data/import/onboarding-realm.json:ro
+    ports: ["8393:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/onboarding HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  tier1-gateway:
+    image: code.europa.eu:4567/simpl/simpl-open/security/access-control-and-trust/supporting-security-services/gateway/tier-1-gateway:3.0.5@sha256:3518ff21930021eda0e2b9e89fdc4a5399afbae2685aeb31fb59f7d100be6165
+    platform: linux/amd64
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics -Xmx256m"
+      SPRING_PROFILES_ACTIVE: authority
+      SERVER_PORT: "8396"
+      GATEWAY_URL: http://localhost:8396
+      KEYCLOAK_URL: http://keycloak:8080
+      ONBOARDING_URL: http://backend:8080
+      IDENTITY_PROVIDER_URL: http://stubs:8080
+      USERSROLES_URL: http://stubs:8080
+      SAP_URL: http://stubs:8080
+      AUTHENTICATION_PROVIDER_URL: http://stubs:8080
+      EJBCA_URL: http://stubs:8080
+      # The build's two UIs (threat model I6): 4633, and 4634 with the eIDAS switch off (D68).
+      CORS_ALLOWED_ORIGINS: "http://localhost:4633,http://localhost:4634"
+      CORS_ALLOWED_HEADERS: "*"
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_TRUSTED_PROXIES: ".*"
+    volumes:
+      - ./iaa-slice/gateway.yml:/config/application.yaml:ro
+    ports: ["8396:8396"]
+    mem_limit: 640m
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  stubs:
+    build:
+      context: ./infra/wiremock
+    image: ob-factory-run6-wiremock:dev
+    command: ["--global-response-templating", "--disable-banner", "--port", "8080"]
+    volumes:
+      - ./stubs/mappings:/home/wiremock/mappings:ro
+    ports: ["8390:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8080/__admin/health >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  mailpit:
+    build:
+      context: ./infra/mailpit
+    image: ob-factory-run6-mailpit:dev
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports: ["8395:8025"]
+
+  apprise:
+    build:
+      context: ./infra/apprise
+    image: ob-factory-run6-apprise:dev
+    environment:
+      APPRISE_STATEFUL_MODE: disabled
+    depends_on: [mailpit]
+
+  backend:
+    build:
+      context: ./backend
+    image: ob-factory-run6-backend:dev
+    environment:
+      <<: *backend-env
+    # build profile E5: one port for API and actuator, published on loopback only; the gateway routes to 8080
+    ports: ["127.0.0.1:8397:8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      stubs:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  backend-eidas-off:
+    image: ob-factory-run6-backend:dev
+    environment:
+      <<: *backend-env
+      EIDAS_ENABLED: "false"
+      FLYWAY_ENABLED: "false"
+      CORS_ALLOWED_ORIGINS: http://localhost:4634
+    ports: ["8394:8080"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend-store-down:
+    image: ob-factory-run6-backend:dev
+    profiles: ["store-down"]
+    environment:
+      <<: *backend-env
+      # A store that refuses every connection: every operation that needs it answers 503.
+      DB_URL: jdbc:postgresql://127.0.0.1:1/onboarding?connectTimeout=2
+      FLYWAY_ENABLED: "false"
+    ports: ["8399:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/liveness | grep -q UP"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  ui:
+    build:
+      context: ./ui
+    image: ob-factory-run6-ui:dev
+    profiles: ["ui"]
+    environment:
+      EIDAS_ENABLED: "true"
+      KEYCLOAK_URL: http://localhost:8396/auth
+      KEYCLOAK_REALM: onboarding
+      KEYCLOAK_MANAGEMENT_REALM: authority
+      KEYCLOAK_CLIENT_ID: frontend-cli
+      API_URL: http://localhost:8396
+      APPLICANT_API_PREFIX: /onboardingApplicantApi
+      MANAGEMENT_API_PREFIX: /onboardingManagementApi
+      IDENTITY_API_PREFIX: /identityApplicantApi
+    ports: ["4633:8080"]
+
+  ui-eidas-off:
+    image: ob-factory-run6-ui:dev
+    profiles: ["ui"]
+    environment:
+      EIDAS_ENABLED: "false"
+      KEYCLOAK_URL: http://localhost:8396/auth
+      KEYCLOAK_REALM: onboarding
+      KEYCLOAK_MANAGEMENT_REALM: authority
+      KEYCLOAK_CLIENT_ID: frontend-cli
+      API_URL: http://localhost:8394
+      APPLICANT_API_PREFIX: ""
+      MANAGEMENT_API_PREFIX: ""
+      IDENTITY_API_PREFIX: /identityApplicantApi
+    ports: ["4634:8080"]
+    depends_on: [ui]
+
+volumes:
+  pgdata:

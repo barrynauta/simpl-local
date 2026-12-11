@@ -1,0 +1,101 @@
+@ui @SIMPL-18234
+Feature: SIMPL-18234 [UI] [IMPROVEMENT] Governance Authority fills application instructions on an onboarding procedure template
+
+  Generic UI scenarios: the criterion text is carried as data; step 60 drives the UI.
+  Not run by the API suite (tag @ui).
+
+  @AC_SIMPL-18234_AC1
+  Scenario: SIMPL-18234 AC1 GIVEN that I am logged in with the Tier 2 authorization manager (T2IAAM) role When I open
+    Given "manager1" is signed in to the UI
+    And the UI situation is
+      """
+      GIVEN that I am logged in with the Tier 2 authorization manager (T2IAAM) role
+      """
+    When the UI user does
+      """
+      When I open the Onboarding Procedure Template creation page
+      """
+    Then the UI shows
+      """
+      Then I want to see a non-mandatory textarea field where I can insert multiline application instructions
+      """
+
+  @AC_SIMPL-18234_AC2
+  Scenario: SIMPL-18234 AC2 GIVEN I am creating an Onboarding Procedure Template with application instructions When I
+    Given "manager1" is signed in to the UI
+    And the UI situation is
+      """
+      GIVEN I am creating an Onboarding Procedure Template with application instructions
+      """
+    When the UI user does
+      """
+      When I click the button to save changes
+      """
+    Then the UI shows
+      """
+      Then the template is successfully saved with the application instructions included
+      """
+
+  @AC_SIMPL-18234_AC3
+  Scenario: SIMPL-18234 AC3 GIVEN that I am logged in with the Tier 2 authorization manager (T2IAAM) role When I open
+    Given "manager1" is signed in to the UI
+    And the UI situation is
+      """
+      GIVEN that I am logged in with the Tier 2 authorization manager (T2IAAM) role
+      """
+    When the UI user does
+      """
+      When I open the Onboarding Procedure Template update page
+      """
+    Then the UI shows
+      """
+      Then I want to see a non-mandatory textarea field where I can update multiline application instructions
+      """
+
+  @AC_SIMPL-18234_AC4
+  Scenario: SIMPL-18234 AC4 GIVEN I am updating an Onboarding Procedure Template with application instructions When I
+    Given "manager1" is signed in to the UI
+    And the UI situation is
+      """
+      GIVEN I am updating an Onboarding Procedure Template with application instructions
+      """
+    When the UI user does
+      """
+      When I click the button to save changes
+      """
+    Then the UI shows
+      """
+      Then the template is successfully saved with the application instructions included
+      """
+
+  @AC_SIMPL-18234_AC5
+  Scenario: SIMPL-18234 AC5 GIVEN that I am logged in with the Tier 2 authorization manager (T2IAAM) role When I open
+    Given "manager1" is signed in to the UI
+    And the UI situation is
+      """
+      GIVEN that I am logged in with the Tier 2 authorization manager (T2IAAM) role
+      """
+    When the UI user does
+      """
+      When I open the Onboarding Procedure Template update page And navigate to the documents or rules tab
+      """
+    Then the UI shows
+      """
+      Then I want to see a warning that suggests "Make sure the application instructions info accurately explains the required documents and rules defined in this section."
+      """
+
+  @AC_SIMPL-18234_AC6
+  Scenario: SIMPL-18234 AC6 GIVEN that I am logged in with the Tier 2 authorization manager (T2IAAM) role When I open
+    Given "manager1" is signed in to the UI
+    And the UI situation is
+      """
+      GIVEN that I am logged in with the Tier 2 authorization manager (T2IAAM) role
+      """
+    When the UI user does
+      """
+      When I open the Onboarding Procedure Template detail page And the application instruction field has been filled
+      """
+    Then the UI shows
+      """
+      Then I want to see the application instructions for that onboarding template
+      """

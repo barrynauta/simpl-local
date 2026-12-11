@@ -1,0 +1,125 @@
+server:
+  port: 8080
+  mime-mappings:
+    yaml: application/yaml
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+  tomcat:
+    max-swallow-size: 32MB
+    connection-timeout: 20s
+
+spring:
+  application:
+    name: onboarding-be
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  threads:
+    virtual:
+      enabled: false
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/onboarding}
+    username: ${DB_USERNAME:onboarding}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      connection-timeout: 3000
+      validation-timeout: 2000
+      initialization-fail-timeout: -1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        boot.allow_jdbc_metadata_access: false
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+  jackson:
+    default-property-inclusion: non_null
+    mapper:
+      allow-coercion-of-scalars: false
+    deserialization:
+      accept-float-as-int: false
+      fail-on-unknown-properties: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    defaults:
+      enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+    # D30, REG-002: read W3C traceparent (B3 too) and pass it on. Export must stay enabled, or Boot drops
+    # propagation altogether; no exporter is on the classpath, so no span leaves the process.
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: ERROR
+
+eidas:
+  enabled: false
+  integration:
+    type: EIDAS_DEMO
+
+onboarding:
+  # D24, D68: the eIDAS login feature switch (deployment property, default disabled as SIMPL-20251/AC7 says)
+  eidas-enabled: ${eidas.enabled:false}
+  # E6: lengths and job timings (ISO 8601 durations). EXPIRY_HOUR_LENGTH is a test-only knob (one HOUR of the expiration timeframe).
+  expiry-hour-length: ${ONBOARDING_EXPIRY_HOUR_LENGTH:PT1H}
+  expiry-job-interval: ${ONBOARDING_EXPIRY_JOB_INTERVAL:PT5M}
+  evaluation-timeout: ${ONBOARDING_EVALUATION_TIMEOUT:PT15M}
+  stuck-job-interval: ${ONBOARDING_STUCK_JOB_INTERVAL:PT5M}
+  retention-period: ${ONBOARDING_RETENTION_PERIOD:P30D}
+  retention-job-interval: ${ONBOARDING_RETENTION_JOB_INTERVAL:PT1H}
+  account-deletion-job-interval: ${ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL:PT1M}
+  job-lock-at-most: ${ONBOARDING_JOB_LOCK_AT_MOST:PT30S}
+  job-page-size: ${ONBOARDING_JOB_PAGE_SIZE:20}
+  max-document-bytes: ${ONBOARDING_MAX_DOCUMENT_BYTES:10485760}
+  max-page-size: 100
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  ui-base-url: ${ONBOARDING_UI_URL:http://localhost:4633}
+  applicant-realm: ${KEYCLOAK_APPLICANT_REALM:onboarding}
+  evaluation-threads: ${ONBOARDING_EVALUATION_THREADS:4}
+  dependencies:
+    identity-provider-url: ${IDENTITY_PROVIDER_URL:http://stubs:8080}
+    security-attributes-provider-url: ${SECURITY_ATTRIBUTES_PROVIDER_URL:http://stubs:8080}
+    eidas-userinfo-url: ${EIDAS_USERINFO_URL:http://stubs:8080/eidas/userinfo}
+    connect-timeout: ${DEPENDENCY_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${DEPENDENCY_READ_TIMEOUT:PT10S}
+    validator-read-timeout: ${DOCUMENT_VALIDATION_TIMEOUT:PT10S}
+    # comma-separated prefixes a rule's validation URI must start with (OWA-API7); empty: any http(s) URI
+    validator-allowed-prefixes: ${DOCUMENT_VALIDATOR_ALLOWED_PREFIXES:}
+  keycloak:
+    url: ${KEYCLOAK_URL:http://keycloak:8080}
+    # client credentials of onboarding-be's own service account (D22, E1), realm onboarding
+    service-realm: ${KEYCLOAK_SERVICE_REALM:onboarding}
+    service-client-id: ${KEYCLOAK_SERVICE_CLIENT_ID:onboarding-sa}
+    service-client-secret: ${KEYCLOAK_SERVICE_CLIENT_SECRET:}
+    # read access to the realm that holds the NOTARY users (e-mail recipients, D20)
+    notary-realm: ${KEYCLOAK_NOTARY_REALM:authority}
+    notary-client-id: ${KEYCLOAK_NOTARY_CLIENT_ID:}
+    notary-client-secret: ${KEYCLOAK_NOTARY_CLIENT_SECRET:}
+  notification:
+    enabled: ${NOTIFICATION_ENABLED:true}
+    apprise-url: ${APPRISE_URL:http://apprise:8000/notify/}
+    # Apprise target for one recipient; {to} is replaced by the address
+    target-template: ${APPRISE_MAIL_TARGET:mailto://mailpit:1025?from=onboarding@simpl.local&to={to}}
+    retries: 3
+    backoff: PT1S
