@@ -85,11 +85,12 @@ OVERLAY_JS = r"""
 
 
 class Rec:
-    def __init__(self, outdir):
+    def __init__(self, outdir, args=None):
+        """args: extra chromium arguments (the full stack maps *.simpl.test to the loopback proxy and trusts its one key)."""
         self.out = outdir
         os.makedirs(outdir, exist_ok=True)
         self.pw = sync_playwright().start()
-        self.browser = self.pw.chromium.launch(args=["--force-device-scale-factor=1", "--hide-scrollbars"])
+        self.browser = self.pw.chromium.launch(args=["--force-device-scale-factor=1", "--hide-scrollbars"] + (args or []))
         self.state = {"caption": "", "act": "", "card": None, "cappos": "bottom", "ovz": 1}
         self.scale = 1.0
         self.ctx = None
@@ -110,7 +111,8 @@ class Rec:
         shutil.rmtree(vdir, ignore_errors=True)
         self.scale = scale
         vw, vh = round(W / scale), round(H / scale)
-        self.ctx = self.browser.new_context(viewport={"width": vw, "height": vh}, record_video_dir=vdir, record_video_size={"width": vw, "height": vh}, device_scale_factor=1)
+        self.ctx = self.browser.new_context(viewport={"width": vw, "height": vh}, record_video_dir=vdir, record_video_size={"width": vw, "height": vh}, device_scale_factor=1,
+                                           accept_downloads=True)
         self.ctx.expose_binding("__recState", lambda src: self.state)
         self.ctx.add_init_script(OVERLAY_JS)
         self.page = self.ctx.new_page()

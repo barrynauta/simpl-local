@@ -7,8 +7,8 @@ import os
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "clips", "act3-label.png")
-TEXT = "Off-boarding service: factory build. Other components: stubbed"
+OUT = os.environ.get("LABEL_OUT", os.path.join(HERE, "clips", "act3-label.png"))
+TEXT = os.environ.get("LABEL_TEXT", "Off-boarding service: factory build. Other components: stubbed")
 HTML = """<html><body style="margin:0;background:transparent">
 <div id="l" style="display:inline-block;background:rgba(9,20,45,.94);color:#fff;border:3px solid #ff7b72;border-radius:8px;
  font:700 26px -apple-system,Helvetica,Arial,sans-serif;padding:7px 18px">%s</div></body></html>""" % TEXT
