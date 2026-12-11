@@ -29,12 +29,12 @@ The full stack needs OrbStack (or Docker Desktop) with enough memory; check `mem
 
 ## The videos
 
-**Current: [`real-stack/demo/demo-full.mp4`](./real-stack/demo/demo-full.mp4)**, 10 minutes (9:57), captions and a spoken voice-over (Kokoro, a local text-to-speech model, nothing leaves the laptop). Recorded on 11 December 2026 on the full stack (`real-stack/full`) with identity and access switched on. One participant's life in a data space, through the real user interfaces:
+**Current: [`real-stack/demo/demo-full.mp4`](./real-stack/demo/demo-full.mp4)**, 12 minutes (11:49), captions at reading speed and a spoken voice-over (Kokoro, a local text-to-speech model, nothing leaves the laptop). Recorded on 11 December 2026 (version 3, after a first viewer's feedback: calmer pace, plain words, the specification thread) on the full stack (`real-stack/full`) with identity and access switched on. One participant's life in a data space, through the real user interfaces:
 
 1. Joining: the governance authority's onboarding templates, an application in the real R4.1 Onboarding UI, the notary's approval, then the provider's agent gets a credential signed by EJBCA.
 2. Sharing: the provider publishes a data offering in the SD tooling; a consumer finds it, the two EDC connectors negotiate over mutual TLS and the file lands in the consumer's storage (Garage).
-3. Leaving: the generated Off-boarding (spec factory run 7) stops the first attempt while an offering is active; the second attempt revokes the credential and disables the user.
-4. The effect: two Tier 2 gateways refuse the provider within 6 s; the authority's gateway keeps its certificate check (OCSP) answer in a cache and refuses only after it expires (65 s in this recording).
+3. Leaving: first one thread from the specifications (requirement OB-R03, story OFFB-6, its acceptance criterion AC2 and the test run 7 wrote from it before any code); then the generated Off-boarding (spec factory run 7) stops the first attempt on exactly that check, while an offering is active; the second attempt revokes the credential and disables the user.
+4. The effect: in this take all three Tier 2 gateways refuse the provider within 5 s. A gateway can keep its certificate check (OCSP) answer in a cache, about 30 s by default; in an earlier take the authority's gateway refused only after 65 s. The video says so.
 
 Only Off-boarding is generated. Everything else is the published R4.1 code, unchanged, configuration only. The participant status is a shim, and three services are stubs (Contract Manager count, VC issuer, workflow call). Recorded with `bash demo/record_full.sh` (`demo/record_full.py`).
 
