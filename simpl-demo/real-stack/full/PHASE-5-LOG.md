@@ -81,3 +81,20 @@ Barry asked to fix both, as D156. Changes in `offboarding/patches/d134-a11y.patc
 
 New checks in `smoke-phase5.sh`: axe (WCAG 2.0/2.1 A and AA, axe-core 4.14.1 in `smoke-helpers/axe.min.js`, `smoke-helpers/phase5_axe.py`) on the participant list, and P4: the shim faults `mark` and `readback` leave an attempt without an end (answer 503, participant OFFBOARDING), the recovery job closes it as INTERRUPTED with recovered true and logs the record (seen within 150 s). Result 49 of 49, 13 minutes, four fresh providers.
 Still a fix on top of run 5, not in the run's own numbers. Of the run 5 known failures against the real stack only the slow forced confirmation (4.7 s) remains; it is behaviour (checks run again with retries), not a defect.
+
+## Run 7 on the full stack (11 Dec 2026)
+
+`offboarding/run7/switch.sh run7` swaps the run 5 images for run 7 (Angular/EUI UI, Liquibase, new setting names; overlay `docker-compose.offboarding-run7.yml`, database `offboarding7`).
+Three things were needed, none of them a change in the run 7 images:
+
+- **Address guard (AD-25).** Run 7 refuses loopback, link-local, private and multicast addresses for the agent calls, not configurable. The Docker network is
+  private (192.168.x), so attempt 2 stopped on ACTIVE_CONTRACTS with "address refused". Fix: network `agents7` in 198.18.172.0/24 (the benchmarking range, not
+  private in Java's sense) with the two Tier 2 gateways on it, and `extra_hosts` in offboarding-be.
+- **Chunked PUT bodies.** The run 7 RestClient sends the status change with `Transfer-Encoding: chunked`; the shim read an empty body and answered 400. Fix in `shim.py` body().
+- **CSP of the UI (finding R7-CSP).** The image writes `connect-src 'self' ${KEYCLOAK_URL}`. The real Simpl Keycloak lives under `/auth`, and a CSP source with a path
+  matches that exact path only, so the browser refuses the token call to `/auth/realms/...`; keycloak-js init fails silently, the list still loads (the shim needs no token),
+  but there is no user, no role and no Off-board button. Run 7's own stack has Keycloak at a root URL, so its tests could not see it. Workaround: a deployment override of
+  `security-headers.inc.template` (`offboarding/run7/`) with the Keycloak origin. For the factory: write the origin (scheme, host, port) into the CSP, and test the UI
+  against a Keycloak with a context path.
+
+API results of `smoke-phase5.sh` on run 7 after the first two fixes: 46 checks pass; the UI steps of `phase5_ui.py` still use the run 5 (Vue) selectors.
