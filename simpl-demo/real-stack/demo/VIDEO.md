@@ -1,6 +1,6 @@
 # demo.mp4: how it is made
 
-Captioned demo video, no audio, 1920x1080, H.264, about 5 minutes. One participant's life in a data space, through the real UIs.
+Captioned demo video with a spoken voice-over (Kokoro, voice af_heart, `demo/tts.py`, mixed per clip by `demo/mux.py`), 1920x1080, H.264, about 8 minutes. One participant's life in a data space, through the real UIs.
 
 Re-record (about 4 minutes clean start, about 8 minutes recording, about 1 minute join):
 

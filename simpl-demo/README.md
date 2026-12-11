@@ -1,0 +1,43 @@
+# simpl-demo: one participant's life in a Simpl-Open data space
+
+A participant joins a data space, publishes an offering, shares data with a consumer and is off-boarded again. Everything runs on one laptop in Docker Compose, through the real user interfaces where they exist.
+
+## What "real" means here
+
+"Real" means the published Simpl-Open R4.1 images from SC-1 (`code.europa.eu:4567/simpl/simpl-open/...`), pinned to the R4.1 chart tags, pulled and run unchanged. They are not rebuilt and the source is not modified. Where a part is not R4.1, it is named:
+
+| Kind | What it is | Examples |
+|---|---|---|
+| Real | Published R4.1 image, unchanged, configured as its Helm chart configures it | Onboarding, Keycloak with the Simpl plugin, EJBCA, Tier 1 and Tier 2 gateways, federated catalogue, SD tooling, EDC connector |
+| Generated | Built by the [spec factory](../simpl-spec-factory/README.md) from specifications, because R4.1 has no such component | Off-boarding (R4.1 has no off-boarding yet) |
+| Shim | Small glue for something R4.1 does not have | Participant status (active, off-boarded), used by Off-boarding |
+| Stub | Stands in for a component that is left out | VC issuer, workflow call, Contract Manager (always "0 active contracts") |
+| Patch | A change to a real image, switched off by default | Connector OFFB-31 membership check (demo only) |
+
+AI generated the code of the Off-boarding component, nothing else. The data space's governance (onboarding templates, participant types, identity attributes) is configuration that a real data space decides itself; here a setup script stands in for that decision.
+
+## The stacks
+
+| Folder | Compose project | What it is | Start |
+|---|---|---|---|
+| [`real-stack/full/`](./real-stack/full/README.md) | `simpl-full` | **The complete one.** Authority agent with full IAA (EJBCA, Keycloak, Onboarding, Identity Provider, Tier 1 and Tier 2), all authority UIs with mail, a provider and a consumer agent with their own IAA, the catalogue chain and the data parts (SD tooling, EDC, contract consumption). Off-boarding is the generated component (run 5, or run 7 with `offboarding/run7/switch.sh run7`). About 68 containers, about 20 GiB memory | `cd real-stack/full && ./up.sh`, then `./smoke-phase0.sh` to `./smoke-phase5.sh` |
+| [`real-stack/`](./real-stack/README.md) | `simpl-real` | The first, smaller stack: the catalogue chain, provider and consumer side, without IAA (a router stands in for the Tier 1 gateway). Used for the current video | `cd real-stack && docker compose -p simpl-real up -d`, then `bash smoke/smoke.sh` |
+| [`real-stack/iaa/`](./real-stack/iaa/README.md) | `simpl-iaa` | The real Onboarding backends and Tier 1 gateway only, no UIs; an onboarding runs with curl | see its README |
+| [`builds/`](./builds) | | The generated Onboarding and Off-boarding builds used in the current video, each with its build log, deviations, traceability and security scan | `bash stack.sh up` in each folder |
+
+The full stack needs OrbStack (or Docker Desktop) with enough memory; check `memory_pressure` before starting it. Users and passwords are in [`real-stack/full/README.md`](./real-stack/full/README.md).
+
+## The video
+
+[`real-stack/demo/demo.mp4`](./real-stack/demo/demo.mp4), about 8 minutes, captions and a spoken voice-over (Kokoro, a local text-to-speech model). How it is recorded: [`VIDEO.md`](./real-stack/demo/VIDEO.md).
+
+The current video still tells the older story: it uses the smaller `simpl-real` stack and the generated Onboarding build. A new recording on the full stack is in preparation, with the real R4.1 Onboarding and only Off-boarding generated.
+
+## Other files
+
+- [`NOTICE-TEST-MATERIAL.md`](./NOTICE-TEST-MATERIAL.md): the test certificates, keys and passwords in this folder protect nothing and are for a local test machine only.
+- [`real-stack/FULL-STACK-PLAN.md`](./real-stack/FULL-STACK-PLAN.md) and [`FEASIBILITY-REAL-ONBOARDING.md`](./real-stack/FEASIBILITY-REAL-ONBOARDING.md): the studies before the full stack was built.
+- `real-stack/full/PHASE-*-LOG.md`: what was done per phase, every deviation with its cause.
+- `overrides/`: compose overrides for the catalogue and contract stacks.
+
+A personal experiment, not commissioned by DG Connect or a Simpl contractor.
