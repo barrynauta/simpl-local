@@ -347,3 +347,11 @@ Process finding for the review: nothing checks that a deliverable accepted in th
 ## 10 Dec 2026: good enough bar, run7 is the baseline
 
 The engine now judges runs by one definition (pipeline/acceptance.py): a run is good enough when no earlier bug comes back, fuzzing causes no server error, and at least 90 % of the tested criteria pass all their tests; everything else is a known issue and never decides. run7 is judged GOOD ENOUGH and is the baseline of this cycle. Fixes are patches on it (./factory baseline), at most 2 rounds; a new full run only when the specification changes.
+
+## Run 8 (12 December 2026): a repeat of run 7
+
+Barry asked for a fresh run on the inputs of this cycle, to see whether the run 7 numbers repeat. No hand fixes this time: the engine's own fix round only.
+- **Inputs:** the component as it stands: run 7's inputs plus its lessons and build notes, REG-006, and the 77 decisions approved on 12 Dec (commit 3b8e33f0). Budget 40 USD per agent call, as run 7.
+- **Engine:** 067e315, not run 7's 85a8047 (since then: fix round, suite seal, acceptance bar, security scans, held-out deny rule). An exact replay is not possible without losing the deny rule that keeps agents away from the held-out checks.
+- **Stack:** compose project offb-factory-run8 (own volumes; run 7's are kept for the held-out check), same ports.
+- **Compare with run 7:** the engine pass (344 of 353) and the final (353 of 354, 208 of 210 criteria, regressions 9 of 9), the good enough verdict, and the held-out check (run 7: 54 of 54).
