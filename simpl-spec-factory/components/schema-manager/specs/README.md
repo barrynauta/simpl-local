@@ -15,6 +15,10 @@ Checked against the latest sources before the engine run (run 2):
 
 `reference/published/` holds the published contracts of the Simpl services the Schema Manager calls (D25, D41, D42), from code.europa.eu `simpl/simpl-open/security/access-control-and-trust/supporting-security-services/common/iaa-common`, module simpl-api-iaa, commit `0139dc2` (1 Dec 2026): `identityprovider-tier1-v2.yaml` (GET /participants) and `authenticationprovider-tier1-v2.yaml` (GET /participants/{participantId}/identityAttributes). Upstream schema-manager-be `cdfb297` calls exactly these. Also `vocabulary_openapi-tier1.yaml`, the Vocabulary Manager the semantic validation library calls (D23, D42), from `simpl/simpl-open/data/semantics-and-vocabulary/vocabulary-hub/vocabulary-manager/vocabulary-manager-be` at `7755e1f`, the same file as the vocabulary-manager input set. They are for the stubs and the engine's interface checks, not operations of this input set. Run 2 had neither and invented the calls: `/participants/{id}/identity-attributes`, `?size=` and a `content` list, where the contracts say `identityAttributes`, `pageSize` and `items`.
 
+## Seed data added 13 December 2026
+
+`reference/seed/` holds the fixed data the neighbour stubs serve, so every run starts from the same state: two local vocabularies (one ACTIVE, one DEPRECATED), one known external vocabulary, and three participants with their identity attributes. The internal namespace is the Vocabulary Manager's public base URL, as upstream does. The Schema Manager's own store still starts empty (D40). See `reference/seed/README.md`.
+
 ## What is here
 
 | Folder | Content | Source |
