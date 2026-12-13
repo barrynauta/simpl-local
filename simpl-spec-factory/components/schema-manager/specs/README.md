@@ -11,6 +11,10 @@ Checked against the latest sources before the engine run (run 2):
 - **OpenAPI:** replaced by commit `cdfb297` (version 1.36.3, was 1.1.0), with `common/common-components.yaml` that it refers to. It now states how a schema's status is assigned per resource type and for SEARCH schemas, when a name conflict gives 409, and that revoked schemas stay readable.
 - **Business process:** BP02C unchanged. A dynamic view was added upstream (a picture and the participant list, no new rules); not taken in.
 
+## Reference contracts added 13 December 2026
+
+`reference/published/` holds the published contracts of the Simpl services the Schema Manager calls (D25, D41, D42), from code.europa.eu `simpl/simpl-open/security/access-control-and-trust/supporting-security-services/common/iaa-common`, module simpl-api-iaa, commit `0139dc2` (1 Dec 2026): `identityprovider-tier1-v2.yaml` (GET /participants) and `authenticationprovider-tier1-v2.yaml` (GET /participants/{participantId}/identityAttributes). Upstream schema-manager-be `cdfb297` calls exactly these. Also `vocabulary_openapi-tier1.yaml`, the Vocabulary Manager the semantic validation library calls (D23, D42), from `simpl/simpl-open/data/semantics-and-vocabulary/vocabulary-hub/vocabulary-manager/vocabulary-manager-be` at `7755e1f`, the same file as the vocabulary-manager input set. They are for the stubs and the engine's interface checks, not operations of this input set. Run 2 had neither and invented the calls: `/participants/{id}/identity-attributes`, `?size=` and a `content` list, where the contracts say `identityAttributes`, `pageSize` and `items`.
+
 ## What is here
 
 | Folder | Content | Source |
