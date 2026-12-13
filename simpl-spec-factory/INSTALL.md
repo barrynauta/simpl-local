@@ -13,13 +13,16 @@ This is an experiment, not a product. Use it to look at the result, never in a r
 
 Nothing else: Java, Maven and Node run inside Docker. The first start downloads and builds everything: count 5 to 15 minutes. Later starts take about a minute.
 
-## Schema Manager (run 2)
+## Schema Manager (run 3)
 
 ```
-git clone --depth 1 -b schema-manager https://github.com/barrynauta/simpl-local.git simpl-schema-manager
-cd simpl-schema-manager/simpl-spec-factory/components/schema-manager/runs/run2/build
+git clone --depth 1 https://github.com/barrynauta/simpl-local.git simpl-schema-manager
+cd simpl-schema-manager/simpl-spec-factory/components/schema-manager/runs/run3/build
+cp .env.example .env
 docker compose -p schema-manager up -d --build --wait
 ```
+
+Run 3 passes 183 of 183 tested criteria (factory plus operator, five hand fixes). Run 2, the baseline of the cycle, is still in `runs/run2/build` and starts the same way, without the `cp` line.
 
 When the last command returns, open:
 
@@ -81,9 +84,9 @@ Example: `applicant1` / `applicant1-Pass1!`. Ports used: 4633, 4634, 8390, 8393 
 
 Next to the code, every build has its own documents: `TRACEABILITY.md` (which code answers which requirement), `DEVIATIONS.md` (where the build differs from the specifications, and why), `QUALITY.md`, `SECURITY-SCAN.md`, `docs/` and a software bill of materials in `sbom/`. The test results and the factory's verdict are one folder up, in `report/` (start with `report/acceptance.md`).
 
-Tested on 11 December 2026 on a Mac with Docker Desktop, each component from a fresh clone with exactly the commands above:
+Tested on a Mac with Docker Desktop, each component from a fresh clone with exactly the commands above (Schema Manager on 13 December 2026, the others on 11 December):
 
-- Schema Manager: all services healthy; log-in and API answer.
+- Schema Manager run 3: all seven services healthy; user interface, log-in, API and Mailpit answer; the build's own `smoke.sh` passes (create, new version, list, read, revoke; 403 for a viewer, 401 without a token).
 - Off-boarding: all services healthy in under a minute; the build's own `smoke.sh` passes (off-boarding of a participant, 403 for a user without the role, 401 without a token).
 - Onboarding: `stack is up` in under a minute; `smoke.sh` passes the whole flow through the real gateway, up to the certificate download.
 
