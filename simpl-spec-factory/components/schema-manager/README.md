@@ -1,6 +1,8 @@
 # Schema Manager: second factory candidate
 
-Status: **run 1 done** (2026-10-28). The generated build passes 291 of 291 black-box API scenarios and 36 of 36 UI scenarios. The local upstream stack (May 2026): 5 of 291 API and 0 of 36 UI, mostly because of one rule that no spec states (see below). Details: [`findings.md`](./findings.md).
+Status, 13 December 2026: **run 3 is GOOD ENOUGH**, factory plus operator. 183 of 183 tested criteria pass (100 %), 292 of 294 scenarios (2 `@wip` until the next run), the same result in two runs, 0 server errors in fuzzing, technology stack 43 of 43, interfaces 0 errors. Five hand fixes (3 test, 2 code), one of them taken over by the build profile; agent cost 105.98 USD. Run 2 (10 December 2026) is the baseline of the cycle: GOOD ENOUGH at 171 of 188 (91.0 %). Reports: [`runs/run3/report/acceptance.md`](./runs/run3/report/acceptance.md) and [`runs/run3/report/OPERATOR-PATCH.md`](./runs/run3/report/OPERATOR-PATCH.md). Since run 3 the input set has the neighbour contracts and their seed data ([`specs/reference/`](./specs/reference/seed/README.md)), and 18 out-of-scope or withdrawn criteria are retired by their decisions ([`decisions/proposed-2026-12-13.md`](./decisions/proposed-2026-12-13.md)).
+
+Earlier: **run 1 done** (2026-10-28). The generated build passes 291 of 291 black-box API scenarios and 36 of 36 UI scenarios. The local upstream stack (May 2026): 5 of 291 API and 0 of 36 UI, mostly because of one rule that no spec states (see below). Details: [`findings.md`](./findings.md).
 
 ## Why this candidate
 
