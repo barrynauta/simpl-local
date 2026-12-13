@@ -27,6 +27,8 @@ export WEBHOOK_RECEIVER_PORT="${WEBHOOK_RECEIVER_PORT:-8298}"
 export WEBHOOK_RECEIVER_URL_FROM_STACK="${WEBHOOK_RECEIVER_URL_FROM_STACK:-http://host.docker.internal:8298}"
 export STORE_DOWN_API_URL="${STORE_DOWN_API_URL:-http://localhost:8299/v1}"
 export UI_URL="${UI_URL:-http://localhost:4533}"
+# Operator, 13 Dec 2026: the internal namespace of the build (stack: INTERNAL_VOCABULARY_BASE of docker-compose.yml), local terms under /content/
+export INTERNAL_VOCABULARY_BASE="${INTERNAL_VOCABULARY_BASE:-https://authority.example/vocabulary-manager/content/}"
 
 run_behave() {
   local out="$1"; shift

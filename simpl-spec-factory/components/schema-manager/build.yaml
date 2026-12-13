@@ -7,9 +7,12 @@ start: bash stack.sh up
 stack:
   backend: as the technology stack (Java 21, Spring Boot 3.5.14 with spring-boot-starter-parent, Maven with mvnw, Apache Jena 6.3.0); one project
   store: Apache Jena Fuseki, dataset 'schemas'; no relational database (the technology stack excludes PostgreSQL, Flyway and Liquibase; this replaces the store choice of D40)
-  identity_provider: Keycloak with the realm, clients and users of D39, imported at startup; password grant enabled for a public test client 'schema-tests'; roles in realm_access.roles
+  identity_provider: Keycloak with the realm, clients and users of D39, imported at startup; password grant enabled for a public test client 'schema-tests'; a second public test client 'schema-tests-short' with an access-token lifespan of 5 seconds, for the expired-token test (D26); roles in realm_access.roles
+  health: GET /actuator/health on the API port answers 200 without a token (liveness and readiness for Kubernetes probes, NFR-07, MACH-08); the other actuator endpoints keep their protection
   mail: Mailpit as the SMTP stub of D41 (SMTP 1025 inside the stack, HTTP API on the mail port below)
-  vocabulary_registry: the JSON fixture of D42 (no Vocabulary Manager service)
+  vocabulary_registry: a stub of the Vocabulary Manager contract (specs/reference/published/vocabulary_openapi-tier1.yaml) that serves the seed data in specs/reference/seed/vocabulary-manager (D42); no Vocabulary Manager service
+  neighbour_stubs: the Identity Provider and Authentication Provider stubs serve the seed data in specs/reference/seed (participants and identity attributes)
+  vocabulary_public_base_url: https://authority.example/vocabulary-manager   # the internal namespace (upstream vocabulary-manager.public-base-url); the backend and the tests use this one value
   ui: as the technology stack (Vue 3, Vite, TypeScript, PrimeVue, TailwindCSS); served by nginx that also proxies the API
 ports:            # host ports; only these may be exposed
   api: 8296       # API base http://localhost:8296/v1 (D38 gives the path, the host port is this one; PUBLIC_BASE_URL is http://localhost:8296/v1)
@@ -29,6 +32,10 @@ tests:
     WEBHOOK_RECEIVER_PORT: "8298"
     WEBHOOK_RECEIVER_URL_FROM_STACK: http://host.docker.internal:8298
     STORE_DOWN_API_URL: http://localhost:8299/v1
+    HEALTH_URL: http://localhost:8296/actuator/health
+    SHORT_TOKEN_CLIENT: schema-tests-short
+    SHORT_TOKEN_LIFESPAN_SECONDS: "5"
+    INTERNAL_VOCABULARY_BASE: https://authority.example/vocabulary-manager/content/   # local vocabulary terms are {base}/content/{name}#{term}; same namespace as stack.vocabulary_public_base_url
   users: from D39 (ga-admin, ga-viewer, ga-norole, participant; password 'Password1!')
   reset: "tests may not reset the store; every scenario creates its own data with a unique run id, including its own resource type, so the one-published rules (global per resource type, D7, D53) do not cross scenarios. SEARCH schemas are global (D8): those scenarios are tagged @serial and run one at a time."
 finish_line:
