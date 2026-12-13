@@ -1,0 +1,106 @@
+spring:
+  application:
+    name: schema-manager
+  main:
+    banner-mode: off
+  threads:
+    virtual:
+      enabled: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  mvc:
+    dispatch-trace-request: true
+    problemdetails:
+      enabled: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  http:
+    client:
+      connect-timeout: ${OUTGOING_CONNECT_TIMEOUT:2s}
+      read-timeout: ${OUTGOING_READ_TIMEOUT:10s}
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  web:
+    resources:
+      add-mappings: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /v1
+  shutdown: graceful
+  forward-headers-strategy: framework
+  error:
+    whitelabel:
+      enabled: false
+    include-stacktrace: never
+    include-message: never
+  tomcat:
+    relaxed-path-chars: "<,>,[,\\,],^,`,{,|,}"
+    relaxed-query-chars: "<,>,[,\\,],^,`,{,|,}"
+    max-swallow-size: 6MB
+    threads:
+      max: 100
+    accept-count: 100
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+    base-path: /
+  endpoints:
+    web:
+      base-path: /actuator
+      exposure:
+        include: health,prometheus,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,store
+        liveness:
+          include: livenessState
+  health:
+    defaults:
+      enabled: true
+
+schema-manager:
+  security:
+    issuer: ${OIDC_ISSUER:http://localhost:8293/realms/simpl}
+    jwk-set-uri: ${OIDC_JWK_SET_URI:http://localhost:8293/realms/simpl/protocol/openid-connect/certs}
+    audience: ${OIDC_AUDIENCE:schema-manager}
+  store:
+    url: ${FUSEKI_DATASET_URL:http://localhost:3030/schemas}
+    username: ${FUSEKI_USERNAME:}
+    password: ${FUSEKI_PASSWORD:}
+    connect-timeout: ${FUSEKI_CONNECT_TIMEOUT:2s}
+    request-timeout: ${FUSEKI_REQUEST_TIMEOUT:10s}
+  vocabulary:
+    base-url: ${VOCABULARY_MANAGER_BASE_URL:http://localhost:8086/v1}
+    internal-vocabulary-base: ${INTERNAL_VOCABULARY_BASE:https://authority.example/vocabulary-manager}
+    connect-timeout: 2s
+    request-timeout: 10s
+  webhooks:
+    connect-timeout: ${WEBHOOK_CONNECT_TIMEOUT:2s}
+    read-timeout: ${WEBHOOK_READ_TIMEOUT:30s}
+    max-attempts: ${WEBHOOK_MAX_ATTEMPTS:3}
+    initial-backoff: ${WEBHOOK_INITIAL_BACKOFF:1s}
+    backoff-multiplier: ${WEBHOOK_BACKOFF_MULTIPLIER:1.5}
+    max-failures: ${WEBHOOK_MAX_FAILURES:10}
+  notification:
+    enabled: ${NOTIFICATION_ENABLED:false}
+    identity-provider-base-url: ${IDENTITY_PROVIDER_BASE_URL:http://localhost:8091/tier1/v2}
+    authentication-provider-base-url: ${AUTHENTICATION_PROVIDER_BASE_URL:http://localhost:8092/tier1/v2}
+    apprise-enabled: ${APPRISE_ENABLED:false}
+    apprise-base-url: ${APPRISE_BASE_URL:http://localhost:8000}
+    apprise-mail-url: ${APPRISE_MAIL_URL:mailto://localhost:1025?from=schema-manager@simpl.local&to={recipient}}
+    follow-up-actions: ${NOTIFICATION_FOLLOW_UP_ACTIONS:Review the schema and align your resource descriptions with it in the Simpl-Open portal.}
+    participant-page-size: 100
+    timeout: 10s
+  limits:
+    max-page-size: ${MAX_PAGE_SIZE:1000}
+    max-text-length: ${MAX_TEXT_LENGTH:4000}

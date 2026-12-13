@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+  labels: { app: {{ .Chart.Name }} }
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: {{ .Chart.Name }} }
+  template:
+    metadata:
+      labels: { app: {{ .Chart.Name }} }
+    spec:
+      serviceAccountName: {{ .Chart.Name }}
+      automountServiceAccountToken: false
+      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: backend
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: {{ .Values.service.port }} }
+            - { name: management, containerPort: {{ .Values.service.managementPort }} }
+          env:
+            {{- range $name, $value := .Values.env }}
+            - { name: {{ $name }}, value: {{ $value | quote }} }
+            {{- end }}
+            {{- range $name, $ref := .Values.secretEnv }}
+            - name: {{ $name }}
+              valueFrom: { secretKeyRef: { name: {{ $ref.secretName }}, key: {{ $ref.key }} } }
+            {{- end }}
+          livenessProbe: { httpGet: { path: {{ .Values.probes.liveness }}, port: management } }
+          readinessProbe: { httpGet: { path: {{ .Values.probes.readiness }}, port: management } }
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Chart.Name }}
+spec:
+  selector: { app: {{ .Chart.Name }} }
+  ports:
+    - { name: http, port: {{ .Values.service.port }}, targetPort: http }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Chart.Name }}
+automountServiceAccountToken: false
+---
+# Ingress only on the API port from the allowed sources; management port only from monitoring.
+# Egress stays open: webhook URLs are chosen by administrators (D29) and are not known in advance.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Chart.Name }}
+spec:
+  podSelector: { matchLabels: { app: {{ .Chart.Name }} } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: {{- toYaml .Values.networkPolicy.apiFrom | nindent 8 }}
+      ports: [{ port: http }]
+    - from: {{- toYaml .Values.networkPolicy.managementFrom | nindent 8 }}
+      ports: [{ port: management }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Chart.Name }}
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: {{ .Chart.Name }} } }

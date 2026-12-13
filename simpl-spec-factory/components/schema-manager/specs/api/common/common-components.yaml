@@ -1,0 +1,644 @@
+openapi: 3.0.1
+components:
+  securitySchemes:
+    OAuth2Auth:
+      type: oauth2
+      description: OAuth2 authentication provided by gateway
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.example.com/oauth/authorize
+          tokenUrl: https://auth.example.com/oauth/token
+          scopes:
+            read: Read access
+            write: Write access
+  responses:
+    SchemaValidationBadRequestResponse:
+      description: Bad Request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:badRequest
+            href: https://www.belgif.be/specification/rest/api-guide/problems/badRequest.html
+            title: Bad Request
+            status: 400
+            detail: Syntax validation errors detected in provided file.
+            instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+            issues:
+              - code: localReferenceUnavailable
+                description: Local namespace does not match any known vocabulary namespace.
+                location: namespace 'https://authority.example/vocabulary-manager/content/UnknownVocabulary'
+    SchemaConflictResponse:
+      description: Conflict. A schema name is already in use for the same schema type (legacy categories without a stored type count as RESOURCE), or a PUBLISHED SEARCH schema already exists. Names remain reserved within their schema type after revocation; the same name may be used across RESOURCE and SEARCH. The SEARCH publication conflict applies regardless of the requested name and is distinct from a same-name conflict.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            sameNameConflict:
+              summary: Schema name is already in use for this schema type, including a name reserved by a revoked schema
+              value:
+                type: urn:problem-type:simpl:conflict
+                href: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/409
+                title: Conflict
+                status: 409
+                detail: Schema with name 'Application shape' already exists
+                instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+            publishedSearchSchema:
+              summary: A PUBLISHED SEARCH schema already exists under a different name
+              value:
+                type: urn:problem-type:simpl:conflict
+                href: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/409
+                title: Conflict
+                status: 409
+                detail: There exists already another published search schema.
+                instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+    SchemaNotFoundResponse:
+      description: Resource Not Found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:notFound
+            href: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/404
+            title: Resource Not Found
+            status: 404
+            detail: Schema with name 'Application Shape' was not found
+            instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+    ForbiddenResponse:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:forbidden
+            href: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/403
+            title: Forbidden
+            status: 403
+            detail: Access to the requested resource is forbidden.
+            instance: urn:uuid:6cfcb022-4ead-47fd-a7c3-3c5350ff7068
+    InternalServerErrorResponse:
+      description: Internal Server error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:internalServerError
+            href: https://www.belgif.be/specification/rest/api-guide/problems/internalServerError.html
+            title: Internal Server Error
+            status: 500
+            detail: Internal Server Error
+            instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+    NotAcceptableResponse:
+      description: Not Acceptable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:notAcceptable
+            href: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/406
+            title: Not Acceptable
+            status: 406
+            detail: Server cannot produce a response matching the list of acceptable values defined in the request's Accept header.
+            instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+    UnsupportedMediaTypeResponse:
+      description: Unsupported Media Type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:unsupportedMediaType
+            href: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/415
+            title: Unsupported Media Type
+            status: 415
+            detail: Server refused to accept the request because the message content format is not supported.
+            instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+    unauthorizedErrorResponse:
+      description: Unauthorized
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:unauthorized
+            href: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/401
+            title: Invalid or expired token
+            status: 401
+            detail: Invalid or expired token
+            instance: urn:uuid:24a550c4-d7a8-4c06-91aa-35a80244776e
+  schemas:
+    Problem:
+      description: 'A Problem Details object (RFC 9457).
+
+
+        Additional properties specific to the problem type may be present.
+
+        '
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+          description: An absolute URI that identifies the problem type
+          default: about:blank
+        href:
+          type: string
+          format: uri
+          description: An absolute URI that, when dereferenced, provides human-readable documentation for the problem type
+            (e.g. using HTML).
+        title:
+          type: string
+          description: A short summary of the problem type. Written in English and readable for engineers (usually not suited
+            for non technical stakeholders and not localized).
+          example: Service Unavailable
+        status:
+          type: integer
+          format: int32
+          description: The HTTP status code generated by the origin server for this occurrence of the problem.
+          minimum: 400
+          maximum: 600
+          exclusiveMaximum: true
+          example: 503
+        detail:
+          type: string
+          description: A human-readable explanation specific to this occurrence of the problem
+        instance:
+          type: string
+          format: uri
+          description: An absolute URI that identifies the specific occurrence of the problem. It may or may not yield further
+            information if dereferenced.
+        issues:
+          type: array
+          description: Structured schema validation issues.
+          items:
+            $ref: '#/components/schemas/SchemaValidationIssue'
+      example:
+        type: urn:problem-type:exampleOrganization:exampleProblem
+        href: https://www.belgif.be/specification/rest/api-guide/#standardized-problem-types
+        title: Description of the type of problem that occurred
+        status: 400
+        detail: Description of specific occurrence of the problem
+        instance: urn:uuid:123e4567-e89b-12d3-a456-426614174000
+    CreateSchemaPayload:
+      type: object
+      required:
+      - schemaFile
+      - name
+      - description
+      - title
+      properties:
+        schemaFile:
+          type: string
+          format: binary
+          description: The schema file in .ttl format.
+        name:
+          type: string
+          example: Application Shape
+          description: The name of the schema.
+          minLength: 3
+          maxLength: 64
+          pattern: ^[A-Z][a-zA-Z0-9]*$
+        description:
+          type: string
+          example: Schema that defines the Application Resource
+          description: The Description of the schema.
+        title:
+          type: string
+          example: Application Shape
+          description: Longer version for the name, can have spaces and such.
+        resourceType:
+          type: string
+          example: Application
+          description: For RESOURCE schemas, the resource type this schema applies to and the scope used to assign its status. Omit for SEARCH schemas; SEARCH categories store resourceType as null. Must be in PascalCase, alphanumeric.
+          minLength: 3
+          maxLength: 64
+          pattern: ^[A-Z][a-zA-Z0-9]*$
+        schemaType:
+          type: string
+          enum:
+          - RESOURCE
+          - SEARCH
+          default: RESOURCE
+          example: RESOURCE
+          description: Type of the schema being created. Optional for backward compatibility; defaults to RESOURCE. RESOURCE status is assigned per resourceType; SEARCH has no resourceType and allows only one PUBLISHED schema globally.
+    CreateNewSchemaVersionPayload:
+      type: object
+      required:
+      - schemaFile
+      - changelog
+      properties:
+        schemaFile:
+          type: string
+          format: binary
+          description: The schema file in .ttl format.
+        changelog:
+          type: string
+          example: Provided new length constraint for property 'name'.
+          description: Short description of introduced changes.
+        resourceType:
+          type: string
+          example: Application
+          description: What resource type this schema applies to. Must be in PascalCase, alphanumeric.
+          minLength: 3
+          maxLength: 64
+          pattern: ^[A-Z][a-zA-Z0-9]*$
+        schemaType:
+          type: string
+          enum:
+          - RESOURCE
+          - SEARCH
+          default: RESOURCE
+          example: RESOURCE
+          description: Type of the schema being created. Optional for backward compatibility; defaults to RESOURCE.
+    GetAllSchemasResponsePayload:
+      type: object
+      properties:
+        page:
+          type: integer
+          description: Current page number.
+          example: 1
+        totalPages:
+          type: integer
+          description: Total number of pages.
+          example: 4
+        total:
+          type: integer
+          description: Total number of items.
+          example: 34
+        pageSize:
+          type: integer
+          description: Number of items per page.
+          example: 20
+        next:
+          type: string
+          description: URL to the next page. Value will be null on the last page.
+          example: /schemas?status=REVOKED&page=1&pageSize=20
+        metadata:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                description: The name of the schema.
+                example: Application Shape
+              description:
+                type: string
+                description: Description of the schema.
+                example: Schema that defines the Application Resource
+              title:
+                type: string
+                description: Longer version for the name, can have spaces and such.
+                example: Application Shape
+              resourceType:
+                type: string
+                description: What resource type this schema applies to.
+                example: Application
+              schemaType:
+                type: string
+                enum:
+                - RESOURCE
+                - SEARCH
+                default: RESOURCE
+                description: Type of the schema. Can be either RESOURCE or SEARCH. Schemas created before this property existed are treated as RESOURCE.
+                example: RESOURCE
+              version:
+                type: string
+                description: The version of the schema. Monotonically increasing integer represented as a string (e.g. "1", "2").
+                example: 3
+              changelog:
+                type: string
+                description: Short description of introduced changes.
+                example: Provided new length constraint for property 'name'.
+              status:
+                type: string
+                enum:
+                - PUBLISHED
+                - REVOKED
+                description: Status of the schema. Can be either PUBLISHED or REVOKED.
+                example: PUBLISHED
+    GetSchemaVersionsResponsePayload:
+      type: object
+      required:
+      - page
+      - totalPages
+      - total
+      - pageSize
+      - next
+      - metadata
+      properties:
+        page:
+          type: integer
+          description: Current page number.
+          example: 1
+        totalPages:
+          type: integer
+          description: Total number of pages.
+          example: 2
+        total:
+          type: integer
+          description: Total number of version subjects matching the selected schema type and resource type.
+          example: 34
+        pageSize:
+          type: integer
+          description: Number of versions per page.
+          example: 20
+        next:
+          type: string
+          nullable: true
+          description: URL to the next page, preserving schemaType and resourceType filters. Null on the last page.
+          example: /schemas/ApplicationShape/versions?page=2&pageSize=20&schemaType=RESOURCE
+        metadata:
+          type: array
+          items:
+            $ref: '#/components/schemas/SchemaVersionMetadata'
+    SchemaVersionMetadata:
+      type: object
+      required:
+      - name
+      - graphName
+      - version
+      - changelog
+      - created
+      - schemaType
+      properties:
+        name:
+          type: string
+          description: Public schema name.
+          example: ApplicationShape
+        graphName:
+          type: string
+          nullable: true
+          description: Existing version metadata graph name; null when not stored.
+          example: null
+        version:
+          type: string
+          description: The version of the schema.
+          example: '2'
+        changelog:
+          type: string
+          nullable: true
+          description: Short description of introduced changes.
+          example: Added new constraint.
+        created:
+          type: string
+          nullable: true
+          format: date-time
+          description: Version creation timestamp.
+          example: '2025-01-02T03:04:05Z'
+        schemaType:
+          type: string
+          enum:
+          - RESOURCE
+          - SEARCH
+          description: Effective schema category type; legacy categories without a stored type are RESOURCE.
+          example: RESOURCE
+    CreateSchemaResponsePayload:
+      type: object
+      properties:
+        schemaName:
+          type: string
+          example: Application Shape
+          description: The name of the schema.
+        schemaVersion:
+          type: string
+          example: 1
+          description: The version of the schema. Monotonically increasing integer represented as a string (e.g. "1", "2").
+        validationWarnings:
+          type: array
+          description: Non-blocking semantic validation warnings.
+          items:
+            $ref: '#/components/schemas/SchemaValidationIssue'
+    CreateNewVersionSchemaResponsePayload:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Application Shape
+          description: The name of the schema.
+        description:
+          type: string
+          example: Schema that defines the Application Resource
+          description: The Description of the schema.
+        title:
+          type: string
+          example: Application Shape
+          description: Longer version for the name, can have spaces and such.
+        resourceType:
+          type: string
+          example: Application
+          description: What resource type this schema applies to.
+        schemaType:
+          type: string
+          enum:
+          - RESOURCE
+          - SEARCH
+          default: RESOURCE
+          example: RESOURCE
+          description: Type of the schema. Can be either RESOURCE or SEARCH.
+        version:
+          type: string
+          example: 2
+          description: The version of the schema. Monotonically increasing integer represented as a string (e.g. "1", "2").
+        changelog:
+          type: string
+          example: Provided new length constraint for property 'name'.
+          description: Short description of introduced changes.
+        status:
+          type: string
+          enum:
+          - PUBLISHED
+          - REVOKED
+          example: PUBLISHED
+          description: Status of the schema. Can be either PUBLISHED or REVOKED.
+        validationWarnings:
+          type: array
+          description: Non-blocking semantic validation warnings.
+          items:
+            $ref: '#/components/schemas/SchemaValidationIssue'
+
+    SchemaValidationIssue:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Machine-readable semantic validation issue code.
+          example: externalReferenceSkipped
+        description:
+          type: string
+          description: Human-readable issue description.
+          example: Cannot resolve external namespace 'https://example.org/vocab/' because no cached external vocabulary is registered.
+        location:
+          type: string
+          description: Location of the issue in the schema document.
+          example: prefix 'ex' -> 'https://example.org/vocab/'
+
+    UpdateSchemaPayload:
+      type: object
+      properties:
+        description:
+          type: string
+          example: Updated schema that defines the Application Resource
+          description: The description of the schema.
+        title:
+          type: string
+          example: Updated Application Shape
+          description: Longer version for the name, can have spaces and such.
+        resourceType:
+          type: string
+          example: Application
+          description: What resource type this schema applies to.
+    UpdateSchemaResponsePayload:
+      type: object
+      properties:
+        name:
+          type: string
+          example: ApplicationShape
+          description: The name of the schema.
+        description:
+          type: string
+          example: Updated schema that defines the Application Resource
+          description: The description of the schema.
+        title:
+          type: string
+          example: Updated Application Shape
+          description: Longer version for the name, can have spaces and such.
+        resourceType:
+          type: string
+          example: Application
+          description: What resource type this schema applies to.
+        version:
+          type: string
+          example: 1
+          description: The version of the schema. Monotonically increasing integer represented as a string (e.g. "1", "2").
+        changelog:
+          type: string
+          example: Updated description and title
+          description: Short description of introduced changes.
+        status:
+          type: string
+          enum:
+          - PUBLISHED
+          - REVOKED
+          example: PUBLISHED
+          description: Status of the schema. Can be either PUBLISHED or REVOKED.
+    SchemaStatusUpdateRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - PUBLISHED
+          - REVOKED
+          example: PUBLISHED
+          description: Status to update the schema to. Supported values are PUBLISHED and REVOKED.
+    SchemaCategory:
+      type: object
+      required:
+      - name
+      - status
+      properties:
+        name:
+          type: string
+          example: LegalPersonShape
+          description: The name of the schema category.
+        title:
+          type: string
+          example: Legal Person Shape
+          description: Human-readable title of the schema category.
+        description:
+          type: string
+          example: Schema defining legal person resource types.
+          description: Detailed description of the schema category.
+        resourceType:
+          type: string
+          example: LegalPerson
+          description: The resource type associated with the schema category.
+        schemaType:
+          type: string
+          enum:
+          - RESOURCE
+          - SEARCH
+          default: RESOURCE
+          example: RESOURCE
+          description: Type of the schema. Can be either RESOURCE or SEARCH.
+        status:
+          type: string
+          enum:
+          - PUBLISHED
+          - REVOKED
+          example: REVOKED
+          description: The status of the schema category.
+        latestVersion:
+          type: string
+          example: 3
+          description: Reference to the most recent version of the schema. Monotonically increasing integer represented as a string (e.g. "1", "2").
+        created:
+          type: string
+          format: date-time
+          example: '2024-01-15T10:30:00Z'
+          description: Timestamp when the schema category was created.
+        modified:
+          type: string
+          format: date-time
+          example: '2024-06-20T14:45:00Z'
+          description: Timestamp when the schema category was last modified.
+    Webhook:
+      type: object
+      required:
+      - webhookId
+      - targetUrl
+      - events
+      properties:
+        webhookId:
+          type: string
+          example: 12345678-1234-1234-1234-123456789abc
+          description: Unique identifier for the webhook subscription
+        targetUrl:
+          type: string
+          format: uri
+          example: https://catalogue.example.com/internal/events/simpl-sms
+          description: The URL to which webhook events will be sent via HTTP POST
+        events:
+          type: array
+          items:
+            type: string
+            enum:
+            - SchemaPublished
+            - SchemaRevoked
+          example:
+          - SchemaPublished
+          - SchemaRevoked
+          description: List of event types subscribed to
+    CreateWebhookRequest:
+      type: object
+      required:
+      - targetUrl
+      - events
+      properties:
+        targetUrl:
+          type: string
+          format: uri
+          example: https://catalogue.example.com/internal/events/simpl-sms
+          description: The URL to which webhook events will be sent via HTTP POST
+        events:
+          type: array
+          items:
+            type: string
+            enum:
+            - SchemaPublished
+            - SchemaRevoked
+          example:
+          - SchemaPublished
+          - SchemaRevoked
+          description: List of event types subscribed to
+          minItems: 1
+          uniqueItems: true

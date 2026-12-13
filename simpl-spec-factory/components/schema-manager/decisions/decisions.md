@@ -9,7 +9,7 @@ The spec owners were not available. Every decision marked `provisional` is a cho
 When sources disagree, the first one in this list wins. Apply it everywhere, also to cases no decision names.
 
 1. **These decisions** (`decisions.json`) and the final glossary.
-2. **The OpenAPI** (`specs/api/schema_openapi.yaml`, ref f9e5205) for the wire format and for what exists: paths, methods, field names, enums, status codes, media types. It is the canonical contract of October 2026 and newer than most stories. Where it is silent (no example, a missing operation that the newest implementation story names, an external file that is not in the specs), the next source fills the gap without contradicting it.
+2. **The OpenAPI** (`specs/api/schema_openapi.yaml`, ref cdfb297, refreshed 9 Dec 2026) for the wire format and for what exists: paths, methods, field names, enums, status codes, media types. It is the canonical contract (commit of 16 Nov 2026) and newer than most stories. Where it is silent (no example, a missing operation that the newest implementation story names, an external file that is not in the specs), the next source fills the gap without contradicting it.
 3. **Acceptance criteria** for behaviour. Among stories, the newer [ENHANCE] or SIMPL-33537 story wins over the story it restates (D1).
 4. **Technical notes and hints** in the stories.
 5. **The business process** BP02C: intent and vocabulary, not detailed behaviour.
@@ -17,161 +17,91 @@ When sources disagree, the first one in this list wins. Apply it everywhere, als
 
 Why this order: the writers must agree on bytes on the wire first, and the OpenAPI is the only source that is precise and current. Criteria come next because they are what the tests check. The process and the CDM are general and partly out of date.
 
-## Counts
 
+## Review against upstream (9 December 2026)
 
-55 decisions: 7 follow the specs, 47 provisional, 1 accepted risk. Of these, 6 are environment choices (D38 to D43). D44 to D48 were added after step 21 and D49 to D55 after step 22 (see the sections at the end).
+Every decision was checked against the specs and the upstream code (main branch) by the rules: replicate upstream where the specs leave a gap, follow the spec where it is clear, latest information wins. Evidence per decision: [`review-against-upstream.md`](./review-against-upstream.md). The full decision texts are in `decisions.json`; this page is the overview. Where a text changed, the old one is kept in `previous_decision` for the record only: it does not apply.
 
+| Status | Count |
+|---|---|
+| accepted risk | 3 |
+| confirmed | 2 |
+| dropped | 2 |
+| settled | 48 |
 
-## Sources and scope
+`settled`: by the spec-first, upstream-closes-gaps rule. `confirmed` and `accepted risk`: by Barry. `dropped`: not built and not tested.
 
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D1 | Older stories versus [ENHANCE] and SIMPL-33537 stories | Newer [ENHANCE] or SIMPL-33537 story replaces the older one where they differ; typos read as meant. | provisional | F-030, F-057 |
-| D2 | Scope of the build | Build schema, webhook, event, e-mail and UI parts; vocabularies, quality profiles, SIMPL-28815 and catalogue checks out. | provisional | F-044, D-008, D-009, D-010, D-019, F-065 |
-| D36 | Terms for schema, schema types, actors and update | Terms: schema, resource description schema, federated search schema, Schema Manager, new version. | provisional | D-006, D-013, D-016, D-018 |
+## Decisions
 
-## Identity, versions and resource types
+| Id | Topic | Status | Decision (short) |
+|---|---|---|---|
+| D1 | Older stories versus [ENHANCE] and SIMPL-33537 stories | settled | Where an [ENHANCE] story, or a story marked 'covered with the implementation of SIMPL-33537', restates an older story, the newer story replaces the older one on every point where they differ; criteria of the older story that the newer one does not touch ... |
+| D2 | Scope of the build | settled | Build and test only: the schema operations (GET /schemas, POST /schemas, PATCH /schemas/{schemaName}, GET /schemas/{schemaName} as upstream has it (D16), GET and POST /schemas/{schemaName}/versions, GET /schemas/{schemaName}/{version}), the three webhook ... |
+| D3 | Version identifier | settled | A version is a server-generated whole number written as a string: the first version of a schema is "1", each new version is the highest existing version of that schema plus 1. Clients never send a version; any extra form field named version is ignored. The ... |
+| D4 | Schema identity key and addressing | settled | A schema is identified by the key (name, schemaType). For RESOURCE, resourceType is required; each name belongs to one resourceType. For SEARCH, resourceType is absent. POST /schemas returns 409 when a schema with the same name and the same schemaType ... |
+| D5 | One name for the schema identity | settled | The term is 'schema name'. On the wire the OpenAPI names stay: form field and body property name (CreateSchemaPayload, list items, SchemaCategory, new-version response), path parameter schemaName, and schemaName in the POST /schemas response. The UI create ... |
+| D6 | Resource type values | settled | resourceType follows the OpenAPI pattern (3 to 64 characters, first letter uppercase, alphanumeric). The known values are Data, Application and Infrastructure, matched case-insensitively; the value is stored as sent. On POST /schemas an unknown value gets ... |
+| D7 | Status of a new RESOURCE schema | settled | POST /schemas with schemaType RESOURCE returns 201 when validation passes. The new schema gets status PUBLISHED when no other RESOURCE schema of the same resourceType is PUBLISHED; otherwise it is stored with status REVOKED and the published one stays ... |
+| D8 | Only one published federated search schema | settled | At most one SEARCH schema is PUBLISHED at any time, whatever its name. POST /schemas with schemaType SEARCH: 409 when a PUBLISHED SEARCH schema exists (detail 'There exists already another published search schema.'); otherwise 201 and the new schema is ... |
+| D9 | No publication through PATCH | settled | PATCH /schemas/{schemaName} accepts only {"status": "REVOKED"}. Any other value, PUBLISHED included, gets 400. A REVOKED schema is published again only by creating a new schema when no schema of its scope is PUBLISHED (D7, D8); whether a new version also ... |
+| D10 | Revoking a schema that is already revoked | settled | PATCH with REVOKED on a schema that is already REVOKED returns 409 Conflict with detail 'Schema is already in status REVOKED'. It raises no event and sends no e-mail. |
+| D11 | Status of a version | settled | Status belongs to the schema. A version has no stored status and the versions list shows none. The status field of the POST versions response is the status of the schema after the call (PUBLISHED for a published schema, as SIMPL-32807/AC1 to AC3 and ... |
+| D12 | New version of a revoked schema | confirmed | POST /schemas/{schemaName}/versions is allowed for a REVOKED schema and creates the next version (201). For SEARCH, when another SEARCH schema is PUBLISHED the response is 409 with detail 'There exists already another published search schema.' and nothing ... |
+| D13 | Lifecycle of a schema in one table | settled | The writers use the state and transition table in glossary.md (section 'Schema lifecycle'). It is the only lifecycle definition for the build; D7 to D12 are its rows as amended. Transitions: create to PUBLISHED or REVOKED (D7, D8), new version keeps the ... |
+| D14 | New-version request and target schema | settled | The body of POST /schemas/{schemaName}/versions is exactly CreateNewSchemaVersionPayload as flat multipart fields: schemaFile and changelog required, schemaType (default RESOURCE) and resourceType optional. There is no metadata part and no schemaName field ... |
+| D15 | Create request and Location header | settled | POST /schemas takes the flat multipart fields of CreateSchemaPayload (schemaFile, name, title, description required; resourceType, schemaType optional), not a JSON metadata part. A missing required field, or a name or resourceType that breaks its pattern, ... |
+| D16 | Latest content endpoint GET /schemas/{schemaName} | settled | This service offers GET /v1/schemas/{schemaName} with query parameter schemaType (default RESOURCE). It returns 200, Content-Type text/turtle, the stored content of the schema's latest version (PUBLISHED or REVOKED), and a Location header with the URI of ... |
+| D17 | Version content endpoint and revoked versions | settled | GET /schemas/{schemaName}/{version} returns 200 with the Turtle content of that version (text/turtle), for any status of the schema, and the Location header of D15. 'Schema meta datas' in SIMPL-32798/AC3 and AC4 is a wording slip. SIMPL-13364 and ... |
+| D18 | Retention of revoked schemas: what is tested here | settled | For this component, retention means: after revocation the schema still appears in GET /schemas?status=REVOKED, its versions in GET /schemas/{schemaName}/versions, and its content in GET /schemas/{schemaName} and GET /schemas/{schemaName}/{version}, all ... |
+| D19 | Default properties: check, not enrich | settled | Simpl-Open does not add default properties. A RESOURCE schema (create or new version) is checked with the upstream SHACL shape files, which the build copies (BERES/shacl/validation/schema, folders data, application, infrastructure, shared). The check, in ... |
+| D20 | Validation rules for SEARCH schemas | settled | No default properties are defined for SEARCH. A SEARCH schema gets the syntax check, the semantic check (D23) and a SHACL check: the content must be a well-formed SHACL shapes graph with at least one shape, else 400. No default property check. |
+| D21 | Stored and returned content | settled | The service stores the uploaded schema as an RDF graph and every retrieval returns Turtle that is isomorphic to the upload (same triples, prefixes kept, serialisation and blank node labels may differ). Tests compare the parsed graphs, not the bytes. |
+| D22 | Validation errors: status, detail and issues | settled | All schema validation failures on POST /schemas and POST /schemas/{schemaName}/versions return 400 application/problem+json with type urn:problem-type:simpl:badRequest, nothing is created. Checks run in this order and stop at the first failure: (1) the ... |
+| D23 | Semantic validation: errors and warnings | accepted risk | Semantic validation is done by the simpl-semantic-validation-sdk, as upstream does, against the Vocabulary Manager (D42). Errors give 400 (D22) with issues; warnings never block and are returned in validationWarnings of the 201 response; all semantic ... |
+| D24 | Webhook events: triggers, payload, delivery | settled | SchemaPublished is sent when a schema or version is stored and the schema status is PUBLISHED: POST /schemas creating a PUBLISHED schema, and POST versions on a PUBLISHED schema. SchemaRevoked is sent when PATCH changes a schema to REVOKED, and also when ... |
+| D25 | Provider notifications by e-mail | settled | Provider notification is one e-mail per event to every Provider. The service finds the recipients when it sends: it pages through the Identity Provider participants, keeps those with a usable contact e-mail and an enabled identity attribute DATA_PROVIDER, ... |
+| D26 | Authentication and authorisation responses | settled | The service itself does not validate tokens or roles; the Tier 1 gateway does (GA_SCHEMA_VIEWER and GA_SCHEMA_ADMIN per route, D27). The build either runs the real gateway in the test environment or copies its role table into the component; no second token ... |
+| D27 | Role names and role matrix | settled | The only role names are GA_SCHEMA_ADMIN and GA_SCHEMA_VIEWER; governance-admin and governance-viewer are the same roles and are not used. The Tier 1 gateway lists both roles for reads and GA_SCHEMA_ADMIN only for writes. Reads (GET /schemas, GET ... |
+| D28 | Access to webhook operations | settled | The service does not check who calls the webhook operations; the gateways do. Subscribe (POST /webhooks) is open to participants with valid Tier 2 credentials without an attribute check (SIMPL-24175); the deployed Tier 2 route also requires a provider or ... |
+| D29 | Webhook subscription rules | settled | targetUrl is checked for syntax only: an absolute URL with scheme http or https and a host; 'url', 'not-a-url', 'http://' and 'ftp://invalid.com' get 400; the service does not call the URL at subscription time. events must hold at least one value and no ... |
+| D30 | Fields of the schema list and the versions list | settled | GET /schemas returns one item per schema (not per version) with the OpenAPI fields: name, title, description, resourceType (absent for SEARCH), schemaType, version and changelog of the latest version, status of the schema. Extra fields upstream returns ... |
+| D31 | Ordering, paging and sorting | settled | GET /schemas orders by name ascending. GET /schemas/{schemaName}/versions orders by the version subject URI as text, as the OpenAPI says, so version 10 sorts before 2. Defaults page 1 and pageSize 20; page or pageSize below 1 gives 400; next is null on the ... |
+| D32 | UI: errors, messages and navigation | settled | Forms (create schema, create version): on an API error the UI stays on the form and shows a message at the top with the title and one line per description. Fixed texts follow the upstream locale file: 409 on create 'A schema with that name already ... |
+| D33 | UI: revoking a schema | settled | The Revoke button shows only for PUBLISHED schemas. Clicking it opens a confirmation popup 'Do you want to revoke "{name}"?' with Cancel and a confirm button; Cancel closes it and does nothing. On success the list refreshes and shows the success message ... |
+| D34 | UI: schema type and resource type filters | settled | When the user selects schemaType SEARCH in the list filters or the create form, the UI clears and disables the resourceType control and never sends resourceType with SEARCH, so the 400 of the API cannot occur from the UI. |
+| D35 | UI: downloads and story scope | settled | Downloading a version uses GET /schemas/{schemaName}/{version} with the schema's schemaType; downloading the latest content uses GET /schemas/{schemaName} (D16). The file names are {name}.ttl for the latest content and {name}-{version}.ttl for a version. ... |
+| D36 | Terms for schema, schema types, actors and update | settled | Use 'schema' for the aggregate (CDM Schema); 'schema concept' and 'schema category' are retired in code, tests and UI text (the wire name SchemaCategory stays in the OpenAPI). Use 'resource description schema' for schemaType RESOURCE and 'federated search ... |
+| D37 | Criteria that need an internal failure | settled | Criteria triggered by an internal failure (SIMPL-20528/AC2, SIMPL-20534/AC2, SIMPL-13357/AC6, SIMPL-32807/AC9, SIMPL-20529/AC9) are verified only in component tests with an injected fault in the store, expecting 500 with InternalServerErrorResponse and no ... |
+| D38 | Environment: base URL and ports | settled | Backend at http://localhost:8080 with base path /v1 (the OpenAPI server path; upstream listens on port 8085 at the root and is fronted by a gateway that adds /v1). Location headers are built from the request URL (D15); there is no PUBLIC_BASE_URL. The UI ... |
+| D39 | Environment: identity provider and test users | settled | Tokens are OIDC JWTs with the roles in realm_access.roles (Keycloak layout). Upstream validates them at the Tier 1 gateway, not in the service (D26); the test environment uses the gateway or a stand-in that checks the role table of D27. Test users: ... |
+| D40 | Environment: store and test isolation | confirmed | The store is Apache Jena Fuseki (technology stack, and upstream: FusekiClient, application.properties). The service starts with an empty dataset. No reset or test-only endpoint is added. Tests do not reset the store: every scenario creates its own data ... |
+| D41 | Environment: mail stub | settled | The harness stubs three HTTP services: the Identity Provider (participants list), the Authentication Provider (identity attributes per participant) and Apprise (notify). The stub for Apprise records each call (recipient, title, body) and tests read it. ... |
+| D42 | Environment: vocabulary registry stub | accepted risk | VOCABULARY_MANAGER_BASE_URL points at a stub in the stack. The stub answers the requests the simpl-semantic-validation-sdk makes (the code writer reads them from the SDK it builds with and writes them down in INTERFACES.md). By default it answers that no ... |
+| D43 | Environment: webhook receiver | settled | Tests run a local HTTP receiver that records each POST (headers and JSON body) and can answer 200 or 500, or delay beyond the 30 second read timeout, to check D24 delivery: up to 3 attempts, and that failures do not change the API response. An answer of ... |
+| D44 | Build contract: decisions over the frozen OpenAPI | settled | The builder implements from the frozen OpenAPI plus these decisions. Where an OpenAPI statement is clear it wins over a decision; where the OpenAPI is silent the decisions follow the upstream code. Known gaps of the OpenAPI that upstream fills: GET ... |
+| D45 | Security scheme of the OpenAPI versus D26 to D28 | settled | The service does not validate tokens (D26). It never checks OAuth2 scopes: the read and write scopes of OAuth2Auth and the authorizationUrl and tokenUrl placeholders are ignored. The 403 listed on the webhook operations comes from the gateway (D28). Tests ... |
+| D46 | Webhook target allow list | dropped | POST /webhooks checks targetUrl in this order, each failure 400 with type urn:problem-type:simpl:badRequest and nothing stored: (1) syntax as D29 ('The targetUrl is invalid or malformed.'); (2) scheme: https always allowed, http only when ... |
+| D47 | One not-found problem type | settled | Every 404 of an in-scope operation answers application/problem+json with the type of its OpenAPI response: GET /schemas/{schemaName}/{version} and GET /schemas/{schemaName} use urn:problem-type:iana:notFound with title 'Not Found'; PATCH, POST versions, ... |
+| D48 | Value rules for resourceType and version | settled | resourceType: D6 applies. On POST /schemas an unknown value is 400. As a read filter an unknown value that passes the pattern gives an empty list (GET /schemas) or 404 (GET versions). schemaType SEARCH with a resourceType gives 400 on GET /schemas, POST ... |
+| D49 | Decisions over the BP02C process text | settled | BP02C gives intent and vocabulary. Where BP02C is clear it is followed; where it conflicts with the OpenAPI or a newer story, the newer source wins (D1). Read BP02C.05 'upon successful validation ... is published' as: a valid request ends as the D13 table ... |
+| D50 | Event and e-mail delivery: after the answer, with retries | dropped | Delivery of schema events and Provider e-mails changes from D24 and D25; triggers, payload, subjects and body stay as they are. (1) Outbox: in the same atomic step that stores the schema change, the service stores one delivery record per matching ... |
+| D51 | Vocabulary Manager slow or down, and deprecated vocabularies | accepted risk | The 503 answer, Retry-After header, timeouts and retry of the earlier text are dropped. What the semantic stage does when the Vocabulary Manager does not answer is the behaviour of the SDK (D23) and is not specified or tested. A term of a deprecated ... |
+| D52 | Read path for the Provider hand-over (BP05B) | settled | Providers and Consumers do not call the Schema Manager directly. They read schemas through the Tier 2 gateway with an identity attribute (DATA_PROVIDER, APP_PROVIDER, INFRA_PROVIDER or CONSUMER); the hand-over to BP05B goes through the catalogue component ... |
+| D53 | Replacing a published schema, and revoking the last one | settled | There is no atomic replace operation. A change of content is a new version of the same schema (BP02C.02), which has no gap. A change of name for RESOURCE goes: revoke the old schema (PATCH), then create the new schema, which becomes PUBLISHED because no ... |
+| D54 | Concurrent writes in one scope | settled | The rules 'one key' (D4) and 'at most one PUBLISHED schema per scope' (D7, D8) hold under concurrent requests. A scope is RESOURCE plus one resourceType, or SEARCH. Upstream does each write as one atomic conditional update in the store. The losing request ... |
+| D55 | Order of checks on schema writes | settled | POST /schemas and POST /schemas/{schemaName}/versions check in this order and stop at the first failure: (1) token and role: gateway (D26); (2) request media type 415 and Accept 406; (3) request parameters 400: required fields, name and resourceType ... |
 
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D3 | Version identifier | Version is a server-generated whole number as a string, from "1"; SemVer criteria withdrawn; wire names unchanged. | follows the specs | F-001, D-002 |
-| D4 | Schema identity key and addressing | Key is (name, schemaType, resourceType); 409 on same key whatever the status; RESOURCE needs resourceType; ambiguous name gives 400. | provisional | F-007, F-048, F-063 |
-| D5 | One name for the schema identity | Term 'schema name'; wire keeps `name` in bodies and `schemaName` in path and create response; UI sends `name` and `resourceType`. | provisional | D-001, F-047 |
-| D6 | Resource type values | resourceType is the closed set Data, Application, Infrastructure; other values 400; UI labels lowercase. | provisional | F-013, D-012 |
+## Questions for the spec owners
 
-## Lifecycle
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D7 | Status of a new RESOURCE schema | New RESOURCE schema is PUBLISHED, or REVOKED if its resource type already has a PUBLISHED one; no event or e-mail then. | provisional | F-003, F-067 |
-| D8 | Only one published federated search schema | At most one PUBLISHED SEARCH schema; 409 only against a PUBLISHED one; revoked names stay taken. | follows the specs | F-008, F-062 |
-| D9 | No publication through PATCH | PATCH accepts only REVOKED; PUBLISHED gives 400; re-publish by a new version; no Publish button. | provisional | F-002, F-043, F-038, F-053 |
-| D10 | Revoking a schema that is already revoked | Revoking a REVOKED schema is 200, no change, no event. | provisional | F-022 |
-| D11 | Status of a version | Status is stored on the schema; version status derived: latest = schema status, older = REVOKED. | provisional | F-004, D-003 |
-| D12 | New version of a revoked schema | New version re-publishes a REVOKED schema if its scope has no PUBLISHED schema; else RESOURCE stays REVOKED, SEARCH 409. | provisional | F-021 |
-| D13 | Lifecycle of a schema in one table | The lifecycle table in glossary.md is the only lifecycle definition. | provisional | D-004 |
-
-## Requests and retrieval
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D14 | New-version request and target schema | Flat OpenAPI fields; schemaType and resourceType select the schema; no match gives 404; UI type read-only. | provisional | F-020, F-049, F-050, F-012 |
-| D15 | Create request and Location header | Flat CreateSchemaPayload; base /v1; 400 for missing or bad fields, 415 for non-multipart; Location is the version URI. | provisional | F-019, F-071 |
-| D16 | Latest content endpoint GET /schemas/{schemaName} | Add GET /schemas/{schemaName}: latest Turtle with Content-Location; authenticated, viewer or admin. | provisional | F-005, F-064 |
-| D17 | Version content endpoint and revoked versions | GET /schemas/{schemaName}/{version} returns Turtle for any status; 404 only when missing. | follows the specs | F-011, F-033, F-024 |
-| D18 | Retention of revoked schemas: what is tested here | Retention tested by the four reads after revocation; catalogue and search checks not here. | provisional | F-025, F-034 |
-| D30 | Fields of the schema list and the versions list | List fields fixed; `created` added to schema items, `status` and `resourceType` to version items; no creator. | provisional | F-016, F-017, F-031, F-070, D-014 |
-| D31 | Ordering, paging and sorting | Fixed server order; numeric version order; UI sorts the current page only. | provisional | F-018 |
-
-## Validation
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D19 | Default properties: check, not enrich | Reject, do not enrich: RESOURCE schemas need named default properties by sh:path local name. | provisional | F-006, F-054, D-011 |
-| D20 | Validation rules for SEARCH schemas | SEARCH schemas get no default property check (assumption). | accepted risk | F-051 |
-| D21 | Stored and returned content | Content stored and returned byte for byte. | follows the specs | F-023 |
-| D22 | Validation errors: status, detail and issues | 400 Problem with issues; stages syntax, default properties, semantics; fixed detail prefixes and issue codes. | provisional | F-027, F-036, D-007 |
-| D23 | Semantic validation: errors and warnings | Internal namespaces checked against the registry (errors); external ones warned; W3C and common namespaces skipped. | provisional | F-035 |
-
-## Events and notifications
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D24 | Webhook events: triggers, payload, delivery | SchemaPublished on any route to PUBLISHED, SchemaRevoked on PATCH; defined JSON payload; one synchronous attempt, 5 s. | provisional | F-010, D-005 |
-| D25 | Provider notifications by e-mail | One plain-text e-mail to a configured recipient, RESOURCE only, fixed subjects and labelled lines. | provisional | F-009, F-026, F-066 |
-
-## Security
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D26 | Authentication and authorisation responses | Service returns 401 for bad tokens and 403 for missing roles; UI hides write actions. | provisional | F-014, F-040, F-059 |
-| D27 | Role names and role matrix | Roles GA_SCHEMA_ADMIN and GA_SCHEMA_VIEWER only; reads need either, writes need admin. | follows the specs | F-015, F-039 |
-| D28 | Access to webhook operations | Webhook operations need a valid token, no role; Tier 2 is the gateway's job. | provisional | F-037 |
-| D29 | Webhook subscription rules | Syntax-only URL check; 406 for unknown event; 409 for same URL and events; DELETE 204. | follows the specs | F-041, F-042, F-060, F-061, D-015 |
-
-## UI
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D32 | UI: errors, messages and navigation | Form errors in a top banner with detail and issues; list action errors as notifications; fixed 409 texts. | provisional | F-028, F-032, F-056, F-055 |
-| D33 | UI: revoking a schema | Confirmation popup; success text 'Schema "{name}" revoked successfully.'. | provisional | F-029 |
-| D34 | UI: schema type and resource type filters | SEARCH selection clears and disables resourceType in the UI. | provisional | F-045 |
-| D35 | UI: downloads and story scope | Downloads use the content reads; file {name}-v{version}.ttl; compare and edit out of scope. | provisional | F-046, F-058, F-068, F-069 |
-
-## Testing
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D37 | Criteria that need an internal failure | Internal-failure criteria only in component tests with fault injection. | provisional | F-052 |
-
-## Environment choices
-
-The specs do not fix these; both writers use them as given.
-
-| Id | Topic | Choice |
-|---|---|---|
-| D38 | base URL and ports | Backend at http://localhost:8080 with base path /v1. PUBLIC_BASE_URL (default http://localhost:8080/v1) builds Location, Content-Location, graphName and e-mail links. The UI runs at http://localhost:4200 and calls the backend base URL. |
-| D39 | identity provider and test users | OIDC with JWT bearer tokens signed RS256; issuer and JWKS location from OIDC_ISSUER_URI and OIDC_JWKS_URI; roles in realm_access.roles (Keycloak layout); audience is not checked. Test users: ga-admin (GA_SCHEMA_ADMIN), ga-viewer (GA_SCHEMA_VIEWER), ga-norole (no schema role), participant (no role, used for webhooks). Tests may mint tokens with a local test key pair published at the JWKS location instead of running Keycloak. |
-| D40 | store and test isolation | The store is the builder's choice but the service must start with an empty store in tests (for example an in-memory mode, STORE=memory). Because the one-published rules are global per resource type and for SEARCH, each test scenario runs against a fresh, empty instance. No reset or test-only endpoint is added. |
-| D41 | mail stub | SMTP stub at NOTIFICATION_SMTP_HOST:NOTIFICATION_SMTP_PORT (default localhost:1025) with a MailHog-compatible HTTP API on port 8025 for tests. NOTIFICATION_RECIPIENT default providers@simpl.test, NOTIFICATION_SENDER default schema-manager@simpl.test, NOTIFICATION_INSTRUCTIONS_URL default https://simpl.test/schemas/instructions. |
-| D42 | vocabulary registry stub | Known internal vocabularies come from a JSON file at VOCABULARY_FIXTURE: a list of objects {"namespace": IRI, "terms": [IRI, ...]}. INTERNAL_VOCABULARY_BASE default https://vocabulary.simpl.test/. The production adapter to the Vocabulary Manager is behind the same port and not tested here. |
-| D43 | webhook receiver | Tests run a local HTTP receiver that records each POST (headers and JSON body) and can answer 200 or 500 or delay beyond 5 seconds, to check D24 delivery and that failures do not change the API response. |
-
-## Added after step 21 (17 Nov 2026)
-
-Step 21b (API review, [`api-findings.json`](../validation/api-findings.json)) ran after step 30 and found 5 majors without a default. These decisions give each one. Earlier decisions are unchanged; D46 adds checks on top of D29.
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D44 | Build contract | Frozen OpenAPI plus decisions; decisions win where they differ. Listed differences; generated stubs and validators must apply them. Versions response built as the paging wrapper with D30 items. | provisional | P-005 |
-| D45 | Security scheme | Service validates the token itself and checks roles only, never OAuth2 scopes; webhook operations never answer 403. | follows the specs | P-001 |
-| D46 | Webhook target allow list | targetUrl host must be in WEBHOOK_ALLOWED_HOSTS (exact, fail closed), https only unless WEBHOOK_ALLOW_HTTP; 400 otherwise; host checked again at delivery, no redirects. | provisional | P-002 |
-| D47 | One not-found problem type | Every in-scope 404 uses urn:problem-type:simpl:notFound, title 'Resource Not Found'. | provisional | P-003 |
-| D48 | Value rules for resourceType and version | D6 and the SEARCH rule of D4 apply on every operation; any unknown version, malformed or not, gives 404. | provisional | P-004 |
-
-The minors of step 21b (P-006 to P-013) need no decision for the build: they are example, naming and wording points for the API owner, or are settled by D3, D5, D6, D15, D17, D29 and D44.
-
-## Added after step 22 (17 Nov 2026)
-
-Step 22b (business process review, [`bp-findings.json`](../validation/bp-findings.json), [`bp-review.md`](../validation/bp-review.md)) ran after step 30 and found 1 blocker and 8 majors without a default. These decisions close them. D50 overrides the delivery part of D24 (synchronous, one attempt, before the answer) and of D25 (one attempt, failure only logged); the triggers, payload, subjects and body of D24 and D25 stay. D50 also refines D43 (the receiver can fail a set number of times, tests poll). D51 refines D23 and D42 (deprecated vocabularies, registry failure). D54 and D55 refine D7, D8 and D12 (concurrency, order of checks). D49 states for BP02C what D1 and D44 state for stories and the OpenAPI.
-
-| Id | Topic | Decision | Status | Closes |
-|---|---|---|---|---|
-| D49 | Decisions over BP02C | Decisions win over BP02C text; lifecycle is D13 only; "one schema" means one PUBLISHED per scope; events stay although BP02C has no step. | provisional | B-001, B-005 |
-| D50 | Event and e-mail delivery | Outbox written with the change; sent after the answer; 5 s timeout, retries after 2, 10, 60 s; in order per subscription; same eventId, at least once; give-up logged as 'schema.delivery.failed'; max 10 subscriptions per caller, then 409. | provisional | B-002, B-003 |
-| D51 | Vocabulary Manager down | 3 s timeout, one retry, then 503 with Retry-After, nothing stored; deprecated vocabulary terms give warning deprecatedVocabulary. | provisional | B-004 |
-| D52 | Read path for BP05B | Providers do not call the service; the catalogue reads with GA_SCHEMA_VIEWER as a technical client; no new role. | provisional | B-006 |
-| D53 | Replacing a published schema | No atomic replace; content changes by new version; name changes by revoke and re-publish with a gap; revoking the last published schema allowed. | provisional | B-007 |
-| D54 | Concurrent writes in one scope | Rule check and store serialised per scope; the loser gets the D13 outcome as if it came later. | provisional | B-008 |
-| D55 | Order of checks on schema writes | 401, 403, then 415 and 406, then fields 400, then 404 and 409, then validation 400 or 503, then the serialised store step. | provisional | B-009 |
-
-The minors of step 22b (B-010 to B-014) need no decision for the build: they are wording, numbering and linking points for the process owner, or are settled by D11, D22, D23, D24, D25 and D33. For B-014 the build adds no limit on schema changes: the Governance Authority admin role is the check (D27).
-
-## Questions for the spec owners, by impact
-
-1. **D49 (BP02C versus the decisions).** Confirm the D13 lifecycle as the process and align BP02C.03, .04, .05, the Overview and 2C.8. Add a step for schema events to subscribers, or name the process that owns them.
-2. **D50 (event and e-mail delivery).** Delivery moves after the answer, through an outbox with retries, at least once; max 10 subscriptions per caller. Confirm, say who watches 'schema.delivery.failed', and describe it in the OpenAPI callbacks or an AsyncAPI file.
-3. **D52 (read path for BP05B).** Confirm that the catalogue reads schemas with GA_SCHEMA_VIEWER, or define a reader role.
-4. **D46 (webhook allow list).** OWASP-11 is a MUST rule. Confirm the configured allow list with a fail-closed default, who maintains it, and that plain http is refused outside tests. Add the https rule and the two 400 texts to the OpenAPI.
-5. **D44, D45, D47, D48 (revised OpenAPI).** Publish a revised OpenAPI with the differences listed in D44: GET /schemas/{schemaName}, 401 everywhere, an openIdConnect scheme without scopes and with roles per operation, no 403 on webhooks, one 404 type, the resourceType enum, the D30 fields, the D15 Location format, the event callbacks and the inlined versions response. That file then becomes the build contract.
-6. **D9, D12 (publication route).** Re-publication through PATCH with PUBLISHED is dropped in favour of a new version, following the OpenAPI. Confirm, or extend the PATCH enum and codes. Affects SIMPL-20529, SIMPL-20530, SIMPL-31098.
-7. **D7, D8 (one published schema per scope).** A second RESOURCE schema for a resource type is created as REVOKED; a second published SEARCH schema is rejected with 409. Confirm the asymmetry and that Providers are not told about a schema created as REVOKED.
-8. **D19, D20 (default properties).** Reject instead of enrich, with properties matched by local name from the default-properties model. Publish the full IRIs per resource type, say what applies to SEARCH, and correct BP02C.04.
-9. **D4 (schema key).** (name, schemaType, resourceType), with revoked names still taken and 400 for an ambiguous name. Record the key in the CDM.
-10. **D24 (webhook events).** Payload and triggers (including new versions) are invented here; delivery is now D50. Define them in the OpenAPI callbacks or an AsyncAPI file.
-11. **D25 (Provider e-mail).** One configured recipient, fixed subjects and fields. Confirm, and say what the instruction link points to.
-12. **D51 (Vocabulary Manager down).** Confirm 503 with Retry-After, the 3 s timeout, and that deprecated vocabulary terms only warn. Add 503 to both write operations.
-13. **D54, D55 (concurrency and check order).** Confirm writes are serialised per scope and that 409 comes before validation errors.
-14. **D53 (replacing a schema).** Confirm the gap when a schema is replaced by another name, and whether revoking the last published schema of a scope should be refused or warned.
-15. **D16 (GET /schemas/{schemaName}).** Added to this service and not public. Add it to the OpenAPI, or confirm a separate Resolver.
-16. **D11 (version status).** Derived, not stored; previous versions show REVOKED. Confirm and add the transition table to the CDM (D13).
-17. **D3 (version).** SemVer withdrawn; rename schemaVersion to version in the next API revision.
-18. **D6 (resource type).** Closed set Data, Application, Infrastructure. Confirm or name the open set.
-19. **D2 (scope).** Deprecate or remove /vocabularies; decide whether metadata quality profiles belong here and, if so, write stories.
-20. **D22, D23 (validation errors).** Confirm the detail prefixes and issue codes as contract, and how the Vocabulary Manager is queried in production.
-21. **D26, D28 (401 and webhook access).** Add 401 to every operation; confirm any authenticated participant may manage subscriptions.
-22. **D30, D31 (lists).** Provide common-components.yaml, confirm the added fields, say whether a creator column is needed and whether sorting must cover the whole result.
-23. **D29 (unknown event type).** 406 follows the contract; API-12 would prefer 400.
-24. **D1 (story pairs).** Cancel or update the originals of each [ENHANCE] story.
-25. UI texts and behaviour (D32 to D35): confirm placements, texts and file names.
+- **D1 Older stories versus [ENHANCE] and SIMPL-33537 stories.** Confirm that each [ENHANCE] story replaces its original, cancel or update the originals, and replace the legacy path /api/v1/schemas in SIMPL-32802 and SIMPL-32807.
+- **D12 New version of a revoked schema.** After a new version of a REVOKED schema with no other published schema in its scope, is the schema PUBLISHED again (SIMPL-33537/AC1) or does it stay REVOKED (upstream)? If upstream is wrong, report it; if the story is wrong, fix SIMPL-33537/AC1.
+- **D13 Lifecycle of a schema in one table.** Add the transition table to the CDM next to the value set.
+- **D23 Semantic validation: errors and warnings.** Provide the source or the rules of the simpl-semantic-validation-sdk version 1.0.2-SNAPSHOT.61 (namespaces skipped, term checks, behaviour when the Vocabulary Manager answers no or errors), or say that the SDK is used as a black box.
+- **D36 Terms for schema, schema types, actors and update.** Align the CDM names (Schema, SchemaMetadata, SchemaCategory) with the glossary in DDD-01 and DDD-02.
+- **D40 Environment: store and test isolation.** None.
+- **D42 Environment: vocabulary registry stub.** Give the Vocabulary Manager endpoints and answers the SDK calls, or an agreed test stub.
+- **D46 Webhook target allow list.** Upstream finding for the owners: webhook target URLs are not restricted (no allow list, no private address block), and the service POSTs to them (SSRF). Should the owners add an allow list upstream? Not built in this component.
+- **D49 Decisions over the BP02C process text.** Fix BP02C.04 (reject, not enrich), add the event and notification steps, and state how a REVOKED schema is published again.
+- **D50 Event and e-mail delivery: after the answer, with retries.** Subscribers should ignore an eventId they have seen: upstream gives at-least-once only through its retry and no ordering guarantee. Raise as an upstream finding if the owners want a stronger guarantee.
+- **D51 Vocabulary Manager slow or down, and deprecated vocabularies.** What does Schema Manager answer when the Vocabulary Manager is down or slow (SDK issue, 5xx, or accept with a warning)? Should the OpenAPI list a 503?
+- **D46 (dropped) webhook targets.** Upstream checks no allow list on webhook target URLs. Anyone allowed to subscribe can make the service call internal addresses (SSRF). A finding for the owners, not built here.

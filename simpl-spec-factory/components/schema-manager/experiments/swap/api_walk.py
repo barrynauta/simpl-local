@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE.parent.parent / "tests" / "features"))
 import smlib  # noqa: E402  (self_made_token only)
 
 FIX = HERE / "fixtures"
-RES = HERE / "results"
+RES = Path(os.environ["RESULTS_DIR"]) if os.environ.get("RESULTS_DIR") else HERE / "results"  # run 2: results-run2
 TARGETS = {
     "upstream": {"base": os.environ.get("UP_URL", "http://localhost:8085"), "auth": "none"},
     "build": {"base": os.environ.get("BUILD_URL", "http://localhost:8098/v1"), "auth": "oidc"},
@@ -39,7 +39,7 @@ def token(target, user):
         return smlib.self_made_token(user)
     r = requests.post(
         f"{KEYCLOAK}/realms/simpl/protocol/openid-connect/token",
-        data={"grant_type": "password", "client_id": "schema-tests", "username": user, "password": "password"},
+        data={"grant_type": "password", "client_id": "schema-tests", "username": user, "password": os.environ.get("USER_PASSWORD", "password")},
         timeout=10,
     )
     r.raise_for_status()

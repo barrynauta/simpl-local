@@ -1,0 +1,183 @@
+# Schema Manager stack of this build (compose project sm-factory-run2). Only the ports of the build profile
+# are published, on 127.0.0.1. Start with: bash stack.sh up
+name: sm-factory-run2
+
+x-backend-env: &backend-env
+  OIDC_ISSUER: http://localhost:8293/realms/simpl
+  OIDC_JWK_SET_URI: http://keycloak:8080/realms/simpl/protocol/openid-connect/certs
+  OIDC_AUDIENCE: schema-manager
+  FUSEKI_DATASET_URL: http://fuseki:3030/schemas
+  FUSEKI_USERNAME: schema-manager
+  FUSEKI_PASSWORD: ${FUSEKI_PASSWORD:?run bash stack.sh up, it writes .env}
+  VOCABULARY_MANAGER_BASE_URL: http://vocabulary-manager:8080/v1
+  INTERNAL_VOCABULARY_BASE: https://authority.example/vocabulary-manager
+  NOTIFICATION_ENABLED: "true"
+  APPRISE_ENABLED: "true"
+  APPRISE_BASE_URL: http://apprise:8000
+  APPRISE_MAIL_URL: "mailto://mailpit:1025?from=schema-manager@simpl.local&to={recipient}"
+  IDENTITY_PROVIDER_BASE_URL: http://identity-provider:8080/tier1/v2
+  AUTHENTICATION_PROVIDER_BASE_URL: http://authentication-provider:8080/tier1/v2
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
+
+services:
+  fuseki:
+    build: ./infra/fuseki
+    image: sm-factory-run2/fuseki:6.3.0
+    environment:
+      FUSEKI_USERNAME: schema-manager
+      FUSEKI_PASSWORD: ${FUSEKI_PASSWORD:?run bash stack.sh up, it writes .env}
+    volumes:
+      - fuseki-data:/fuseki/databases
+    networks: [internal]
+    deploy:
+      resources:
+        limits: { memory: 640m, cpus: "1.0" }
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run bash stack.sh up, it writes .env}
+      KC_HOSTNAME: http://localhost:8293
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_LOG_CONSOLE_OUTPUT: json
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65"
+    volumes:
+      - ./infra/keycloak/simpl-realm.json:/opt/keycloak/data/import/simpl-realm.json:ro
+    ports:
+      - "127.0.0.1:8293:8080"
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { memory: 1g, cpus: "1.5" }
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "5000"
+    ports:
+      - "127.0.0.1:8295:8025"
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 128m, cpus: "0.5" }
+    restart: unless-stopped
+
+  apprise:
+    build: ./infra/apprise
+    image: sm-factory-run2/apprise:1.0.0
+    environment:
+      APPRISE_STATEFUL_MODE: disabled
+      APPRISE_WORKER_COUNT: "1"
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8000/status"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: { memory: 256m, cpus: "0.5" }
+    restart: unless-stopped
+
+  stubs:
+    build: ./infra/stubs
+    image: sm-factory-run2/stubs:1.0.0
+    networks:
+      internal:
+        aliases: [identity-provider, authentication-provider, vocabulary-manager]
+    deploy:
+      resources:
+        limits: { memory: 64m, cpus: "0.25" }
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: sm-factory-run2/schema-manager-be:1.0.0
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:8296:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [internal]
+    depends_on:
+      fuseki: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      apprise: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+      stubs: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { memory: 768m, cpus: "2.0" }
+    restart: unless-stopped
+
+  backend-store-down:
+    profiles: ["store-down"]
+    image: sm-factory-run2/schema-manager-be:1.0.0
+    environment:
+      <<: *backend-env
+      FUSEKI_DATASET_URL: http://store-unreachable.invalid:3030/schemas
+    ports:
+      - "127.0.0.1:8299:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [internal]
+    depends_on:
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health/liveness"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { memory: 768m, cpus: "1.0" }
+    restart: unless-stopped
+
+  ui:
+    build: ./frontend
+    image: sm-factory-run2/schema-manager-fe:1.0.0
+    ports:
+      - "127.0.0.1:4533:8080"
+    networks: [internal]
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 64m, cpus: "0.5" }
+    restart: unless-stopped
+
+networks:
+  internal: {}
+
+volumes:
+  fuseki-data: {}
