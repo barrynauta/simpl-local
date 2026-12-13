@@ -4,6 +4,11 @@ Decisions that close the gaps found in steps 20b and 23b (and later 21b and 22b)
 
 The spec owners were not available. Every decision marked `provisional` is a choice between readings that the owner should confirm; `follows the specs` means the sources already settle it once read in the order below; `accepted risk` means no source decides it and the writers use the stated assumption.
 
+## Changes approved on 13 December 2026
+
+- **Retired criteria.** D1, D2, D3, D9 and D18 now carry a `retires` field for the 18 criteria they already left out (out of scope or withdrawn), so the engine counts them as retired, not as in force without a test. List: [`proposed-2026-12-13.md`](./proposed-2026-12-13.md).
+- **D42 refined.** The Vocabulary Manager stub serves the seed data of `specs/reference/seed/`, and the internal namespace is the Vocabulary Manager's public base URL, as upstream does. Status: approved.
+
 ## Source hierarchy
 
 When sources disagree, the first one in this list wins. Apply it everywhere, also to cases no decision names.
@@ -76,7 +81,7 @@ Every decision was checked against the specs and the upstream code (main branch)
 | D39 | Environment: identity provider and test users | settled | Tokens are OIDC JWTs with the roles in realm_access.roles (Keycloak layout). Upstream validates them at the Tier 1 gateway, not in the service (D26); the test environment uses the gateway or a stand-in that checks the role table of D27. Test users: ... |
 | D40 | Environment: store and test isolation | confirmed | The store is Apache Jena Fuseki (technology stack, and upstream: FusekiClient, application.properties). The service starts with an empty dataset. No reset or test-only endpoint is added. Tests do not reset the store: every scenario creates its own data ... |
 | D41 | Environment: mail stub | settled | The harness stubs three HTTP services: the Identity Provider (participants list), the Authentication Provider (identity attributes per participant) and Apprise (notify). The stub for Apprise records each call (recipient, title, body) and tests read it. ... |
-| D42 | Environment: vocabulary registry stub | accepted risk | VOCABULARY_MANAGER_BASE_URL points at a stub in the stack. The stub answers the requests the simpl-semantic-validation-sdk makes (the code writer reads them from the SDK it builds with and writes them down in INTERFACES.md). By default it answers that no ... |
+| D42 | Environment: vocabulary registry stub | approved | VOCABULARY_MANAGER_BASE_URL points at a stub that follows the Vocabulary Manager contract and serves the seed data in specs/reference/seed/vocabulary-manager (SeedDataVocabulary ACTIVE, SeedLegacyVocabulary DEPRECATED, external DCAT); the internal namespace is the Vocabulary Manager's public base URL, as upstream does ... |
 | D43 | Environment: webhook receiver | settled | Tests run a local HTTP receiver that records each POST (headers and JSON body) and can answer 200 or 500, or delay beyond the 30 second read timeout, to check D24 delivery: up to 3 attempts, and that failures do not change the API response. An answer of ... |
 | D44 | Build contract: decisions over the frozen OpenAPI | settled | The builder implements from the frozen OpenAPI plus these decisions. Where an OpenAPI statement is clear it wins over a decision; where the OpenAPI is silent the decisions follow the upstream code. Known gaps of the OpenAPI that upstream fills: GET ... |
 | D45 | Security scheme of the OpenAPI versus D26 to D28 | settled | The service does not validate tokens (D26). It never checks OAuth2 scopes: the read and write scopes of OAuth2Auth and the authorizationUrl and tokenUrl placeholders are ignored. The 403 listed on the webhook operations comes from the gateway (D28). Tests ... |
