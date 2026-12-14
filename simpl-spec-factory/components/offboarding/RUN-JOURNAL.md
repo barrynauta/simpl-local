@@ -355,3 +355,23 @@ Barry asked for a fresh run on the inputs of this cycle, to see whether the run 
 - **Engine:** 067e315, not run 7's 85a8047 (since then: fix round, suite seal, acceptance bar, security scans, held-out deny rule). An exact replay is not possible without losing the deny rule that keeps agents away from the held-out checks.
 - **Stack:** compose project offb-factory-run8 (own volumes; run 7's are kept for the held-out check), same ports.
 - **Compare with run 7:** the engine pass (344 of 353) and the final (353 of 354, 208 of 210 criteria, regressions 9 of 9), the good enough verdict, and the held-out check (run 7: 54 of 54).
+
+### Run 8 result (12 December 2026, night): GOOD ENOUGH, factory plus operator
+
+The engine pass did not repeat run 7. After its fix round, run 8 stopped at the load step with API 161 passed and 101 failed, UI 38 passed and 14 failed (run 7's engine pass: 344 of 353). Agent cost 72.86 USD (run 7: 43.26).
+- **Main cause:** one wrong agent path (`/v1/activeContractSummary` instead of `/contract/v1/...`, D108), hidden by a catch-all agent stub that answered every host on the wrong path.
+- **Operator patch:** Barry asked to fix the problems by hand; no further agent ran. Every change is listed in the run's report/OPERATOR-PATCH.md: the agent path and stub, the access log line and the refused-call counter, two 400 rules, C3 (NOT_POSSIBLE when an agent is not asked), OFFB-26 AC7, init.sql for the restore, and two races in the stub state (credential paging; 409 "already revoked" on the credential id the load test shares). The suite was not changed. One reseal: load/.state.json is runtime state of the load setup.
+- **Final:** API 261 of 262, UI 52 of 52, load clean (0 failures, every p95 under target), 0 server errors from fuzzing.
+- **Acceptance:** GOOD ENOUGH. Regressions 9 of 9, criteria 205 of 208 (98.6 %; run 7: 208 of 208), 0 server errors. Observed: coverage 84.5 %, 1 unstable scenario (OFFB-25 "a request while an attempt runs" got 201 instead of 409 once, timing), stack 39 of 46.
+- **Held-out check:** 53 of 54 (run 7: 54 of 54). DEP-11 fails, the same bug as the suite's store-down scenario: getOffboarding reads the participant at the Identity Provider before the store, so with the store down an unknown participant gives 404, not 503 (OFFB-11 AC10). A build bug of this run, not caused by the patch. The verifier needs the suite's Python (.venv of tests/work) for the Kafka and Playwright checks, and the store-down backend up for DEP-11.
+- **Lesson:** the verdict of run 8 is not a factory verdict. On the same inputs the factory gave one clean run (7) and one that needed an operator (8); one path error was enough to fail a third of the API suite.
+
+## 13 Dec 2026: engine checks after run 8 (engine ff28512)
+
+Four engine checks, so the run 8 error is caught by the factory, not by an operator. Observed in this cycle; they never stop a run.
+- **Interface table:** build/input/INTERFACES.md lists every operation with its full path (server path + path); the code writer brief points to it.
+- **Stub lint:** stubs that answer what no specification has (catch-all, wrong server path, no Host match).
+- **Outbound addresses:** paths in the build's code and configuration, and the calls in the stub journals, against the specifications.
+- **Failure groups:** the fix round gets the failures grouped by cause first. Before run 8's fix round, 263 failures were one cause (the agent credential fixture).
+
+Tested on run 8 with the operator's two changes undone: the stub lint finds the catch-all, the static pass finds application.yaml:131 (`/v1/activeContractSummary`). The patched build has no errors. Side findings, warnings only: the Users and Roles stub serves /usersroles/users/{id}, the spec says /tier1/v2/users/{id} (fine if production sets the base URL with /tier1/v2; run 7 is the same), and the Onboarding tier1Users call has no specification in the build input.

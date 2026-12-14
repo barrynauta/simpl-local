@@ -1,0 +1,116 @@
+asyncapi: 3.0.0
+info:
+  title: Offboarding, messages it publishes
+  version: 1.0.0-draft
+  description: |
+    What the Offboarding service publishes (AD-13, API-62). One channel and one message: the plain
+    EmailNotification of the published Notification Service AsyncAPI (simpl-api-iaa, notification v1), which the
+    Notification Service reads and delivers. The Offboarding service publishes nothing else (A23).
+
+    When: once per attempt that ends COMPLETED or FORCED, after the participant is Offboarded, through a
+    transactional outbox; at least once, so a duplicate is possible after a relay crash (C13). Not published when
+    the participant has no applicantEmail (notification NO_ADDRESS, C12).
+
+    Mapping (decision 6, U6):
+    - channel: email
+    - to: applicantEmail of the participant in the Identity Provider (A13)
+    - cc: not set
+    - subject: offb.email.subject of the step 5 texts, rendered by the Offboarding service
+    - message: the plain-text body, the step 5 texts offb.email.body.* rendered and joined by blank lines; the last
+      paragraph is the reference line, which carries the attempt id, so a duplicate can be traced (C13)
+
+    Deviation from API-65 (MUST: every Kafka message follows CloudEvents 1.0.2): the message is the plain published
+    EmailNotification without a CloudEvents envelope, because the Notification Service reads plain JSON and an
+    envelope would break delivery. The deviation is accepted for this message and recorded in AD-13 (decision 6).
+
+    Step 2 (architecture), added after the validation, 4 Dec 2026.
+  contact:
+    name: Simpl Programme
+    url: https://simpl-programme.ec.europa.eu/
+    email: cnect-simpl@ec.europa.eu
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+defaultContentType: application/json
+servers:
+  governanceAuthority:
+    host: kafka.ga.example:9094
+    protocol: kafka-secure
+    description: Kafka of the governance authority agent
+channels:
+  notifications:
+    address: notifications
+    description: The topic the Notification Service reads (published, unchanged)
+    messages:
+      EmailNotification:
+        $ref: "#/components/messages/EmailNotification"
+operations:
+  publishOffboardingEmail:
+    action: send
+    summary: Tell an offboarded participant by e-mail (OB-R12)
+    description: Sent from the outbox after the participant is Offboarded (result COMPLETED or FORCED).
+    channel:
+      $ref: "#/channels/notifications"
+    messages:
+    - $ref: "#/channels/notifications/messages/EmailNotification"
+    x-decision: AD-13
+    x-requirements: OB-R12
+components:
+  messages:
+    EmailNotification:
+      name: EmailNotification
+      title: E-mail to the offboarded participant
+      summary: The published EmailNotification, unchanged; no CloudEvents envelope (deviation from API-65, AD-13)
+      payload:
+        $ref: "#/components/schemas/EmailNotification"
+      examples:
+      - name: offboarded
+        summary: ACME Corp offboarded, attempt id in the last line of the body
+        payload:
+          channel: email
+          to: legal@acme.example
+          subject: ACME Corp has been offboarded from the data space Example Health Data Space
+          message: |-
+            Dear representative of ACME Corp,
+
+            On 4 December 2026, the governance authority Example Governance Authority offboarded ACME Corp (participant id 26fa5d4f-ff89-490d-ba3e-fac0a33cb26f) from the data space Example Health Data Space.
+
+            No credential of ACME Corp is valid any longer. It can no longer obtain credentials or publish resource descriptions, and other agents of the data space stop accepting its earlier credentials within a short time. Any accounts it had on the governance authority agent have been disabled.
+
+            Off-boarding is final and cannot be undone. To take part in the data space again, ACME Corp must be onboarded again as a new participant.
+
+            If you have questions, contact the governance authority at support@ga.example.
+
+            Reference: 0193a6f2-6c1e-7a51-9b0e-3f2d4c8a1b77. This message was sent automatically; please do not reply to it.
+  schemas:
+    EmailNotification:
+      type: object
+      description: As in the published Notification Service AsyncAPI (channel, message, to, cc, subject). The Offboarding service always sets channel, to, subject and message, and never cc.
+      required:
+      - channel
+      - to
+      - subject
+      - message
+      properties:
+        channel:
+          $ref: "#/components/schemas/NotificationChannel"
+        message:
+          type: string
+          description: Body of the message; plain text rendered from offb.email.body.*, ending with the reference line that carries the attempt id
+        to:
+          type: string
+          format: email
+          description: applicantEmail of the participant
+        cc:
+          type: array
+          items:
+            type: string
+          description: Not set by the Offboarding service
+        subject:
+          type: string
+          description: Rendered from offb.email.subject
+    NotificationChannel:
+      type: string
+      description: The notification channel (published)
+      enum:
+      - email

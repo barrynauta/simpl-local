@@ -1,0 +1,294 @@
+name: offb-factory-run7
+
+services:
+  postgres:
+    image: postgres@sha256:33f923b05f64ca54ac4401c01126a6b92afe839a0aa0a52bc5aeb5cc958e5f20
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-pw
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [simpl]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak@sha256:4883630ef9db14031cde3e60700c9a9a8eaf1b5c24db1589d6a2d43de38ba2a9
+    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8483
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_PROXY_HEADERS: xforwarded
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "8483:8180"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8180 && echo ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    networks: [simpl]
+
+  kafka:
+    image: apache/kafka@sha256:fbc7d7c428e3755cf36518d4976596002477e4c052d1f80b5b9eafd06d0fff2f
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://0.0.0.0:8485,CONTROLLER://kafka:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:8485
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "8485:8485"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 24
+    networks: [simpl]
+
+  stubs:
+    image: wiremock/wiremock@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    volumes:
+      - ./stubs/mappings:/home/wiremock/mappings:ro
+      - ./stubs-extension/target/offboarding-stubs-extension-1.0.0.jar:/var/wiremock/extensions/stateful-idp.jar:ro
+    command: ["--extensions", "eu.europa.ec.simpl.offboarding.stub.StatefulIdpTransformer", "--global-response-templating"]
+    ports:
+      - "8480:8080"
+    networks: [simpl]
+
+  agents:
+    image: wiremock/wiremock@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    volumes:
+      - ./agents/mappings:/home/wiremock/mappings:ro
+    ports:
+      - "8481:8080"
+    networks: [simpl, participants]
+
+  agents-tls:
+    image: nginx@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
+    volumes:
+      - ./agents/nginx/agents-tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/certs:ro
+    networks:
+      participants:
+        aliases:
+          - agent-01.example
+          - agent-02.example
+          - agent-03.example
+          - agent-04.example
+          - agent-05.example
+          - agent-06.example
+          - agent-07.example
+          - agent-08.example
+          - agent-09.example
+          - agent-10.example
+          - agent-11.example
+          - agent-12.example
+          - agent-13.example
+          - agent-14.example
+          - agent-15.example
+          - agent-16.example
+          - agent-17.example
+          - agent-18.example
+          - agent-19.example
+          - agent-20.example
+          - agent-21.example
+          - agent-22.example
+          - agent-23.example
+          - agent-24.example
+          - agent-25.example
+          - agent-26.example
+          - agent-27.example
+          - agent-28.example
+          - agent-29.example
+          - agent-30.example
+          - agent-31.example
+          - agent-32.example
+          - agent-33.example
+          - agent-34.example
+          - agent-35.example
+          - agent-36.example
+          - agent-37.example
+          - agent-38.example
+          - agent-39.example
+          - agent-40.example
+          - agent-41.example
+          - agent-42.example
+          - agent-43.example
+          - agent-44.example
+          - agent-45.example
+          - agent-46.example
+          - agent-47.example
+          - agent-48.example
+          - agent-49.example
+          - agent-50.example
+          - agent-51.example
+          - agent-52.example
+          - agent-53.example
+          - agent-54.example
+          - agent-55.example
+          - agent-56.example
+          - agent-57.example
+          - agent-58.example
+          - agent-59.example
+          - agent-60.example
+          - agent-default.example
+    depends_on: [agents]
+
+  agent-untrusted:
+    image: nginx@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
+    volumes:
+      - ./agents/nginx/untrusted.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/certs:ro
+    networks:
+      participants:
+        aliases: [agent-untrusted.example]
+
+  agent-private:
+    image: nginx@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
+    networks:
+      simpl:
+        aliases: [agent-private.example]
+
+  backend:
+    build: ./offboarding-be
+    image: offboarding-be:latest
+    restart: unless-stopped
+    stop_grace_period: 25s
+    environment: &backend-env
+      OFFBOARDING_DB_URL: jdbc:postgresql://postgres:5432/offboarding
+      OFFBOARDING_DB_USER: offboarding
+      OFFBOARDING_DB_PASSWORD: offboarding-pw
+      OFFBOARDING_MIGRATION_USER: offboarding_owner
+      OFFBOARDING_MIGRATION_PASSWORD: offboarding-owner-pw
+      OFFBOARDING_KAFKA_BOOTSTRAP: kafka:9092
+      OFFBOARDING_ISSUER_URI: http://localhost:8483/realms/simpl
+      OFFBOARDING_JWKS_URI: http://keycloak:8180/realms/simpl/protocol/openid-connect/certs
+      OFFBOARDING_CLIENT_ID: offboarding-be
+      OFFBOARDING_CLIENT_SECRET: offboarding-be-secret
+      OFFBOARDING_TOKEN_URL: http://keycloak:8180/realms/simpl/protocol/openid-connect/token
+      OFFBOARDING_IDP_BASE_URL: http://stubs:8080/idp/tier1/v2
+      OFFBOARDING_CATALOGUE_BASE_URL: http://stubs:8080/catalogue/v1
+      OFFBOARDING_ONBOARDING_BASE_URL: http://stubs:8080/onboarding/v1
+      OFFBOARDING_USERS_ROLES_BASE_URL: http://stubs:8080/usersroles
+      OFFBOARDING_ALLOWED_AGENT_SUFFIXES: .example
+      OFFBOARDING_CLIENT_KEYSTORE: /certs/ga-client.p12
+      OFFBOARDING_CLIENT_KEYSTORE_PASSWORD: changeit
+      OFFBOARDING_CLIENT_KEYSTORE_TYPE: PKCS12
+      OFFBOARDING_TRUSTSTORE: /certs/truststore.p12
+      OFFBOARDING_TRUSTSTORE_PASSWORD: changeit
+      OFFBOARDING_TRUSTSTORE_TYPE: PKCS12
+      OFFBOARDING_DATA_SPACE_NAME: Example Health Data Space
+      OFFBOARDING_AUTHORITY_NAME: Example Governance Authority
+      OFFBOARDING_AUTHORITY_CONTACT: support@ga.example
+      OFFBOARDING_TIME_ZONE: Europe/Brussels
+      OFFBOARDING_RETENTION_JDBC_URL: jdbc:postgresql://postgres:5432/offboarding
+      OFFBOARDING_RETENTION_USERNAME: offboarding_retention
+      OFFBOARDING_RETENTION_PASSWORD: offboarding-retention-pw
+      OFFBOARDING_TEST_CLOCK: "true"
+      OFFBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+      OFFBOARDING_RECOVERY_JOB_INTERVAL: PT2S
+      OFFBOARDING_OUTBOX_RELAY_INTERVAL: PT2S
+    volumes:
+      - ./certs:/certs:ro
+    ports:
+      - "8486:8080"
+      - "8487:8081"
+    cpus: 1
+    mem_limit: 1g
+    networks: [simpl, participants]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      stubs:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/health/liveness || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  backend-short:
+    build: ./offboarding-be
+    image: offboarding-be:latest
+    restart: unless-stopped
+    stop_grace_period: 25s
+    environment:
+      <<: *backend-env
+      OFFBOARDING_FORCED_REQUEST_EXPIRY: PT20S
+      OFFBOARDING_LOCK_TTL: PT20S
+    volumes:
+      - ./certs:/certs:ro
+    ports:
+      - "8484:8080"
+    cpus: 1
+    mem_limit: 1g
+    networks: [simpl, participants]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  backend-store-down:
+    build: ./offboarding-be
+    image: offboarding-be:latest
+    profiles: ["store-down"]
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      OFFBOARDING_DB_URL: jdbc:postgresql://postgres:5499/offboarding
+      SPRING_LIQUIBASE_ENABLED: "false"
+      SPRING_DATASOURCE_HIKARI_INITIALIZATION_FAIL_TIMEOUT: "-1"
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+    volumes:
+      - ./certs:/certs:ro
+    ports:
+      - "8489:8080"
+    cpus: 1
+    mem_limit: 1g
+    networks: [simpl, participants]
+
+  ui:
+    build: ./offboarding-ui
+    image: offboarding-ui:latest
+    restart: unless-stopped
+    ports:
+      - "4733:80"
+    networks: [simpl]
+    depends_on:
+      - backend
+      - stubs
+
+networks:
+  simpl:
+    driver: bridge
+  participants:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 198.18.7.0/24
+
+volumes:
+  pgdata:

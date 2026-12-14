@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <changeSet id="1" author="offboarding">
+        <comment>Append-only attempt start entries (AD-24).</comment>
+        <sql>
+            CREATE TABLE attempt_start (
+                attempt_id UUID PRIMARY KEY,
+                participant_id UUID NOT NULL,
+                requested_by VARCHAR(255),
+                requested_at TIMESTAMPTZ NOT NULL,
+                reason VARCHAR(2000),
+                checks JSONB,
+                forced_request JSONB
+            );
+            CREATE INDEX attempt_start_participant_idx ON attempt_start (participant_id);
+        </sql>
+    </changeSet>
+
+    <changeSet id="2" author="offboarding">
+        <comment>Append-only attempt end entries (AD-24).</comment>
+        <sql>
+            CREATE TABLE attempt_end (
+                attempt_id UUID PRIMARY KEY,
+                participant_id UUID NOT NULL,
+                result VARCHAR(16) NOT NULL,
+                participant_status VARCHAR(16) NOT NULL,
+                finished_at TIMESTAMPTZ NOT NULL,
+                revoked_credentials INTEGER NOT NULL,
+                failed_revocations INTEGER NOT NULL,
+                disabled_accounts INTEGER NOT NULL,
+                disabled_user_ids JSONB,
+                failed_accounts INTEGER NOT NULL,
+                recovered BOOLEAN NOT NULL,
+                interruption_reason VARCHAR(64),
+                voided BOOLEAN NOT NULL
+            );
+            CREATE INDEX attempt_end_participant_idx ON attempt_end (participant_id);
+            CREATE UNIQUE INDEX attempt_end_one_completed_per_participant
+                ON attempt_end (participant_id)
+                WHERE result IN ('COMPLETED','FORCED') AND voided = false;
+        </sql>
+    </changeSet>
+
+    <changeSet id="3" author="offboarding">
+        <comment>The per-participant off-boarding lock (AD-16).</comment>
+        <sql>
+            CREATE TABLE participant_lock (
+                participant_id UUID PRIMARY KEY,
+                owner VARCHAR(64) NOT NULL,
+                lock_until TIMESTAMPTZ NOT NULL
+            );
+        </sql>
+    </changeSet>
+
+    <changeSet id="4" author="offboarding">
+        <comment>Forced off-boarding requests with four eyes (AD-20).</comment>
+        <sql>
+            CREATE TABLE forced_request (
+                id UUID PRIMARY KEY,
+                participant_id UUID NOT NULL,
+                state VARCHAR(16) NOT NULL,
+                reason VARCHAR(2000),
+                based_on_offboarding_id UUID,
+                requested_by VARCHAR(255),
+                requested_at TIMESTAMPTZ NOT NULL,
+                expires_at TIMESTAMPTZ NOT NULL,
+                confirmed_by VARCHAR(255),
+                offboarding_id UUID,
+                cancelled_by VARCHAR(255)
+            );
+            CREATE INDEX forced_request_participant_idx ON forced_request (participant_id);
+            CREATE INDEX forced_request_pending_idx ON forced_request (participant_id, state, expires_at);
+        </sql>
+    </changeSet>
+
+    <changeSet id="5" author="offboarding">
+        <comment>The e-mail outbox (OB-R12, m24).</comment>
+        <sql>
+            CREATE TABLE outbox (
+                attempt_id UUID PRIMARY KEY,
+                participant_id UUID NOT NULL,
+                state VARCHAR(16) NOT NULL,
+                recipient VARCHAR(255),
+                subject TEXT,
+                body TEXT,
+                event_id UUID
+            );
+            CREATE INDEX outbox_state_idx ON outbox (state);
+        </sql>
+    </changeSet>
+
+    <changeSet id="6" author="offboarding">
+        <comment>The ShedLock table for the scheduled jobs (D139).</comment>
+        <sql>
+            CREATE TABLE shedlock (
+                name VARCHAR(64) PRIMARY KEY,
+                lock_until TIMESTAMPTZ NOT NULL,
+                locked_at TIMESTAMPTZ NOT NULL,
+                locked_by VARCHAR(255) NOT NULL
+            );
+        </sql>
+    </changeSet>
+
+    <changeSet id="7" author="offboarding">
+        <comment>Grants: the application role may insert attempt entries but not update or delete them (E104, m27); the other tables may be updated.</comment>
+        <sql>
+            GRANT SELECT, INSERT ON attempt_start TO offboarding;
+            GRANT SELECT, INSERT ON attempt_end TO offboarding;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON participant_lock TO offboarding;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON forced_request TO offboarding;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON outbox TO offboarding;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON shedlock TO offboarding;
+        </sql>
+    </changeSet>
+
+    <changeSet id="8" author="offboarding">
+        <comment>The audit retention purge, run by the offboarding_retention role (E104, D123).</comment>
+        <sql splitStatements="false">
+            CREATE OR REPLACE FUNCTION purge_attempts(cutoff TIMESTAMPTZ) RETURNS INTEGER
+            LANGUAGE plpgsql SECURITY DEFINER AS $$
+            DECLARE
+                removed INTEGER;
+            BEGIN
+                DELETE FROM outbox WHERE attempt_id IN (SELECT attempt_id FROM attempt_end WHERE finished_at &lt; cutoff);
+                DELETE FROM attempt_end WHERE finished_at &lt; cutoff;
+                DELETE FROM attempt_start WHERE requested_at &lt; cutoff AND attempt_id NOT IN (SELECT attempt_id FROM attempt_end);
+                GET DIAGNOSTICS removed = ROW_COUNT;
+                RETURN removed;
+            END;
+            $$;
+        </sql>
+        <sql>
+            GRANT EXECUTE ON FUNCTION purge_attempts(TIMESTAMPTZ) TO offboarding_retention;
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

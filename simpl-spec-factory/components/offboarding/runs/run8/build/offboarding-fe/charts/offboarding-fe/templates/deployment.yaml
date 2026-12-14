@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-offboarding-fe
+  labels:
+    app.kubernetes.io/name: offboarding-fe
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: offboarding-fe
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: offboarding-fe
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: offboarding-fe
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - { name: KEYCLOAK_URL, value: {{ .Values.config.keycloakUrl | quote }} }
+            - { name: KEYCLOAK_REALM, value: {{ .Values.config.keycloakRealm | quote }} }
+            - { name: KEYCLOAK_CLIENT_ID, value: {{ .Values.config.keycloakClientId | quote }} }
+            - { name: API_BASE, value: {{ .Values.config.apiBase | quote }} }
+            - { name: IDP_BASE, value: {{ .Values.config.idpBase | quote }} }
+            - { name: BACKEND_UPSTREAM, value: {{ .Values.config.backendUpstream | quote }} }
+            - { name: IDP_UPSTREAM, value: {{ .Values.config.idpUpstream | quote }} }
+            - { name: NGINX_RESOLVER, value: {{ .Values.config.resolver | quote }} }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
