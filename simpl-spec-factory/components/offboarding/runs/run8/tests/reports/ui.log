@@ -1,0 +1,466 @@
+USING RUNNER: behave.runner:Runner
+OFFB-1 The Governance Authority off-boards a participant whose checks all pass    # features/01_completed.feature
+  every check passes: 201 COMPLETED with exact counts, a Location and the same record on read  
+  the order of the calls: mark, all suspensions, all revocations, OFFBOARDED last  
+  EXPIRED and REVOKED credentials are left alone  
+  a participant that never held a credential is off-boarded with nothing to revoke  
+  every outgoing call carries the token its interface asks for  
+
+OFFB-2 Only role IATTR_M may off-board    # features/02_authorization.feature
+  a caller with IATTR_M is not refused  
+  a caller without IATTR_M gets 403 and nothing is called -- @1.1   
+  a caller without IATTR_M gets 403 and nothing is called -- @1.2   
+  a caller without IATTR_M gets 403 and nothing is called -- @1.3   
+  a caller without IATTR_M gets 403 and nothing is called -- @1.4   
+  the role check comes before the path id and the participant read -- @1.1   
+  the role check comes before the path id and the participant read -- @1.2   
+  without a token the service answers 401 itself  
+  a bad token gets 401 and nothing is called -- @1.1   
+  a bad token gets 401 and nothing is called -- @1.2   
+  a bad token gets 401 and nothing is called -- @1.3   
+  an expired token is refused two seconds after its expiry  
+  IATTR_M held only as a client role of offboarding-be is accepted  
+  IATTR_M held only as a client role of another client gets 403  
+  a refused call raises the refused-call counter of its operation and status  
+
+OFFB-3 Refusals for unknown, offboarded and authority participants, and the order of checks    # features/03_refusals.feature
+  an unknown participant answers 404  
+  an OFFBOARDED participant answers 409 and nothing else is called  
+  the governance authority cannot be off-boarded  
+  a participant id that is not a UUID answers 400 and the Identity Provider is not called  
+  an Accept header without JSON answers 406 and changes nothing  
+  the Identity Provider cannot be reached: 503 and one log line  
+  setting OFFBOARDING answers 503 and P still reads ACTIVE: 503, nothing recorded  
+  the mark times out but was made: the service reads it back and goes on  
+  a missing or invalid reason answers 400 and nothing is read or changed -- @1.1   
+  a missing or invalid reason answers 400 and nothing is read or changed -- @1.2   
+  a missing or invalid reason answers 400 and nothing is read or changed -- @1.3   
+  a missing or invalid reason answers 400 and nothing is read or changed -- @1.4   
+  a missing or invalid reason answers 400 and nothing is read or changed -- @1.5   
+  a missing or invalid reason answers 400 and nothing is read or changed -- @1.6   
+  a missing or invalid reason answers 400 and nothing is read or changed -- @1.7   
+  a reason at the bounds is accepted -- @1.1   
+  a reason at the bounds is accepted -- @1.2   
+  a property the contract does not declare is refused  
+  a body that is not application/json answers 415 -- @1.1   
+  a body that is not application/json answers 415 -- @1.2   
+  a body that is not application/json answers 415 -- @1.3   
+  a request with no body at all answers 400  
+  a body above 16 KiB answers 413  
+  the mark fails and reading back fails: 503  
+  a method a path does not declare answers 405 with Allow -- @1.1   
+  a method a path does not declare answers 405 with Allow -- @1.2   
+  a method a path does not declare answers 405 with Allow -- @1.3   
+  a method a path does not declare answers 405 with Allow -- @1.4   
+  a method a path does not declare answers 405 with Allow -- @1.5   
+  a method a path does not declare answers 405 with Allow -- @1.6   
+  a method a path does not declare answers 405 with Allow -- @1.7   
+  a method a path does not declare answers 405 with Allow -- @1.8   
+  the order of 401, 403, 404, 405 and 415 -- @1.1   
+  the order of 401, 403, 404, 405 and 415 -- @1.2   
+  the order of 401, 403, 404, 405 and 415 -- @1.3   
+  the order of 401, 403, 404, 405 and 415 -- @1.4   
+  the order of 401, 403, 404, 405 and 415 -- @1.5   
+
+OFFB-4 One attempt per participant at a time    # features/04_lock.feature
+  a second attempt while one runs gets 409, another participant is not blocked  
+  two calls at the same moment on two instances: one runs, the other gets 409  
+  after a STOPPED attempt a new attempt runs  
+  after a 503 the lock is free again  
+  a lock left by a killed instance holds until it expires, then is free  
+  a revocation that never answers ends the attempt INTERRUPTED within 60 seconds  
+  an OFFBOARDED participant with a held lock answers invalidState  
+
+OFFB-5 Every agent of the participant is checked for active contracts    # features/05_contract_check.feature
+  one agent with nothing active passes  
+  active agreements and negotiations are counted -- @1.1   
+  active agreements and negotiations are counted -- @1.2   
+  a recorded agent that is not asked makes the check NOT_POSSIBLE -- @1.1   
+  a recorded agent that is not asked makes the check NOT_POSSIBLE -- @1.2   
+  a recorded agent that is not asked makes the check NOT_POSSIBLE -- @1.3   
+  without the unasked agent the counts of all agents are added  
+  a consumer only still gets the contract check on every agent  
+  no agent and no credential in any status: NOT_APPLICABLE after reading every status  
+  a credential but no recorded agent: NOT_POSSIBLE -- @1.1   
+  a credential but no recorded agent: NOT_POSSIBLE -- @1.2   
+  a credential but no recorded agent: NOT_POSSIBLE -- @1.3   
+  the agent gets no Tier 1 token  
+  the record keeps only the outcome and the count  
+  an agent suspended before the off-boarding stops it  
+  every agent revoked or expired: no one to ask  
+  the agent is asked before any suspension  
+  with 21 agents only the first 20 are asked  
+  the agent certificate may match any VALID agent credential of the participant  
+
+OFFB-6 A provider is checked for active resource descriptions    # features/06_catalogue_check.feature
+  a provider with no active resource description passes  
+  a provider with three active resource descriptions is stopped  
+  a consumer only is not asked about resource descriptions  
+  a participant with both roles gets both checks  
+  a provider that never held a credential: both checks NOT_APPLICABLE  
+
+OFFB-7 A check that cannot be performed stops the off-boarding    # features/07_not_possible.feature
+  an agent that times out three times: NOT_POSSIBLE after two retries  
+  a Catalogue that keeps answering 503: NOT_POSSIBLE  
+  one agent with contracts and one that cannot be reached: no count  
+  after five failed calls in a row the breaker is open and the agent is not called  
+  404 answers do not count for the breaker  
+  a successful call resets the breaker count  
+  an answer that is not retried makes the check NOT_POSSIBLE -- @1.1   
+  an answer that is not retried makes the check NOT_POSSIBLE -- @1.2   
+  an answer that is not retried makes the check NOT_POSSIBLE -- @1.3   
+  an answer that is not retried makes the check NOT_POSSIBLE -- @1.4   
+  502, 503 and 504 are retried twice, after 1 and 2 seconds -- @1.1   
+  502, 503 and 504 are retried twice, after 1 and 2 seconds -- @1.2   
+  502, 503 and 504 are retried twice, after 1 and 2 seconds -- @1.3   
+  a 200 whose body breaks the schema is NOT_POSSIBLE -- @1.1   
+  a 200 whose body breaks the schema is NOT_POSSIBLE -- @1.2   
+  a 200 whose body breaks the schema is NOT_POSSIBLE -- @1.3   
+  a timeout followed by a good answer passes  
+  nobody answers: checks end after 30 seconds, all called in parallel  
+  the Catalogue cannot map the participant (409): NOT_POSSIBLE  
+  a certificate that matches only a revoked or earlier suspended credential is not believed -- @1.1   
+  a certificate that matches only a revoked or earlier suspended credential is not believed -- @1.2   
+  an agent that presents a certificate that is not one of P's is not believed  
+
+OFFB-8 Every failed check is reported and nothing changes    # features/08_stopped.feature
+  the Catalogue is asked although the contract check fails  
+  a stopped attempt has no effect anywhere  
+  both checks fail and both counts are shown  
+  one check NOT_POSSIBLE, the other PASSED: STOPPED  
+  a stopped attempt can be read at its Location  
+  after the participant cleaned up, every check runs again and it completes  
+  a consumer with a failed contract check  
+
+OFFB-9 An interrupted off-boarding can be repeated    # features/09_interrupted.feature
+  one revocation fails: INTERRUPTED with exact counts, accounts and OFFBOARDED skipped  
+  a repeat with nothing left to revoke only finishes  
+  OFFBOARDED refused with 503: INTERRUPTED, recorded, never 500  
+  the Identity Provider refuses OFFBOARDED with 409: INTERRUPTED, a repeat completes  
+  a credential found REVOKED just before its revocation is skipped and not counted  
+  a failed read of a credential before its revocation counts as failed  
+  the repeat by another operator skips the checks and is a new attempt  
+  suspended but never revoked: P cannot use its credentials while it waits  
+  a repeat suspends a credential that stayed VALID before revoking it  
+  150 VALID credentials are read in pages of 100 and all revoked  
+  stopped after OFFBOARDED and before the end entry: the recovery job records COMPLETED  
+  OFFBOARDING set another way: the checks run and a failed check stops  
+  the revocations are refused after the mark: INTERRUPTED -- @1.1   
+  the revocations are refused after the mark: INTERRUPTED -- @1.2   
+  the same refusal on the read of P before the mark gives 503 -- @1.1   
+  the same refusal on the read of P before the mark gives 503 -- @1.2   
+  a neighbour write that fails once with 503 is retried and the attempt completes  
+  each retried neighbour call that fails once with 503 still completes -- @1.1   
+  each retried neighbour call that fails once with 503 still completes -- @1.2   
+  each retried neighbour call that fails once with 503 still completes -- @1.3   
+  each retried neighbour call that fails once with 503 still completes -- @1.4   
+  each retried neighbour call that fails once with 503 still completes -- @1.5   
+  each retried neighbour call that fails once with 503 still completes -- @1.6   
+  each retried neighbour call that fails once with 503 still completes -- @1.7   
+
+OFFB-10 The recorded Tier 1 accounts are disabled    # features/10_accounts.feature
+  exactly the recorded accounts are read, written back with enabled false, before OFFBOARDED  
+  one account update fails: INTERRUPTED, and the repeat disables the rest  
+  Onboarding cannot be read: INTERRUPTED and no account update -- @1.1   
+  Onboarding cannot be read: INTERRUPTED and no account update -- @1.2   
+  Onboarding cannot be read: INTERRUPTED and no account update -- @1.3   
+  no recorded account: no call to Users and Roles  
+  accounts are never matched by organisation name  
+  an already disabled account gets no update and is not listed  
+  an account that Users and Roles no longer knows counts as done  
+
+OFFB-11 Every attempt is recorded and can be read back    # features/11_record.feature
+  a completed attempt read back holds every member  
+  a stopped attempt shows each outcome and the count  
+  an interrupted attempt reads back with the counts it answered  
+  a refused call creates no record and one log line -- @1.1   
+  a refused call creates no record and one log line -- @1.2   
+  a refused call creates no record and one log line -- @1.3   
+  a refused call creates no record and one log line -- @1.4   
+  a refused call creates no record and one log line -- @1.5   
+  a refused call creates no record and one log line -- @1.6   
+  a refused call creates no record and one log line -- @1.7   
+  a refused call creates no record and one log line -- @1.8   
+  a call without a token creates no record and one log line without a user  
+  reading an attempt needs IATTR_M  
+  an unknown attempt id, or the attempt of another participant, is 404  
+  reading without a token is 401  
+  a path id that is not a UUID is 400 -- @1.1   
+  a path id that is not a UUID is 400 -- @1.2   
+  an Accept header without JSON is 406  
+  a record never changes, also after a later attempt  
+  neither log lines nor the record hold the e-mail address or a token  
+  the log line holds the record as nested fields and the database refuses changes  
+  an attempt that is still running is not returned  
+  the store is lost after the changes: 503, and later the record and one e-mail  
+
+OFFB-12 The offboarded participant is told by e-mail    # features/12_email.feature
+  one plain EmailNotification with the rendered texts, then SENT  
+  no address: completed with NO_ADDRESS and no message  
+  STOPPED and INTERRUPTED send nothing -- @1.1   
+  STOPPED and INTERRUPTED send nothing -- @1.2   
+  Kafka down: the off-boarding completes and the message follows  
+  an interrupted attempt and its repeat send one message, from the repeat  
+  the service restarts before the relay published  
+  a refused repeat writes no new message  
+  the date is written in the time zone of the governance authority  
+  line breaks in the organisation name reach neither subject nor body  
+
+OFFB-25 A forced off-boarding is requested when a check could not be performed    # features/25_forced_request.feature
+  the request is PENDING, based on the stopped attempt, and changes nothing  
+  an invalid reason records no request -- @1.1   
+  an invalid reason records no request -- @1.2   
+  an invalid reason records no request -- @1.3   
+  an invalid reason records no request -- @1.4   
+  an invalid reason records no request -- @1.5   
+  a creation with no body at all is 400  
+  an older NOT_POSSIBLE attempt does not count once the latest attempt FAILED  
+  a FAILED check can never be forced  
+  without an attempt there is nothing to force  
+  a participant that is not ACTIVE, or is the authority, cannot be forced -- @1.1   
+  a participant that is not ACTIVE, or is the authority, cannot be forced -- @1.2   
+  a participant that is not ACTIVE, or is the authority, cannot be forced -- @1.3   
+  a second request while one is pending  
+  a request while an attempt runs  
+  an unconfirmed request expires and cannot be confirmed  
+  a passed expiresAt shows EXPIRED at once  
+  any operator may cancel a pending request, only once -- @1.1   
+  any operator may cancel a pending request, only once -- @1.2   
+  a confirmed request cannot be cancelled  
+  an expired request cannot be cancelled  
+  the forced operations need IATTR_M and a token -- @1.1   
+  the forced operations need IATTR_M and a token -- @1.2   
+  the forced operations need IATTR_M and a token -- @1.3   
+  the forced operations need IATTR_M and a token -- @1.4   
+  the forced operations need IATTR_M and a token -- @1.5   
+  the forced operations need IATTR_M and a token -- @1.6   
+  a creation body that is not application/json is 415  
+  an unknown participant is 404 on creation and on the list  
+  an Accept header without JSON is 406 on creation and list  
+  the Identity Provider down: 503 on creation and list, nothing recorded  
+  cancelling an unknown request or participant is 404  
+  an Accept header without JSON on a cancellation is 406 and changes nothing  
+  the Identity Provider down on a cancellation is 503 and changes nothing  
+  a Saturday request counts from Monday 00:00  
+  the local time of day is kept across the end of summer time  
+  the request of another participant cannot be cancelled under P  
+
+OFFB-26 A second operator confirms a forced off-boarding    # features/26_forced_confirm.feature
+  the confirmation runs the flow and answers FORCED  
+  checks that pass at confirmation still give FORCED  
+  the requester cannot confirm  
+  a check that now finds something active stops the confirmation  
+  a request that is not PENDING is invalidState, also to its requester -- @1.1   
+  a request that is not PENDING is invalidState, also to its requester -- @1.2   
+  a request that is not PENDING is invalidState, also to its requester -- @1.3   
+  a request that is not PENDING is invalidState, also to its requester -- @1.4   
+  a request that is not PENDING is invalidState, also to its requester -- @1.5   
+  a request that is not PENDING is invalidState, also to its requester -- @1.6   
+  an interrupted forced attempt is finished by an ordinary repeat  
+  P changed by another attempt in the meantime -- @1.1   
+  P changed by another attempt in the meantime -- @1.2   
+  a confirmation while an attempt runs  
+  a confirmation needs IATTR_M and a token -- @1.1   
+  a confirmation needs IATTR_M and a token -- @1.2   
+  a request id that is not a UUID is 400  
+  an unknown request id is 404  
+  an Accept header without JSON is 406 and R stays PENDING  
+  the request of another participant cannot be confirmed under P  
+
+Behaviour that rules and decisions set for every operation    # features/30_cross_cutting.feature
+  the correlation id is returned, or generated when the given one is not usable -- @1.1   
+  the correlation id is returned, or generated when the given one is not usable -- @1.2   
+  the correlation id is returned, or generated when the given one is not usable -- @1.3   
+  the correlation id and traceparent reach every neighbour and agent  
+  an incoming traceparent is continued on outgoing calls and in the log  
+  liveness and readiness  
+  metrics per operation, attempts and jobs  
+  malformed query strings and wrong values are 400, never 500 -- @1.1   
+  malformed query strings and wrong values are 400, never 500 -- @1.2   
+  malformed query strings and wrong values are 400, never 500 -- @1.3   
+  malformed query strings and wrong values are 400, never 500 -- @1.4   
+  an unknown query parameter is ignored  
+  a path that does not exist is 404 in the problem form  
+  the service shuts down within 20 seconds and leaves nothing half written  
+
+The service whose store is unreachable    # features/31_store_down.feature
+  the start entry cannot be written: 503 and nothing changes  
+  reading an attempt with the store down is 503  
+
+REG-001 Timestamps: an answer carries the same instant a later read returns    # features/regression_001.feature
+  a read gives the same values later, also after a later attempt  
+  the confirmation answer equals the attempt as read  
+  the repeat after an interruption skips the checks, revokes what is left and completes  
+
+REG-002 The recovery job logs the attempt record it closes    # features/regression_002.feature
+  the mark fails and reading back fails: 503, and the recovery job closes the start entry as void  
+  the service stops while P is OFFBOARDING: the recovery job records INTERRUPTED and no e-mail  
+
+REG-003 The status filter of the participant list has its visible text in its accessible name    # features/regression_003.feature
+  the participant list SC1 has no WCAG 2.1 AA violation  ..
+
+REG-004 A malformed Content-Type on a read answers 400, not 500    # features/regression_004.feature
+  a list read with Content-Type multipart/form-data and no boundary answers 400 in the problem form  
+
+REG-005 Open attempts that cannot be closed do not hold back the recovery of newer ones    # features/regression_005.feature
+  open attempts whose status cannot be read do not hold back the recovery of a newer attempt  
+
+REG-006 A store lost while a transaction opens answers 503, never 500    # features/regression_006.feature
+  the store is lost after the changes: 503, and the recovery job writes the record later  
+
+UI of the participant list, the detail page and the off-boarding dialogs    # features/ui_participants.feature
+  the list offers Off-board for an Active participant  ....
+  the detail page offers Off-board  ...
+  the confirmation dialog, cancel and confirm  F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I am logged in as "operator1" and view an ACTIVE participant P whose checks pass' (features/ui_participants.feature:19):
+ASSERT FAILED: no credentialId fixture for agent-31.example: 404
+--------------------------------------------------------------------------------
+  the Off-board action is not offered -- @1.1   ...
+  the Off-board action is not offered -- @1.2   ...
+  the Off-board action is not offered -- @1.3   ...
+  the Off-board action is not offered -- @1.4   ...
+  a NOTARY sees no credential actions  ...
+  an Offboarding participant offers the repeat  .....
+  while the off-boarding runs  F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I am logged in as "operator1" and confirm the off-boarding of a P whose answer takes some seconds' (features/ui_participants.feature:56):
+ASSERT FAILED: no credentialId fixture for agent-32.example: 404
+--------------------------------------------------------------------------------
+  the reason rules in the confirmation dialog  ....
+  the completed result  F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm the off-boarding of P and the answer is COMPLETED with notification NO_ADDRESS' (features/ui_participants.feature:72):
+ASSERT FAILED: no credentialId fixture for agent-33.example: 404
+--------------------------------------------------------------------------------
+  the stopped result -- @1.1   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm the off-boarding of P and the answer is STOPPED with contracts FAILED 2' (features/ui_participants.feature:78):
+ASSERT FAILED: no credentialId fixture for agent-34.example: 404
+--------------------------------------------------------------------------------
+  the stopped result -- @1.2   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm the off-boarding of P and the answer is STOPPED with contracts FAILED 2 and descriptions FAILED 1' (features/ui_participants.feature:78):
+ASSERT FAILED: no credentialId fixture for agent-35.example: 404
+--------------------------------------------------------------------------------
+  the stopped result -- @1.3   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm the off-boarding of P and the answer is STOPPED with contracts NOT_POSSIBLE, not applicable rest' (features/ui_participants.feature:78):
+ASSERT FAILED: no credentialId fixture for agent-36.example: 404
+--------------------------------------------------------------------------------
+  the stopped result -- @1.4   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm the off-boarding of P and the answer is STOPPED with contracts FAILED 2 and descriptions NOT_POSSIBLE' (features/ui_participants.feature:78):
+ASSERT FAILED: no credentialId fixture for agent-37.example: 404
+--------------------------------------------------------------------------------
+  the interrupted result and the repeat  F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm the off-boarding of P and the answer is INTERRUPTED' (features/ui_participants.feature:92):
+ASSERT FAILED: no credentialId fixture for agent-38.example: 404
+--------------------------------------------------------------------------------
+  error answers -- @1.1   ...
+  error answers -- @1.2   ...
+  error answers -- @1.3   ...
+  error answers -- @1.4   ...
+  error answers -- @1.5   ...
+  error answers -- @1.6   ...
+  error answers -- @1.7   ...
+  participant not found: the error, and P leaves the list -- @1.1   ....
+  participant not found: the error, and P leaves the list -- @1.2   ....
+  an error with P read again as Offboarding offers the repeat  .....
+  the list shows the current status after an attempt  F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI an off-boarding of P has ended' (features/ui_participants.feature:137):
+ASSERT FAILED: no credentialId fixture for agent-39.example: 404
+--------------------------------------------------------------------------------
+  ended session, unknown answers and no answer -- @1.1   ...
+  ended session, unknown answers and no answer -- @1.2   ...
+  ended session, unknown answers and no answer -- @1.3   ...
+  ended session, unknown answers and no answer -- @1.4   ...
+  ended session, unknown answers and no answer -- @1.5   ...
+  the session has ended  ....
+  the status is shown to every reader -- @1.1   .Task was destroyed but it is pending!
+task: <Task pending name='Task-809' coro=<Page._on_route() running at ~/src/spec-factory-runs/simpl-open-offboarding-run8/tests/work/.venv/lib/python3.13/site-packages/playwright/_impl/page.py:348> wait_for=<Future pending cb=[shield.<locals>._outer_done_callback() at ~/.pyenv/versions/3.13.13/lib/python3.13/asyncio/tasks.py:975, Task.task_wakeup()]> cb=[EventEmitter._call_handler.<locals>.on_done() at ~/src/spec-factory-runs/simpl-open-offboarding-run8/tests/work/.venv/lib/python3.13/site-packages/playwright/_impl/event_emitter.py:104]>
+..
+  the status is shown to every reader -- @1.2   ...
+  filtering on status  ........
+  the credential actions follow the status -- @1.1   ....
+  the credential actions follow the status -- @1.2   ....
+  the filter and page live in the page address  .......
+  requesting a forced off-boarding from a stopped result  F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm the off-boarding of P and the answer is STOPPED with contracts NOT_POSSIBLE and no check FAILED' (features/ui_participants.feature:208):
+ASSERT FAILED: no credentialId fixture for agent-40.example: 404
+--------------------------------------------------------------------------------
+  a second operator reviews and confirms  F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI a forced request of P asked by "operator1" is pending and I am "operator2"' (features/ui_participants.feature:217):
+ASSERT FAILED: no credentialId fixture for agent-41.example: 404
+--------------------------------------------------------------------------------
+  the second operator cancels or closes the review -- @1.1   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI a forced request of P asked by "operator1" is pending and I am "operator2"' (features/ui_participants.feature:229):
+ASSERT FAILED: no credentialId fixture for agent-42.example: 404
+--------------------------------------------------------------------------------
+  the second operator cancels or closes the review -- @1.2   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI a forced request of P asked by "operator1" is pending and I am "operator2"' (features/ui_participants.feature:229):
+ASSERT FAILED: no credentialId fixture for agent-43.example: 404
+--------------------------------------------------------------------------------
+  the requester cannot confirm  F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI a forced request of P asked by "operator1" is pending and I am "operator1"' (features/ui_participants.feature:241):
+ASSERT FAILED: no credentialId fixture for agent-44.example: 404
+--------------------------------------------------------------------------------
+  conflicts on confirm or cancel -- @1.1   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm a forced request of P and the answer is 409 sameOperator' (features/ui_participants.feature:247):
+ASSERT FAILED: no credentialId fixture for agent-45.example: 404
+--------------------------------------------------------------------------------
+  conflicts on confirm or cancel -- @1.2   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm a forced request of P and the answer is 409 invalidState' (features/ui_participants.feature:247):
+ASSERT FAILED: no credentialId fixture for agent-46.example: 404
+--------------------------------------------------------------------------------
+  conflicts on confirm or cancel -- @1.3   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I cancel a forced request of P and the answer is 409 invalidState' (features/ui_participants.feature:247):
+ASSERT FAILED: no credentialId fixture for agent-47.example: 404
+--------------------------------------------------------------------------------
+  conflicts on confirm or cancel -- @1.4   F
+--------------------------------------------------------------------------------
+FAILURE in step 'in the UI I confirm a forced request of P and the answer is 409 resourceInUse' (features/ui_participants.feature:247):
+ASSERT FAILED: no credentialId fixture for agent-48.example: 404
+--------------------------------------------------------------------------------
+  the participant detail SC2 has no WCAG 2.1 AA violation  ...
+  the confirmation dialog D1 has no WCAG 2.1 AA violation  ..
+
+Q104 Backup and restore of the store (last: it drops the database)    # features/zz_restore.feature
+  an attempt survives dump, drop and restore  
+
+
+Failing scenarios:
+  features/ui_participants.feature:18  the confirmation dialog, cancel and confirm
+  features/ui_participants.feature:55  while the off-boarding runs
+  features/ui_participants.feature:71  the completed result
+  features/ui_participants.feature:85  the stopped result -- @1.1 
+  features/ui_participants.feature:86  the stopped result -- @1.2 
+  features/ui_participants.feature:87  the stopped result -- @1.3 
+  features/ui_participants.feature:88  the stopped result -- @1.4 
+  features/ui_participants.feature:91  the interrupted result and the repeat
+  features/ui_participants.feature:136  the list shows the current status after an attempt
+  features/ui_participants.feature:207  requesting a forced off-boarding from a stopped result
+  features/ui_participants.feature:216  a second operator reviews and confirms
+  features/ui_participants.feature:236  the second operator cancels or closes the review -- @1.1 
+  features/ui_participants.feature:237  the second operator cancels or closes the review -- @1.2 
+  features/ui_participants.feature:240  the requester cannot confirm
+  features/ui_participants.feature:253  conflicts on confirm or cancel -- @1.1 
+  features/ui_participants.feature:254  conflicts on confirm or cancel -- @1.2 
+  features/ui_participants.feature:255  conflicts on confirm or cancel -- @1.3 
+  features/ui_participants.feature:256  conflicts on confirm or cancel -- @1.4 
+
+1 feature passed, 1 failed, 22 skipped
+34 scenarios passed, 18 failed, 265 skipped
+120 steps passed, 18 failed, 2050 skipped
+Took 2min 40.143s
+scenarios run: 52, passed: 34

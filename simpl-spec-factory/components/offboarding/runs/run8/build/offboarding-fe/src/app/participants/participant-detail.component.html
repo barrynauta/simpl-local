@@ -1,0 +1,120 @@
+<section class="page">
+  <p>
+    <a id="back-to-participants" routerLink="/identity-provider/participants" [queryParams]="backQuery">{{
+      texts.t('participants.detail.back')
+    }}</a>
+  </p>
+
+  @if (loading() && !participant()) {
+  <p class="loading" role="status">{{ texts.t('participants.list.loading') }}</p>
+  } @else if (loadError() || !participant()) {
+  <div class="load-error">
+    <p>{{ texts.t('participants.status.unreadable', { organization: participantId() }) }}</p>
+    <button id="detail-retry" type="button" class="btn btn-secondary" (click)="load()">
+      {{ texts.t('participants.list.retry') }}
+    </button>
+  </div>
+  } @else { @if (participant(); as p) {
+  <h1 id="participant-title">{{ p.organization }}</h1>
+
+  <div class="action-bar">
+    @for (view of actions(p, ['revoke', 'suspend']); track view.action) {
+    <app-action-button
+      [label]="texts.t(view.labelKey)"
+      [actionKey]="view.action"
+      [disabledReason]="view.reasonKey ? texts.t(view.reasonKey) : ''"
+      (action)="runCredentialAction(p, view)"
+    />
+    } @if (showOffboard(p)) {
+    <app-action-button
+      [label]="texts.t('participants.action.offboard')"
+      [ariaLabel]="texts.t('participants.action.offboard.aria', { organization: p.organization })"
+      actionKey="offboard"
+      variant="danger"
+      (action)="openDialog(p, 'confirm')"
+    />
+    } @if (showRepeat(p)) {
+    <app-action-button
+      [label]="texts.t('participants.action.repeatOffboard')"
+      [ariaLabel]="texts.t('participants.action.repeatOffboard.aria', { organization: p.organization })"
+      actionKey="repeatOffboard"
+      variant="danger"
+      (action)="openDialog(p, 'confirmRepeat')"
+    />
+    } @if (showReview(p)) {
+    <app-action-button
+      [label]="texts.t('participants.action.reviewForced')"
+      [ariaLabel]="texts.t('participants.action.reviewForced.aria', { organization: p.organization })"
+      actionKey="reviewForced"
+      variant="danger"
+      (action)="openDialog(p, 'forcedReview')"
+    />
+    }
+  </div>
+
+  <dl class="fields">
+    <div class="field-row">
+      <dt>{{ texts.t('participants.detail.field.organisation') }}</dt>
+      <dd>{{ p.organization }}</dd>
+    </div>
+    <div class="field-row">
+      <dt>{{ texts.t('participants.detail.field.id') }}</dt>
+      <dd class="mono">{{ p.id }}</dd>
+    </div>
+    <div class="field-row" id="status-field">
+      <dt>
+        <span id="status-heading" tabindex="-1">{{ texts.t('participants.detail.field.status') }}</span>
+      </dt>
+      <dd>
+        <app-status-badge [status]="p.status" [showNote]="false" />
+        @if (p.status === 'OFFBOARDING') {
+        <p class="status-detail">{{ texts.t('participants.status.OFFBOARDING.detail') }}</p>
+        } @if (p.status === 'OFFBOARDED') {
+        <p class="status-detail">{{ texts.t('participants.status.OFFBOARDED.detail') }}</p>
+        } @if (showReview(p)) {
+        <p class="status-detail strong" id="forced-pending">{{ texts.t('participants.status.forcedPending') }}</p>
+        }
+      </dd>
+    </div>
+    <div class="field-row">
+      <dt>{{ texts.t('participants.detail.field.statusSince') }}</dt>
+      <dd>{{ p.statusChangeTimestamp | date : 'yyyy-MM-dd HH:mm' }}</dd>
+    </div>
+    <div class="field-row">
+      <dt>{{ texts.t('participants.detail.field.contactEmail') }}</dt>
+      <dd>{{ p.applicantEmail }}</dd>
+    </div>
+    <div class="field-row">
+      <dt>{{ texts.t('participants.detail.field.created') }}</dt>
+      <dd>{{ p.creationTimestamp | date : 'yyyy-MM-dd' }}</dd>
+    </div>
+  </dl>
+
+  <h2 id="credentials-heading">{{ texts.t('participants.detail.credentials') }}</h2>
+  <div class="credentials">
+    @if (p.credential?.credentialId) {
+    <p class="mono">{{ p.credential?.credentialId }} ({{ p.credential?.status }})</p>
+    }
+    <div class="action-bar">
+      @for (view of actions(p, ['reactivate', 'renew']); track view.action) {
+      <app-action-button
+        [label]="texts.t(view.labelKey)"
+        [actionKey]="view.action"
+        [disabledReason]="view.reasonKey ? texts.t(view.reasonKey) : ''"
+        (action)="runCredentialAction(p, view)"
+      />
+      }
+    </div>
+  </div>
+
+  } }
+</section>
+
+@if (dialog(); as open) {
+<app-offboarding-dialog
+  [participant]="open.participant"
+  [start]="open.start"
+  [forcedRequest]="open.request"
+  (closed)="onDialogClosed($event)"
+/>
+}

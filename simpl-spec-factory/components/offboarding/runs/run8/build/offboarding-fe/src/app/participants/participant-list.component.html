@@ -1,0 +1,174 @@
+<section class="page">
+  <h1 id="participants-heading" tabindex="-1">{{ texts.t('participants.list.title') }}</h1>
+
+  @if (invalidDropped()) {
+  <p class="note" role="note" id="filter-invalid-note">{{ texts.t('participants.filter.invalidDropped') }}</p>
+  }
+
+  <div class="toolbar">
+    <div class="filter">
+      <span id="status-filter-label" class="filter-label">{{ texts.t('participants.filter.status.label') }}</span>
+      <div class="filter-box">
+        @for (status of statuses(); track status) {
+        <span class="chip" [attr.data-status]="status">
+          <span>{{ texts.t('participants.status.' + status) }}</span>
+          <button
+            type="button"
+            class="chip-remove"
+            [attr.aria-label]="
+              texts.t('participants.filter.chip.remove.aria', { status: texts.t('participants.status.' + status) })
+            "
+            (click)="removeStatus(status)"
+          >
+            <span aria-hidden="true">x</span>
+          </button>
+        </span>
+        }
+        <button
+          id="status-filter-toggle"
+          type="button"
+          class="filter-toggle"
+          aria-controls="status-filter-options"
+          [attr.aria-expanded]="filterOpen()"
+          [attr.aria-label]="filterToggleLabel()"
+          (click)="filterOpen.set(!filterOpen())"
+          (keydown)="onFilterKeydown($event)"
+        >
+          @if (statuses().length === 0) {
+          <span class="filter-all">{{ texts.t('participants.filter.status.all') }}</span>
+          }
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+      </div>
+      @if (filterOpen()) {
+      <fieldset id="status-filter-options" class="filter-options">
+        <legend class="sr-only">{{ texts.t('participants.filter.status.aria') }}</legend>
+        @for (status of knownStatuses; track status) {
+        <label class="filter-option">
+          <input
+            type="checkbox"
+            [id]="'status-option-' + status"
+            [value]="status"
+            [checked]="statuses().includes(status)"
+            (change)="toggleStatus(status, $any($event.target).checked)"
+            (keydown)="onFilterKeydown($event)"
+          />
+          {{ texts.t('participants.status.' + status) }}
+        </label>
+        }
+      </fieldset>
+      }
+    </div>
+    @if (statuses().length > 0) {
+    <button id="filter-clear" type="button" class="btn btn-link" (click)="clearFilter()">
+      {{ texts.t('participants.filter.clear') }}
+    </button>
+    }
+    <p class="count" role="status" aria-live="polite">
+      @if (!loading() && !loadError()) {
+      {{ countText() }}
+      }
+    </p>
+  </div>
+
+  @if (loading() && !data()) {
+  <p class="loading" role="status">{{ texts.t('participants.list.loading') }}</p>
+  } @else if (loadError()) {
+  <div class="load-error">
+    <p>{{ texts.t('participants.list.error') }}</p>
+    <button id="list-retry" type="button" class="btn btn-secondary" (click)="load()">
+      {{ texts.t('participants.list.retry') }}
+    </button>
+  </div>
+  } @else if (items().length === 0) { @if (statuses().length > 0) {
+  <p class="empty">{{ texts.t('participants.list.emptyFiltered') }}</p>
+  } @else {
+  <p class="empty">{{ texts.t('participants.list.empty') }}</p>
+  } } @else {
+  <table class="table" id="participants-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ texts.t('participants.list.column.organisation') }}</th>
+        <th scope="col">{{ texts.t('participants.list.column.id') }}</th>
+        <th scope="col">{{ texts.t('participants.list.column.created') }}</th>
+        <th scope="col">{{ texts.t('participants.list.column.status') }}</th>
+        <th scope="col">{{ texts.t('participants.list.column.actions') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (participant of items(); track participant.id) {
+      <tr [attr.data-participant-id]="participant.id">
+        <td>
+          <a [id]="'org-link-' + participant.id" [routerLink]="['./', participant.id]" class="org-link">{{
+            participant.organization
+          }}</a>
+        </td>
+        <td class="mono">{{ participant.id }}</td>
+        <td>{{ participant.creationTimestamp | date : 'yyyy-MM-dd' }}</td>
+        <td><app-status-badge [status]="participant.status" /></td>
+        <td class="actions">
+          @for (view of actionsFor(participant); track view.action) {
+          <app-action-button
+            [label]="texts.t(view.labelKey)"
+            [actionKey]="view.action"
+            [disabledReason]="view.reasonKey ? texts.t(view.reasonKey) : ''"
+            (action)="runCredentialAction(participant, view)"
+          />
+          } @if (canOffboard(participant)) {
+          <app-action-button
+            [label]="texts.t('participants.action.offboard')"
+            [ariaLabel]="texts.t('participants.action.offboard.aria', { organization: participant.organization })"
+            actionKey="offboard"
+            variant="danger"
+            (action)="openDialog(participant, 'confirm')"
+          />
+          } @if (canRepeat(participant)) {
+          <app-action-button
+            [label]="texts.t('participants.action.repeatOffboard')"
+            [ariaLabel]="texts.t('participants.action.repeatOffboard.aria', { organization: participant.organization })"
+            actionKey="repeatOffboard"
+            variant="danger"
+            (action)="openDialog(participant, 'confirmRepeat')"
+          />
+          }
+        </td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  <nav class="pager" [attr.aria-label]="texts.t('participants.list.title')">
+    <button
+      id="pager-previous"
+      type="button"
+      class="btn btn-secondary"
+      [attr.aria-disabled]="page() <= 1 ? 'true' : null"
+      [attr.aria-describedby]="page() <= 1 ? 'pager-status' : null"
+      (click)="goPage(page() - 1)"
+    >
+      {{ texts.t('participants.pager.previous') }}
+    </button>
+    <span id="pager-status" class="pager-status">{{
+      texts.t('participants.pager.status', { page: page(), pageCount: pageCount() })
+    }}</span>
+    <button
+      id="pager-next"
+      type="button"
+      class="btn btn-secondary"
+      [attr.aria-disabled]="page() >= pageCount() ? 'true' : null"
+      [attr.aria-describedby]="page() >= pageCount() ? 'pager-status' : null"
+      (click)="goPage(page() + 1)"
+    >
+      {{ texts.t('participants.pager.next') }}
+    </button>
+  </nav>
+  }
+</section>
+
+@if (dialog(); as open) {
+<app-offboarding-dialog
+  [participant]="open.participant"
+  [start]="open.start"
+  (closed)="onDialogClosed($event)"
+  (changed)="load()"
+/>
+}

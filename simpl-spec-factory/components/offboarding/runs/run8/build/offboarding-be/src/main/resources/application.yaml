@@ -1,0 +1,152 @@
+# Every secret comes from the environment; there is no default, so the service refuses to start without it (MACH-07).
+logging:
+  config: classpath:log4j2-offboarding.xml
+
+server:
+  port: 8080
+  shutdown: graceful
+  max-http-request-header-size: 16KB
+  tomcat:
+    threads:
+      max: 64
+    max-swallow-size: 64KB
+    max-http-form-post-size: 0
+  error:
+    whitelabel:
+      enabled: false
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application:
+    name: offboarding-be
+  main:
+    banner-mode: off
+  threads:
+    virtual:
+      enabled: false
+  autoconfigure:
+    exclude:
+      # Forwards the inbound Authorization header to every outgoing call; this service uses scoped tokens.
+      - eu.europa.ec.simpl.common.autoconfigurations.AuthorizationHeaderInterceptorAutoConfiguration
+      # Needs Hibernate (not used here) and answers with its own error body; this service answers problems (D113).
+      - eu.europa.ec.simpl.common.autoconfigurations.RestExceptionHandlerAutoConfiguration
+      - eu.europa.ec.simpl.common.autoconfigurations.HibernatePropertiesAutoConfiguration
+      # Reads Tier 1 auth info through a codec bean of the gateway set-up; tokens are validated by Spring Security.
+      - eu.europa.ec.simpl.common.autoconfigurations.AuthServiceAutoConfiguration
+  datasource:
+    url: ${OFFBOARDING_DB_URL}
+    username: ${OFFBOARDING_DB_USER:offboarding}
+    password: ${OFFBOARDING_DB_PASSWORD}
+    hikari:
+      connection-timeout: 3000
+      validation-timeout: 2000
+      maximum-pool-size: 10
+      initialization-fail-timeout: -1
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.sql
+    url: ${OFFBOARDING_DB_URL}
+    user: ${OFFBOARDING_DB_OWNER:offboarding_owner}
+    password: ${OFFBOARDING_DB_OWNER_PASSWORD}
+    parameters:
+      appRole: ${OFFBOARDING_DB_USER:offboarding}
+      retentionRole: ${OFFBOARDING_DB_RETENTION_USER:offboarding_retention}
+  kafka:
+    bootstrap-servers: ${OFFBOARDING_KAFKA_BOOTSTRAP:kafka:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+  # The SSL bundle "agents" (GA client certificate, key and the trust of the agents) comes from the environment
+  # only: SPRING_SSL_BUNDLE_PEM_AGENTS_KEYSTORE_CERTIFICATE, ..._KEYSTORE_PRIVATEKEY, ..._TRUSTSTORE_CERTIFICATE.
+  # Without it the service does not start (MACH-07).
+  jackson:
+    default-property-inclusion: non_null
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,prometheus
+      path-mapping:
+        prometheus: metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+    db:
+      enabled: false
+    kafka:
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: false
+
+offboarding:
+  management-port: ${OFFBOARDING_MANAGEMENT_PORT:8081}
+  issuer: ${OFFBOARDING_ISSUER}
+  jwk-set-uri: ${OFFBOARDING_JWK_SET_URI}
+  call-timeout: ${OFFBOARDING_CALL_TIMEOUT:PT10S}
+  retry-waits: ${OFFBOARDING_RETRY_WAITS:PT1S,PT2S}
+  checks-deadline: ${OFFBOARDING_CHECKS_DEADLINE:PT30S}
+  call-deadline: ${OFFBOARDING_CALL_DEADLINE:PT60S}
+  lock-ttl: ${OFFBOARDING_LOCK_TTL:PT120S}
+  breaker-failures: ${OFFBOARDING_BREAKER_FAILURES:5}
+  breaker-open: ${OFFBOARDING_BREAKER_OPEN:PT60S}
+  forced-request-expiry-working-days: 3
+  forced-request-expiry: ${OFFBOARDING_FORCED_REQUEST_EXPIRY:}
+  time-zone: ${OFFBOARDING_TIME_ZONE:Europe/Brussels}
+  audit-retention: ${OFFBOARDING_AUDIT_RETENTION:P5Y}
+  data-space-name: ${OFFBOARDING_DATA_SPACE_NAME}
+  authority-name: ${OFFBOARDING_AUTHORITY_NAME}
+  authority-contact: ${OFFBOARDING_AUTHORITY_CONTACT}
+  idp-base-url: ${OFFBOARDING_IDP_URL}
+  catalogue-base-url: ${OFFBOARDING_CATALOGUE_URL}
+  onboarding-base-url: ${OFFBOARDING_ONBOARDING_URL}
+  usersroles-base-url: ${OFFBOARDING_USERSROLES_URL}
+  allowed-agent-suffixes: ${OFFBOARDING_AGENT_SUFFIXES}
+  blocked-address-ranges: ${OFFBOARDING_BLOCKED_RANGES:127.0.0.0/8,::1/128,169.254.0.0/16,fe80::/10,0.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7}
+  own-address-ranges: ${OFFBOARDING_OWN_RANGES:}
+  max-agents: 20
+  agent-port: 443
+  agent-contract-path: /contract/v1/activeContractSummary
+  max-body-bytes: 16384
+  test-clock: ${OFFBOARDING_TEST_CLOCK:false}
+  token-uri: ${OFFBOARDING_TOKEN_URI}
+  client-id: ${OFFBOARDING_CLIENT_ID:offboarding-be}
+  client-secret: ${OFFBOARDING_CLIENT_SECRET}
+  exchange-audience: ${OFFBOARDING_EXCHANGE_AUDIENCE:identity-provider}
+  required-audience: ${OFFBOARDING_REQUIRED_AUDIENCE:offboarding-be}
+  required-role: ${OFFBOARDING_REQUIRED_ROLE:IATTR_M}
+  job-lock-at-most-for: ${OFFBOARDING_JOB_LOCK_AT_MOST_FOR:PT30S}
+  recovery-page-size: 100
+  relay-batch-size: 50
+  notification-topic: ${OFFBOARDING_NOTIFICATION_TOPIC:notifications}
+  jobs:
+    expiry-interval: ${OFFBOARDING_JOB_INTERVAL:PT60S}
+    recovery-interval: ${OFFBOARDING_JOB_INTERVAL:PT60S}
+    relay-interval: ${OFFBOARDING_RELAY_INTERVAL:PT5S}
+    retention-interval: ${OFFBOARDING_RETENTION_INTERVAL:PT1H}
+  retention:
+    url: ${OFFBOARDING_DB_URL}
+    username: ${OFFBOARDING_DB_RETENTION_USER:offboarding_retention}
+    password: ${OFFBOARDING_DB_RETENTION_PASSWORD}

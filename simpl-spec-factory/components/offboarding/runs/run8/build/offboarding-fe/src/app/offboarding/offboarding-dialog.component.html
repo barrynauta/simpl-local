@@ -1,0 +1,313 @@
+<div class="dialog-backdrop">
+  <div
+    id="offb-dialog"
+    class="dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="offb-dialog-title"
+    [attr.aria-describedby]="describedBy()"
+    [attr.aria-busy]="state() === 'running' ? 'true' : null"
+    tabindex="-1"
+    (keydown)="onKeydown($event)"
+  >
+    <h2 id="offb-dialog-title" class="dialog-title">{{ title() }}</h2>
+
+    @switch (state()) { @case ('confirm') {
+    <p id="offb-intro">{{ texts.t('offb.confirm.intro', { organization: org() }) }}</p>
+    <p>{{ texts.t('offb.confirm.checks') }}</p>
+    <p>{{ texts.t('offb.confirm.effects') }}</p>
+    <p id="offb-final" class="strong">{{ texts.t('offb.confirm.final') }}</p>
+    <p class="muted">{{ texts.t('offb.confirm.participantId', { participantId: participant().id }) }}</p>
+    <ng-container *ngTemplateOutlet="reasonField"></ng-container>
+    <div class="dialog-actions">
+      <button id="offb-cancel" type="button" class="btn btn-secondary" (click)="cancel()">
+        {{ texts.t('offb.confirm.cancel') }}
+      </button>
+      <button
+        id="offb-submit"
+        type="button"
+        class="btn btn-danger"
+        [disabled]="!reasonValid() || busy()"
+        (click)="submitOffboarding()"
+      >
+        {{ texts.t('offb.confirm.submit') }}
+      </button>
+    </div>
+    } @case ('confirmRepeat') {
+    <p id="offb-intro-repeat">{{ texts.t('offb.confirmRepeat.intro', { organization: org() }) }}</p>
+    <p>{{ texts.t('offb.confirmRepeat.effects') }}</p>
+    <p id="offb-final" class="strong">{{ texts.t('offb.confirm.final') }}</p>
+    <p class="muted">{{ texts.t('offb.confirm.participantId', { participantId: participant().id }) }}</p>
+    <ng-container *ngTemplateOutlet="reasonField"></ng-container>
+    <div class="dialog-actions">
+      <button id="offb-cancel" type="button" class="btn btn-secondary" (click)="cancel()">
+        {{ texts.t('offb.confirm.cancel') }}
+      </button>
+      <button
+        id="offb-submit"
+        type="button"
+        class="btn btn-danger"
+        [disabled]="!reasonValid() || busy()"
+        (click)="submitOffboarding()"
+      >
+        {{ texts.t('offb.confirmRepeat.submit') }}
+      </button>
+    </div>
+    } @case ('running') {
+    <div role="status" class="sr-only">{{ texts.t('offb.running.aria') }}</div>
+    <div class="progress" role="progressbar" [attr.aria-label]="texts.t('offb.running.aria')">
+      <div class="progress-bar"></div>
+    </div>
+    <p>{{ repeatRun() ? texts.t('offb.running.bodyRepeat') : texts.t('offb.running.body') }}</p>
+    <p class="strong">{{ texts.t('offb.running.keepOpen') }}</p>
+    } @case ('result') { @if (result(); as attempt) {
+    <div role="status"><h3 id="offb-heading" tabindex="-1" class="result-heading">{{ resultHeading() }}</h3></div>
+    @switch (attempt.result) { @case ('COMPLETED') {
+    <p>{{ texts.t('offb.result.completed.body', { organization: org() }) }}</p>
+    } @case ('FORCED') {
+    <p>{{ texts.t('offb.result.forced.body') }}</p>
+    @if (attempt.forcedRequest; as forced) {
+    <p>{{ texts.t('offb.forced.requestedBy', { requestedBy: forced.requestedBy }) }}</p>
+    <p>{{ texts.t('offb.forced.confirmedBy', { confirmedBy: forced.confirmedBy }) }}</p>
+    <p class="reason-text">{{ texts.t('offb.forced.reason', { reason: forced.reason }) }}</p>
+    } } @case ('STOPPED') {
+    <p>{{ texts.t('offb.result.stopped.body', { organization: org() }) }}</p>
+    } @case ('INTERRUPTED') {
+    <p>{{ texts.t('offb.result.interrupted.body', { organization: org() }) }}</p>
+    } }
+    <p class="status-now">{{ texts.t('offb.result.statusNow', { status: statusText(attempt.participant.status) }) }}</p>
+    <ng-container *ngTemplateOutlet="checksView; context: { $implicit: attempt.checks }"></ng-container>
+    @if (attempt.result === 'STOPPED') { @if (anyFailed()) {
+    <p class="next">{{ texts.t('offb.result.stopped.next.failed') }}</p>
+    } @if (anyNotPossible()) {
+    <p class="next">{{ texts.t('offb.result.stopped.next.notPossible') }}</p>
+    } @if (notPossibleOnly()) {
+    <p class="next">{{ texts.t('offb.result.stopped.forcedHint') }}</p>
+    } } @if (attempt.result !== 'STOPPED') {
+    <p>{{ texts.t('offb.result.revokedCredentials', { revokedCredentials: attempt.revokedCredentials }) }}</p>
+    <p>{{ texts.t('offb.result.disabledAccounts', { disabledAccounts: attempt.disabledAccounts }) }}</p>
+    } @if (attempt.result === 'INTERRUPTED') { @if (attempt.failedRevocations > 0) {
+    <p>{{ texts.t('offb.result.failedRevocations', { failedRevocations: attempt.failedRevocations }) }}</p>
+    } @if (attempt.failedAccounts > 0) {
+    <p>{{ texts.t('offb.result.failedAccounts', { failedAccounts: attempt.failedAccounts }) }}</p>
+    } } @if ( (attempt.result === 'COMPLETED' || attempt.result === 'FORCED') && attempt.notification &&
+    attempt.notification !== 'NOT_APPLICABLE' ) {
+    <p class="notification">
+      <span class="strong">{{ texts.t('offb.result.notification.label') + ': ' }}</span>
+      {{ texts.t('offb.result.notification.' + attempt.notification) }}
+    </p>
+    }
+    <p class="muted">{{ texts.t('offb.result.reference', { offboardingId: attempt.id }) }}</p>
+    <div class="dialog-actions">
+      <button id="offb-close" type="button" class="btn btn-secondary" (click)="close()">
+        {{ texts.t('offb.result.close') }}
+      </button>
+      @if (attempt.result === 'STOPPED' && notPossibleOnly()) {
+      <button id="offb-request-forced" type="button" class="btn btn-danger" (click)="openForcedRequest()">
+        {{ texts.t('offb.result.requestForced') }}
+      </button>
+      } @if (attempt.result === 'INTERRUPTED') {
+      <button id="offb-repeat" type="button" class="btn btn-danger" (click)="repeat()">
+        {{ texts.t('offb.result.repeat') }}
+      </button>
+      }
+    </div>
+    } } @case ('error') { @if (error(); as err) {
+    <div role="status">
+    <h3 id="offb-heading" tabindex="-1" class="result-heading">{{ texts.t('offb.error.heading') }}</h3>
+    <p class="error-text">{{ texts.t(err.textKey, { organization: org() }) }}</p>
+  </div>
+    @if (err.statusLine === 'status') {
+    <p class="status-now">{{ texts.t('offb.result.statusNow', { status: statusText(err.status) }) }}</p>
+    } @if (err.statusLine === 'unreadable') {
+    <p class="status-now">{{ texts.t('participants.status.unreadable', { organization: org() }) }}</p>
+    } @if (err.instance) {
+    <p class="muted">{{ texts.t('offb.error.reference', { instance: err.instance }) }}</p>
+    }
+    <div class="dialog-actions">
+      <button id="offb-close" type="button" class="btn btn-secondary" (click)="close()">
+        {{ texts.t('offb.result.close') }}
+      </button>
+      @if (err.showRepeat) {
+      <button id="offb-repeat" type="button" class="btn btn-danger" (click)="repeat()">
+        {{ texts.t('offb.result.repeat') }}
+      </button>
+      }
+    </div>
+    } } @case ('forcedRequest') {
+    <p id="offb-forced-intro">{{ texts.t('offb.forced.request.intro') }}</p>
+    <ul class="checks-list">
+      @for (check of requestChecks(); track check.check) {
+      <li>
+        <span class="mark" aria-hidden="true">[?]</span>
+        <span class="strong">{{ checkName(check) + ': ' }}</span> {{ outcomeText(check) }}
+      </li>
+      }
+    </ul>
+    <p id="offb-forced-four-eyes">{{ texts.t('offb.forced.request.fourEyes') }}</p>
+    <p>{{ texts.t('offb.forced.request.notFailed') }}</p>
+    <p class="muted">{{ texts.t('offb.confirm.participantId', { participantId: participant().id }) }}</p>
+    <div class="field">
+      <label for="offb-forced-reason">{{ texts.t('offb.forced.request.reason.label') }}</label>
+      <p id="offb-forced-reason-help" class="help">{{ texts.t('offb.forced.request.reason.help') }}</p>
+      <textarea
+        id="offb-forced-reason"
+        rows="4"
+        maxlength="2000"
+        required
+        aria-required="true"
+        [attr.aria-invalid]="forcedReasonTouched() && !forcedReasonValid() ? 'true' : null"
+        [attr.aria-describedby]="
+          forcedReasonTouched() && !forcedReasonValid()
+            ? 'offb-forced-reason-help offb-forced-reason-error'
+            : 'offb-forced-reason-help'
+        "
+        [value]="forcedReason()"
+        (input)="onForcedReasonInput($any($event.target).value)"
+        (blur)="forcedReasonTouched.set(true)"
+      ></textarea>
+      @if (forcedReasonTouched() && !forcedReasonValid()) {
+      <p id="offb-forced-reason-error" class="field-error">{{ texts.t('offb.forced.request.reason.error') }}</p>
+      }
+    </div>
+    <div class="dialog-actions">
+      <button id="offb-cancel" type="button" class="btn btn-secondary" (click)="cancelForcedRequestDialog()">
+        {{ texts.t('offb.confirm.cancel') }}
+      </button>
+      <button
+        id="offb-forced-send"
+        type="button"
+        class="btn btn-danger"
+        [disabled]="!forcedReasonValid() || busy()"
+        (click)="sendForcedRequest()"
+      >
+        {{ texts.t('offb.forced.request.submit') }}
+      </button>
+    </div>
+    } @case ('forcedSent') {
+    <div role="status"><h3 id="offb-heading" tabindex="-1" class="result-heading">{{ texts.t('offb.forced.pending.heading') }}</h3></div>
+    @if (request(); as req) {
+    <p>{{ texts.t('offb.forced.pending.body', { expiresAt: (req.expiresAt | date : 'yyyy-MM-dd HH:mm') }) }}</p>
+    <p class="reason-text">{{ texts.t('offb.forced.reason', { reason: req.reason }) }}</p>
+    <p class="muted">{{ texts.t('offb.forced.reference', { requestId: req.id }) }}</p>
+    }
+    <div class="dialog-actions">
+      <button id="offb-close" type="button" class="btn btn-secondary" (click)="close()">
+        {{ texts.t('offb.result.close') }}
+      </button>
+    </div>
+    } @case ('forcedReview') { @if (request(); as req) {
+    <p>
+      {{
+              texts.t('offb.forced.review.intro', {
+                requestedBy: req.requestedBy,
+                requestedAt: (req.requestedAt | date: 'yyyy-MM-dd HH:mm'),
+              })
+      }}
+    </p>
+    <p class="reason-text">{{ texts.t('offb.forced.reason', { reason: req.reason }) }}</p>
+    <p>{{ texts.t('offb.forced.review.expires', { expiresAt: (req.expiresAt | date : 'yyyy-MM-dd HH:mm') }) }}</p>
+    @if (reviewChecks().length > 0) {
+    <h3 class="sub-heading">{{ texts.t('offb.result.checks.heading') }}</h3>
+    <ul class="checks-list">
+      @for (check of reviewChecks(); track check.check) {
+      <li>
+        <span class="mark" aria-hidden="true">[?]</span>
+        <span class="strong">{{ checkName(check) + ': ' }}</span> {{ outcomeText(check) }}
+      </li>
+      }
+    </ul>
+    } @if (ownRequest()) {
+    <p class="strong">{{ texts.t('offb.forced.review.ownRequest') }}</p>
+    } @else {
+    <p>{{ texts.t('offb.forced.review.effects') }}</p>
+    <p class="strong">{{ texts.t('offb.confirm.final') }}</p>
+    }
+    <p class="muted">{{ texts.t('offb.forced.reference', { requestId: req.id }) }}</p>
+    <div class="dialog-actions">
+      <button id="offb-close" type="button" class="btn btn-secondary" (click)="close()">
+        {{ texts.t('offb.result.close') }}
+      </button>
+      <button
+        id="offb-forced-cancel"
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="busy()"
+        (click)="cancelForced()"
+      >
+        {{ texts.t('offb.forced.review.cancelRequest') }}
+      </button>
+      @if (!ownRequest()) {
+      <button
+        id="offb-forced-confirm"
+        type="button"
+        class="btn btn-danger"
+        [disabled]="busy()"
+        (click)="confirmForced()"
+      >
+        {{ texts.t('offb.forced.review.confirm') }}
+      </button>
+      }
+    </div>
+    } } @case ('forcedCancelled') {
+    <div role="status"><h3 id="offb-heading" tabindex="-1" class="result-heading">{{ texts.t('offb.forced.cancelled') }}</h3></div>
+    <div class="dialog-actions">
+      <button id="offb-close" type="button" class="btn btn-secondary" (click)="close()">
+        {{ texts.t('offb.result.close') }}
+      </button>
+    </div>
+    } }
+  </div>
+</div>
+
+<ng-template #reasonField>
+  <div class="field">
+    <label for="offb-reason">{{ texts.t('offb.confirm.reason.label') }}</label>
+    <p id="offb-reason-help" class="help">{{ texts.t('offb.confirm.reason.help') }}</p>
+    <textarea
+      id="offb-reason"
+      rows="4"
+      maxlength="2000"
+      required
+      aria-required="true"
+      [attr.aria-invalid]="reasonTouched() && !reasonValid() ? 'true' : null"
+      [attr.aria-describedby]="
+        reasonTouched() && !reasonValid() ? 'offb-reason-help offb-reason-error' : 'offb-reason-help'
+      "
+      [value]="reason()"
+      (input)="onReasonInput($any($event.target).value)"
+      (blur)="reasonTouched.set(true)"
+    ></textarea>
+    @if (reasonTouched() && !reasonValid()) {
+    <p id="offb-reason-error" class="field-error">{{ texts.t('offb.confirm.reason.error') }}</p>
+    }
+  </div>
+</ng-template>
+
+<ng-template #checksView let-checks>
+  <h4 class="sub-heading">{{ texts.t('offb.result.checks.heading') }}</h4>
+  @if (checks.length === 0) {
+  <p>{{ texts.t('offb.result.checks.notRun') }}</p>
+  } @else {
+  <ul class="checks-list">
+    @for (check of checks; track check.check) {
+    <li [attr.data-check]="check.check" [attr.data-outcome]="check.outcome">
+      <span class="mark" aria-hidden="true">{{
+        check.outcome === 'PASSED'
+          ? '[ok]'
+          : check.outcome === 'FAILED'
+          ? '[x]'
+          : check.outcome === 'NOT_POSSIBLE'
+          ? '[?]'
+          : '[-]'
+      }}</span>
+      <span class="strong">{{ checkName(check) + ': ' }}</span>
+      <span class="outcome">{{ outcomeText(check) }}</span>
+      @if (outcomeHelp(check)) {
+      <span class="help">{{ outcomeHelp(check) }}</span>
+      }
+    </li>
+    }
+  </ul>
+  }
+</ng-template>
