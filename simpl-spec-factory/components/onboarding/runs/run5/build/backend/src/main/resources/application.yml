@@ -1,0 +1,135 @@
+spring:
+  application:
+    name: onboarding-be
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      # the API takes JSON only (documents are base64 in JSON): a multipart Content-Type is never parsed
+      enabled: false
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/onboarding}
+    username: ${DB_USERNAME:onboarding}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 3000
+      initialization-fail-timeout: -1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${HIBERNATE_DDL_AUTO:validate}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        boot.allow_jdbc_metadata_access: false
+        jdbc.time_zone: UTC
+        enable_lazy_load_no_trans: true
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  jackson:
+    default-property-inclusion: non_null
+  mvc:
+    problemdetails:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: 8080
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+  tomcat:
+    max-swallow-size: 20MB
+    max-http-form-post-size: 2MB
+
+eidas:
+  enabled: ${ONBOARDING_EIDAS_ENABLED:true}
+  integration:
+    type: EIDAS_DEMO
+
+onboarding:
+  eidas-enabled: ${eidas.enabled}
+  jobs-enabled: ${ONBOARDING_JOBS_ENABLED:true}
+  max-document-bytes: ${ONBOARDING_MAX_DOCUMENT_BYTES:10485760}
+  max-body-bytes: ${ONBOARDING_MAX_BODY_BYTES:15728640}
+  cors-allowed-origins: ${ONBOARDING_CORS_ALLOWED_ORIGINS:}
+  ui-base-url: ${ONBOARDING_UI_BASE_URL:http://localhost:4633}
+  expiry:
+    job-interval: ${ONBOARDING_EXPIRY_JOB_INTERVAL:PT5M}
+    hour-length: ${ONBOARDING_EXPIRY_HOUR_LENGTH:PT1H}
+  evaluation:
+    timeout: ${ONBOARDING_EVALUATION_TIMEOUT:PT15M}
+    stuck-job-interval: ${ONBOARDING_STUCK_JOB_INTERVAL:PT5M}
+    validation-timeout: ${DOCUMENT_VALIDATION_ENGINE_TIMEOUT:PT10S}
+  retention:
+    period: ${ONBOARDING_RETENTION_PERIOD:P30D}
+    job-interval: ${ONBOARDING_RETENTION_JOB_INTERVAL:PT1H}
+  account-deletion-job-interval: ${ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL:PT1M}
+  dependencies:
+    identity-provider-url: ${IDENTITY_PROVIDER_URL:http://stubs:8080}
+    security-attributes-provider-url: ${SAP_URL:http://stubs:8080}
+    eidas-user-info-url: ${EIDAS_USER_INFO_URL:http://stubs:8080/eidas/userinfo}
+    keycloak-url: ${KEYCLOAK_URL:http://keycloak:8080}
+    applicant-realm: ${KEYCLOAK_APPLICANT_REALM:onboarding}
+    authority-realm: ${KEYCLOAK_AUTHORITY_REALM:authority}
+    connect-timeout: ${DEPENDENCY_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${DEPENDENCY_READ_TIMEOUT:PT10S}
+    service-account-client-id: ${KEYCLOAK_SERVICE_ACCOUNT_CLIENT_ID:onboarding-sa}
+    service-account-client-secret: ${KEYCLOAK_SERVICE_ACCOUNT_CLIENT_SECRET:}
+    authority-client-id: ${KEYCLOAK_AUTHORITY_CLIENT_ID:onboarding-notifier}
+    authority-client-secret: ${KEYCLOAK_AUTHORITY_CLIENT_SECRET:}
+  notification:
+    enabled: ${NOTIFICATION_ENABLED:true}
+    apprise-url: ${SIMPL_NOTIFICATION_APPRISE_URL:http://apprise:8000}
+    mail-url-template: ${SIMPL_NOTIFICATION_MAIL_URL:mailto://mailpit:1025?from=onboarding@simpl.local&to={to}}
+    max-attempts: 4
+    backoff: PT1S
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  info:
+    git:
+      mode: simple
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      enabled: false
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          enabled: false
+    logging:
+      export:
+        otlp:
+          enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  metrics:
+    export:
+      otlp:
+        enabled: false
+
+logging:
+  structured:
+    format:
+      console: eu.europa.ec.simpl.onboarding.logging.JsonLogFormatter
+  level:
+    root: INFO
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: ERROR

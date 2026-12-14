@@ -1,0 +1,150 @@
+<div class="app-template">
+  <h2>{{ participantType().label ?? participantType().value }}</h2>
+  <app-feedback [message]="feedback()" />
+  <app-error-message [problem]="error()" />
+
+  <ng-template #generalForm>
+    <div class="app-form">
+      <div class="app-field">
+        <label [for]="fieldId('description')">Description <span class="app-required" aria-hidden="true">*</span></label>
+        <input type="text" required maxlength="255" euiInputText [id]="fieldId('description')" [ngModel]="general().description" (ngModelChange)="patchGeneral({ description: $event })" />
+        @if (generalAttempted() && generalErrs().description) {
+          <p class="app-field-error">{{ generalErrs().description }}</p>
+        }
+      </div>
+      <div class="app-inline-form">
+        <div class="app-field">
+          <label [for]="fieldId('timeframe')">Expiration timeframe <span class="app-required" aria-hidden="true">*</span></label>
+          <input type="number" required min="0" max="1000" step="1" euiInputText [id]="fieldId('timeframe')" [ngModel]="general().expirationTimeframe" (ngModelChange)="setTimeframe($event)" />
+          @if (generalAttempted() && generalErrs().expirationTimeframe) {
+            <p class="app-field-error">{{ generalErrs().expirationTimeframe }}</p>
+          }
+        </div>
+        <div class="app-field">
+          <label [for]="fieldId('unit')">Time unit <span class="app-required" aria-hidden="true">*</span></label>
+          <select required euiSelect ariaLabel="Time unit" [id]="fieldId('unit')" [ngModel]="general().expirationTimeframeTimeUnit" (ngModelChange)="patchGeneral({ expirationTimeframeTimeUnit: $event })">
+            <option value="" disabled>Select a time unit</option>
+            @for (unit of units; track unit) {
+              <option [value]="unit">{{ unitLabels[unit] }}</option>
+            }
+          </select>
+          @if (generalAttempted() && generalErrs().expirationTimeframeTimeUnit) {
+            <p class="app-field-error">{{ generalErrs().expirationTimeframeTimeUnit }}</p>
+          }
+        </div>
+      </div>
+      <div class="app-field">
+        <label [for]="fieldId('instructions')">Application instructions</label>
+        <textarea euiTextArea rows="5" maxlength="2000" [id]="fieldId('instructions')" [ngModel]="general().applicationInstructions" (ngModelChange)="patchGeneral({ applicationInstructions: $event })"></textarea>
+        @if (generalAttempted() && generalErrs().applicationInstructions) {
+          <p class="app-field-error">{{ generalErrs().applicationInstructions }}</p>
+        }
+      </div>
+    </div>
+  </ng-template>
+
+  @if (creating()) {
+    <h3>Define Onboarding Procedure</h3>
+    <ng-container *ngTemplateOutlet="generalForm" />
+    <section class="app-section" [attr.aria-labelledby]="fieldId('create-docs-heading')">
+      <h3 [id]="fieldId('create-docs-heading')">Documents</h3>
+      <p class="app-hint app-hint--warning" role="note">{{ texts.instructionsWarning }}</p>
+      <app-documents-editor [idPrefix]="fieldId('create-docs')" [drafts]="docDrafts()" [mimeTypes]="mimeTypes()" [eidasEnabled]="eidasEnabled()" [eidasPresent]="eidasInDrafts()" [showAllErrors]="docsAttempted()" (changed)="docsChanged()" (add)="addDocument($event)" (remove)="removeDocument($event)" />
+    </section>
+    <div class="app-actions">
+      <button euiButton euiSecondary type="button" [disabled]="busy()" (click)="cancelCreate()">Cancel</button>
+      <button euiButton euiPrimary type="button" [disabled]="busy()" (click)="create()">Save</button>
+    </div>
+  } @else if (template(); as t) {
+    @if (editingGeneral()) {
+      <ng-container *ngTemplateOutlet="generalForm" />
+      <div class="app-actions">
+        <button euiButton euiSecondary type="button" [disabled]="busy()" (click)="cancelEditGeneral()">Cancel</button>
+        <button euiButton euiPrimary type="button" [disabled]="busy()" (click)="saveGeneral()">Save</button>
+      </div>
+    } @else {
+      <dl class="app-summary">
+        <div class="app-summary__item app-summary__item--wide">
+          <dt>Description</dt>
+          <dd>{{ t.description }}</dd>
+        </div>
+        <div class="app-summary__item">
+          <dt>Expiration timeframe</dt>
+          <dd>{{ t.expirationTimeframe }} {{ unitLabels[t.expirationTimeframeTimeUnit] }}</dd>
+        </div>
+        @if (t.applicationInstructions) {
+          <div class="app-summary__item app-summary__item--wide">
+            <dt>Application instructions</dt>
+            <dd class="app-pre">{{ t.applicationInstructions }}</dd>
+          </div>
+        }
+      </dl>
+      <button euiButton euiSecondary type="button" (click)="startEditGeneral()">Edit Details</button>
+    }
+
+    <div class="app-tabs app-tabs--inner">
+      <div class="app-tabs__list" role="tablist" aria-label="Onboarding procedure sections">
+        @for (tab of innerTabs; track tab.key) {
+          <button type="button" role="tab" class="app-tabs__tab" [id]="innerTabId(tab.key)" [attr.aria-selected]="$index === innerIndex() ? 'true' : 'false'" [attr.aria-controls]="innerPanelId(tab.key)" [attr.tabindex]="$index === innerIndex() ? 0 : -1" [class.app-tabs__tab--active]="$index === innerIndex()" (click)="selectInner($index)" (keydown)="onInnerKeydown($event)">{{ tab.label }}</button>
+        }
+      </div>
+
+      <div role="tabpanel" class="app-tabs__panel" tabindex="0" [id]="innerPanelId('documents')" [attr.aria-labelledby]="innerTabId('documents')" [hidden]="innerIndex() !== 0">
+        @if (innerIndex() === 0) {
+          @if (docsEditing()) {
+            <p class="app-hint app-hint--warning" role="note">{{ texts.instructionsWarning }}</p>
+            <app-documents-editor [idPrefix]="fieldId('docs')" [drafts]="docDrafts()" [mimeTypes]="mimeTypes()" [eidasEnabled]="eidasEnabled()" [eidasPresent]="eidasInDrafts()" [showAllErrors]="docsAttempted()" (changed)="docsChanged()" (add)="addDocument($event)" (remove)="removeDocument($event)" />
+            <div class="app-actions">
+              <button euiButton euiSecondary type="button" [disabled]="busy()" (click)="cancelEditDocs()">Cancel</button>
+              <button euiButton euiPrimary type="button" [disabled]="busy()" (click)="saveDocuments()">Save Changes</button>
+            </div>
+          } @else {
+            @if (t.documentTemplates.length === 0) {
+              <p class="app-muted">No documents are defined for this onboarding procedure.</p>
+            } @else {
+              <table class="app-table">
+                <caption class="app-visually-hidden">Document templates</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Mime type</th>
+                    <th scope="col">Mandatory</th>
+                    <th scope="col">Type</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (doc of t.documentTemplates; track doc.id ?? $index) {
+                    <tr>
+                      <td>{{ doc.name }}</td>
+                      <td>{{ doc.description }}</td>
+                      <td>{{ doc.mimeType.value ?? mimeLabels().get(doc.mimeType.id ?? '') }}</td>
+                      <td>{{ yesNo(doc.mandatory) }}</td>
+                      <td>{{ typeLabels[doc.type] }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+            <button euiButton euiSecondary type="button" (click)="startEditDocs()">Edit Documents</button>
+          }
+        }
+      </div>
+
+      <div role="tabpanel" class="app-tabs__panel" tabindex="0" [id]="innerPanelId('rules')" [attr.aria-labelledby]="innerTabId('rules')" [hidden]="innerIndex() !== 1">
+        @if (innerIndex() === 1) {
+          <app-rules-tab [template]="t" [eidasEnabled]="eidasEnabled()" [eidasAttributes]="eidasAttributes()" [idPrefix]="fieldId('rules')" />
+        }
+      </div>
+
+      <div role="tabpanel" class="app-tabs__panel" tabindex="0" [id]="innerPanelId('attributes')" [attr.aria-labelledby]="innerTabId('attributes')" [hidden]="innerIndex() !== 2">
+        @if (innerIndex() === 2) {
+          <app-template-attributes [template]="t" [idPrefix]="fieldId('attrs')" (codesChange)="attributesChanged($event)" />
+        }
+      </div>
+    </div>
+  } @else {
+    <p>No onboarding procedure is defined for this participant type.</p>
+    <button euiButton euiPrimary type="button" (click)="startCreate()">Define Onboarding Procedure</button>
+  }
+</div>

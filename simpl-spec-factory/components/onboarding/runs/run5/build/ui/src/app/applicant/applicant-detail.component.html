@@ -1,0 +1,144 @@
+@if (loading()) {
+  <p role="status" class="app-loading">Loading...</p>
+} @else if (notPermitted()) {
+  <app-no-permission />
+} @else if (loadError()) {
+  <section class="app-page">
+    <h1>Onboarding request</h1>
+    <app-error-message [problem]="loadError()" />
+  </section>
+} @else if (request(); as r) {
+  <section class="app-page">
+    <h1>Onboarding request: {{ r.organization }}</h1>
+
+    <app-feedback [message]="feedback()" />
+    <app-error-message [problem]="actionError()" />
+
+    <dl class="app-summary">
+      <div class="app-summary__item">
+        <dt>Status</dt>
+        <dd>
+          <span class="app-status" data-testid="request-status">{{ label() }}</span>
+          @if (showBadge()) {
+            <span euiBadge euiWarning class="app-badge" [aria-label]="badgeText">{{ badgeText }}</span>
+          }
+        </dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Participant type</dt>
+        <dd>{{ r.participantType.label ?? r.participantType.value }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Organisation name</dt>
+        <dd>{{ r.organization }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Organisation contact email</dt>
+        <dd>{{ r.contactEmail }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Request date</dt>
+        <dd>{{ r.creationTimestamp | date: dateFormat }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Last change date</dt>
+        <dd>{{ r.updateTimestamp | date: dateFormat }}</dd>
+      </div>
+      @if (inProgress()) {
+        <div class="app-summary__item">
+          <dt>Expiration date</dt>
+          <dd>{{ expiresAt() | date: dateFormat }}</dd>
+        </div>
+      }
+      @if (status() === 'REJECTED') {
+        <div class="app-summary__item app-summary__item--wide">
+          <dt>Rejection cause</dt>
+          <dd class="app-pre">{{ r.rejectionCause }}</dd>
+        </div>
+      }
+      @if (status() === 'APPROVED' || status() === 'REJECTED') {
+        <div class="app-summary__item">
+          <dt>Decision date</dt>
+          <dd>{{ r.lastStatusUpdateTimestamp | date: dateFormat }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (inProgress()) {
+      <p class="app-hint" role="note">{{ texts.mustSubmit }}</p>
+    }
+
+    <div class="app-actions" role="group" aria-label="Request actions">
+      <button euiButton euiPrimary type="button" [disabled]="!canSubmit()" (click)="submit()">Submit</button>
+      <button euiButton euiDanger type="button" [disabled]="!canDelete()" (click)="remove()">Delete</button>
+    </div>
+    @if (inProgress() && missingMandatory().length > 0) {
+      <p class="app-hint">Upload every mandatory document before you submit the request.</p>
+    }
+
+    @if (r.onboardingTemplate?.applicationInstructions; as instructions) {
+      <section class="app-section" aria-labelledby="instructions-heading">
+        <h2 id="instructions-heading">Application instructions</h2>
+        <p class="app-pre">{{ instructions }}</p>
+      </section>
+    }
+
+    @if (showCredentials()) {
+      <app-credential-block [request]="r" (requestChange)="onRequestChange($event)" />
+    }
+
+    <section class="app-section" aria-labelledby="documents-heading">
+      <h2 id="documents-heading">Documents</h2>
+      @for (document of sortedDocuments(); track document.id) {
+        <article class="app-document" [attr.aria-labelledby]="`doc-title-${document.id}`">
+          <h3 class="app-document__title" [id]="`doc-title-${document.id}`">{{ documentName(document) }}</h3>
+          @if (documentDescription(document); as description) {
+            <p class="app-document__description">{{ description }}</p>
+          }
+          <dl class="app-document__meta">
+            <div><dt>Type</dt><dd>{{ typeLabels[document.type ?? 'UPLOAD'] }}</dd></div>
+            <div><dt>Mime type</dt><dd>{{ document.mimeType?.value }}</dd></div>
+            <div><dt>Mandatory</dt><dd>{{ yesNo(document.mandatory) }}</dd></div>
+            <div><dt>File</dt><dd>{{ document.hasContent ? document.filename : 'No file uploaded' }}</dd></div>
+          </dl>
+
+          @if (document.type === 'EIDAS') {
+            @if (eidasSession() === false) {
+              <p class="app-hint" role="note">{{ texts.eidasOnly }}</p>
+            }
+            <div class="app-document__actions">
+              @if (eidasSession() && inProgress()) {
+                <button euiButton euiPrimary type="button" [disabled]="busy()" (click)="retrieveEidas(document)">Retrieve My eIDAS Data</button>
+              }
+              @if (document.hasContent) {
+                <button euiButton euiSecondary type="button" (click)="viewEidas(document)">View My eIDAS Data</button>
+              }
+            </div>
+          } @else {
+            @if (waitsForReview(document)) {
+              <p class="app-hint" role="note">{{ texts.uploadAfterReview }}</p>
+            }
+            <div class="app-field app-document__upload">
+              <label [for]="`upload-${document.id}`">Upload file for {{ documentName(document) }}</label>
+              <input type="file" [id]="`upload-${document.id}`" [attr.accept]="document.mimeType?.value || null" [disabled]="!uploadAllowed(document)" (change)="upload(document, $event)" />
+            </div>
+            <div class="app-document__actions">
+              @if (document.hasContent) {
+                <button euiButton euiSecondary type="button" [attr.aria-label]="`Download ${document.filename ?? documentName(document)}`" (click)="download(document)">Download</button>
+                <button euiButton euiSecondary type="button" [attr.aria-label]="`Delete file ${document.filename ?? documentName(document)}`" [disabled]="!uploadAllowed(document)" (click)="deleteContent(document)">Delete file</button>
+              }
+            </div>
+          }
+          <app-feedback [message]="documentFeedback()[document.id ?? ''] ?? null" />
+          <app-error-message [problem]="documentErrors()[document.id ?? ''] ?? null" />
+          <app-rule-executions [executions]="document.ruleExecutions ?? []" [documentName]="documentName(document)" />
+        </article>
+      } @empty {
+        <p class="app-muted">This request has no documents.</p>
+      }
+    </section>
+
+    <app-comments disabledReason="Comments can be added only while the request is in progress." [comments]="r.comments" [enabled]="inProgress()" [busy]="commentBusy()" (send)="addComment($event)" />
+    <app-error-message [problem]="commentError()" />
+  </section>
+}

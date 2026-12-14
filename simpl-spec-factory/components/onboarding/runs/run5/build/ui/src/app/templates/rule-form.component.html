@@ -1,0 +1,132 @@
+<fieldset class="app-rule-form" [class.app-rule-form--child]="child()">
+  <legend>{{ typeLabels[rule().ruleType] }}{{ rule().name ? `: ${rule().name}` : '' }}</legend>
+  <div class="app-field">
+    <label [for]="id('type')">Rule Type</label>
+    <input type="text" readonly euiInputText [id]="id('type')" [value]="typeLabels[rule().ruleType]" />
+  </div>
+  <div class="app-field">
+    <label [for]="id('name')">Rule Name <span class="app-required" aria-hidden="true">*</span></label>
+    <input type="text" required maxlength="255" euiInputText [id]="id('name')" [ngModel]="rule().name" (ngModelChange)="update({ name: $event })" />
+    @if (errors().name && rule().name !== '') {
+      <p class="app-field-error">{{ errors().name }}</p>
+    }
+  </div>
+  <div class="app-field">
+    <label [for]="id('description')">Rule Description <span class="app-required" aria-hidden="true">*</span></label>
+    <textarea required maxlength="500" rows="2" euiTextArea [id]="id('description')" [ngModel]="rule().description" (ngModelChange)="update({ description: $event })"></textarea>
+  </div>
+  @if (rule().ruleType !== 'COMPOSITE') {
+    <div class="app-field">
+      <label [for]="id('document')">Document <span class="app-required" aria-hidden="true">*</span></label>
+      <select required euiSelect ariaLabel="Document" [id]="id('document')" [ngModel]="rule().documentTemplateId" (ngModelChange)="update({ documentTemplateId: $event })">
+        <option value="" disabled>Select a document</option>
+        @for (doc of documentOptions(); track doc.id) {
+          <option [value]="doc.id">{{ doc.name }}</option>
+        }
+      </select>
+    </div>
+  }
+  <div class="app-inline-form">
+    <div class="app-field">
+      <label [for]="id('valid-from')">Valid From <span class="app-required" aria-hidden="true">*</span></label>
+      <input type="date" required euiInputText [id]="id('valid-from')" [ngModel]="rule().validSince" (ngModelChange)="update({ validSince: $event ?? '' })" />
+    </div>
+    <div class="app-field">
+      <label [for]="id('valid-to')">Valid To</label>
+      <input type="date" euiInputText [id]="id('valid-to')" [ngModel]="rule().validTo" (ngModelChange)="update({ validTo: $event ?? '' })" />
+      @if (errors().validTo) {
+        <p class="app-field-error">{{ errors().validTo }}</p>
+      }
+    </div>
+  </div>
+  @if (!child()) {
+    <div class="app-checks">
+      <div class="app-field app-field--inline">
+        <input type="checkbox" [id]="id('active')" [checked]="rule().active" (change)="update({ active: checked($event) })" />
+        <label [for]="id('active')">Enabled</label>
+      </div>
+      <div class="app-field app-field--inline">
+        <input type="checkbox" [id]="id('required')" [checked]="rule().required" (change)="update({ required: checked($event) })" />
+        <label [for]="id('required')">Required</label>
+      </div>
+      <div class="app-field app-field--inline">
+        <input type="checkbox" [id]="id('autoapprove')" [checked]="rule().forApproval" (change)="update({ forApproval: checked($event) })" />
+        <label [for]="id('autoapprove')">Autoapprove</label>
+      </div>
+    </div>
+  }
+  @if (rule().ruleType === 'DOCUMENT_CONTENT_CHECK') {
+    <div class="app-field">
+      <label [for]="id('uri')">Validation endpoint <span class="app-required" aria-hidden="true">*</span></label>
+      <input type="url" required euiInputText placeholder="https://validator.example.org" [id]="id('uri')" [ngModel]="rule().validationUri" (ngModelChange)="update({ validationUri: $event })" />
+      @if (errors().validationUri && rule().validationUri !== '') {
+        <p class="app-field-error">{{ errors().validationUri }}</p>
+      }
+    </div>
+  }
+  @if (rule().ruleType === 'EIDAS') {
+    <fieldset class="app-radio-group">
+      <legend>Applicable To <span class="app-required" aria-hidden="true">*</span></legend>
+      <div class="app-field app-field--inline">
+        <input type="radio" value="NATURAL_PERSON" [name]="id('person')" [id]="id('natural')" [checked]="rule().eidasPersonType === 'NATURAL_PERSON'" (change)="update({ eidasPersonType: 'NATURAL_PERSON' })" />
+        <label [for]="id('natural')">Natural Person</label>
+      </div>
+      <div class="app-field app-field--inline">
+        <input type="radio" value="LEGAL_PERSON" [name]="id('person')" [id]="id('legal')" [checked]="rule().eidasPersonType === 'LEGAL_PERSON'" (change)="update({ eidasPersonType: 'LEGAL_PERSON' })" />
+        <label [for]="id('legal')">Legal Person</label>
+      </div>
+    </fieldset>
+    <div class="app-field">
+      <label [for]="id('attribute')">eIDAS Attribute <span class="app-required" aria-hidden="true">*</span></label>
+      <select required euiSelect ariaLabel="eIDAS Attribute" [id]="id('attribute')" [disabled]="rule().eidasPersonType === ''" [ngModel]="rule().eidasAttributeId" (ngModelChange)="update({ eidasAttributeId: $event })">
+        <option value="" disabled>Select an eIDAS attribute</option>
+        @for (attribute of attributeOptions(); track attribute.id) {
+          <option [value]="attribute.id">{{ attribute.humanReadableName ?? attribute.friendlyName }}</option>
+        }
+      </select>
+    </div>
+    <div class="app-field">
+      <label [for]="id('condition')">Condition <span class="app-required" aria-hidden="true">*</span></label>
+      <select required euiSelect ariaLabel="Condition" [id]="id('condition')" [ngModel]="rule().eidasAttributeCondition" (ngModelChange)="update({ eidasAttributeCondition: $event })">
+        <option value="" disabled>Select a condition</option>
+        <option value="IS_PRESENT">IS PRESENT</option>
+        <option value="CONTAINS">CONTAINS</option>
+      </select>
+    </div>
+    <div class="app-field">
+      <label [for]="id('value')">Value @if (rule().eidasAttributeCondition === 'CONTAINS') {<span class="app-required" aria-hidden="true">*</span>}</label>
+      <input type="text" euiInputText [id]="id('value')" [required]="rule().eidasAttributeCondition === 'CONTAINS'" [disabled]="rule().eidasAttributeCondition !== 'CONTAINS'" [ngModel]="rule().eidasAttributeValue" (ngModelChange)="update({ eidasAttributeValue: $event })" />
+    </div>
+  }
+  @if (rule().ruleType === 'COMPOSITE') {
+    <div class="app-field">
+      <label [for]="id('strategy')">Strategy</label>
+      <select euiSelect ariaLabel="Strategy" [id]="id('strategy')" [ngModel]="rule().strategy" (ngModelChange)="update({ strategy: $event })">
+        <option value="ALL">All</option>
+        <option value="AT_LEAST_ONE">At least one</option>
+      </select>
+    </div>
+    <div class="app-rule-children">
+      <h5>Child rules</h5>
+      @if (errors().children) {
+        <p class="app-field-error">{{ errors().children }}</p>
+      }
+      @for (childRule of rule().children; track childRule.key) {
+        <app-rule-form [rule]="childRule" [documents]="documents()" [eidasAttributes]="eidasAttributes()" [child]="true" [depth]="depth() + 1" [version]="version()" (changed)="changed.emit()" (remove)="removeChild($event)" />
+      }
+      <div class="app-menu">
+        <button euiButton euiSecondary euiSizeS type="button" aria-haspopup="menu" [attr.aria-expanded]="childMenuOpen() ? 'true' : 'false'" [attr.aria-controls]="childMenuOpen() ? id('child-menu') : null" (click)="childMenuOpen.set(!childMenuOpen())">Add child rule</button>
+        @if (childMenuOpen()) {
+          <div class="app-menu__list" role="menu" aria-label="Child rule type" [id]="id('child-menu')">
+            <button type="button" role="menuitem" class="app-menu__item" (click)="addChild('DOCUMENT_PRESENCE_CHECK')">Presence check</button>
+            <button type="button" role="menuitem" class="app-menu__item" (click)="addChild('DOCUMENT_CONTENT_CHECK')">Content check</button>
+            <button type="button" role="menuitem" class="app-menu__item" (click)="addChild('COMPOSITE')">Composite</button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+  <button type="button" class="app-icon-button" [attr.aria-label]="`Delete rule ${rule().name || typeLabels[rule().ruleType]}`" [title]="`Delete rule ${rule().name || typeLabels[rule().ruleType]}`" (click)="remove.emit(rule())">
+    <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>
+  </button>
+</fieldset>

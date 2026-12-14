@@ -1,0 +1,23 @@
+# OFFB-3: [API] Off-boarding is refused for an unknown participant, an offboarded participant or the governance authority
+- Status: Draft
+- Type: Story
+- Created: 2026-12-04
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
+
+## Description and acceptance criteria
+
+**As a**
+
+Governance Authority Representative with role IATTR_M
+
+**I want** to
+
+have the Offboarding service answer 404 resourceNotFound for a participant that does not exist, and 409 invalidState for a participant that is already Offboarded or that is the governance authority itself (isAuthority), without checking or changing anything
+
+**So that**
+
+an offboarded participant cannot be off-boarded again or reactivated, and the data space never loses its authority.
+
+Traces to: OB-R01, OB-R06, OB-R15, BP-OB.01, AD-02, AD-17, I1, I3, offboardParticipant, getParticipant
+
+Acceptance criteria: to be written in step 4.

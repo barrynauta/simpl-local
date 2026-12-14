@@ -1,0 +1,47 @@
+<div class="app-rules">
+  <app-feedback [message]="feedback()" />
+  <app-error-message [problem]="error()" />
+  @if (loading()) {
+    <p role="status" class="app-loading">Loading...</p>
+  } @else if (editing()) {
+    <p class="app-hint app-hint--warning" role="note">{{ texts.instructionsWarning }}</p>
+    @for (draft of drafts(); track draft.key) {
+      <app-rule-form [rule]="draft" [documents]="documents()" [eidasAttributes]="eidasAttributes()" [version]="version()" (changed)="touch()" (remove)="removeRule($event)" />
+    } @empty {
+      <p class="app-muted">{{ texts.noRules }}</p>
+    }
+    <div class="app-menu">
+      <button euiButton euiSecondary type="button" aria-haspopup="menu" [attr.aria-expanded]="menuOpen() ? 'true' : 'false'" [attr.aria-controls]="menuOpen() ? menuId() : null" (click)="menuOpen.set(!menuOpen())">Add Rules</button>
+      @if (menuOpen()) {
+        <div class="app-menu__list" role="menu" aria-label="Rule type" [id]="menuId()">
+          <button type="button" role="menuitem" class="app-menu__item" (click)="addRule('DOCUMENT_PRESENCE_CHECK')">Presence check</button>
+          <button type="button" role="menuitem" class="app-menu__item" (click)="addRule('DOCUMENT_CONTENT_CHECK')">Content check</button>
+          <button type="button" role="menuitem" class="app-menu__item" (click)="addRule('COMPOSITE')">Composite</button>
+          @if (eidasEnabled()) {
+            <button type="button" role="menuitem" class="app-menu__item" [disabled]="!hasEidasDocument()" [attr.aria-disabled]="hasEidasDocument() ? null : 'true'" [attr.aria-describedby]="hasEidasDocument() ? null : `${menuId()}-eidas-note`" (click)="addRule('EIDAS')">eIDAS rule</button>
+          }
+        </div>
+        @if (eidasEnabled() && !hasEidasDocument()) {
+          <p class="app-menu__note" [id]="`${menuId()}-eidas-note`">{{ texts.createEidasFirst }}</p>
+        }
+      }
+    </div>
+    <div class="app-actions">
+      <button euiButton euiSecondary type="button" [disabled]="busy()" (click)="cancelEdit()">Cancel</button>
+      <button euiButton euiPrimary type="button" [disabled]="!allValid() || busy()" (click)="save()">Save Changes</button>
+    </div>
+  } @else {
+    @if (!hasDocuments() && rules().length === 0) {
+      <p class="app-muted">{{ texts.noDocumentsForRules }}</p>
+    } @else {
+      @for (rule of rules(); track rule.id ?? $index) {
+        <app-rule-view [rule]="rule" />
+      } @empty {
+        <p class="app-muted">{{ texts.noRules }}</p>
+      }
+      @if (hasDocuments()) {
+        <button euiButton euiSecondary type="button" (click)="startEdit()">Edit Rules</button>
+      }
+    }
+  }
+</div>

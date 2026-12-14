@@ -1,0 +1,25 @@
+# OFFB-6: [API] Offboarding service checks a provider for active resource descriptions
+- Status: Draft
+- Type: Story
+- Created: 2026-12-04
+- Source: step 3 of the simpl-offboarding experiment (03-user-stories)
+
+## Description and acceptance criteria
+
+**As**
+
+the Offboarding service
+
+**I want** to
+
+for a participant that is a provider, or whose role is unclear, ask the Catalogue for the number of its active resource descriptions; the check is PASSED for 0 and FAILED with the count otherwise; for a participant that is only a consumer the check is NOT_APPLICABLE and the Catalogue is not called
+
+**So that**
+
+no offer of the participant is left in the catalogue that nobody can deliver, while a consumer gets only the contract check.
+
+Note: The roles come from participantRoles on the participant read (getParticipant, I3), added to step 2 after S2.
+
+Traces to: OB-R03, OB-R09, OB-R14, BP-OB.03, AD-08, I3, I8, offboardParticipant, getActiveResourceDescriptionSummary
+
+Acceptance criteria: to be written in step 4.
