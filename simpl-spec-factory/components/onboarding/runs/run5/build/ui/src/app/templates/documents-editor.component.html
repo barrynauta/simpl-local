@@ -1,0 +1,57 @@
+<div class="app-doc-editor">
+  @for (draft of drafts(); track draft.key) {
+    <fieldset class="app-doc-form">
+      <legend>{{ draft.name || 'New document' }}</legend>
+      <div class="app-field">
+        <label [for]="fieldId(draft, 'name')">Document Name <span class="app-required" aria-hidden="true">*</span></label>
+        <input type="text" required maxlength="50" euiInputText [id]="fieldId(draft, 'name')" [attr.aria-invalid]="showError(draft) && errors(draft).name ? 'true' : null" [attr.aria-describedby]="showError(draft) && errors(draft).name ? fieldId(draft, 'name-error') : null" [ngModel]="draft.name" (ngModelChange)="update(draft, { name: $event })" (blur)="markTouched(draft)" />
+        @if (showError(draft) && errors(draft).name) {
+          <p class="app-field-error" [id]="fieldId(draft, 'name-error')">{{ errors(draft).name }}</p>
+        }
+      </div>
+      <div class="app-field">
+        <label [for]="fieldId(draft, 'description')">Document Description</label>
+        <input type="text" maxlength="255" euiInputText [id]="fieldId(draft, 'description')" [ngModel]="draft.description" (ngModelChange)="update(draft, { description: $event })" />
+      </div>
+      <div class="app-field app-field--inline">
+        <input type="checkbox" role="switch" [id]="fieldId(draft, 'mandatory')" [checked]="draft.mandatory" (change)="onMandatoryChange(draft, $event)" />
+        <label [for]="fieldId(draft, 'mandatory')">Mandatory</label>
+      </div>
+      <div class="app-field">
+        <label [for]="fieldId(draft, 'mime')">Mime type <span class="app-required" aria-hidden="true">*</span></label>
+        <select required euiSelect ariaLabel="Mime type" [id]="fieldId(draft, 'mime')" [ngModel]="draft.mimeTypeId" (ngModelChange)="update(draft, { mimeTypeId: $event })">
+          <option value="" disabled>Select a mime type</option>
+          @for (mime of mimeTypes(); track mime.id) {
+            <option [value]="mime.id">{{ mime.value }}</option>
+          }
+        </select>
+        @if (showAllErrors() && errors(draft).mimeType) {
+          <p class="app-field-error">{{ errors(draft).mimeType }}</p>
+        }
+      </div>
+      <div class="app-field">
+        <label [for]="fieldId(draft, 'type')">Document Type</label>
+        <input type="text" readonly euiInputText [id]="fieldId(draft, 'type')" [value]="typeLabels[draft.type]" />
+      </div>
+      <button type="button" class="app-icon-button" [attr.aria-label]="`Remove document ${draft.name || 'New document'}`" [title]="`Remove document ${draft.name || 'New document'}`" (click)="remove.emit(draft)">
+        <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>
+      </button>
+    </fieldset>
+  } @empty {
+    <p class="app-muted">No documents are defined yet.</p>
+  }
+  <div class="app-menu">
+    <button euiButton euiSecondary type="button" aria-haspopup="menu" [attr.aria-expanded]="menuOpen() ? 'true' : 'false'" [attr.aria-controls]="menuOpen() ? menuId() : null" (click)="toggleMenu()" (keydown)="onMenuKeydown($event)">Add Documents</button>
+    @if (menuOpen()) {
+      <div class="app-menu__list" role="menu" aria-label="Document type" [id]="menuId()">
+        <button type="button" role="menuitem" class="app-menu__item" (click)="choose('UPLOAD')" (keydown)="onMenuKeydown($event)">User Upload</button>
+        @if (eidasEnabled()) {
+          <button type="button" role="menuitem" class="app-menu__item" [disabled]="eidasPresent()" [attr.aria-disabled]="eidasPresent() ? 'true' : null" [attr.aria-describedby]="eidasPresent() ? `${menuId()}-eidas-note` : null" (click)="choose('EIDAS')" (keydown)="onMenuKeydown($event)">eIDAS document</button>
+        }
+      </div>
+      @if (eidasEnabled() && eidasPresent()) {
+        <p class="app-menu__note" [id]="`${menuId()}-eidas-note`">{{ texts.onlyOneEidas }}</p>
+      }
+    }
+  </div>
+</div>

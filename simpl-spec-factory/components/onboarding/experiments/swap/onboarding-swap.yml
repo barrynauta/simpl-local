@@ -1,0 +1,36 @@
+# Swap test (10 Dec 2026): the factory-built Onboarding (spec factory run 6, image ob-factory-run6-backend:dev) runs in place of
+# upstream onboarding-be 3.0.4. Configuration only: same service name, same network, same debug port 52101, same gateway route
+# (ONBOARDING_URL http://onboarding-be:8080). Real neighbours: identity-provider-be, security-attributes-provider-be,
+# Keycloak realms onboarding and authority, apprise and mailpit.
+# Start:   ./swap/swap.sh on      Back to upstream:   ./swap/swap.sh off
+# Report:  ~/src/simpl-local/simpl-spec-factory/components/onboarding/experiments/swap/REPORT.md
+services:
+  onboarding-be:
+    image: ${SWAP_IMAGE:-ob-factory-run6-backend:dev}   # round 2: ob-factory-run6-swap-backend:dev (one change, see the report)
+    platform: linux/arm64            # the build image is arm64 native (upstream images run emulated)
+    environment: !override
+      # fresh database for the build's own Flyway schema; SWAP_DB switches to the migrated copy (auth_onboarding_mig)
+      DB_URL: jdbc:postgresql://postgres:5432/${SWAP_DB:-auth_onboarding_swap}
+      DB_USERNAME: auth_onboarding
+      DB_PASSWORD: auth_onboarding
+      FLYWAY_ENABLED: "true"
+      EIDAS_ENABLED: ${SWAP_EIDAS:-false}          # upstream config/onboarding.yml: eidas.enabled false; round 2 sets true (identity-provider-fe needs GET /v1/eidasAttributes = 200)
+      KEYCLOAK_URL: http://keycloak:8080           # the real Keycloak, no /auth prefix inside the network
+      KEYCLOAK_SERVICE_REALM: onboarding
+      KEYCLOAK_SERVICE_CLIENT_ID: onboarding-sa    # the real client of the chart's onboarding realm
+      KEYCLOAK_SERVICE_CLIENT_SECRET: etpHbOnfoRQIXzzBUoa9gEPp2ophrqCS
+      # The build reads the NOTARY mail list from Keycloak (D20), upstream reads it from Users and Roles. The chart's authority realm
+      # has one client with manage-users: test-client. Using it is a deployment choice, see the report.
+      KEYCLOAK_NOTARY_REALM: authority
+      KEYCLOAK_NOTARY_CLIENT_ID: test-client
+      KEYCLOAK_NOTARY_CLIENT_SECRET: WDpMKLOXhs6xLPRwphzihHmhJBYOVLUZ
+      KEYCLOAK_APPLICANT_REALM: onboarding
+      IDENTITY_PROVIDER_URL: http://identity-provider-be:8080
+      SECURITY_ATTRIBUTES_PROVIDER_URL: http://security-attributes-provider-be:8080
+      APPRISE_URL: http://apprise:8000/notify/
+      APPRISE_MAIL_TARGET: "mailto://smtp:smtppass@mailpit:1025/?from=noreply@simpl.eu&mode=insecure&to={to}"   # as config/onboarding.yml
+      CORS_ALLOWED_ORIGINS: ""                     # CORS belongs to the gateway
+      ONBOARDING_UI_URL: https://authority.fe.auth.simpl.test:8443/onboarding
+      JAVA_TOOL_OPTIONS: "-Xmx256m -Xss512k"
+      # production timings: the build's defaults (no test knobs)
+    volumes: !reset []

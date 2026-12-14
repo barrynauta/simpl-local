@@ -1,0 +1,174 @@
+# Onboarding factory run 5 test stack (build profile input/build.yaml). Start with: bash stack.sh up
+name: ob-factory-run5
+
+x-backend-env: &backend-env
+  DB_URL: jdbc:postgresql://postgres:5432/onboarding
+  DB_USERNAME: onboarding
+  DB_PASSWORD: ${POSTGRES_PASSWORD}
+  KEYCLOAK_URL: http://keycloak:8080
+  KEYCLOAK_APPLICANT_REALM: onboarding
+  KEYCLOAK_AUTHORITY_REALM: authority
+  KEYCLOAK_SERVICE_ACCOUNT_CLIENT_ID: onboarding-sa
+  KEYCLOAK_SERVICE_ACCOUNT_CLIENT_SECRET: ${KEYCLOAK_SERVICE_ACCOUNT_CLIENT_SECRET}
+  KEYCLOAK_AUTHORITY_CLIENT_ID: onboarding-notifier
+  KEYCLOAK_AUTHORITY_CLIENT_SECRET: ${KEYCLOAK_AUTHORITY_CLIENT_SECRET}
+  IDENTITY_PROVIDER_URL: http://stubs:8080
+  SAP_URL: http://stubs:8080
+  EIDAS_USER_INFO_URL: http://stubs:8080/eidas-demo/userinfo
+  SIMPL_NOTIFICATION_APPRISE_URL: http://apprise:8000
+  SIMPL_NOTIFICATION_MAIL_URL: "mailto://mailpit:1025?from=onboarding@simpl.local&to={to}"
+  ONBOARDING_UI_BASE_URL: http://localhost:4633
+  # test knobs (E6): jobs run often so expiry (timeframe 0) and the stuck-evaluation release can be observed
+  ONBOARDING_EXPIRY_JOB_INTERVAL: PT2S
+  ONBOARDING_EXPIRY_HOUR_LENGTH: PT1H
+  ONBOARDING_EVALUATION_TIMEOUT: PT60S
+  ONBOARDING_STUCK_JOB_INTERVAL: PT5S
+  ONBOARDING_RETENTION_PERIOD: P30D
+  ONBOARDING_RETENTION_JOB_INTERVAL: PT1M
+  ONBOARDING_ACCOUNT_DELETION_JOB_INTERVAL: PT5S
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
+    environment:
+      POSTGRES_DB: onboarding
+      POSTGRES_USER: onboarding
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onboarding -d onboarding"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8396/auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    volumes:
+      - ./iaa-slice/keycloak/authority-realm.json:/opt/keycloak/data/import/authority-realm.json:ro
+      - ./iaa-slice/keycloak/onboarding-realm.json:/opt/keycloak/data/import/onboarding-realm.json:ro
+    ports: ["8393:8080"]
+
+  tier1-gateway:
+    image: code.europa.eu:4567/simpl/simpl-open/security/access-control-and-trust/supporting-security-services/gateway/tier-1-gateway:3.0.5@sha256:3518ff21930021eda0e2b9e89fdc4a5399afbae2685aeb31fb59f7d100be6165
+    platform: linux/amd64
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:-UseBASE64Intrinsics -Xmx256m"
+      SPRING_PROFILES_ACTIVE: authority
+      SERVER_PORT: "8396"
+      GATEWAY_URL: http://localhost:8396
+      KEYCLOAK_URL: http://keycloak:8080
+      ONBOARDING_URL: http://backend:8080
+      IDENTITY_PROVIDER_URL: http://stubs:8080
+      USERSROLES_URL: http://stubs:8080
+      SAP_URL: http://stubs:8080
+      AUTHENTICATION_PROVIDER_URL: http://stubs:8080
+      EJBCA_URL: http://stubs:8080
+      CORS_ALLOWED_ORIGINS: "http://localhost:4633"
+      CORS_ALLOWED_HEADERS: "*"
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_TRUSTED_PROXIES: ".*"
+    volumes:
+      - ./iaa-slice/gateway.yml:/config/application.yaml:ro
+    ports: ["8396:8396"]
+    mem_limit: 640m
+    depends_on: [keycloak]
+
+  backend:
+    build: ./backend
+    image: ob-factory-run5/onboarding-be:1.7.2
+    environment:
+      <<: *backend-env
+    ports: ["127.0.0.1:8397:8080"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      stubs: {condition: service_started}
+      apprise: {condition: service_started}
+
+  # Second backend with an unreachable store (stack.sh store-down-up): starts without a database, answers 503.
+  backend-store-down:
+    image: ob-factory-run5/onboarding-be:1.7.2
+    profiles: ["store-down"]
+    environment:
+      <<: *backend-env
+      DB_URL: jdbc:postgresql://store-unreachable.invalid:5432/onboarding
+      FLYWAY_ENABLED: "false"
+      HIBERNATE_DDL_AUTO: none
+      ONBOARDING_JOBS_ENABLED: "false"
+    ports: ["127.0.0.1:8399:8080"]
+
+  # Third backend with the eIDAS switch off (D68), same store, direct.
+  backend-eidas-off:
+    image: ob-factory-run5/onboarding-be:1.7.2
+    environment:
+      <<: *backend-env
+      ONBOARDING_EIDAS_ENABLED: "false"
+      FLYWAY_ENABLED: "false"
+      ONBOARDING_JOBS_ENABLED: "false"
+      ONBOARDING_CORS_ALLOWED_ORIGINS: http://localhost:4634
+      ONBOARDING_UI_BASE_URL: http://localhost:4634
+    ports: ["127.0.0.1:8394:8080"]
+    depends_on:
+      backend: {condition: service_healthy}
+
+  stubs:
+    image: wiremock/wiremock:3.13.2@sha256:0d4ecb3e4dc8213fd7a4d37d6a78f6e6b553a6d2e15bd51b0999781282ac61b3
+    command: ["--global-response-templating", "--disable-banner", "--port", "8080"]
+    volumes:
+      - ./stubs/mappings:/home/wiremock/mappings:ro
+      - ./stubs/__files:/home/wiremock/__files:ro
+    ports: ["8390:8080"]
+
+  apprise:
+    image: caronc/apprise:1.2@sha256:a92f836b0c2c53523465b670f290615a0ac5c863b0ff72e48fac91c1dac795de
+    environment:
+      APPRISE_STATELESS_URLS: ""
+    depends_on: [mailpit]
+
+  mailpit:
+    image: axllent/mailpit:v1.28@sha256:c6cf0b06eb516a0b80a8a5251f945c131e6beb8396112964404f62856487f5bd
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports: ["8395:8025"]
+
+  ui:
+    build: ./ui
+    image: ob-factory-run5/onboarding-fe:1.7.2
+    environment:
+      EIDAS_ENABLED: "true"
+      KEYCLOAK_URL: http://localhost:8396/auth
+      KEYCLOAK_CLIENT_ID: frontend-cli
+      KEYCLOAK_REALM: onboarding
+      KEYCLOAK_MANAGEMENT_REALM: authority
+      API_URL: http://localhost:8396/onboardingApplicantApi
+      MANAGEMENT_API_URL: http://localhost:8396/onboardingManagementApi
+      IDP_API_URL: http://localhost:8396/identityApplicantApi
+      SAP_API_URL: http://localhost:8396/sapApi
+      UI_BASE_URL: http://localhost:4633
+    ports: ["4633:8080"]
+
+  ui-eidas-off:
+    image: ob-factory-run5/onboarding-fe:1.7.2
+    environment:
+      EIDAS_ENABLED: "false"
+      KEYCLOAK_URL: http://localhost:8396/auth
+      KEYCLOAK_CLIENT_ID: frontend-cli
+      KEYCLOAK_REALM: onboarding
+      KEYCLOAK_MANAGEMENT_REALM: authority
+      API_URL: http://localhost:8394
+      MANAGEMENT_API_URL: http://localhost:8394
+      IDP_API_URL: http://localhost:8396/identityApplicantApi
+      SAP_API_URL: http://localhost:8396/sapApi
+      UI_BASE_URL: http://localhost:4634
+    ports: ["4634:8080"]
+    depends_on: [ui]
+
+volumes:
+  pgdata:

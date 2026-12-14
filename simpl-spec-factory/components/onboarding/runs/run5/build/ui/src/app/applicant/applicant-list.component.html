@@ -1,0 +1,100 @@
+<section class="app-page">
+  <h1>My onboarding requests</h1>
+
+  @if (!store.loading() && !store.error() && store.totalElements() === 0 && !store.filtered()) {
+    <p class="app-empty">{{ noRequestsText }}</p>
+    <button euiButton euiPrimary type="button" (click)="create()">Create new onboarding request</button>
+  } @else {
+    <div class="app-page__actions">
+      <button euiButton euiPrimary type="button" (click)="create()">Create new onboarding request</button>
+    </div>
+    <form class="app-filters" aria-label="Filter onboarding requests" (ngSubmit)="store.load()">
+      <div class="app-field">
+        <label for="filter-status">Request Status</label>
+        <select id="filter-status" name="status" euiSelect ariaLabel="Request Status" [ngModel]="store.state().status ?? ''" (ngModelChange)="store.setFilter({ status: $event })">
+          <option value="">All statuses</option>
+          @for (option of store.statusOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="app-field">
+        <label for="filter-organisation">Organisation name</label>
+        <input id="filter-organisation" name="organization" type="search" euiInputText [ngModel]="store.state().organization ?? ''" (ngModelChange)="store.setFilter({ organization: $event }, true)" />
+      </div>
+      <div class="app-field">
+        <label for="sort-field">Sort by</label>
+        <select id="sort-field" name="sortField" euiSelect ariaLabel="Sort by" [ngModel]="store.state().sortField" (ngModelChange)="store.update({ sortField: $event })">
+          @for (field of sortFields; track field.value) {
+            <option [value]="field.value">{{ field.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="app-field">
+        <label for="sort-direction">Sort direction</label>
+        <select id="sort-direction" name="sortDirection" euiSelect ariaLabel="Sort direction" [ngModel]="store.state().sortDirection" (ngModelChange)="setDirection($event)">
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+      </div>
+      <div class="app-filters__actions">
+        <button euiButton euiSecondary type="submit">Search</button>
+        <button euiButton euiSecondary type="button" (click)="store.resetFilters()">Reset filters</button>
+      </div>
+    </form>
+
+    <app-error-message [problem]="store.error()" />
+    @if (store.loading()) {
+      <p role="status" class="app-loading">Loading...</p>
+    }
+
+    <table class="app-table">
+      <caption class="app-visually-hidden">My onboarding requests</caption>
+      <thead>
+        <tr>
+          <th scope="col">Request Status</th>
+          <th scope="col" [attr.aria-sort]="store.ariaSort('organization')">
+            <button type="button" class="app-sort" (click)="store.sortBy('organization')">Organisation Name<span class="app-sort__icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col">Participant Type</th>
+          <th scope="col" [attr.aria-sort]="store.ariaSort('creationTimestamp')">
+            <button type="button" class="app-sort" (click)="store.sortBy('creationTimestamp')">Request Date<span class="app-sort__icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col" [attr.aria-sort]="store.ariaSort('updateTimestamp')">
+            <button type="button" class="app-sort" (click)="store.sortBy('updateTimestamp')">Last change date<span class="app-sort__icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (request of store.rows(); track request.id) {
+          <tr>
+            <td>
+              <span class="app-status">{{ label(request) }}</span>
+              @if (showBadge(request)) {
+                <span euiBadge euiWarning class="app-badge" [aria-label]="badgeText">{{ badgeText }}</span>
+              }
+            </td>
+            <td>{{ request.organization }}</td>
+            <td>{{ request.participantType.label ?? request.participantType.value }}</td>
+            <td>{{ request.creationTimestamp | date: dateFormat }}</td>
+            <td>{{ request.updateTimestamp | date: dateFormat }}</td>
+            <td>
+              <a class="app-icon-link" [routerLink]="['/onboarding/application/onboarding-requests', request.id]" [attr.aria-label]="`View onboarding request ${request.organization}`" [title]="`View onboarding request ${request.organization}`">
+                <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M12 5C6.5 5 2.3 9.4 1 12c1.3 2.6 5.5 7 11 7s9.7-4.4 11-7c-1.3-2.6-5.5-7-11-7zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
+              </a>
+            </td>
+          </tr>
+        } @empty {
+          @if (!store.loading() && !store.error()) {
+            <tr>
+              <td colspan="6">No onboarding requests match the selected filters.</td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+
+    <app-paginator idPrefix="applicant-requests" [page]="store.state().page" [size]="store.state().size" [totalPages]="store.totalPages()" [totalElements]="store.totalElements()" (pageChange)="store.update({ page: $event })" (sizeChange)="store.update({ size: $event, page: 0 })" />
+  }
+</section>
