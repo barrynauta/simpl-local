@@ -1,0 +1,155 @@
+@if (loading()) {
+  <p role="status" class="app-loading">Loading...</p>
+} @else if (notPermitted()) {
+  <app-no-permission />
+} @else if (loadError()) {
+  <section class="app-page">
+    <h1>Onboarding request</h1>
+    <app-error-message [problem]="loadError()" />
+  </section>
+} @else if (request(); as r) {
+  <section class="app-page">
+    <h1>Onboarding request: {{ r.organization }}</h1>
+
+    <app-feedback [message]="feedback()" />
+    <app-error-message [problem]="actionError()" />
+
+    <dl class="app-summary">
+      <div class="app-summary__item">
+        <dt>Organisation name</dt>
+        <dd>{{ r.organization }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Requester email</dt>
+        <dd>{{ r.applicant.email }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Organisation contact email</dt>
+        <dd>{{ r.contactEmail }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Participant type</dt>
+        <dd>{{ r.participantType.label ?? r.participantType.value }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Request date</dt>
+        <dd>{{ r.creationTimestamp | date: dateFormat }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Last change date</dt>
+        <dd>{{ r.updateTimestamp | date: dateFormat }}</dd>
+      </div>
+      <div class="app-summary__item">
+        <dt>Status</dt>
+        <dd><span class="app-status" data-testid="request-status">{{ label() }}</span></dd>
+      </div>
+      @if (status() === 'REJECTED') {
+        <div class="app-summary__item app-summary__item--wide">
+          <dt>Rejection cause</dt>
+          <dd class="app-pre">{{ r.rejectionCause }}</dd>
+        </div>
+      }
+      @if (isFinal()) {
+        <div class="app-summary__item">
+          <dt>Decision date</dt>
+          <dd>{{ r.lastStatusUpdateTimestamp | date: dateFormat }}</dd>
+        </div>
+      }
+    </dl>
+
+    <div class="app-actions" role="group" aria-label="Review actions">
+      <button euiButton euiPrimary type="button" [disabled]="!inReview() || busy()" (click)="approve()">Approve</button>
+      <button euiButton euiDanger type="button" [disabled]="!inReview() || busy()" (click)="reject()">Reject</button>
+      <button euiButton euiSecondary type="button" [disabled]="!inReview() || busy()" (click)="requestRevision()">Request Revision</button>
+      @if (showRetry()) {
+        <button euiButton euiSecondary type="button" [disabled]="!inReview() || busy()" (click)="retryFailedRules()">Retry Failed Rules</button>
+      }
+      <button euiButton euiDanger type="button" [disabled]="!canDelete()" (click)="remove()">Delete</button>
+    </div>
+
+    <section class="app-section" aria-labelledby="documents-heading">
+      <div class="app-section__header">
+        <h2 id="documents-heading">Documents</h2>
+        <button euiButton euiSecondary type="button" [disabled]="!inReview() || busy()" (click)="requestDocument()">Request additional document</button>
+      </div>
+      @for (document of r.documents; track document.id) {
+        <article class="app-document" [attr.aria-labelledby]="`doc-title-${document.id}`">
+          <h3 class="app-document__title" [id]="`doc-title-${document.id}`">{{ documentName(document) }}</h3>
+          @if (documentDescription(document); as description) {
+            <p class="app-document__description">{{ description }}</p>
+          }
+          <dl class="app-document__meta">
+            <div><dt>Type</dt><dd>{{ typeLabels[document.type ?? 'UPLOAD'] }}</dd></div>
+            <div><dt>Mime type</dt><dd>{{ document.mimeType?.value }}</dd></div>
+            <div><dt>Mandatory</dt><dd>{{ yesNo(document.mandatory) }}</dd></div>
+            <div><dt>File</dt><dd>{{ document.hasContent ? document.filename : 'No file uploaded' }}</dd></div>
+          </dl>
+          @if (isRequested(document) && !document.hasContent) {
+            <p class="app-hint" role="note">{{ inReview() ? reviewNote : texts.notUploaded }}</p>
+          }
+          <div class="app-document__actions">
+            @if (document.hasContent) {
+              @if (document.type === 'EIDAS') {
+                <button euiButton euiSecondary type="button" (click)="viewEidas(document)">View eIDAS Data</button>
+              }
+              <button euiButton euiSecondary type="button" [attr.aria-label]="`Download ${document.filename ?? documentName(document)}`" (click)="download(document)">Download</button>
+            }
+          </div>
+          <app-error-message [problem]="documentErrors()[document.id ?? ''] ?? null" />
+          <app-rule-executions [executions]="document.ruleExecutions ?? []" [documentName]="documentName(document)" />
+        </article>
+      } @empty {
+        <p class="app-muted">This request has no documents.</p>
+      }
+    </section>
+
+    <section class="app-section" aria-labelledby="attributes-heading">
+      <div class="app-section__header">
+        <h2 id="attributes-heading">Identity attributes</h2>
+        <button euiButton euiSecondary type="button" [disabled]="isFinal() || busy()" (click)="openAddAttribute()">Add Attribute</button>
+      </div>
+      <app-error-message [problem]="catalogueError()" />
+      @if (attributes().length === 0) {
+        <p class="app-muted">No identity attributes are assigned to this request.</p>
+      } @else {
+        <ul class="app-attribute-list" aria-label="Identity attributes of the request">
+          @for (code of attributes(); track code) {
+            <li class="app-attribute">
+              <span>{{ attributeName(code) }} ({{ code }})</span>
+              <button type="button" class="app-icon-button" [attr.aria-label]="`Remove attribute ${code}`" [title]="`Remove attribute ${code}`" [disabled]="isFinal() || busy()" (click)="removeAttribute(code)">
+                <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <button euiButton euiPrimary type="button" [disabled]="!attributesDirty() || isFinal() || busy()" (click)="saveAttributes()">SAVE</button>
+      <app-feedback [message]="attributesFeedback()" />
+      <app-error-message [problem]="attributesError()" />
+    </section>
+
+    <section class="app-section" aria-labelledby="timeframe-heading">
+      <h2 id="timeframe-heading">Expiration timeframe</h2>
+      <div class="app-inline-form">
+        <div class="app-field">
+          <label for="request-timeframe">Expiration timeframe</label>
+          <input id="request-timeframe" type="number" min="0" max="1000" step="1" euiInputText [disabled]="busy()" [ngModel]="timeframe()" (ngModelChange)="setTimeframe($event)" />
+        </div>
+        <div class="app-field">
+          <label for="request-timeframe-unit">Time unit</label>
+          <select id="request-timeframe-unit" euiSelect ariaLabel="Time unit" [disabled]="busy()" [ngModel]="timeframeUnit()" (ngModelChange)="timeframeUnit.set($event)">
+            @for (unit of units; track unit) {
+              <option [value]="unit">{{ unitLabels[unit] }}</option>
+            }
+          </select>
+        </div>
+        <button euiButton euiSecondary type="button" [disabled]="!timeframeValid() || busy()" (click)="saveTimeframe()">Update expiration timeframe</button>
+      </div>
+      <app-feedback [message]="timeframeFeedback()" />
+      <app-error-message [problem]="timeframeError()" />
+    </section>
+
+    <app-comments disabledReason="Comments can be added only while the request is in review." [comments]="r.comments" [enabled]="inReview()" [busy]="commentBusy()" (send)="addComment($event)" />
+    <app-error-message [problem]="commentError()" />
+  </section>
+}
