@@ -5,6 +5,12 @@ import json, os, shutil, subprocess, time
 from playwright.sync_api import sync_playwright
 
 W, H = 1920, 1080
+# Pace (11 Dec 2026, after a first viewer found the transitions too fast): captions stay at least READ_CPS characters per second
+# on screen, a spoken line is followed by a pause, a card by a longer one, and an element is highlighted HIGHLIGHT s before it is used.
+READ_CPS = float(os.environ.get("DEMO_READ_CPS", "14"))
+PAUSE_AFTER_LINE = 1.2
+PAUSE_AFTER_CARD = 1.8
+HIGHLIGHT = 1.1
 HERE = os.path.dirname(os.path.abspath(__file__))
 KOKORO_PY = os.environ.get("KOKORO_PY", os.path.expanduser("~/.venvs/kokoro/bin/python"))
 
@@ -85,11 +91,12 @@ OVERLAY_JS = r"""
 
 
 class Rec:
-    def __init__(self, outdir):
+    def __init__(self, outdir, args=None):
+        """args: extra chromium arguments (the full stack maps *.simpl.test to the loopback proxy and trusts its one key)."""
         self.out = outdir
         os.makedirs(outdir, exist_ok=True)
         self.pw = sync_playwright().start()
-        self.browser = self.pw.chromium.launch(args=["--force-device-scale-factor=1", "--hide-scrollbars"])
+        self.browser = self.pw.chromium.launch(args=["--force-device-scale-factor=1", "--hide-scrollbars"] + (args or []))
         self.state = {"caption": "", "act": "", "card": None, "cappos": "bottom", "ovz": 1}
         self.scale = 1.0
         self.ctx = None
@@ -110,7 +117,8 @@ class Rec:
         shutil.rmtree(vdir, ignore_errors=True)
         self.scale = scale
         vw, vh = round(W / scale), round(H / scale)
-        self.ctx = self.browser.new_context(viewport={"width": vw, "height": vh}, record_video_dir=vdir, record_video_size={"width": vw, "height": vh}, device_scale_factor=1)
+        self.ctx = self.browser.new_context(viewport={"width": vw, "height": vh}, record_video_dir=vdir, record_video_size={"width": vw, "height": vh}, device_scale_factor=1,
+                                           accept_downloads=True)
         self.ctx.expose_binding("__recState", lambda src: self.state)
         self.ctx.add_init_script(OVERLAY_JS)
         self.page = self.ctx.new_page()
@@ -172,8 +180,9 @@ class Rec:
         spoken = self.speak(line)
         if secs is None:
             secs = max(2.5, 0.33 * len(text.split()))
+        secs = max(secs, len(text) / READ_CPS)  # a comfortable reading speed, also for a viewer who reads and listens
         if spoken:
-            secs = max(secs, spoken + 0.6)
+            secs = max(secs, spoken + PAUSE_AFTER_LINE)
         if secs:
             self.page.wait_for_timeout(int(secs * 1000))
 
@@ -193,16 +202,18 @@ class Rec:
         pos, self.state["cappos"] = self.state["cappos"], "bottom"  # a card has its own space for the caption at the bottom
         self.draw()
         if secs is None:
-            words = len(" ".join(t for _, t in lines).split()) * (0.18 if kind == "term" else 0.3) + len(caption.split()) * 0.25
-            secs = max(5.0, min(18.0, words))
+            words = len(" ".join(t for _, t in lines).split()) * (0.25 if kind == "term" else 0.3) + len(caption.split()) * 0.25
+            secs = max(6.0, min(28.0, words))
+        secs = max(secs, (len(title or "") + len(caption)) / READ_CPS)
         spoken = self.speak(line)
         if spoken:
-            secs = max(secs, spoken + 1.0)
+            secs = max(secs, spoken + PAUSE_AFTER_CARD)
         self.page.wait_for_timeout(int(secs * 1000))
         self.state["card"] = None
         self.state["caption"] = ""
         self.state["cappos"] = pos
         self.draw()
+        self.page.wait_for_timeout(int(PAUSE_AFTER_CARD * 400))  # a short breath before the next screen
 
     # ------------------------------------------------------------ actions
     def place_caption(self, locator):
@@ -217,7 +228,8 @@ class Rec:
         except Exception:
             pass
 
-    def hl(self, locator, secs=0.7):
+    def hl(self, locator, secs=None):
+        secs = HIGHLIGHT if secs is None else secs
         try:
             locator.scroll_into_view_if_needed(timeout=5000)
             self.place_caption(locator)
@@ -227,11 +239,11 @@ class Rec:
         except Exception:
             pass
 
-    def click(self, locator, secs=0.7):
+    def click(self, locator, secs=None):
         self.hl(locator, secs)
         locator.click()
 
     def type(self, locator, text, delay=45):
-        self.hl(locator, 0.4)
+        self.hl(locator, HIGHLIGHT * 0.6)
         locator.click()
         locator.press_sequentially(text, delay=delay)
