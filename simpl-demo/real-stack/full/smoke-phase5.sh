@@ -25,6 +25,7 @@ shimget() { docker exec simpl-full-offboarding-shim-1 wget -qO- "http://127.0.0.
 ob() { # token method path [json]: Off-boarding API through the published name, prints the body
   local t=$1 m=$2 p=$3; shift 3; hc offboarding.simpl.test -m 90 -X $m "https://offboarding.simpl.test:8443$p" -H "Authorization: Bearer $t" ${1:+-H 'Content-Type: application/json' -d "$1"}; }
 REASON='Phase 5 smoke: the participant leaves the data space at its own request, as agreed with the operator.'
+kc_admin() { command curl -fsS -d client_id=admin-cli -d username=admin -d password=admin -d grant_type=password http://localhost:52180/realms/master/protocol/openid-connect/token | jq -r .access_token; }   # authority Keycloak, debug port
 ids() { PID=$(jq -r .participantId state/agents/prov.json); UID_=$(jq -r .userId state/agents/prov-user.json); }
 fresh() { local t=$(date +%s); ./offboarding/ensure-provider.sh >/dev/null 2>&1; ids; echo "     provider ready: $PID ($(( $(date +%s) - t )) s)"; }
 sdcount() { curl -s "localhost:52410/self-descriptions?statuses=$1&issuers=did:demo:stub-issuer&limit=50" | jq -r '.totalCount // 0'; }
@@ -88,9 +89,10 @@ check "real IdP: no VALID credential, one REVOKED credential" bash -c "[ \"\$(cu
 curl -s "localhost:52102/tier1/v2/participants/$PID/credentials?status=REVOKED&pageSize=10" | jq -r '.items[0].content' > $W/rev.pem
 OCSP=$(docker run --rm --network $NET -v $W:/w:ro -v $PWD/certs:/certs:ro eclipse-temurin:21-jre bash -c 'cd /tmp; awk "/BEGIN/{n++} {print > \"c\" n \".pem\"}" /w/rev.pem; openssl ocsp -issuer c2.pem -cert c1.pem -reqout req.der -no_nonce >/dev/null 2>&1; curl -s --cacert /certs/ca.crt -H "Content-Type: application/ocsp-request" --data-binary @req.der https://authority.be.auth.simpl.test:8443/ocsp -o resp.der; openssl ocsp -respin resp.der -issuer c2.pem -cert c1.pem -noverify -resp_text 2>&1 | grep "Cert Status"')
 check "EJBCA OCSP says the provider certificate is revoked ($OCSP)" contains "$OCSP" "revoked"
-check "real Users and Roles: the provider's Tier 1 user is disabled" bash -c "[ \"\$(curl -s localhost:52204/tier1/v2/users/$UID_ | jq -r .enabled)\" = false ]"
-KT=$(curl -s -o /dev/null -w '%{http_code}' -d client_id=frontend-cli -d username=$(jq -r .email state/agents/prov-user.json) -d password=$(jq -r .password state/agents/prov-user.json) -d grant_type=password http://localhost:52180/realms/participant/protocol/openid-connect/token)
-echo "     Keycloak token of the disabled user (authority realm, the participant realm of the provider has its own users): HTTP $KT"
+check "authority Keycloak: the applicant's Tier 1 account (realm onboarding) is disabled" eq "$(curl -s -H "Authorization: Bearer $(kc_admin)" localhost:52180/admin/realms/onboarding/users/$UID_ | jq -r .enabled)" false
+KT=$(curl -s -o /dev/null -w '%{http_code}' -d client_id=frontend-cli -d username=$(jq -r .email state/agents/prov-user.json) -d password=$(jq -r .password state/agents/prov-user.json) -d grant_type=password http://localhost:52180/realms/onboarding/protocol/openid-connect/token)
+check "authority Keycloak: the applicant can no longer log in (HTTP $KT)" bash -c "[ '$KT' != 200 ]"
+check "provider agent untouched: every user in its Users and Roles is still enabled" eq "$(curl -s 'localhost:52204/tier1/v2/users?size=100' | jq '[.items[]|select(.enabled==false)]|length')" 0
 check "real fc-service: the provider's self-descriptions are REVOKED" bash -c "[ \"$(sdcount ACTIVE)\" = 0 ]"
 check "shim status table: OFFBOARDED" eq "$(shimget /idp/tier1/v2/participants/$PID/status | jq -r .status)" OFFBOARDED
 echo "--- where is the off-boarded provider refused? (D46: the credential is revoked in the IdP and in EJBCA)"
