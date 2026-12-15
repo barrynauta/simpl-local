@@ -16,10 +16,10 @@ def spki():
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--host-resolver-rules=MAP *.simpl.test 127.0.0.1", "--ignore-certificate-errors-spki-list=" + spki()])
-    pg = b.new_context(viewport={"width": 1400, "height": 1000}).new_page(); pg.set_default_timeout(60000)
+    pg = b.new_context(viewport={"width": 1400, "height": 1000}, bypass_csp=True).new_page(); pg.set_default_timeout(60000)   # run 7 serves script-src 'self' (good); only the test browser may inject axe
     pg.goto(BASE + "/"); pg.wait_for_selector("#username")
     pg.fill("#username", "m.m"); pg.fill("#password", "Simpl-demo-1"); pg.click("#kc-login")
-    pg.wait_for_selector("[data-list-heading]"); pg.wait_for_selector("#status-filter-toggle"); pg.wait_for_load_state("networkidle")
+    pg.wait_for_selector("#list-heading, [data-list-heading]"); pg.wait_for_selector("#status-filter-toggle"); pg.wait_for_load_state("networkidle")
     pg.add_script_tag(path=FULL + "/smoke-helpers/axe.min.js")
     res = pg.evaluate("tags => axe.run(document, {runOnly: {type: 'tag', values: tags}})", TAGS)
     b.close()

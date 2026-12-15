@@ -127,9 +127,11 @@ if [ "${P5_UI:-1}" = 1 ]; then
 echo "--- P2: the same through the Off-boarding UI (Playwright, screenshots in screens/phase5/)"
 fresh
 mkdir -p screens/phase5
-check "Playwright venv is available ($PWVENV)" test -x "$PWVENV/bin/python"
-if "$PWVENV/bin/python" smoke-helpers/phase5_ui.py "$PWD" "$PID"; then PASS=$((PASS+1)); echo "ok   browser: all UI steps passed"; else FAIL=$((FAIL+1)); echo "FAIL browser: a UI step failed"; fi
-check "a11y: axe (WCAG 2.1 A and AA) finds no violation on the participant list (run 5 defect on #status-filter-toggle fixed)" "$PWVENV/bin/python" smoke-helpers/phase5_axe.py "$PWD"
+"$PWVENV/bin/python" -c "import playwright" 2>/dev/null || { python3 -m venv "$PWVENV" && "$PWVENV/bin/pip" install -q playwright && "$PWVENV/bin/python" -m playwright install chromium >/dev/null; }   # /private/tmp is cleaned now and then
+check "Playwright venv is available ($PWVENV)" "$PWVENV/bin/python" -c "import playwright"
+UIPY=smoke-helpers/phase5_ui.py; grep -q docker-compose.offboarding-run7.yml .env && UIPY=smoke-helpers/phase5_ui_run7.py   # run 7 UI is Angular/EUI
+if "$PWVENV/bin/python" $UIPY "$PWD" "$PID"; then PASS=$((PASS+1)); echo "ok   browser: all UI steps passed"; else FAIL=$((FAIL+1)); echo "FAIL browser: a UI step failed"; fi
+check "a11y: axe (WCAG 2.1 A and AA) finds no violation on the participant list (participant list of the running build)" "$PWVENV/bin/python" smoke-helpers/phase5_axe.py "$PWD"
 check "after the UI off-boarding the shim status of the provider is OFFBOARDED" eq "$(shimget /idp/tier1/v2/participants/$PID/status | jq -r .status)" OFFBOARDED
 fi
 
