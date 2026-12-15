@@ -26,7 +26,13 @@ ob() { # token method path [json]: Off-boarding API through the published name, 
   local t=$1 m=$2 p=$3; shift 3; hc offboarding.simpl.test -m 90 -X $m "https://offboarding.simpl.test:8443$p" -H "Authorization: Bearer $t" ${1:+-H 'Content-Type: application/json' -d "$1"}; }
 REASON='Phase 5 smoke: the participant leaves the data space at its own request, as agreed with the operator.'
 kc_admin() { command curl -fsS -d client_id=admin-cli -d username=admin -d password=admin -d grant_type=password http://localhost:52180/realms/master/protocol/openid-connect/token | jq -r .access_token; }   # authority Keycloak, debug port
-ids() { PID=$(jq -r .participantId state/agents/prov.json); UID_=$(jq -r .userId state/agents/prov-user.json); }
+ids() { PID=$(jq -r .participantId state/agents/prov.json)
+  if [ ! -f state/agents/prov-user.json ]; then   # first provider of a fresh stack comes from agents-init.sh: write its account at the authority here
+    local a; a=$(jq -r .applicant state/agents/prov.json)
+    jq -n --arg e "$a" --arg p Simpl-demo-Applicant-1 --arg i "$(curl -s -H "Authorization: Bearer $(kc_admin)" "http://localhost:52180/admin/realms/onboarding/users?username=$a&exact=true" | jq -r '.[0].id')" --arg pid "$PID" \
+      '{email:$e,password:$p,userId:$i,participantId:$pid}' > state/agents/prov-user.json
+  fi
+  UID_=$(jq -r .userId state/agents/prov-user.json); }
 fresh() { local t=$(date +%s); ./offboarding/ensure-provider.sh >/dev/null 2>&1; ids; echo "     provider ready: $PID ($(( $(date +%s) - t )) s)"; }
 sdcount() { curl -s "localhost:52410/self-descriptions?statuses=$1&issuers=did:demo:stub-issuer&limit=50" | jq -r '.totalCount // 0'; }
 publish_sd() { # provider token: create + publish one SD of the provider (as smoke-phase4.sh)
