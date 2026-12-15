@@ -49,7 +49,6 @@ for i in simpl-full-offboarding-be:run5 simpl-full-offboarding-ui:run5; do check
 for c in offboarding-be offboarding-ui offboarding-shim offboarding-wiremock; do check "container $c is running and healthy" healthy $c; done
 check "offboarding.simpl.test:8443 answers (401 without token)" eq "$(hc offboarding.simpl.test -o /dev/null -w '%{http_code}' https://offboarding.simpl.test:8443/v1/participants/00000000-0000-0000-0000-000000000000/offboardings -X POST)" 401
 check "offboarding-ui.simpl.test:8443 serves the UI" eq "$(hc offboarding-ui.simpl.test -o /dev/null -w '%{http_code}' https://offboarding-ui.simpl.test:8443/)" 200
-check "kafka topic notifications exists (offboarding-be creates it)" bash -c "docker exec simpl-full-kafka-1 sh -c 'kafka-topics.sh --bootstrap-server localhost:9092 --list 2>/dev/null || /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list' | grep -qx notifications"
 check "database offboarding exists in the shared postgres" bash -c "docker exec simpl-full-postgres-1 psql -U postgres -lqt | cut -d'|' -f1 | grep -qw offboarding"
 SC=$(curl -s -d client_id=offboarding-be -d client_secret=offboarding-be-secret -d grant_type=client_credentials $KC/realms/authority/protocol/openid-connect/token | jq -r .access_token)
 check "realm client offboarding-be has a service account with the IATTR_M role in the authority realm" bash -c "echo '$(jwt "$SC")' | jq -e '[.. | strings] | index(\"IATTR_M\")'"
@@ -101,6 +100,7 @@ check "authority Keycloak: the applicant can no longer log in (HTTP $KT)" bash -
 check "provider agent untouched: every user in its Users and Roles is still enabled" eq "$(curl -s 'localhost:52204/tier1/v2/users?size=100' | jq '[.items[]|select(.enabled==false)]|length')" 0
 check "real fc-service: the provider's self-descriptions are REVOKED" bash -c "[ \"$(sdcount ACTIVE)\" = 0 ]"
 check "shim status table: OFFBOARDED" eq "$(shimget /idp/tier1/v2/participants/$PID/status | jq -r .status)" OFFBOARDED
+check "kafka topic notifications exists after the first completed off-boarding (run 7 creates it on the first notification, run 5 at start)" bash -c "docker exec simpl-full-kafka-1 sh -c 'kafka-topics.sh --bootstrap-server localhost:9092 --list 2>/dev/null || /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list' | grep -qx notifications"
 echo "--- where is the off-boarded provider refused? (D46: the credential is revoked in the IdP and in EJBCA)"
 # D46 and the caches: right after the revocation the old credential still passes (the authority AP caches the OCSP outcome, default 30 s, simpl.ocsp.default-cache-time-to-live; a Tier 2 session
 # of the AP caches the status for 5 min, simpl.tier2-session.ocsp-cache-time-to-live). So the three calls are repeated every 5 s until they are refused; the time is the answer to D46.
