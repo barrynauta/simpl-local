@@ -300,8 +300,8 @@ The shim is Off-boarding glue, not Simpl code (same status as `glue/registry.py`
 | I5, I6 credentials | passed through to the real IdP (list with `status=VALID` and `SUSPENDED`, `PATCH` SUSPENDED then REVOKED) |
 | I8 catalogue summary | shim counts self-descriptions per issuer and status in the real fc-service |
 | I10, I11 contract manager | WireMock (or shim answers) per agent, programmed by the glue as in phase 3 |
-| I13 users | passed through to the real Users and Roles (read, then `PUT` with `enabled: false`) using a service token; the narrow `user:disable` scope does not exist, so the client gets a realm role that can do it (deviation D15). That the UR user model has an `enabled` field is unverified |
-| I14 tier1 users | shim searches the real UR by the participant's `applicantEmail`, which is what the Off-boarding backfill does (F5) |
+| I13 users | the participant's Tier 1 account at the governance authority, as OFFB-10 says: the applicant's login in the authority Keycloak realm `onboarding`. R4.1 has no Users and Roles for that realm (the authority's Users and Roles manages realm `authority`), so the shim reads the account and sets `enabled: false` through the Keycloak admin API (deviation D15). Never the users of the participant's own agent: the authority has no control there (review 15 Dec 2026; until then the shim wrongly used the provider agent's Users and Roles) |
+| I14 tier1 users | shim searches the authority realm `onboarding` by the participant's `applicantEmail`, which is what the Off-boarding backfill does (F5) |
 | I12 notification | kafka topic `notifications`; consumer unverified, optional apprise bridge |
 | Tokens | Off-boarding validates JWTs from the authority realm (`OFFBOARDING_JWT_ISSUER`, `OFFBOARDING_JWK_SET_URI`, `OFFBOARDING_TOKEN_URL` env of run5 compose :15-17 pointed at the authority issuer). Needs a client `offboarding-be` with service account and the operator role mapped in the realm import (small patch of `authority.json`) |
 
@@ -325,7 +325,7 @@ Open questions for Barry: 1. Is a sudo step on the Mac (resolver and keychain tr
 | D12 | VC issuer service for sd-tooling | stub only for this call | not in any agent chart read | planned |
 | D13 | Asset orchestrator (provider orchestration platform) | stub for template 13 workflow calls | platform Out | planned |
 | D14 | Consumer has its own validation-be and schema-sync | consumer reuses the provider's (lever L2) | memory | optional |
-| D15 | Off-boarding service token scope `user:disable` (new in the Off-boarding design) | realm role giving the same effect | no such scope in R4.1 Users and Roles | planned |
+| D15 | Off-boarding service token scope `user:disable` on Users and Roles (validation decision 2: a narrow service scope, the service calls with its own token and passes the operator id for the record; operators keep IATTR_M only) | the shim disables the applicant's account with the Keycloak admin API of the authority, realm `onboarding` | no such scope in R4.1 Users and Roles, and no Users and Roles manages the onboarding realm. Applies to the authority only: the off-boarding never changes users in a participant's agent (corrected 15 Dec 2026). Open question for the design: which component owns the applicant accounts (I13) | planned |
 | D16 | IdP participant status, agents, roles; catalogue summary; Contract Manager summary | shim and WireMock | R4.1 lacks them (5.2) | decided |
 | D17 | EDC 1.1.3 as published | `simpl-demo/connector-be:1.1.3-offb31` (Off-boarding patch, `real-stack/offb31`) | OFFB-31 | existing |
 | D18 | Keycloak realms imported by keycloak-config-cli (participant) and import dir (authority) | realm JSON files, real ones, plus a small patch for the Off-boarding client; no `patch-realms.py` any more | real plugin now works | planned |

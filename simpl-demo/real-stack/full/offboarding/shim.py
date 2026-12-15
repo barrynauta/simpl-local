@@ -8,8 +8,11 @@ It serves the neighbour contracts that R4.1 does not have (FULL-STACK-PLAN.md 5.
   /idp/tier1/v2/participants/{id}/credentials  I5 pass-through to the REAL Identity Provider (list with status filter, create)
   /idp/tier1/v2/credentials/{id}               I6 pass-through (GET, PATCH SUSPENDED or REVOKED: the REAL IdP revokes the certificate at EJBCA)
   /catalogue/v1/participants/{id}/activeResourceDescriptionSummary   I8: count in the REAL federated catalogue (issuers and statuses filters, catalogue-be v1.1.1 t2-fc-openapi.yaml:391,411)
-  /onboarding/v1/participants/{id}/tier1Users  I14: the REAL Users and Roles of the participant's agent, searched by the participant's applicantEmail (backfill F5 of the design)
-  /usersroles/users/{id}                       I13: GET and PUT pass-through to the REAL Users and Roles that holds the user (the real UR disables the account in Keycloak)
+  /onboarding/v1/participants/{id}/tier1Users  I14: the participant's Tier 1 account AT THE GOVERNANCE AUTHORITY: the applicant's user in the authority Keycloak realm
+                                                'onboarding', found by the participant's applicantEmail (backfill F5 of the design). Never the participant's own agent (OFFB-10: "on the
+                                                governance authority agent"; review 15 Dec 2026: the earlier shim searched the provider agent's Users and Roles, which the authority does not control)
+  /usersroles/users/{id}                       I13: GET and PUT on that account. R4.1 has no Users and Roles for the onboarding realm, so the shim uses the Keycloak admin API
+                                                of the authority (D15); a PUT changes only `enabled`, everything else of the account stays as it is
 Everything is logged to stdout, one line per request. The shim has no authentication: it is only on the compose network (no published port, no proxy route).
 """
 import json, os, re, sqlite3, sys, threading, time, urllib.error, urllib.parse, urllib.request
@@ -18,7 +21,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 IDP = os.environ.get("IDP_URL", "http://identity-provider-be:8080")
 SAP = os.environ.get("SAP_URL", "http://security-attributes-provider-be:8080")
 FC = os.environ.get("FC_URL", "http://federated-catalogue:8081")
-URS = dict(p.split("=", 1) for p in os.environ.get("UR_URLS", "auth=http://users-roles-be:8080,prov=http://users-roles-be-prov:8080,cons=http://users-roles-be-cons:8080").split(","))
+KC = os.environ.get("KC_URL", "http://keycloak:8080")                  # the authority Keycloak (admin API, compose network only)
+KC_REALM = os.environ.get("KC_ONBOARDING_REALM", "onboarding")          # realm of the applicants' Tier 1 logins at the authority
+KC_ADMIN = (os.environ.get("KC_ADMIN_USER", "admin"), os.environ.get("KC_ADMIN_PASSWORD", "admin"))
 ISSUERS = dict(p.split("=", 1) for p in os.environ.get("ISSUER_MAP", "prov=did:demo:stub-issuer").split(",") if p)   # agent tag -> issuer id of its self-descriptions (stub VC issuer, D12)
 DB = os.environ.get("DB", "/data/shim.db")
 # ARCHITECTURE.md section 5 "Participant roles from identity attributes": the table is configuration. R4.1 attribute codes added (D62); anything not listed gives both roles.
@@ -31,7 +36,6 @@ db = sqlite3.connect(DB, check_same_thread=False)
 db.execute("create table if not exists participant_status (id text primary key, status text not null, changed text not null)")
 db.commit()
 faults = {"mark": False, "readback": False}    # test hooks (POST /__shim/fault): mark = PUT status applies the status and answers 503, readback = GET status answers 503 (D134 probe)
-user_home = {}          # user id -> agent tag of the Users and Roles that holds it
 log_lines = []
 
 def now(): return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -165,29 +169,43 @@ def active_summary(pid):
     if s != 200 or j is None: return problem(503, "dependencyUnavailable", f"federated catalogue answered {s}")
     return 200, {"participantId": pid, "active": int(j.get("totalCount", 0)), "countedAt": now()}
 
+def kc_token():
+    d = urllib.parse.urlencode({"client_id": "admin-cli", "username": KC_ADMIN[0], "password": KC_ADMIN[1], "grant_type": "password"}).encode()
+    s, b = http("POST", f"{KC}/realms/master/protocol/openid-connect/token", d, {"Content-Type": "application/x-www-form-urlencoded"})
+    return json.loads(b)["access_token"] if s == 200 else None
+
+def kc(method, path, body=None):
+    tok = kc_token()
+    if not tok: return 503, None
+    s, b = http(method, f"{KC}/admin/realms/{KC_REALM}{path}", body, {"Authorization": "Bearer " + tok})
+    try: return s, json.loads(b) if b else None
+    except Exception: return s, None
+
 def tier1_users(pid):
     p, s = real_participant(pid)
     if p is None: return problem(404, "resourceNotFound", "participant unknown")
-    _, cn = credentials(pid)
-    tag = agent_tag(cn); email = p.get("applicantEmail")
+    email = p.get("applicantEmail")
     if not email: return 200, {"userIds": []}
-    ids = []
-    for t in ([tag] if tag in URS else list(URS)):
-        s, j = jget(f"{URS[t]}/tier1/v2/users?email={urllib.parse.quote(email)}&size=100")
-        if s != 200 or j is None: return problem(503, "dependencyUnavailable", f"users and roles ({t}) answered {s}")
-        for u in j.get("items", []):
-            if u.get("email", "").lower() == email.lower() and u["id"] not in ids: ids.append(u["id"]); user_home[u["id"]] = t
-    return 200, {"userIds": ids}
+    s, j = kc("GET", f"/users?email={urllib.parse.quote(email)}&exact=true")
+    if s != 200 or j is None: return problem(503, "dependencyUnavailable", f"authority keycloak answered {s}")
+    return 200, {"userIds": [u["id"] for u in j if u.get("email", "").lower() == email.lower()]}
+
+def as_ur_user(u):
+    # the Users and Roles user shape the Off-boarding service expects (I13); roles are not managed here and are passed back unchanged
+    return {"id": u["id"], "username": u.get("username"), "email": u.get("email"), "firstName": u.get("firstName"),
+            "lastName": u.get("lastName"), "enabled": bool(u.get("enabled")), "roles": []}
 
 def user_call(method, uid, body):
-    order = [user_home[uid]] if uid in user_home else list(URS)
-    for t in order:
-        # Accept */*: the real Users and Roles answers PUT /users/{id} (204, no body) with problem+json only, so the Accept: application/json of the Off-boarding service gets 406 (finding 3)
-        s, b = http(method, f"{URS[t]}/tier1/v2/users/{uid}", body, {"Accept": "*/*"})
-        if s != 404 or t == order[-1]:
-            if s < 300: user_home[uid] = t
-            return s, b
-    return 404, b""
+    if method == "GET":
+        s, u = kc("GET", f"/users/{uid}")
+        return (200, json.dumps(as_ur_user(u)).encode()) if s == 200 and u else (s if s in (404, 503) else 502, b"")
+    if method == "PUT":
+        try: want = json.loads(body or b"{}")
+        except Exception: return 400, b""
+        if "enabled" not in want: return 400, b""
+        s, _ = kc("PUT", f"/users/{uid}", {"enabled": bool(want["enabled"])})   # partial update: only enabled changes
+        return (204, b"") if s in (200, 204) else (s if s in (404, 503) else 502, b"")
+    return 405, b""
 
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -252,5 +270,5 @@ class H(BaseHTTPRequestHandler):
     do_GET = do_PUT = do_POST = do_PATCH = do_DELETE = handle_any
 
 if __name__ == "__main__":
-    log("shim up; IdP", IDP, "SAP", SAP, "FC", FC, "URs", URS, "issuers", ISSUERS)
+    log("shim up; IdP", IDP, "SAP", SAP, "FC", FC, "Keycloak", KC, KC_REALM, "issuers", ISSUERS)
     ThreadingHTTPServer(("0.0.0.0", 8080), H).serve_forever()

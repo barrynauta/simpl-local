@@ -667,7 +667,7 @@ def act4(rec):
                   "openssl ocsp -issuer c2.pem -cert c1.pem -reqout req.der -no_nonce >/dev/null 2>&1; curl -s --cacert /certs/ca.crt -H \"Content-Type: application/ocsp-request\" "
                   "--data-binary @req.der https://authority.be.auth.simpl.test:8443/ocsp -o resp.der; openssl ocsp -respin resp.der -issuer c2.pem -cert c1.pem -noverify -resp_text 2>&1 | grep \"Cert Status\"'" % w, 180)
     uid = json.load(open(os.path.join(FULL, "state/agents/prov-user.json")))["userId"]
-    enabled = sh("curl -s localhost:52204/tier1/v2/users/%s | jq -r .enabled" % uid)
+    enabled = sh("curl -s -H \"Authorization: Bearer $(curl -s -d client_id=admin-cli -d username=admin -d password=admin -d grant_type=password localhost:52180/realms/master/protocol/openid-connect/token | jq -r .access_token)\" localhost:52180/admin/realms/onboarding/users/%s | jq -r .enabled" % uid)
     status = shimget("/idp/tier1/v2/participants/%s/status" % pid).get("status")
     pg = rec.start("40-effect", "Act 4  After leaving")
     blank(pg)
@@ -676,13 +676,13 @@ def act4(rec):
         ("ok", "  %d valid, %d revoked" % (len(valid), len(rev))),
         ("cmd", "$ ask the authority's certificate service about the credential"),
         ("ok", "  " + (ocsp or "?").strip()),
-        ("cmd", "$ the provider's user account"),
+        ("cmd", "$ the applicant's account at the authority"),
         ("ok", "  enabled: %s" % enabled),
         ("cmd", "$ the participant status (stand-in)"),
         ("ok", "  %s" % status),
     ], "Act 4. The credential is revoked at the certificate authority itself.", 10,
        say="Act 4. What did the off-boarding change? The participant register lists the credential as revoked, the certificate "
-           "service of the authority says revoked, and the participant's user is disabled.")
+           "service of the authority says revoked, and the applicant's account at the authority is disabled.")
     accepted = [k for k in first if first[k][0] == "200"]
     if accepted and len(accepted) < len(first):
         cap = "Partly. %s refused at once; %s still accepted: that gateway uses a cached answer of its certificate check." % (
