@@ -26,7 +26,13 @@ ob() { # token method path [json]: Off-boarding API through the published name, 
   local t=$1 m=$2 p=$3; shift 3; hc offboarding.simpl.test -m 90 -X $m "https://offboarding.simpl.test:8443$p" -H "Authorization: Bearer $t" ${1:+-H 'Content-Type: application/json' -d "$1"}; }
 REASON='Phase 5 smoke: the participant leaves the data space at its own request, as agreed with the operator.'
 kc_admin() { command curl -fsS -d client_id=admin-cli -d username=admin -d password=admin -d grant_type=password http://localhost:52180/realms/master/protocol/openid-connect/token | jq -r .access_token; }   # authority Keycloak, debug port
-ids() { PID=$(jq -r .participantId state/agents/prov.json); UID_=$(jq -r .userId state/agents/prov-user.json); }
+ids() { PID=$(jq -r .participantId state/agents/prov.json)
+  if [ ! -f state/agents/prov-user.json ]; then   # first provider of a fresh stack comes from agents-init.sh: write its account at the authority here
+    local a; a=$(jq -r .applicant state/agents/prov.json)
+    jq -n --arg e "$a" --arg p Simpl-demo-Applicant-1 --arg i "$(curl -s -H "Authorization: Bearer $(kc_admin)" "http://localhost:52180/admin/realms/onboarding/users?username=$a&exact=true" | jq -r '.[0].id')" --arg pid "$PID" \
+      '{email:$e,password:$p,userId:$i,participantId:$pid}' > state/agents/prov-user.json
+  fi
+  UID_=$(jq -r .userId state/agents/prov-user.json); }
 fresh() { local t=$(date +%s); ./offboarding/ensure-provider.sh >/dev/null 2>&1; ids; echo "     provider ready: $PID ($(( $(date +%s) - t )) s)"; }
 sdcount() { curl -s "localhost:52410/self-descriptions?statuses=$1&issuers=did:demo:stub-issuer&limit=50" | jq -r '.totalCount // 0'; }
 publish_sd() { # provider token: create + publish one SD of the provider (as smoke-phase4.sh)
@@ -43,7 +49,6 @@ for i in simpl-full-offboarding-be:run5 simpl-full-offboarding-ui:run5; do check
 for c in offboarding-be offboarding-ui offboarding-shim offboarding-wiremock; do check "container $c is running and healthy" healthy $c; done
 check "offboarding.simpl.test:8443 answers (401 without token)" eq "$(hc offboarding.simpl.test -o /dev/null -w '%{http_code}' https://offboarding.simpl.test:8443/v1/participants/00000000-0000-0000-0000-000000000000/offboardings -X POST)" 401
 check "offboarding-ui.simpl.test:8443 serves the UI" eq "$(hc offboarding-ui.simpl.test -o /dev/null -w '%{http_code}' https://offboarding-ui.simpl.test:8443/)" 200
-check "kafka topic notifications exists (offboarding-be creates it)" bash -c "docker exec simpl-full-kafka-1 sh -c 'kafka-topics.sh --bootstrap-server localhost:9092 --list 2>/dev/null || /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list' | grep -qx notifications"
 check "database offboarding exists in the shared postgres" bash -c "docker exec simpl-full-postgres-1 psql -U postgres -lqt | cut -d'|' -f1 | grep -qw offboarding"
 SC=$(curl -s -d client_id=offboarding-be -d client_secret=offboarding-be-secret -d grant_type=client_credentials $KC/realms/authority/protocol/openid-connect/token | jq -r .access_token)
 check "realm client offboarding-be has a service account with the IATTR_M role in the authority realm" bash -c "echo '$(jwt "$SC")' | jq -e '[.. | strings] | index(\"IATTR_M\")'"
@@ -95,6 +100,7 @@ check "authority Keycloak: the applicant can no longer log in (HTTP $KT)" bash -
 check "provider agent untouched: every user in its Users and Roles is still enabled" eq "$(curl -s 'localhost:52204/tier1/v2/users?size=100' | jq '[.items[]|select(.enabled==false)]|length')" 0
 check "real fc-service: the provider's self-descriptions are REVOKED" bash -c "[ \"$(sdcount ACTIVE)\" = 0 ]"
 check "shim status table: OFFBOARDED" eq "$(shimget /idp/tier1/v2/participants/$PID/status | jq -r .status)" OFFBOARDED
+check "kafka topic notifications exists after the first completed off-boarding (run 7 creates it on the first notification, run 5 at start)" bash -c "docker exec simpl-full-kafka-1 sh -c 'kafka-topics.sh --bootstrap-server localhost:9092 --list 2>/dev/null || /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list' | grep -qx notifications"
 echo "--- where is the off-boarded provider refused? (D46: the credential is revoked in the IdP and in EJBCA)"
 # D46 and the caches: right after the revocation the old credential still passes (the authority AP caches the OCSP outcome, default 30 s, simpl.ocsp.default-cache-time-to-live; a Tier 2 session
 # of the AP caches the status for 5 min, simpl.tier2-session.ocsp-cache-time-to-live). So the three calls are repeated every 5 s until they are refused; the time is the answer to D46.
@@ -121,9 +127,11 @@ if [ "${P5_UI:-1}" = 1 ]; then
 echo "--- P2: the same through the Off-boarding UI (Playwright, screenshots in screens/phase5/)"
 fresh
 mkdir -p screens/phase5
-check "Playwright venv is available ($PWVENV)" test -x "$PWVENV/bin/python"
-if "$PWVENV/bin/python" smoke-helpers/phase5_ui.py "$PWD" "$PID"; then PASS=$((PASS+1)); echo "ok   browser: all UI steps passed"; else FAIL=$((FAIL+1)); echo "FAIL browser: a UI step failed"; fi
-check "a11y: axe (WCAG 2.1 A and AA) finds no violation on the participant list (run 5 defect on #status-filter-toggle fixed)" "$PWVENV/bin/python" smoke-helpers/phase5_axe.py "$PWD"
+"$PWVENV/bin/python" -c "import playwright" 2>/dev/null || { python3 -m venv "$PWVENV" && "$PWVENV/bin/pip" install -q playwright && "$PWVENV/bin/python" -m playwright install chromium >/dev/null; }   # /private/tmp is cleaned now and then
+check "Playwright venv is available ($PWVENV)" "$PWVENV/bin/python" -c "import playwright"
+UIPY=smoke-helpers/phase5_ui.py; grep -q docker-compose.offboarding-run7.yml .env && UIPY=smoke-helpers/phase5_ui_run7.py   # run 7 UI is Angular/EUI
+if "$PWVENV/bin/python" $UIPY "$PWD" "$PID"; then PASS=$((PASS+1)); echo "ok   browser: all UI steps passed"; else FAIL=$((FAIL+1)); echo "FAIL browser: a UI step failed"; fi
+check "a11y: axe (WCAG 2.1 A and AA) finds no violation on the participant list (participant list of the running build)" "$PWVENV/bin/python" smoke-helpers/phase5_axe.py "$PWD"
 check "after the UI off-boarding the shim status of the provider is OFFBOARDED" eq "$(shimget /idp/tier1/v2/participants/$PID/status | jq -r .status)" OFFBOARDED
 fi
 

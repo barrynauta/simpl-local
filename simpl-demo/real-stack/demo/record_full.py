@@ -618,7 +618,7 @@ def act3(rec):
         ("cmd", "$ count the provider's active offerings in the catalogue"),
         ("ok", "  %d active" % len(active_sds())),
     ], "Aurora withdraws its offering. Then the operator tries again.", 6)
-    calls = tier2_calls()  # tokens taken before the off-boarding: the provider's users are disabled by it
+    calls = tier2_calls()  # tokens taken before the off-boarding
     pg.reload()
     pg.wait_for_selector("#credentials-heading", timeout=60000)
     offboard(rec, REASON2)
@@ -633,8 +633,8 @@ def act3(rec):
     S["_calls"] = calls
     S["_thread"] = threading.Thread(target=probe, args=(calls,), daemon=True)
     S["_thread"].start()
-    rec.caption("Completed. The credential is revoked, the participant's user is disabled, the status is Off-boarded.", 5,
-                say="Completed. The credential of the agent is revoked, the participant's user is disabled, and the status is off-boarded.")
+    rec.caption("Completed. The credential is revoked, the applicant's account at the authority is disabled, the status is Off-boarded.", 5,
+                say="Completed. The credential of the agent is revoked, the applicant's account at the authority is disabled, and the status is off-boarded.")
     close = pg.locator("button:has-text('Close')")
     if close.count():
         rec.click(close.last)
