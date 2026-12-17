@@ -1,5 +1,7 @@
 # PSO tests as the highest specification (run 3, 16 Nov 2026)
 
+> **Non-conclusive, not continued** (30 Nov 2026). The experiment is kept for reference; the deck is archived.
+
 Step 3 of [`../../../tests-as-spec.md`](../../../../tests-as-spec.md), with one change asked by Barry: the PSO scenarios are taken as **bullet-proof**. They outrank the OpenAPI, the stories and the digest for what they check. In the 4 Nov plan the specifications won.
 
 ## Set-up
