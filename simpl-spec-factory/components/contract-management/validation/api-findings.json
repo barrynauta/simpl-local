@@ -1,337 +1,215 @@
 [
  {
   "id": "P-001",
-  "target": "contract-manager-be",
-  "ids": [
-   "POST /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/issue",
-   "PATCH /agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status"
-  ],
-  "rule": "API-12",
+  "target": "contract-manager-be: PUT /contractOffers/{contractNegotiationId}/update",
+  "rule": "COV-01",
   "severity": "blocker",
-  "finding": "Two state-changing operations of the published API have no decision: build or retire. The decisions put Consumer signing inside the accept call (D5) and Provider signing inside validateAndIssue (D7), and treat the stories linked to these operations (SIMPL-19934, 21928, 21963) as superseded or made concrete elsewhere (D1). Yet the OpenAPI still offers /issue, which starts signing on its own, and PATCH .../status, which lets any caller with the API key set FINALIZED or TERMINATED directly. That bypasses the D12 state machine: Active is reached only through D7 or a successful D8 validation. One builder will implement them from the OpenAPI, another will leave them out, and the tests have no oracle for either.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml lines 72 to 159: /issue, 'Issue Verifiable credential. Start the process of signing contract', requestBody required: false, 201 ConfirmationResponse. Lines 258 to 342: PATCH .../status, 'Confirm signing ... Final step in the process', body StatusUpdate with enum [FINALIZED, TERMINATED] (line 1398). links.json links SIMPL-19934/AC1, AC2, SIMPL-21928/AC1, AC2 and SIMPL-21963/AC1 to /issue and SIMPL-21963/AC1 to /status. D1: 'SIMPL-19934 is superseded by SIMPL-35584 ... SIMPL-21928, 21963 ... are business-level descriptions of steps that D5, D6, D7 and D10 make concrete'. No decision names either path. D12 lists the only allowed transitions.",
-  "question": "Are POST .../issue and PATCH .../status retired in the target design, or kept? If kept, which D12 transitions may they cause and on which side?",
+  "finding": "No story and no decision says what this operation does. D36(10) asks the writers to build it with new 404 and 409 answers, but nothing defines the caller, which status it changes (offerStatus, establishmentStatus or the UI backend copy), which transitions are allowed, or what 200 leaves behind. Its own description says it passes a status 'from provider side' to the 'UI side', yet D3 lets the UI backend copy change only after its own accept, reject or timeout call, and contract-ui-be has no operation that could receive such an update. Two builders will give it two different effects, and a tester has no expected state for the 200 case. The property additionalInfo (A-006) has no meaning either.",
+  "evidence": "contract-manager-be openapi3-v1.yaml PUT /contractOffers/{contractNegotiationId}/update: summary 'Set contract offer status on UI side', description 'Get status update from provider side and transfer it to UI side', body ContractOfferStatusUpdate {status enum CREATED, APPROVED, REJECTED; additionalInfo}, example status 'SIGNED'; inventory/links.json: no acceptance criterion links to it (A-010); D3 'the copy changes only after the Contract Manager answered 200 (accept, reject, timeout)'; D36(10) 'new 404, 409; the example value SIGNED is refused (400)'; contract-ui-be: no PUT or update operation.",
+  "question": "Is PUT /contractOffers/{contractNegotiationId}/update retired, or is it kept, and then who calls it, on which side, with which allowed status transitions, and what does a 200 change?",
   "options": [
-   "Retire both: not built, not in the next OpenAPI version (simplest, matches D5 and D7)",
-   "Keep /issue as an internal alias of the D5 or D7 signing step, and retire PATCH .../status",
-   "Keep both, guarded by D12: PATCH .../status only Signed to Active or Closed, with 409 otherwise"
+   "Retire it: D3, D14 and D15 already cover every change of the offer status, and the UI backend has no receiver for it",
+   "Keep it as an inbound call from the connector on the Consumer side that sets offerStatus, with a transition table and a story"
   ],
-  "from_21a": [],
-  "see": [
-   "D1",
-   "D5",
-   "D7",
-   "D12",
-   "F-003",
-   "F-038",
-   "F-019"
-  ]
+  "from_21a": ["A-010", "A-006", "A-011"],
+  "see": ["D3", "D14", "D15", "D36", "D-009", "F-057"]
  },
  {
   "id": "P-002",
-  "target": "contract-manager-be",
-  "ids": [
-   "GET /agreements/{contractAgreementId}/file",
-   "POST /agreements/search",
-   "PUT /contractOffers/{contractNegotiationId}/update",
-   "POST /contractOffers/{contractNegotiationId}"
-  ],
-  "rule": "COV-01",
+  "target": "contract-manager-be and contract-ui-be: versioning of the changes of D36",
+  "rule": "MACH-05, BLG-evo-compat, BLG-api-version, BLG-ver-del",
   "severity": "major",
-  "finding": "Four operations have no acceptance criterion and no decision. POST /agreements/search could serve the overview of usage contracts after acceptance, which D14 leaves as an owner question, so a story is missing. The other three belong to the replaced orchestrator design and should be retired: PUT .../update pushes a status from the Provider side to the UI side, which D21 forbids (the Contract Manager is the root, contract-ui-be changes its own status only after its own call succeeds); the Contract Manager's own POST /contractOffers relays the offer to contract-ui-be, which D4 now does inside /create; GET .../file reads a text file from the filesystem that the D12 record and the E8 rendering do not know. Without a decision a builder may implement them.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml line 429 GET .../file 'Get stored Contract Agreement data file from filesystem', text/plain. Line 608 POST /agreements/search 'Get list of existing active Contract Agreement', returns ContractSearchResponse {items: [contractAgreementId, consumerId]}. Line 1011 PUT .../update 'Get status update from provider side and transfer it to UI side', body ContractOfferStatusUpdate whose example status SIGNED is not in its own enum [CREATED, APPROVED, REJECTED] (lines 1033, 1252). Line 812 POST /contractOffers 'Transfers a contract offer presentation to contract-ui-backend'; flow.puml shows it called by the Contract orchestrator, which D2 removes; its only link (SIMPL-35526/AC1) is inferred, while the named link goes to contract-ui-be. api-checks A-010.",
-  "question": "Which of these four operations stay in the target API? Does POST /agreements/search serve the usage contract overview after acceptance (D14 owner question)?",
+  "finding": "D36 lists changes that break existing clients, yet both services keep base path /v1 (E1) and no decision says whether the version changes or how long the old contract stays. Breaking for the connector: required fields added to ContractAgreementCreate and to the search body, unknown fields now refused with 400, a pattern on contractNegotiationId, and ContractSearchConfirmation.contractAgreementId becoming optional. Breaking for the UI client: GET /contractOffers changes from a list to {items, page, size, totalItems}, the PATCH 200 body changes, and the security changes from API key to bearer token. info.version stays '1.1' and '1.0.0'.",
+  "evidence": "D36 items (1), (2), (12), (13), (16) and 'unknown request body fields and unknown query parameters refused with 400'; E1 'base path /contract/v1 ... /contract-ui/v1 (the published server URLs)'; contract-manager-be info.version '1.1', server https://localhost:8085/contract/v1; contract-ui-be info.version '1.0.0', server https://localhost:8086/contract-ui/v1.",
+  "question": "Are the D36 changes published as a new major version next to v1 for a stated period, or as v1 with a minor version bump because no client outside this build depends on the changed operations yet?",
   "options": [
-   "Retire GET .../file, PUT .../update and the Contract Manager POST /contractOffers; write a story for POST /agreements/search with a state filter",
-   "Retire all four",
-   "Keep all four as internal plumbing, documented as not for the Connector or the UI"
+   "Keep /v1, raise info.version to 2.0, and record that the connector adapts in the same release",
+   "Publish /v2 with the D36 changes and keep /v1 for a stated period"
   ],
-  "from_21a": [
-   "A-010",
-   "A-006"
-  ],
-  "see": [
-   "D2",
-   "D4",
-   "D12",
-   "D14",
-   "D21",
-   "E8",
-   "D-015"
-  ]
+  "from_21a": [],
+  "see": ["D36", "E1", "D4"]
  },
  {
   "id": "P-003",
-  "target": "cross",
-  "ids": [
-   "contract-manager-be:POST .../create",
-   "contract-manager-be:POST /agreements/{contractNegotiationId}/search",
-   "contract-manager-be:PATCH /contractOffers/{contractNegotiationId}/{operation}",
-   "contract-manager-be:PUT /verifications/{contractNegotiationId}",
-   "contract-ui-be:PATCH /contractOffers/{contractNegotiationId}/{operation}",
-   "contract-ui-be:POST /contractOffers/{contractNegotiationId}",
-   "contract-ui-be:GET /contractOffers"
-  ],
-  "rule": "API-12",
+  "target": "contract-manager-be: API keys per operation",
+  "rule": "OWA-API5, OWT-A01, OWA-API1",
   "severity": "major",
-  "finding": "The OpenAPI files do not list response codes that the decisions define, and list one that a decision forbids. A builder working from the OpenAPI and a tester working from the decisions will disagree, and a contract-testing tool that checks responses against the OpenAPI will reject correct answers. The decisions already ask to add the three new operations (D7, D10, D17); they do not ask to add these codes to the existing ones.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml: /create lists 201, 400, 401, 405, 415, 500, but D4 adds 409 (second call) and E5 lists 406. /agreements/{contractNegotiationId}/search lists 200, 400, 401, 405, 500, but D3 names 406 and 415. PATCH /contractOffers/.../{operation} has no 404 or 409, which D5 defines (unknown id, record not in Requested). PUT /verifications has no 404, 406 or 409, which D8 defines. specs/api/contract-ui-be/openapi3-v1.yaml: PATCH .../{operation} has no 409 or 502, which D14 defines. POST /contractOffers has no 400 or 415. GET /contractOffers lists 404, which D14 forbids ('never 404', also F-051).",
-  "question": "Will the OpenAPI files be updated to the response codes of D3, D4, D5, D8 and D14 before the build, or do the decisions override the OpenAPI for the build?",
+  "finding": "Every service operation of the Contract Manager accepts every API key except the statistics operation (E3). So the connector key can accept or reject an offer on behalf of the Consumer (PATCH /contractOffers/{id}/accept), and the UI backend key can terminate an establishment (PATCH .../status), trigger validation (PUT /verifications) or sign (POST .../issue). The specs state no caller per operation, and the OpenAPI has one global ApiKeyAuth with no scopes. A builder who follows E3 grants all; a builder who follows OWA-API5 restricts; a tester cannot tell which 403 is expected.",
+  "evidence": "E3 'Contract Manager accepts CM_API_KEY_CONNECTOR ..., CM_API_KEY_UI_BACKEND ..., CM_API_KEY_MONITORING (scope statistics) and CM_API_KEY_PLAIN (no scope); only the statistics operation checks the scope'; D26 'All other operations stay API key'; contract-manager-be components.securitySchemes.ApiKeyAuth (apiKey, header X-Api-Key), root security [ApiKeyAuth]; D14 the UI backend calls PATCH .../accept with its API key.",
+  "question": "Should each API key be limited to the operations of its caller (connector: search, create, issue, status, verifications, POST /contractOffers, GET agreements; UI backend: PATCH /contractOffers/{id}/{operation}), with 403 otherwise?",
   "options": [
-   "Decisions override; the OpenAPI is updated afterwards from the same list",
-   "Update the OpenAPI first and build from it"
+   "Yes: a per-key allow list, 403 for any other operation, stated in the OpenAPI descriptions",
+   "No: keep E3 and record the accepted risk"
   ],
   "from_21a": [],
-  "see": [
-   "D3",
-   "D4",
-   "D5",
-   "D8",
-   "D14",
-   "E5",
-   "F-051",
-   "F-034",
-   "F-035"
-  ]
+  "see": ["E3", "D26", "D14", "F-068"]
  },
  {
   "id": "P-004",
-  "target": "cross",
-  "ids": [
-   "contract-manager-be:POST /agreements/{contractNegotiationId}/search request",
-   "contract-manager-be:ContractAgreementCreate",
-   "contract-manager-be:POST .../issue request",
-   "contract-manager-be:VerifyCredentialRequest",
-   "contract-ui-be:ContractOffer"
-  ],
-  "rule": "API-60",
+  "target": "contract-manager-be: POST /agreements/search",
+  "rule": "COV-01, OWA-API9, OWA-API4, BLG-col-paging, BLG-col-get",
   "severity": "major",
-  "finding": "Request schemas allow what the decisions forbid, or forbid what they allow. The search body and ContractAgreementCreate declare no required properties, while D3, D4 and D7 make all five fields required with a 400 otherwise. PUT /verifications marks its body required, while D8 says the body is optional and ignored. The contract-ui-be ContractOffer has no assetId, providerId, consumerId, contractNegotiationId or createdAt, which D4 sends and D14 adds. A schema-validating builder would reject the D8 call without a body and accept a D3 call with missing fields.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml lines 519 to 550 (search body: properties only, no 'required'); line 1369 ContractAgreementCreate (no 'required'); line 91 /issue 'required: false'; line 737 PUT /verifications 'required: true' with VerifyCredentialRequest, which requires @context, type, issuer and credentialSubject (line 1418). specs/api/contract-ui-be/openapi3-v1.yaml line 515 ContractOffer: humanReadable, hash, status only.",
-  "question": "Can the schemas be aligned with D3, D4, D7, D8 and D14 (required lists, optional VC body, extra ContractOffer properties)?",
+  "finding": "This operation lists usage contracts by filters and returns contractAgreementId and consumerId for each. No story covers it, no decision names its caller, and it returns an unbounded list with no paging (D31 limits only the new list of D21). Its summary says 'existing active' but the meaning of active is not stated here (D11 defines active only for the existence check). It looks like the reading side of BP10 (the Provider bills the Consumer per contract), which is in the input set, so it is most likely a story the backlog forgot. The request body has no example (A-007), and the path collides with GET /agreements/{contractAgreementId} (A-011).",
+  "evidence": "contract-manager-be POST /agreements/search: summary 'Get list of existing active Contract Agreement for multiple parameters', body {contractDefinitionId, assetId, providerId, consumerId} all optional, 200 ContractSearchResponse {items: [ContractSearchItem {contractAgreementId, consumerId}]}, no page or size; links.json: no link (A-010); sources.yaml functional: bp10-provider-bills-consumer-based-resource-consumption; D11, D21, D31.",
+  "question": "Who calls POST /agreements/search and for what: is it kept for billing (then which story, which meaning of active, which page size), or retired in favour of GET /usageContracts?",
   "options": [
-   "Align the schemas to the decisions",
-   "Keep the schemas and let the code validate beyond them"
+   "Keep it for billing: add a story, define active as in D11, add page and size as in D21",
+   "Retire it: GET /usageContracts of D21 serves every listed need"
   ],
-  "from_21a": [],
-  "see": [
-   "D3",
-   "D4",
-   "D7",
-   "D8",
-   "D14",
-   "F-011",
-   "F-044"
-  ]
+  "from_21a": ["A-010", "A-007", "A-011"],
+  "see": ["D11", "D21", "D31"]
  },
  {
   "id": "P-005",
-  "target": "contract-ui-be",
-  "ids": [
-   "GET /contractOffers/{contractNegotiationId} 200",
-   "GET /contractOffers 200",
-   "PATCH /contractOffers/{contractNegotiationId}/{operation} 200",
-   "POST /contractOffers/{contractNegotiationId} 201"
-  ],
-  "rule": "API-21",
+  "target": "contract-manager-be: Kafka notification (D20); flow.puml Kafka events",
+  "rule": "API-62, API-63, MSV-05, API-79, BLG-async-contract",
   "severity": "major",
-  "finding": "In contract-ui-be every success example contradicts its schema. The GET and PATCH examples use humanReadableData, hashData, contractData, createdDate and lastUpdatedDate; the schema has humanReadable, hash and status, and D14 names createdAt. The PATCH schema is a plain string (as D14 decides) but its example is a full object. The POST example returns offerStatus, which ContractOfferResponse does not have, and the offerUrl points to the backend path while flow.puml says the frontend. A builder and a tester who copy the examples will produce different payloads. D-017 and D21 settle the names in the schemas and the CDM, not these examples, and lastUpdatedDate and offerUrl are decided nowhere.",
-  "evidence": "specs/api/contract-ui-be/openapi3-v1.yaml lines 176 to 186 (GET example), 277 to 300 (list example), 408 to 418 (PATCH example with schema 'type: string'), 101 to 102 (POST example offerStatus, offerUrl https://contract-ui.simpl.eu:9999/contract-ui/v1/contractOffers/12345); schema ContractOffer line 515, ContractOfferResponse line 531 (offerUrl only). flow.puml: 'offerUrl: <frontend>/contractOffers/{contractNegotiationId}'.",
-  "question": "Is lastUpdatedDate part of ContractOffer, and what does offerUrl point to (frontend or backend, built from which configured base URL)?",
+  "finding": "D20 makes the Contract Manager a Kafka producer of EmailNotification CloudEvents, so API-62 (MUST) asks for an AsyncAPI file. None is in the input set and no decision asks for one; the message is defined only in prose. The default topic name 'notifications' carries no owner namespace (API-79). Separately, contract-ui-be/flow.puml still shows 'kafka request event' and 'kafka response event' between a Contract orchestrator and the Contract backend; D8 retires only the POST accept and reject calls of that file, so a builder cannot tell whether the Contract Manager also consumes Kafka.",
+  "evidence": "21a A-001 'no AsyncAPI file in the input set'; D20 'EmailNotification published to Kafka topic NOTIFICATION_TOPIC (default notifications), CloudEvents 1.0.2 binary mode ...'; contract-ui-be/flow.puml '\"Contract\\norchestrator\" --> \"Contract\\nbackend\": ASYNC kafka request event'; D8 'The POST .../accept and .../reject calls of flow.puml are outdated and not built.'",
+  "question": "Does the build ship an AsyncAPI file for the notification message of D20 (channel, payload, CloudEvents headers, owner), and are the orchestrator Kafka events of flow.puml retired?",
   "options": [
-   "Drop lastUpdatedDate, offerUrl = configured frontend base URL + /contractOffers/{contractNegotiationId}",
-   "Add lastUpdatedAt as read-only, offerUrl = backend resource URL"
+   "Yes: an asyncapi.yaml next to the OpenAPI with the D20 message and a topic name with the owner prefix; flow.puml Kafka events retired",
+   "No AsyncAPI in this build: record API-62 as an accepted deviation"
   ],
-  "from_21a": [],
-  "see": [
-   "D14",
-   "D21",
-   "D-017",
-   "F-044"
-  ]
+  "from_21a": ["A-001"],
+  "see": ["D20", "D8", "F-027"]
  },
  {
   "id": "P-006",
-  "target": "cross",
-  "ids": [
-   "contract-manager-be:Problem examples",
-   "contract-ui-be:Problem examples"
-  ],
-  "rule": "API-46",
+  "target": "contract-manager-be and contract-ui-be: GET /health and secure defaults",
+  "rule": "OWT-A02, OWA-API2, OWA-API8, BLG-err-sanit",
   "severity": "major",
-  "finding": "The problem detail examples contradict the error format of E5. They use type values E5 does not have (argumentTypeMismatch, badRequest, methodNotSupported, methodNotAllowed, singleCustomException, internalServerError), one type outside the Simpl URN scheme (urn:error:single-custom-exception), and many examples have no type at all. instance is declared format uri but every example holds a relative path. Tests written from E5 will fail against a build that copies the OpenAPI examples.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml line 573 'type: urn:error:single-custom-exception' (search 400); /issue, /create, PATCH .../status and GET /agreements examples have no type; PUT /verifications 400 argumentTypeMismatch, 500 internalServerError. specs/api/contract-ui-be/openapi3-v1.yaml 404 'urn:problem-type:simpl:singleCustomException' (lines 227, 342, 459). Problem.instance 'format: uri' (CM line 1554 schema) with examples such as '/contract/v1/agreements/search'. E5: invalidRequest (400), notFound (404), internalError (500).",
-  "question": "Do the OpenAPI examples follow E5 in the next version, and is instance a URI reference (relative allowed) as RFC 9457 permits?",
+  "finding": "E1 and D28 say health needs no credentials, but both OpenAPI files put ApiKeyAuth at the root and /health has no 'security: []' override, and D36 does not list the change. The health response also shows component details (database product, validation query, disk path, SSL chains); if health is public, these internals reach anyone. No decision says whether details are shown, and none states allowed origins for a browser client of the UI backend. Two builders will differ on probes (401 or 200) and on what an anonymous caller sees.",
+  "evidence": "contract-manager-be and contract-ui-be root 'security: - ApiKeyAuth: []', /health without own security; /health 200 example components.db.details {database: PostgreSQL, validationQuery: isValid()}, diskSpace.details.path 'C:\\workspace\\CONTRACTS-BILLING\\repos\\contract\\.', ssl.details; E1 'Health: GET /health ... without credentials'; D28 'Health operations need no credentials'.",
+  "question": "Is GET /health public with status and groups only (details hidden), and which origins may call the UI backend from a browser?",
   "options": [
-   "Follow E5 and declare instance as uri-reference",
-   "Adopt the existing example types and change E5"
+   "Public health with status and groups only; no CORS (no browser client in this build, D1)",
+   "Public status, details only with an API key; CORS allow list from configuration"
   ],
   "from_21a": [],
-  "see": [
-   "E5",
-   "D7"
-  ]
+  "see": ["E1", "D28", "D36", "D1"]
  },
  {
   "id": "P-007",
-  "target": "cross",
-  "ids": [
-   "contract-manager-be:ContractAgreementData.consumerSignatureDate",
-   "contract-manager-be:ContractAgreementData.providerSignatureDate",
-   "contract-ui-be:ContractOffer createdAt"
-  ],
-  "rule": "API-12",
+  "target": "contract-manager-be: POST /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/issue",
+  "rule": "BLG-opbody-req, API-60",
   "severity": "major",
-  "finding": "Date and time values have no declared format. The signature dates are plain strings with an example without time zone, while D8 copies providerSignatureDate from the VC issuanceDate, which is date-time with a zone. The contract-ui-be examples use microseconds without zone. A tester comparing providerSignatureDate with issuanceDate, or ordering offers by creation time for the D13 timeout, needs one format.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml lines 1279 to 1284 (type: string, no format), example '2024-05-05T10:20:30' (line 369); VerifiableCredential.issuanceDate format date-time, example '2024-10-01T10:09:52Z'. specs/api/contract-ui-be/openapi3-v1.yaml createdDate '2026-06-03T13:38:15.561754'.",
-  "question": "Are all timestamps RFC 3339 date-time in UTC with a Z suffix?",
+  "finding": "The request body of the signing call is optional (required: false), while D18 says the operation answers 400 for an 'invalid body (same rules as create)'. D18 also signs over the stored Consumer credentialSubject, so the body seems not needed. A call without a body can then give 201 or 400 depending on the builder, and the 400 rules do not say whether a body that differs from the stored record is refused.",
+  "evidence": "contract-manager-be POST .../issue requestBody 'required: false', schema ContractAgreementCreate; POST .../create requestBody 'required: true'; D18 '400 invalid body (same rules as create, D12) or path'; D36(3) lists only new 404, 409, 415.",
+  "question": "Is the body of POST .../issue required, optional (validated when present and ignored for signing), or dropped?",
   "options": [
-   "RFC 3339 date-time, UTC, Z suffix, format: date-time in the schema",
-   "Local time without zone, as in the examples"
+   "Optional: validated as in D12 when present, never used for signing; no body gives 201",
+   "Required: absent body gives 400, and fields must match the stored record (else 409)"
   ],
   "from_21a": [],
-  "see": [
-   "D8",
-   "D13",
-   "D14"
-  ]
+  "see": ["D18", "D12", "D36", "F-020", "F-021"]
  },
  {
   "id": "P-008",
-  "target": "contract-ui-be",
-  "ids": [
-   "components.securitySchemes.ApiKeyAuth",
-   "403 responses"
-  ],
-  "rule": "SEC-07",
-  "severity": "minor",
-  "finding": "contract-ui-be is the API a user-facing frontend calls, but it declares only a static API key and lists 403 'Access denied' on every business operation, while E2 and D2 say there are no users or roles in the backend and user login is checked at the gateway. The OpenAPI does not say this, so a reader expects OpenID Connect or a role check. The 403 responses (also on three contract-manager-be operations) cannot occur in this build.",
-  "evidence": "specs/api/contract-ui-be/openapi3-v1.yaml line 509 ApiKeyAuth (apiKey, header x-api-key) and global security; 403 on POST, GET, GET list and PATCH /contractOffers. specs/api/contract-manager-be/openapi3-v1.yaml 403 on POST /contractOffers, PATCH .../{operation}, PUT .../update. D2: 'User login and roles are checked at the gateway (SEC-07, SEC-12), not in these backends'. E2: 'No Keycloak, users or roles'.",
-  "question": "Remove the 403 responses for this build and add a security description that names the gateway as the place of user authentication?",
+  "target": "contract-ui-be PATCH /contractOffers/{contractNegotiationId}/{operation}; contract-manager-be GET /agreements/{contractAgreementId}/file",
+  "rule": "BLG-evo-object, BLG-rep-struct",
+  "severity": "major",
+  "finding": "Two decided representations break Belgif MUST rules. D14 and D36(16) make the PATCH 200 body a bare JSON string (\"ACCEPTED\"), where a JSON body must be an object, so it cannot gain a field later without a breaking change. D19 returns the Provider's usage contract VC, which is JSON, as text/plain, where structured data must be application/json. The published PATCH response also contradicts itself today (schema type string, example an offer object).",
+  "evidence": "contract-ui-be PATCH 200 'schema: type: string' with an object example {contractNegotiationId, humanReadableData, ...}; D14 'answers 200 with the new status as a JSON string (\"ACCEPTED\")'; D36(16); contract-manager-be GET .../file 200 content text/plain; D19 'returns the Provider's usage contract VC as JSON text (Content-Type text/plain, as published)'; D29.",
+  "question": "May the PATCH 200 body be an object {contractNegotiationId, status} and the file operation answer application/json (or application/vc+ld+json)?",
   "options": [
-   "Remove 403, describe the gateway in the security scheme",
-   "Keep 403 for a later role check"
+   "Yes to both: object body and a JSON media type",
+   "Keep D14 and D19 as published and record both as accepted deviations"
   ],
   "from_21a": [],
-  "see": [
-   "D2",
-   "E2",
-   "F-024",
-   "F-046",
-   "F-052"
-  ]
+  "see": ["D14", "D19", "D29", "D36"]
  },
  {
   "id": "P-009",
-  "target": "cross",
-  "ids": [
-   "contract-manager-be:info.description",
-   "contract-ui-be:info.description"
+  "target": "contract-manager-be: date and time fields",
+  "rule": "OWT-A05, BLG-evo-compat",
+  "severity": "major",
+  "finding": "ContractAgreementData.consumerSignatureDate and providerSignatureDate are plain strings with no format, and the example '2024-05-05T10:20:30' has no offset. D9 fixes date-time in UTC only for the UI backend fields, and D21 adds more dates to the Contract Manager (expirationDate, createdDate, lastUpdatedDate, validatedAt, requestedDate) without a format. The connector reads these values; one builder will send local time without offset, another UTC with 'Z'. The UI backend examples ('2026-06-03T13:38:15.561754') also lack the offset that D9 requires.",
+  "evidence": "contract-manager-be ContractAgreementData consumerSignatureDate, providerSignatureDate 'type: string' (no format), example '2024-05-05T10:20:30'; contract-ui-be GET /contractOffers examples createdDate '2026-06-03T13:38:15.561754'; D9 'createdDate and lastUpdatedDate (read-only, date-time, UTC)'; D21 field list.",
+  "question": "Do all date and time fields of both services use RFC 3339 date-time in UTC with 'Z' (format: date-time)?",
+  "options": [
+   "Yes, every date and time field, including the connector-facing ones",
+   "Only the new fields; the connector-facing fields keep their current local-time strings"
   ],
-  "rule": "API-49",
-  "severity": "minor",
-  "finding": "Neither info.description states the purpose in business terms. The Contract Manager says it is for 'interaction with the Dataspace connector'; contract-ui-be says 'UI for contract and billing module', although it is a backend and billing is not in scope. The adapter's description is a good model.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml line 5; specs/api/contract-ui-be/openapi3-v1.yaml line 5; specs/api/contract-consumption-adapter-be/openapi-contract-consumption-be-tier1-v1.yaml lines 3 to 27.",
-  "question": "",
-  "options": [],
   "from_21a": [],
-  "see": [
-   "D-014",
-   "D19"
-  ]
+  "see": ["D9", "D21", "D36"]
  },
  {
   "id": "P-010",
-  "target": "cross",
-  "ids": [
-   "contract-manager-be:POST /agreements/{contractNegotiationId}/search request",
-   "contract-manager-be:POST /agreements/search request",
-   "contract-manager-be:VerifiableCredential example",
-   "health examples"
+  "target": "contract-ui-be POST /contractOffers/{contractNegotiationId}: offerUrl",
+  "rule": "MACH-10, BLG-hyp-links",
+  "severity": "major",
+  "finding": "D12 says the UI backend answers 201 with offerUrl, but not what the URL points to. flow.puml makes it the front end page '<frontend>/contractOffers/{id}', the operation example points to the UI backend API path '/contract-ui/v1/contractOffers/12345', and the schema example uses another host and port. The 201 example also has offerStatus, which ContractOfferResponse does not define. A tester cannot write the expected value, and a front end URL in a backend response needs a configuration value that no decision names.",
+  "evidence": "contract-ui-be ContractOfferResponse {offerUrl (required, string, no format)}, schema example 'http://localhost:8080/contract-ui/v1/contractOffers/x1234'; 201 example {offerStatus: CREATED, offerUrl: https://contract-ui.simpl.eu:9999/contract-ui/v1/contractOffers/12345}; flow.puml 'response: offerUrl: <frontend>/contractOffers/{contractNegotiationId}'; D12 'answers 201 with offerUrl'.",
+  "question": "Is offerUrl the front end page (base URL from a new setting, for example CONTRACT_UI_FRONTEND_URL) or the UI backend resource URL, and is offerStatus part of the 201 body?",
+  "options": [
+   "Front end page: CONTRACT_UI_FRONTEND_URL + '/contractOffers/' + contractNegotiationId; offerStatus dropped",
+   "Backend resource: the absolute URL of GET /contract-ui/v1/contractOffers/{id}; offerStatus added to the schema"
   ],
-  "rule": "API-22",
-  "severity": "minor",
-  "finding": "Some examples are missing or not realistic. Both search request bodies have only per-property examples. The VerifiableCredential examples carry credentialSubject {userId, collectionId} instead of the E8 contract fields. consumerId is shown as a number (123456) for a string property. Placeholders such as 'did:jwk:...' and Windows paths in the health examples remain. Schemas use 'format: string', which is not an OpenAPI format.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml lines 519, 615 (no body example); line 729 and line 1544 (credentialSubject userId, collectionId); line 652 consumerId 123456; line 49 'C:\\workspace\\...'; ContractAgreementCreate properties 'format: string' (line 1369). specs/api/contract-ui-be/openapi3-v1.yaml line 44 Windows path.",
-  "question": "",
-  "options": [],
-  "from_21a": [
-   "A-007"
-  ],
-  "see": [
-   "E8"
-  ]
+  "from_21a": [],
+  "see": ["D12", "D1", "D9"]
  },
  {
   "id": "P-011",
-  "target": "cross",
-  "ids": [
-   "contract-manager-be:PATCH .../{operation} parameter operation",
-   "contract-ui-be:PATCH .../{operation} parameter operation",
-   "contract-ui-be:server contract-ui",
-   "contract-ui-be:tags"
+  "target": "contract-consumption-adapter-be (context only; for the adapter owners)",
+  "rule": "OWA-API7, OWA-API2, OWT-A10, MACH-08, MACH-10, BLG-evo-object, API-03",
+  "severity": "major",
+  "finding": "The adapter is not built here (D1), but D22 relies on it to refuse consumption of a usage contract that is not ACTIVE, and its contract does not show that. Points for its owners: (1) POST /contracts, POST /transfers and POST /connectorCatalog/assets make the server call providerEndpoint, a URL from the client, with no stated restriction (OWA-API7). (2) Five operations define only a 200: no 400, 401, 403, 404 or 409, so no refusal for a non-ACTIVE contract exists on POST /transfers (OWA-API2, OWT-A10). (3) GET .../templates returns a bare array while its schema is the object Template (BLG-evo-object). (4) GET .../uiSchema returns UI layout ('ui:order') from a backend (MACH-10). (5) No /health (MACH-08). (6) Generator artefacts: a property literally named 'additionalProperties' in six problem schemas, and response descriptions with broken characters (API-03). (7) Examples contradict schemas: Policy example type 'USE' outside enum ACCESS, USAGE; policyConstraints example uses leftOperand, operator, rightOperand while PolicyConstraint has condition, conditionOperator, conditionValue; Kafka example has bootstrapServers while KafkaBrokerProperties has endpoint. (8) Path parameters transferProcessId, templateId, sharingMethodId and Policy.policyConstraints break the naming SHOULDs (A-003, A-004).",
+  "evidence": "openapi-contract-consumption-be-tier1-v1.yaml: TransferRequest.providerEndpoint, ContractNegotiationRequest.providerEndpoint (string, minLength 1, no format or allow list); POST /transfers, POST /contracts, GET /contracts/{contractNegotiationId}, GET /transfers/{transferProcessId}, POST /connectorCatalog/assets: responses '200' only; GET /resourceAddresses/sharingMethods/{sharingMethodId}/templates schema Template, example a list; ConflictProblem.properties.additionalProperties; 401 description 'Unauthorized Ã¢â‚¬...'; sources.yaml 'context_only: true'; D22 'the connector or the consumption adapter refuses consumption when it is not ACTIVE'.",
+  "question": "Will the adapter owners state the refusal of consumption for a usage contract that is not ACTIVE (status code and problem type on POST /transfers), and restrict providerEndpoint targets?",
+  "options": [
+   "Yes: 409 urn:problem-type:simpl:conflict on POST /transfers when lifecycleStatus is not ACTIVE, plus an allow list for providerEndpoint",
+   "No: the connector enforces both, and D22 names only the connector"
   ],
-  "rule": "API-57",
-  "severity": "minor",
-  "finding": "Small naming and description gaps for the next API version: the operation path parameter has no description in either API; the contract-ui-be base path segment contract-ui is not lowerCamelCase (E1 keeps it for this build); contract-ui-be operations use tags all-contract-offers and contractOffers that the tag list does not declare.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml line 916 and specs/api/contract-ui-be/openapi3-v1.yaml line 396 (operation: no description). specs/api/contract-ui-be/openapi3-v1.yaml line 15 server url .../contract-ui/v1; tags at lines 269 and 384 versus the tag list at line 620.",
-  "question": "",
-  "options": [],
-  "from_21a": [
-   "A-009",
-   "A-013",
-   "A-011"
-  ],
-  "see": [
-   "E1"
-  ]
+  "from_21a": ["A-003", "A-004"],
+  "see": ["D22", "D1", "F-043", "D-024"]
  },
  {
   "id": "P-012",
-  "target": "cross",
-  "ids": [
-   "contract-manager-be:PUT /verifications/{contractNegotiationId}",
-   "contract-manager-be:POST /agreements/search",
-   "contract-manager-be:ContractSearchConfirmation",
-   "contract-manager-be:ContractAgreementData"
-  ],
-  "rule": "API-11",
+  "target": "contract-manager-be and contract-ui-be: examples that contradict their schemas (not covered by D9 or D36)",
+  "rule": "API-21, API-22, BLG-oas-exampl",
   "severity": "minor",
-  "finding": "For the next API version: PUT /verifications starts an asynchronous validation instead of replacing a resource (D8 keeps it); POST is used to read a list where four query parameters would do; the search example returns contractSearchTO, a technical name that the schema does not declare; resource representations name their own id contractAgreementId and references after the target id (providerId, assetId) rather than the relation (API-50, API-51). D19, D20 and D22 already keep the wire names for this build and plan renames, so these are notes for that renaming, not build questions.",
-  "evidence": "specs/api/contract-manager-be/openapi3-v1.yaml lines 710 to 716, 608 to 614, 560 (contractSearchTO), 1265 ContractAgreementData.",
-  "question": "",
+  "finding": "Several examples will mislead a builder who copies them. contract-manager-be: POST /agreements/{contractNegotiationId}/search 200 example has contractSearchTO, which ContractSearchConfirmation does not define; POST /agreements/search 200 example and the ContractSearchItem schema example give consumerId as a number (string in the schema), and the schema-level example of the object ContractSearchItem is a list; placeholder ids such as 'def1', 'C1-12', 'As5' and contractNegotiationId 12345 (a number) appear in examples; the 400 example on .../search has instance '/contract/v1/agreements/{contractNegotiationId}/search' with the template unfilled; the 400 to 500 examples of PUT /verifications drop the base path. Problem.instance is 'format: uri' with description 'absolute URI', while every example is a relative path. Two request bodies have no example (A-007).",
+  "evidence": "contract-manager-be openapi3-v1.yaml lines 559 to 565 (contractSearchTO), 650 to 654 and 1211 to 1215 (consumerId numbers, list example), 573 to 577 (unfilled instance), 767 (instance '/verifications/...'), 1583 to 1587 (Problem.instance); contract-ui-be example contractNegotiationId 12345.",
+  "question": null,
   "options": [],
-  "from_21a": [],
-  "see": [
-   "D8",
-   "D19",
-   "D20",
-   "D22",
-   "D-024"
-  ]
+  "from_21a": ["A-007"],
+  "see": ["D9", "D27", "D36", "D-007"]
  },
  {
   "id": "P-013",
-  "target": "contract-consumption-adapter-be",
-  "ids": [
-   "Policy.policyConstraints",
-   "problem schemas",
-   "POST /transfers",
-   "POST /contracts"
-  ],
-  "rule": "API-03",
+  "target": "contract-manager-be and contract-ui-be: schema and document hygiene",
+  "rule": "OWT-A05, API-57, BLG-openapi-opid, BLG-oas-tags, BLG-oas-comp, BLG-prb-defaul, BLG-oas-rdonly, API-49",
   "severity": "minor",
-  "finding": "Context only, reviewed lightly. The file looks generated from code: four copies of the problem schema each have a property literally named additionalProperties, and JsonNode is a Java type. Six of nine operations declare only a success response, and the two POST operations that create a negotiation or a transfer return 200 instead of 201. Policy.policyConstraints repeats the parent name. Nothing here affects this build (D2); the points are for the adapter's owners.",
-  "evidence": "specs/api/contract-consumption-adapter-be/openapi-contract-consumption-be-tier1-v1.yaml schemas ConflictProblem, UnauthorizedProblem, NotFoundProblem, BadRequestProblem (property 'additionalProperties'), JsonNode, Policy.policyConstraints; POST /transfers and POST /contracts respond 200 only.",
-  "question": "",
+  "finding": "Small points a builder or code generator trips over. 'format: string' is not a format (ConfirmationResponse.status, ContractAgreementData.status, StatusUpdate.status, every ContractAgreementCreate field). Path parameter contractDefinitionId has no pattern or maxLength, while D12 gives ids the pattern ^[A-Za-z0-9:-]{1,128}$ and D36 adds it to contractNegotiationId only. The path parameter 'operation' has no description in both files (A-009, A-014). operationIds such as 'health#Liveness' and 'contract#CreateVerifiableCredential' are unique but not valid identifiers for generators. contract-ui-be uses tags 'all-contract-offers' and 'contractOffers' that are not declared. Every operation repeats the same problem responses inline instead of shared components.responses, and ContractOffer is defined twice with different enums. createdDate and lastUpdatedDate (D9) are not readOnly. contract-ui-be info.description 'UI for contract and billing module' does not describe a backend for usage contract offers, and contract-manager-be's is technical only.",
+  "evidence": "contract-manager-be openapi3-v1.yaml ConfirmationResponse.status 'format: string', ContractAgreementCreate.*.format 'string', parameter contractDefinitionId 'schema: type: string'; operationId 'health#Liveness'; contract-ui-be tags on GET /contractOffers 'all-contract-offers', on PATCH 'contractOffers', root tags lists health and contract-offer only; info.description 'UI for contract and billing module'.",
+  "question": null,
   "options": [],
-  "from_21a": [
-   "A-003"
-  ],
-  "see": [
-   "D2",
-   "D-027",
-   "D-028"
-  ]
+  "from_21a": ["A-009", "A-014"],
+  "see": ["D9", "D12", "D36"]
+ },
+ {
+  "id": "P-014",
+  "target": "contract-manager-be: path shapes and method choice of the connector-facing operations",
+  "rule": "SOA-09, API-11, API-28, BLG-meth-http, BLG-ctl-res, BLG-api-matur",
+  "severity": "minor",
+  "finding": "/agreements/search sits where /agreements/{contractAgreementId} has a parameter, and /contractOffers/{id}/update where /contractOffers/{id}/{operation} has one. The methods differ (POST and GET, PUT and PATCH), so routing works, but a wrong method gives 400 (format or enum failure) instead of 405, which matters under D28. The search operation writes (it registers an INITIATED record, D11), PUT /verifications triggers an asynchronous check rather than replacing a resource, and /create, /issue, /update and {operation} are verbs in paths. D4 keeps these connector-facing paths, so this is a recorded deviation, not a change for this build.",
+  "evidence": "21a A-011; D11 'the call registers the Provider-side usage contract with establishmentStatus INITIATED'; D16 PUT /verifications validates asynchronously; D4 'existing connector-facing operations ... keep the connector's names'; D28 order 405 before 400.",
+  "question": null,
+  "options": [],
+  "from_21a": ["A-011"],
+  "see": ["D4", "D11", "D16", "D28", "P-001", "P-004"]
+ },
+ {
+  "id": "P-015",
+  "target": "guidelines: Belgif rules the Simpl-Open APIs do not follow (for the guideline owners)",
+  "rule": "BLG-col-repres, BLG-cod-design, BLG-trc-header, BLG-cst-header, BLG-doc-refdata, BLG-oas-comdef",
+  "severity": "minor",
+  "finding": "Some Belgif rules are not met by any Simpl-Open API in the set and are not addressed by the project guidelines either way: collection items carry no href links (BLG-col-repres, a MUST; D21 and D36(13) define {items, page, size, totalItems} without links); code values are UPPER_CASE (INITIATED, ACCEPTED) rather than lowerCamelCase (BLG-cod-design); the correlation header is X-Correlation-Id, not BelGov-Trace-Id (BLG-trc-header, E7); custom headers X-Api-Key and X-Correlation-Id have no organisation prefix (BLG-cst-header); there is no /doc resource (BLG-doc-refdata); BLG-oas-comdef names Belgian common types. These are choices for the guideline owners, not defects of this API: the project should say which Belgif rules it adopts.",
+  "evidence": "D21 'Response {items, page, size, totalItems}'; D5 value sets in UPPER_CASE; E7 'Request header X-Correlation-Id'; E3 'Header X-Api-Key'; guidelines/rules.json has no API- rule on collection links, code case or a doc resource.",
+  "question": null,
+  "options": [],
+  "from_21a": [],
+  "see": ["D5", "D21", "D36", "E3", "E7"]
  }
 ]

@@ -1,77 +1,78 @@
 # Business process review (step 22b): contract-management
 
-A fresh reviewer read the business processes BP07 and BP10, the inventory and links, the 22a checks, the findings of 20b (F-), 21b (P-) and 23b (D-), the step 30 decisions and glossary, and the engine rules MSV-03, MSV-06, MSV-08, OWT-A06, OWT-A10 and OWA-API6. The findings are in [`bp-findings.json`](./bp-findings.json). This review judges the flow; it does not decide. Earlier findings are referred to by id, not repeated.
+Step 22b, 18 Dec 2026. Reads the BP07 and BP10 process files, the step 12 inventory and links, the 22a checks ([bp-checks.md](./bp-checks.md)), the findings of 20b (`F-`), 21b (`P-`) and 23b (`D-`), and the step 30 decisions (`D1` to `D36`, `E`, `Q`). It judges the process as a flow: order, parties, hand-overs and failure paths. Findings are in [bp-findings.json](./bp-findings.json). Earlier findings are referred to, not repeated.
 
 ## Summary
 
 | Severity | Count |
 |---|---|
-| blocker | 1 |
-| major | 12 |
-| minor | 2 |
-| **total** | **15** |
+| blocker | 3 |
+| major | 11 |
+| minor | 5 |
+| **total** | **19** |
 
-The decided R17 flow (D1 to D13) holds together well on the happy path: every step from the offer to the Consumer's confirmation has an operation, a side and a state. The gaps are in what happens between the two sides when something goes wrong, and in what the process promises that the build does not carry (terms, notifications, expiry).
+The main path of BP07 is well decided at each end of every call: the decisions give clear states, operations and commit points for both services. The gaps sit between the parties: what travels from one Contract Manager to the other, who carries it, and what the other side does when something fails.
 
-The five findings with most impact:
+The 5 findings with most impact:
 
-1. **B-001 (blocker)**: the Provider can hold an Active usage contract that the Consumer has refused or failed to confirm. Active has no exit and the Provider is never told.
-2. **B-002**: the Consumer's Signed state has no exit when the Provider rejects, fails or a callback is lost. A signed VC stays in the Consumer's wallet.
-3. **B-008**: the Consumer reviews and signs an offer that holds only ids, no terms, no billing schema, no clause hash.
-4. **B-004**: contract-ui-be and the Contract Manager can drift apart after a timeout or a 409, and the nightly timeout then retries for ever.
-5. **B-006**: parallel requests for the same resource both pass the existence check, so duplicate usage contracts are possible.
+1. **B-001 (blocker)**: no party produces the human-readable terms and their hash. The Provider sends ids only; the Consumer receives `{humanReadable, hash}`; the Provider never checks the terms it countersigns.
+2. **B-002 (blocker)**: the Consumer-signed usage contract offer has no carrier to the Provider's `PUT /verifications`. `/signed/{id}/true` has no body; the stories that described this are not in the set.
+3. **B-003 (blocker)**: the Provider side is `ACTIVE` before the Consumer validates, and stays `ACTIVE` if the Consumer rejects. The process says no contract exists in that case.
+4. **B-004 (major)**: a `FAILED` validation leaves both sides `FINALIZING` with nobody told and no timeout.
+5. **B-010 (major)**: an inbound lifecycle message can suspend or terminate a usage contract without a check that the sender is the counter-party of that contract.
 
-## Blockers
+## Blockers and their questions
 
-### B-001 Provider Active while the Consumer closes (BP07.12, MSV-08)
+| Id | Step | Question for the process owner |
+|---|---|---|
+| B-001 | BP07.04 to BP07.05, BP07.08 | Which party and component produce the human-readable terms and their hash, how do they reach the Consumer-side `POST /contractOffers`, and should the Provider check `offerHash` in BP07.08? |
+| B-002 | BP7.5.2 to BP07.08 | How does the Consumer's signed usage contract offer reach the Provider-side `PUT /verifications`: in the `/signed` call, a connector notification, or a read on the Consumer side? |
+| B-003 | BP07.10 to BP07.12 | Is the usage contract active for the Provider before the Consumer has confirmed? If the Consumer rejects, what happens to the Provider-side usage contract? |
 
-D7 sets the Provider record to Active before the Consumer has confirmed (BP07.12). If D8 then ends REJECTED or FAILED, the Consumer record goes to Closed and the Connector gets /isValid false. No operation or callback reaches the Provider's Contract Manager, and D12 has no transition out of Active. The process outcome 'usage contract not validated: no usage contract established, both parties notified' cannot be reached on the Provider side, and BP10 would bill from the Provider's Active record. The dynamic view (step 5) has the Provider store its record only after both VCs are secured.
+The decisions win over the process (source hierarchy), so for B-003 the build follows D6 and D18 until the owner answers. For B-001 and B-002 no decision covers the hand-over, so two builders would choose different carriers.
 
-**Question for the process owner:** when the Consumer's confirmation fails after the Provider has signed, what happens to the Provider's usage contract, and how does the Provider's Contract Manager learn it?
+## Flow table
 
-Options: Provider waits in a pending state until a Consumer confirmation callback; a new Active to Closed transition triggered by the Connector; Consumer-side technical failures retried instead of closed.
+Parties: C = Consumer, P = Provider. CM = Contract Manager, UI = Contract UI backend. States are `establishmentStatus` / `lifecycleStatus` of D5 on the side named.
 
-## Flow table (BP07, decided R17 flow)
-
-States are the D12 states of the usage contract record on each side (C = Consumer side, P = Provider side). "none" means no record exists yet.
-
-| Step | Party (decided) | Input | Output | Hand-over | Failure outcome | State before, after | Findings |
+| Step | Party (component) | Input | Output | Hand-over | Failure outcome | State before, after | Findings |
 |---|---|---|---|---|---|---|---|
-| BP07.01 Request offer (7.1.1) | Consumer user in the catalogue UI, Consumer Connector (not built, D2) | selected resource | EDC negotiation started | catalogue UI to Connector (consumption adapter POST /contracts, context only) | catalogue UI error (not built) | C: none, none | B-015 |
-| BP07.02 Verify access policy (7.2.1) | Provider Connector (not built) | Consumer credentials, policy | allow or deny | Connector protocol | negotiation ends; no one notifies the Contract Manager or the users | C, P: none | B-005, B-009 |
-| BP07.03 Verify existence (7.2.2) | Contract Manager, either side (D3); BP says Provider | search body from the Connector | 200 ACK, then /isPresent true or false | Connector to CM POST /agreements/{id}/search; CM to Connector /isPresent | 400, 401, 406, 415, 500; Connector decides on /isPresent true | C, P: none | B-006, B-007, B-009 |
-| BP07.04 Provide offer (7.3.1, 7.3.2) | Provider Connector makes the EDC offer; Consumer CM prepares it (D4) | ContractAgreementCreate | record, humanReadable and hash, offer in contract-ui-be, notification | Connector to CM /create; CM to contract-ui-be POST /contractOffers; CM to Notification Service | contract-ui-be failure: 500, nothing stored; notification failure: logged | C: none to Requested | B-008, B-009 |
-| BP07.05 Review (7.4.1, 7.4.2) | Consumer user through contract-ui-be (D14) | GET /contractOffers | accept or reject decision | contract-ui-be to CM PATCH /contractOffers/{id}/{operation} | CM failure: 502, offer stays CREATED; timeout after 7 days rejects (D13) | C: Requested | B-004, B-005, B-014 |
-| BP07.05 reject branch (7.4.2) | Consumer CM (D5) | reject | /signed false | CM to Connector | callback failure logged, no retry | C: Requested to Closed | B-005 |
-| BP07.06 Sign (7.5.1) | Consumer CM, triggered by accept (D5) | contract data | signature, VC | CM to Signer, VC Issuer | 500, stays Requested, user may retry; issued VC not withdrawn | C: Requested | B-003 |
-| BP07.07 Store (7.5.2) | Consumer CM (D5, D6) | own VC | VC in wallet; /signed true | CM to Wallet; CM to Connector; Provider later pulls the VC via vcExchange and GET /verifications/{id}/vc (D10) | wallet error: 500, stays Requested; lost /signed true: no retry | C: Requested to Signed | B-002, B-003, B-012 |
-| BP07.08 Validate (7.6.1) | Provider CM, automatic (D7, D9) | validateAndIssue from the Connector; Consumer VC via vcExchange | validation result | Connector to CM; CM to Connector GET /vcExchange | REJECTED: P Closed, /isValid false, notify Consumer, 422; FAILED: 500, P stays Requested; Consumer side not told | P: none to Requested | B-002, B-010 |
-| BP07.09 Sign (7.7.1) | Provider CM, automatic (D7) | validated Consumer VC | Provider VC | CM to Signer, VC Issuer | 500, P stays Requested | P: Requested | B-003, B-010, B-011 |
-| BP07.10 Store (7.7.2) | Provider CM (D7, D6) | Provider VC | VC in wallet | CM to Wallet | 500, P stays Requested | P: Requested to Active | B-001, B-003 |
-| BP07.11 Notify Consumer (7.7.3) | Provider CM (D7) | Active record | /signed true; VC available through GET /verifications/{id}/vc (D10) | CM to Connector; Consumer pulls the VC | callback failure logged, no retry: Consumer stays Signed | P: Active | B-002, B-005 |
-| BP07.12 Confirm (7.8.1) | Consumer CM (D8, D9) | PUT /verifications/{id}; Provider VC via vcExchange | validation result; /isValid true or false | Connector to CM; CM to Connector | REJECTED or FAILED: C Closed, /isValid false; Provider stays Active | C: Signed to Active or Closed | B-001, B-005, B-012 |
+| BP07.01 / 7.1.1 Request offer | C user (Catalogue UI, consumption adapter `POST /contracts`, connector) | resource selection | negotiation started | connector to connector, outside this component (D1) | Catalogue UI messages (out of scope, D1) | C: no record, no record | B-014 |
+| BP07.02 / 7.2.1 Verify access policy | P (connector) | Consumer self-description | allowed or refused | connector; `create` trusts it (D12) | outcome 'Access policy restriction', shown by the Catalogue UI | P: no record | none |
+| BP07.03 / 7.2.2 Verify existing contract | P CM `POST /agreements/{id}/search` (called by connector) | consumerId, assetId | `activeContractFound` in the 200 | 200 body plus `EXISTENCE_CHECK_COMPLETED` (D11, D13) | found: TERMINATED plus notification | P: none, INITIATED or TERMINATED | B-013 |
+| BP07.04 / 7.3.1 Create offer | P CM `POST .../create` (called by connector) | four ids | 201 CREATED | `OFFER_CREATED` with ids only (D13) | 400, 409, no change | P: none or INITIATED, CREATED / PENDING | B-001, B-013 |
+| BP7.3.2 Provide offer | open: connector, unnamed caller of C CM `POST /contractOffers` | open: who supplies `humanReadable` and `hash` | C record and UI copy | C CM calls UI first (D12, D33) | UI failure: 500, nothing stored | C: none, CREATED / PENDING, offer CREATED | **B-001** |
+| BP07.05 / 7.4.1 Review | C user (UI `GET /contractOffers...`) | offer | decision | none | timeout after P7D: reject (D15) | unchanged | B-015 |
+| BP7.4.2 Reject or timeout | C user or UI scheduler, then C CM `PATCH .../reject` | decision | `/signed/{id}/false` | connector call without body (D13) | CM error: copy stays CREATED, retried (D15) | C: CREATED, TERMINATED / TERMINATED; P: CREATED, open | **B-006**, B-008 |
+| BP07.06 / 7.5.1 Sign (C) | C user, then C CM `PATCH .../accept`: VC Issuer, Signer | stored offer | Consumer usage contract VC | synchronous chain (D14) | 500, nothing recorded; orphan VC (D33) | C: CREATED, CREATED until all steps succeed | B-008 |
+| BP07.07 / 7.5.2 Store and provide (C) | C CM: wallet, connector | Consumer VC | wallet entry; `/signed/{id}/true` | `/signed` has no body; VC carrier to P open | 500, nothing recorded | C: CREATED, FINALIZING / PENDING | **B-002**, B-008 |
+| BP07.08 / 7.6.1 Validate (P) | P CM `PUT /verifications` (caller open) | Consumer VC | result SUCCESS, REJECTED, FAILED | REJECTED: `NEGOTIATION_TERMINATED` and e-mail (D16, D20) | FAILED: nothing sent, record stays open | P: CREATED, FINALIZING; REJECTED: TERMINATED | **B-001**, **B-002**, B-004 |
+| BP07.09 / 7.7.1 Sign (P) | P CM: VC Issuer, Signer (automatic, D18) | Consumer credentialSubject plus contractAgreementId | Provider usage contract VC | none until stored | stays FINALIZING, ERROR log; retry via `.../issue` with no caller | P: FINALIZING, FINALIZING | B-005 |
+| BP07.10 / 7.7.2 Store (P) | P CM: wallet | Provider VC | wallet entry | none | as BP07.09 (D19) | P: FINALIZING, FINALIZED / ACTIVE | **B-003**, B-005 |
+| BP07.11 / 7.7.3 Notify C | P CM, connector | Provider VC | `USAGE_CONTRACT_SIGNED` with VC | notification, retried 3 times (D13, D32) | logged; local state kept | P: FINALIZED / ACTIVE | none (BA-003 covered) |
+| BP07.12 / 7.8.1 Confirm (C) | C CM `PUT /verifications` (caller: connector, assumed) | Provider VC | result; wallet entry (D10 c) | none back to P on SUCCESS; REJECTED: `NEGOTIATION_TERMINATED` | FAILED: stays FINALIZING; REJECTED: C TERMINATED, P stays ACTIVE | C: FINALIZING, FINALIZED / ACTIVE or TERMINATED | **B-003**, B-004, B-007, B-014 |
+| Lifecycle (BP11, not published) | P or C user, CM `POST /usageContracts/{id}/actions` | action, reason | both sides changed (D7) | `lifecycleMessages` to counter-party first (D22) | 500, no local change; counter-party may have changed | ACTIVE / SUSPENDED / REVOKED / TERMINATED (D7) | B-009, B-010, B-011 |
+| BP10.01 to BP10.05 Billing | P (billing, not this component?) | usage contract reference | billing data | not decided | not decided | needs ACTIVE | B-012 |
 
-BP10 (billing) has no story in this component and no step is built. Its link to this flow is the usage contract it starts from (B-001: a Provider-side Active record the Consumer refused; B-008: no billing schema in the usage contract) and BP10.05, which hands enforcement to a BP11 that does not exist (B-013).
+Order against the decided states (step 2 of the brief):
 
-### Order and states
+- **States ahead of the process**: Provider ACTIVE at BP07.10, before BP07.12 (B-003).
+- **Steps with no state**: BP07.01 and BP07.02 on the Consumer side (B-014); BP07.12 SUCCESS has no message back (B-007).
+- **States no step reaches**: Provider-side TERMINATED after a Consumer rejection or timeout (B-006); TERMINATED after a FAILED validation or a failed Provider signing (B-004, B-005).
+- **Process material out of order**: the dynamic view signs Provider first (B-016).
 
-- The README order (Consumer signs, then Provider) matches D5, D7 and D8. The dynamic view has the Provider sign first (B-011).
-- States no step reaches: an expired usage contract (B-007). States with no exit on a failure path: Signed on the Consumer side (B-002) and Active on the Provider side (B-001).
-- SIMPL-21924/AC2 expects a record at request time (BP07.01); the decided flow creates it at BP07.04 (B-015).
+## 22a triage in numbers
 
-### Parties and hand-overs
-
-- Every Contract Manager hand-over is named: Connector calls in, Contract Manager calls back (/isPresent, /isValid, /signed), VCs are pulled through vcExchange and GET /verifications/{id}/vc. What the receiving Connector does with a callback, and whether the other side's Contract Manager hears of it, is not described (B-001, B-002, B-005).
-- The process names the Provider for steps the decided flow gives to the Connector or the Consumer side (B-009).
-
-## Triage of 22a
-
-| 22a check | Findings | Out of scope or other process | Covered under another name or by a decision | Real gap (B- finding) |
+| 22a check | Findings | Out of scope | Covered under another name | Real gap |
 |---|---|---|---|---|
-| BP-01 | 1 | 0 | 1 (BA-001: delivery of the EDC offer is Connector work; receiving end is SIMPL-35526/AC1) | 0 |
-| BP-02 | 2 | 0 | 2 (BA-002: validateAndIssue, D7; BA-003: GET /verifications/{id}/vc, D10; both new operations not yet in the OpenAPI) | 0 |
-| BP-03 | 12 | 2 (BA-006 SIMPL-28846: BP05B; BA-014 SIMPL-34633: audit, cross-cutting) | 1 (BA-005 SIMPL-21966: failure path of BP07.08, covered by D7 and D11; link missing only) | 9 (BA-004 in B-012; BA-007 to BA-013 in B-013; BA-015 in B-014) |
-| BP-04 | 0 | 0 | 0 | 0 |
-| **total** | **15** | **2** | **4** | **9** |
+| BP-01 no criterion | 2 | 0 | 1: BA-003 (D13 `USAGE_CONTRACT_SIGNED`, D16; connector leg not in this component) | 1: BA-001 (B-001) |
+| BP-02 no operation | 2 | 0 | 2: BA-002, BA-004 (D16 `PUT /verifications`; missing link, B-018) | 0 |
+| BP-03 story not in the process | 13 | 3 in other processes: BA-007 (BP05B), BA-008 (after establishment, Consent Management), BA-015 (BP12D) (B-019) | 4 placed in BP07: BA-005 (after BP07.12, D10 c), BA-006 (BP07.08 failure path, D20), BA-016 (BP07.05 timeout, D15), BA-017 (BP07.12, tests only, D1) (B-015) | 6 in the unpublished BP11: BA-009 to BA-014 (B-011) |
+| BP-04 unknown id | 0 | | | |
 
-Other notes from the triage: BP 7.2.1 (access policy) is covered only by SIMPL-21924 criteria that D2 leaves to the catalogue UI; the check itself is Connector work, so it is out of scope here. BP 7.3.1 is covered by SIMPL-19829 and 32511, whose Provider-side behaviour D4 does not build; this is part of B-009. The 17 process steps carry no direct links; they inherit the coverage of the detailed requirements as mapped in the flow table.
+In total: 17 findings from 22a; 3 belong to other processes, 7 are covered under another name or placed in BP07, and 7 are real gaps (BA-001 and the six lifecycle stories). One gap 22a does not report: BP10 has no criterion and no decision at all (B-012).
+
+## Assumptions
+
+- The connector carries messages between the two Contract Managers, as D13 assumes; where no decision names the caller of an inbound operation, the hand-over is counted as open.
+- Stories listed in `specs/README.md` as not included (in review or retired) are used only as evidence that a hand-over was once described, never as requirements.

@@ -1,422 +1,362 @@
 [
  {
   "id": "D-001",
-  "target": "cross",
-  "ids": [
-   "SIMPL-35584",
-   "SIMPL-21928",
-   "SIMPL-35660",
-   "SIMPL-21948",
-   "BP7.7.2"
-  ],
-  "rule": "DDD-01",
+  "target": "cross: usage contract status (contract-manager-be, SIMPL-30959, SIMPL-30960, SIMPL-31053 to SIMPL-31118, SIMPL-32505, SIMPL-21924, SIMPL-19934, SIMPL-34633)",
+  "rule": "DDD-04",
   "severity": "blocker",
-  "finding": "The main business object has four live names. The business process and the stories say 'usage contract'; the CDM, the API paths and schemas say 'contract agreement'; newer API stories say 'contract'; the dynamic view says 'Usage Contract Agreement'. A test writer working from the stories and a code writer working from the API will name the same thing differently.",
-  "evidence": "BP07 README: 'establish a legally binding usage contract'; 'usage contract' appears in 30+ stories (for example SIMPL-31053, 31115, 31118, 19927). CDM:contract-manager-be:ContractAgreement; contract-manager-be paths /agreements/{contractAgreementId}, schemas ContractAgreementData, ContractAgreementCreate, operation summary 'Get Contract Agreement'. SIMPL-35584 title 'Contract Manager validates and signs contract agreement'; SIMPL-21928 'based on a contract agreement'; SIMPL-35660 'the contract is signed on the consumer side'; SIMPL-21948 'the contract is not marked as successfully validated'. bp07-dynamic-view.md: 'Verifiable Credential (VC) for the Usage Contract Agreement'. CDM:consent-management-be:ContractAgreement references the same class.",
-  "question": "Which single term names the legally binding contract between Consumer and Provider, in the stories, the CDM class and the API schemas?",
+  "finding": "The usage contract has two status sets that share no value and no mapping. The API and the CDM type (ContractAgreementStatus, with no values) carry INITIATED, CREATED, FINALIZING, FINALIZED, TERMINATED. The UI stories carry Status Pending, Active, Suspended, Terminated, Revoked plus a Process status. Two more labels stand alone: 'In progress' and 'Finalized'. The domain question behind the 20b findings is whether these are one attribute or two (the establishment status of the negotiation and the lifecycle status of the contract).",
+  "evidence": "contract-manager-be ContractAgreementData.status and ConfirmationResponse.status enum [INITIATED, CREATED, FINALIZING, FINALIZED, TERMINATED]; CDM:contract-manager-be:ContractAgreement.status 'status: ContractAgreementStatus' (no value set in the CDM); SIMPL-30959/AC1 'Status (Pending, Active, Suspended, Terminated, Revoked)'; SIMPL-21924/AC2 'A usage contract with the status \"In progress\" is created'; SIMPL-19934/AC1 'returns HTTP 200 (OK) with status \"Finalized\"'; SIMPL-34633/AC1 'number of usage contracts grouped by their current status: INITIATED, CREATED, FINALIZING, FINALIZED, TERMINATED'; 23a: 'Pending' quoted in 11 AC clauses with no API or CDM value.",
+  "question": "Is the state of a usage contract one attribute or two, and which values does ContractAgreementStatus hold?",
   "options": [
-   "Proposed: 'usage contract' everywhere (business process and 30+ stories use it); rename the CDM class to UsageContract and treat ContractAgreement as a deprecated alias until the API moves",
-   "Keep 'contract agreement' in the CDM and the API, and record in the glossary that it is the technical name of 'usage contract' (weaker: DDD-01 asks for one term)",
-   "Rewrite the stories to 'contract agreement' (not proposed: against the business process)"
+   "Two attributes: an establishment status (INITIATED to FINALIZED, TERMINATED) and a lifecycle status (Pending, Active, Suspended, Revoked, Terminated), each with its own value set in the CDM",
+   "One lifecycle status in the CDM and the API (Pending, Active, Suspended, Revoked, Terminated); the negotiation values stay inside the connector boundary",
+   "Keep the API values and add a written mapping from each UI label to them (DDD-05)"
   ],
-  "from_23a": [],
+  "from_23a": [
+   "stories DDD-04 'Pending'",
+   "contract-manager-be#ConfirmationResponse.status DDD-04",
+   "contract-manager-be#ContractAgreementData.status DDD-04"
+  ],
   "see": [
-   "F-004"
+   "F-014",
+   "F-039",
+   "F-048",
+   "F-056"
   ]
  },
  {
   "id": "D-002",
-  "target": "cross",
-  "ids": [
-   "SIMPL-35526/AC1",
-   "SIMPL-35584/AC1"
-  ],
-  "rule": "DDD-02",
+  "target": "cross: usage contract lifecycle (SIMPL-31053, SIMPL-31076, SIMPL-31115, SIMPL-31116, SIMPL-31117, SIMPL-31118, SIMPL-30959, contract-manager-be PATCH /agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status)",
+  "rule": "DDD-12",
   "severity": "blocker",
-  "finding": "'Contract agreement' names two different concepts. The Contract Consumption CDM separates the EDC operational agreement (EDCContractAgreement) from the business ContractAgreement owned by the Contract Manager and says no identifier equivalence is implied. Yet the Contract Manager API is called by the EDC connector with a contractAgreementId in the path, so the same id appears to serve both. A builder cannot tell whether contractAgreementId is the EDC agreement id or a Contract Manager key.",
-  "evidence": "CDM:contract-consumption-adapter-be:EDCContractAgreement: 'operational agreement produced by EDC negotiation finalization, distinct from the business ContractAgreement owned by Contract Manager BE'; section 8: 'These are distinct concepts; no direct integration or identifier equivalence is implied.' CDM:contract-manager-be:ContractAgreement.contractAgreementId 'UUID PK'. SIMPL-35526/AC1: 'the EDC connector sends a POST request to the API endpoint /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create'. SIMPL-35584/AC1 same pattern for .../validateAndIssue. contract-consumption-adapter-be ContractNegotiation.contractAgreementId (EDC value).",
-  "question": "Is the Contract Manager's contractAgreementId the EDC agreement id, or its own key with a separate reference to the EDC agreement?",
+  "finding": "The transitions of the usage contract are defined nowhere as one model; they can only be pieced together from AC outcomes. Three gaps follow. One request has two process status names depending on who looks: the requester sees 'Revocation requested', the counter-party 'Pending revocation' (same for reactivation). No AC or operation says what moves a contract from Pending to Active. The only state-changing operation for the agreement (StatusUpdate FINALIZED or TERMINATED, 'Final step in the process') matches none of the lifecycle transitions.",
+  "evidence": "SIMPL-31053/AC3 'changes to: Status Active, Process status Revocation requested'; SIMPL-31053/AC5 counter-party sees 'Process status Pending revocation'; SIMPL-31116/AC2 'Reactivation requested' and AC3 'Pending reactivation'; SIMPL-30959/AC1 'Process status (Pending: Empty, Accepted; Active: Empty, Revocation requested, pending revocation; Suspended: Empty, Reactivation requested, pending reactivation)'; contract-manager-be PATCH .../status 'Confirm signing of the Contract Agreement by the consumer to the provider. Final step in the process.' with StatusUpdate.status [FINALIZED, TERMINATED]; 23a: 'Pending revocation' in 15 AC clauses, 'Revocation requested', 'Reactivation requested', 'Pending reactivation' with no API or CDM value.",
+  "question": "Where is the state model of the usage contract (states, transitions, the event or operation that causes each) written down, and is 'Revocation requested' the same state as 'Pending revocation' seen from the other side?",
   "options": [
-   "Same id: the usage contract is keyed by the EDC agreement id; then the Contract Consumption CDM's 'no identifier equivalence' note must change",
-   "Different ids: the Contract Manager mints its own usage contract id and stores the EDC agreement id as a reference (for example edcContractAgreementId); the API paths then need renaming"
+   "One state per request, stored once per side, with a written UI label per role (requester, counter-party)",
+   "Two distinct states, one for each side, each with its own value in the CDM",
+   "A state table next to the CDM (from, to, trigger, operation, AC) that the lifecycle stories refer to"
   ],
-  "from_23a": [],
+  "from_23a": [
+   "stories DDD-04 'Pending revocation'",
+   "stories DDD-04 'Revocation requested'",
+   "stories DDD-04 'Reactivation requested'",
+   "stories DDD-04 'Pending reactivation'"
+  ],
   "see": [
-   "F-002"
+   "F-039",
+   "F-041",
+   "F-042",
+   "F-063"
   ]
  },
  {
   "id": "D-003",
-  "target": "cross",
-  "ids": [
-   "SIMPL-19829/AC1",
-   "SIMPL-22690/AC1",
-   "SIMPL-32511/AC1"
-  ],
+  "target": "cross: 'Terminated' and 'Pending' (contract-manager-be, contract-ui-be, SIMPL-31118, SIMPL-35692, SIMPL-34633, SIMPL-19933, SIMPL-21948)",
   "rule": "DDD-02",
   "severity": "blocker",
-  "finding": "'ContractOffer' names two different concepts. In the Contract Manager CDM it is an external class (the EDC contract offer, referenced by contractOfferId). In both APIs it is the human-readable presentation of the offer (HTML, hash, status), which the Contract UI CDM calls HumanReadableContractData. The usage contract offer of the business process is a third reading. Tests and code built from different sources will attach offer status to different objects.",
-  "evidence": "CDM:contract-manager-be:ContractOffer '<<external>>', relation 'ContractOffer \"1\" --> \"0..*\" ContractAgreement : is accepted as'; ContractAgreementData.contractOfferId. contract-manager-be#ContractOffer {humanReadable, hash, status CREATED/APPROVED/REJECTED}, operation 'Transfer contract offer presentation'. contract-ui-be#ContractOffer {humanReadable, hash, status CREATED/ACCEPTED/REJECTED}, operation 'Create contract offer presentation'. CDM:contract-ui-be:HumanReadableContractData {contractNegotiationId, humanReadableData, status, contractData}. BP7.3.1 'A Provider creates the usage contract offer'. SIMPL-19829/AC1 'a machine-readable usage contract offer ... is created in JSON format'.",
-  "question": "Are the EDC contract offer, the machine-readable usage contract offer and the human-readable offer presentation one concept or three, and which of them owns the offer status?",
+  "finding": "Two status words each name more than one thing. TERMINATED is a negotiation that ended without agreement (contract-manager-be StatusUpdate), an offer nobody decided on within the timeout (contract-ui-be), and an active contract the Provider ended with a reason (SIMPL-31118). Pending is an offer awaiting the Consumer's decision (SIMPL-32505), a 'pending contract offer' the scheduler may close (SIMPL-35692), a validation result after a technical error (SIMPL-19933/AC8) and a prefix of process statuses. SIMPL-34633 counts usage contracts by TERMINATED without saying which meaning.",
+  "evidence": "contract-manager-be StatusUpdate.status [FINALIZED, TERMINATED]; contract-ui-be ContractOffer.status description 'TERMINATED means no decision was made within the offer timeout (default 7 days)'; SIMPL-31118/AC2 'changes to: Status Terminated, Process status Empty' after 'I provide the reason for the termination'; SIMPL-35692/AC1 'pending contract offer ... the contract offer is terminated'; SIMPL-32505/AC1 \"status 'Pending' and process status empty\"; SIMPL-19933/AC8 'marked as failed or remains pending'; SIMPL-34633/AC1 lists TERMINATED.",
+  "question": "Should an offer that timed out, a negotiation that failed and a contract the Provider ended carry different values, and which one does the statistics value TERMINATED count?",
   "options": [
-   "Proposed: three terms. 'usage contract offer' (business object with the status), 'human-readable usage contract offer' (its HTML rendering and hash, a value object), 'EDC contract offer' (external, contractOfferId only)",
-   "One concept 'usage contract offer' whose rendering is an attribute; drop HumanReadableContractData and mark the EDC offer as a reference only"
+   "Distinct values per object: offer EXPIRED (or TIMED_OUT), negotiation TERMINATED, contract Terminated",
+   "Keep one word, qualified by the object it belongs to, and state in the glossary which object each value belongs to"
   ],
   "from_23a": [
-   "contract-ui-be#ContractOffer DDD-06",
-   "contract-ui-be.md#HumanReadableContractData DDD-06",
-   "contract-manager-be#ContractOffer.humanReadable DDD-08",
-   "contract-manager-be#ContractOffer.hash DDD-08",
-   "contract-manager-be#ContractOffer.status DDD-08"
+   "contract-ui-be#ContractOffer.status DDD-04"
   ],
   "see": [
-   "F-002",
-   "F-044"
+   "F-051",
+   "F-056",
+   "F-048"
   ]
  },
  {
   "id": "D-004",
-  "target": "cross",
-  "ids": [
-   "SIMPL-30959/AC1",
-   "SIMPL-32511/AC1",
-   "SIMPL-35440/AC1"
-  ],
-  "rule": "DDD-09",
+  "target": "cross: offer status and decision (contract-manager-be ContractOffer, ContractOfferStatusUpdate, PATCH /contractOffers/{contractNegotiationId}/{operation}; contract-ui-be ContractOffer, PATCH; cdm.puml; SIMPL-32505, SIMPL-35660)",
+  "rule": "DDD-04",
   "severity": "blocker",
-  "finding": "The usage contract (and its offer) has no single identity. Offer, verification, VC and one search endpoint are keyed by contractNegotiationId; the agreement, credential and status endpoints by contractAgreementId. The same collection /agreements is addressed by a negotiation id in one path and an agreement id in another. The UI overview of usage contracts shows 'Contract negotiation ID' as the contract's id. The offer is created through a path that already requires a contractAgreementId, before any agreement exists.",
-  "evidence": "contract-manager-be: POST /agreements/{contractNegotiationId}/search and GET /agreements/{contractAgreementId}; /contractOffers/{contractNegotiationId}; PUT /verifications/{contractNegotiationId}; POST /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create. contract-ui-be: /contractOffers/{contractNegotiationId}. SIMPL-30959/AC1 overview columns 'Contract negotiation ID; Resource description ID; ...'. SIMPL-32511/AC1 '/credentials/agreements/{contractAgreementId}/.../create' then 'the usage contract offer overview is created'. SIMPL-35440 'GET /verifications/{contractNegotiationId}/vc'. CDM:contract-manager-be:ContractAgreement has both contractAgreementId (PK) and contractNegotiationId.",
-  "question": "Which identifier identifies a usage contract offer and the resulting usage contract over the whole lifecycle, and under which name do the APIs expose it?",
+  "finding": "The offer state set differs in every source. contract-manager-be has CREATED, APPROVED, REJECTED; contract-ui-be has CREATED, ACCEPTED, REJECTED, TERMINATED; cdm.puml next to the UI API has CREATED, ACCEPTED, REJECTED; the register CDM has none; the ACs say 'Pending' with process status 'Accepted'. APPROVED and ACCEPTED are two live names for the Consumer's yes on the main path, and no AC uses CREATED, APPROVED or REJECTED.",
+  "evidence": "contract-manager-be ContractOffer.status and ContractOfferStatusUpdate.status enum [CREATED, APPROVED, REJECTED]; contract-ui-be ContractOffer.status enum [CREATED, ACCEPTED, REJECTED, TERMINATED]; specs/api/contract-ui-be/cdm.puml 'Allowed statuses: CREATED (default) ACCEPTED REJECTED'; CDM:contract-ui-be:HumanReadableContractData.status (no values); SIMPL-32505/AC2 \"updated process status 'Accepted' is displayed ... the status remains on 'Pending'\"; SIMPL-35660/AC1 'called with the accept operation'.",
+  "question": "Which single value set does the usage contract offer have (CDM, both APIs, ACs), and is the Consumer's yes called ACCEPTED or APPROVED?",
   "options": [
-   "One id for the whole lifecycle (for example contractNegotiationId from the first request), with contractAgreementId as an attribute set at finalisation",
-   "Two entities with two ids: usage contract offer keyed by contractNegotiationId, usage contract keyed by contractAgreementId, with a written link; then /agreements/{contractNegotiationId}/search and the offer-creating .../create path need new names"
+   "ACCEPTED everywhere (UI API, cdm.puml and the story word 'accept'); contract-manager-be renames APPROVED",
+   "APPROVED everywhere; the UI API and the stories follow",
+   "Keep both, with a written mapping owned by the Contract UI backend"
   ],
-  "from_23a": [],
+  "from_23a": [
+   "contract-manager-be#ContractOffer.status DDD-04",
+   "contract-manager-be#ContractOfferStatusUpdate.status DDD-04",
+   "contract-ui-be#ContractOffer.status DDD-04 (never used)"
+  ],
   "see": [
-   "F-001",
-   "F-002"
+   "F-056",
+   "F-057",
+   "F-036"
   ]
  },
  {
   "id": "D-005",
-  "target": "cross",
-  "ids": [
-   "SIMPL-30959/AC1",
-   "SIMPL-31053/AC2",
-   "SIMPL-31076/AC2",
-   "SIMPL-31115/AC2",
-   "SIMPL-31116/AC2",
-   "SIMPL-31117/AC2",
-   "SIMPL-31118/AC2",
-   "SIMPL-19934/AC1"
-  ],
-  "rule": "DDD-12",
+  "target": "cross: 'usage contract' (stories, BP07, BP10) and ContractAgreement (CDM, contract-manager-be)",
+  "rule": "DDD-01",
   "severity": "blocker",
-  "finding": "No lifecycle is defined once for the usage contract offer or the usage contract. The Contract Manager CDM types the status as ContractAgreementStatus but never lists its values; the Contract UI CDM has no value set at all (the values sit only in cdm.puml next to the API). The stories add Suspended, Revocation requested, Revoked, Reactivation requested and Terminated with transitions, and no API operation changes them. The 23a script found 18 value-set mismatches; they all trace back to this missing definition.",
-  "evidence": "CDM:contract-manager-be:ContractAgreement.status 'ContractAgreementStatus' (no value set in the CDM). CDM:contract-ui-be:HumanReadableContractData.status (no values); specs/api/contract-ui-be/cdm.puml 'Allowed statuses: CREATED (default) ACCEPTED REJECTED'. contract-manager-be ConfirmationResponse.status and ContractAgreementData.status INITIATED, CREATED, FINALIZING, FINALIZED, TERMINATED ('Status of the process'); StatusUpdate FINALIZED, TERMINATED. SIMPL-31053/AC2 'Revocation requested'; SIMPL-31076/AC2 'Revoked', AC3 'changed back to Active'; SIMPL-31115/AC2 'Suspended'; SIMPL-31116/AC2 'Reactivation requested'; SIMPL-31117/AC2 'Active'; SIMPL-31118/AC2 'Terminated'. 23a: 'Revocation requested' in 6 clauses, 'Reactivation requested' in 4, 'Requested' in 1, with no API or CDM value.",
-  "question": "Where is the one state machine for the usage contract offer and the usage contract written down (states, allowed transitions, who triggers each), and which operation performs each transition?",
+  "finding": "The stories and the business process say 'usage contract'; the CDM and the API say ContractAgreement. The two terms do not cover the same thing. The overview lists as 'usage contracts' also 'those still being established' with status Pending, which are offers, while the CDM says a ContractAgreement results from a negotiation. A builder cannot tell whether an offer row in the overview is a ContractAgreement, a ContractOffer, or both.",
+  "evidence": "SIMPL-30959/AC1 'an overview of all my usage contracts (including those still being established)'; SIMPL-30959 user story 'my usage contracts and usage contract offers'; CDM:contract-manager-be:ContractAgreement with 'ContractNegotiation \"1\" --> \"0..*\" ContractAgreement : results in'; BP07 dynamic view 'Usage Contract Agreement'; SIMPL-21928 Why 'based on a contract agreement'; the adapter CDM: 'EDCContractAgreement ... distinct from the business ContractAgreement owned by Contract Manager BE'; 'usage contract' occurs over 400 times in the stories, 'contract agreement' once.",
+  "question": "Does 'usage contract' start at the request (and include the offer stage), or only when the agreement is formed, and what is the CDM class for it?",
   "options": [
-   "Proposed: one state machine for the usage contract in the Contract Manager CDM, with the offer states as its first phase (Requested, Accepted, Rejected, Signed) and the contract states after it (Active, Suspended, Reactivation requested, Revocation requested, Revoked, Terminated)",
-   "Two state machines: usage contract offer (in the Contract UI CDM) and usage contract (in the Contract Manager CDM), with the hand-over state named"
+   "'Usage contract' is the business object from request to end, CDM class UsageContract (renamed from ContractAgreement), with the offer as a part",
+   "'Usage contract' is only the agreed contract (ContractAgreement); the overview shows offers and usage contracts as two kinds of rows",
+   "Keep ContractAgreement as the class name and record 'usage contract' as its business term in the glossary"
   ],
   "from_23a": [
-   "contract-manager-be#ConfirmationResponse.status DDD-04 (2)",
-   "contract-manager-be#ContractOffer.status DDD-04 (2)",
-   "contract-manager-be#ContractOfferStatusUpdate.status DDD-04 (2)",
-   "contract-manager-be#ContractAgreementData.status DDD-04 (2)",
-   "contract-manager-be#StatusUpdate.status DDD-04",
-   "contract-ui-be#ContractOffer.status DDD-04 (2)",
-   "stories DDD-04 Revocation requested",
-   "stories DDD-04 Reactivation requested",
-   "stories DDD-04 Requested"
+   "contract-manager-be.md#ContractAgreement DDD-01"
   ],
   "see": [
-   "F-004",
-   "F-005",
-   "F-018",
-   "F-037",
-   "F-048",
-   "F-049"
+   "F-033",
+   "F-022"
   ]
  },
  {
   "id": "D-006",
-  "target": "cross",
-  "ids": [
-   "SIMPL-32505/AC2",
-   "SIMPL-30959/AC1"
-  ],
-  "rule": "DDD-04",
+  "target": "cross: the usage contract offer (contract-manager-be ContractOffer, contract-ui-be ContractOffer, CDM:contract-ui-be:HumanReadableContractData, stories)",
+  "rule": "DDD-06",
   "severity": "blocker",
-  "finding": "The accepted offer has two values on the main path. The Contract UI backend stores ACCEPTED and forwards the decision to the Contract Manager, whose offer status enum has APPROVED instead. The stories say 'Accepted'. A builder of either side has to guess the translation.",
-  "evidence": "contract-ui-be#ContractOffer.status enum CREATED, ACCEPTED, REJECTED; PATCH description 'Capture user decision about ACCEPTED or REJECTED contract offer'. contract-manager-be#ContractOffer.status and #ContractOfferStatusUpdate.status enum CREATED, APPROVED, REJECTED. SIMPL-32505/AC2 'the updated status \"Accepted\"'; SIMPL-30959/AC1 'Status (Requested, Rejected, Accepted, Signed, Active)'. cdm.puml 'ACCEPTED'.",
-  "question": "Is the accepted state ACCEPTED or APPROVED in both APIs?",
+  "finding": "The offer has five names: 'usage contract offer' (business process and stories), 'contract offer' (stories, both APIs, paths /contractOffers), 'contract offer presentation' (operation names), 'Contract Offer data' (response description) and HumanReadableContractData (UI CDM). The UI CDM class is not exposed under its name and the API schema has no CDM class, so the builder of the UI backend gets two live names for its only entity.",
+  "evidence": "contract-ui-be POST /contractOffers/{contractNegotiationId} operationId createContractOfferPresentation 'Creates a contract offer presentation'; contract-manager-be operationId transferContractOfferPresentation; contract-ui-be GET 200 'Contract Offer data'; cdm/contract-ui-be.md 'class HumanReadableContractData'; BP7.3 to BP7.6 'usage contract offer'; SIMPL-30960/AC1 'Human readable version of the usage contract (offer)'.",
+  "question": "Is HumanReadableContractData the usage contract offer itself or a presentation of it, and which name do the CDM and the API share?",
   "options": [
-   "Proposed: ACCEPTED (stories, UI API, cdm.puml and the 'accept' operation all use it)",
-   "APPROVED in both"
+   "One class for the offer, named after the business process term (UsageContractOffer, or ContractOffer as the agreed short form), used in both CDMs and both APIs",
+   "Two concepts: the offer (contract-manager-be) and its presentation (contract-ui-be, HumanReadableContractData), each with its own schema name"
   ],
   "from_23a": [
-   "contract-manager-be#ContractOffer.status DDD-04",
-   "contract-manager-be#ContractOfferStatusUpdate.status DDD-04"
+   "contract-ui-be#ContractOffer DDD-06",
+   "contract-ui-be.md#HumanReadableContractData DDD-06",
+   "contract-ui-be.md#HumanReadableContractData DDD-01"
   ],
   "see": [
-   "F-004"
+   "F-057"
   ]
  },
  {
   "id": "D-007",
-  "target": "cross",
-  "ids": [
-   "SIMPL-30959/AC1",
-   "SIMPL-30960/AC1",
-   "SIMPL-32511/AC1",
-   "SIMPL-21924/AC2"
-  ],
-  "rule": "DDD-05",
-  "severity": "major",
-  "finding": "The UI labels for statuses have no written mapping to stored values. 'Requested', 'Signed' and 'Active' have no API value at all; 'Requested' also appears as an API response value in SIMPL-32511 while the enum says CREATED; 'In progress' is used for a newly created usage contract.",
-  "evidence": "SIMPL-30959/AC1 and SIMPL-30960/AC1 'Status (Requested, Rejected, Accepted, Signed, Active)'. SIMPL-32511/AC1 response \"status: 'Requested' (String)\". SIMPL-21924/AC2 'A usage contract with the status \"In progress\" is created'. SIMPL-35692/AC1 'pending contract offer', AC4 'shown with status Terminated'. contract-ui-be ContractOffer.status CREATED, ACCEPTED, REJECTED.",
-  "question": "For each UI label, which stored value does it show, and where is that mapping kept?",
-  "options": [
-   "Use the stored values as labels (no mapping needed)",
-   "Keep business labels in the UI and add a mapping table to the glossary and the UI CDM"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-004",
-   "F-032"
-  ]
- },
- {
-  "id": "D-008",
-  "target": "cross",
-  "ids": [
-   "SIMPL-31118/AC2",
-   "SIMPL-35692/AC1",
-   "SIMPL-35692/AC4",
-   "SIMPL-35660/AC3"
-  ],
-  "rule": "DDD-02",
-  "severity": "major",
-  "finding": "'Terminated' means three different things: a usage contract ended by the Provider because its termination conditions are met; an unsigned offer closed by the scheduler after the timeout (which is sent on as a reject); and a contract negotiation that ended without agreement (API value TERMINATED, EDC state).",
-  "evidence": "SIMPL-31118/AC2 'the usage contract is terminated ... changed to Terminated'. SIMPL-35692/AC1 'the contract offer is terminated', Technical Description 'Send a rejection request to the Contract Manager /contractOffers/{contractNegotiationId}/reject'. SIMPL-35660/AC3 'so that EDC terminates the negotiation'. contract-manager-be StatusUpdate.status FINALIZED, TERMINATED. CDM:contract-consumption-adapter-be NegotiationState TERMINATED 'Negotiation ended without agreement'.",
-  "question": "Should an offer closed by timeout and a contract ended by the Provider carry different state names?",
-  "options": [
-   "Proposed: 'Terminated' only for a usage contract ended by the Provider; 'Expired' (or 'Rejected' with reason timeout) for an offer closed by the scheduler; TERMINATED stays an EDC negotiation state",
-   "Keep 'Terminated' for both and add a reason field"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-037",
-   "F-004"
-  ]
- },
- {
-  "id": "D-009",
-  "target": "SIMPL-19938",
-  "ids": [
-   "SIMPL-19938/AC1.1",
-   "SIMPL-19938/AC5",
-   "SIMPL-19927/AC1",
-   "SIMPL-19934/AC1"
-  ],
-  "rule": "DDD-02",
-  "severity": "major",
-  "finding": "'Signed usage contract' is used for the offer signed only by the Consumer and for the contract signed by both. The business process keeps them apart ('signed usage contract offer' after the Consumer signs, 'signed usage contract' after the Provider signs), but SIMPL-19938 says the Provider receives 'a signed usage contract' from the Consumer.",
-  "evidence": "BP7.5.2 'stores the signed usage contract offer and provide it to the Provider'; BP7.7.2 'A Provider stores the signed usage contract'. SIMPL-19938/AC1.1 'I receive a signed usage contract from a Consumer And I digitally sign the usage contract'; AC5 'a usage contract is received by the Provider'. SIMPL-19927/AC1 'fully-signed usage contract'; SIMPL-19934/AC1 'the final contract signed by both parties'.",
-  "question": "Do the stories adopt the business process pair 'signed usage contract offer' (Consumer signature only) and 'signed usage contract' (both signatures)?",
-  "options": [
-   "Proposed: yes; retire 'fully-signed usage contract' and 'final contract signed by both parties' as synonyms of 'signed usage contract'"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-007"
-  ]
- },
- {
-  "id": "D-010",
-  "target": "cross",
-  "ids": [
-   "SIMPL-35677/AC1",
-   "SIMPL-21948/AC1",
-   "SIMPL-19933/AC1"
-  ],
-  "rule": "DDD-01",
-  "severity": "major",
-  "finding": "The check of the other party's signed offer or contract is called 'validate' in the business process and most stories, and 'verify' in the API and SIMPL-35677, which implements BP 7.8.1. The business process uses 'verify' for a different step (access policy and existing contract, BP 7.2).",
-  "evidence": "BP7.6.1 'A Provider validates the signed usage contract offer'; BP7.8.1 'A Consumer validates the signed usage contract'; BP7.2.1 'verifies the access policies'; BP7.2.2 'verifies existence of a usage contract'. contract-manager-be PUT /verifications/{contractNegotiationId}, operationId contract#verifyCredential, VerificationConfirmationResponse. SIMPL-35677 title 'Contract Manager verify contract on consumer side', AC1 'the providers VC is verified'. SIMPL-21948/AC1 'the validation result is marked as successful'. SIMPL-35863 '/isValid/...'.",
-  "question": "Should the API resource and the stories use 'validation' for the signed offer and contract check, and keep 'verify' for the BP 7.2 checks?",
-  "options": [
-   "Proposed: 'validate' / 'validation' for BP 7.6 and 7.8 (business process wording); 'verify' only for BP 7.2",
-   "Keep /verifications and record 'verification' as a synonym in the glossary"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-003",
-   "F-011"
-  ]
- },
- {
-  "id": "D-011",
-  "target": "cross",
-  "ids": [
-   "SIMPL-30959/AC1",
-   "SIMPL-32509/AC1",
-   "SIMPL-35526",
-   "SIMPL-32511/AC1"
-  ],
-  "rule": "DDD-09",
-  "severity": "major",
-  "finding": "The resource a contract covers is identified by three different ids under three names: resourceDescriptionId in the stories and the UI overview, assetId in the Contract Manager API and CDM, and selfDescriptionId in SIMPL-35526. No source says how they relate, so the overview cannot show 'Resource description ID' for a contract stored with an assetId.",
-  "evidence": "SIMPL-30959/AC1 'Resource description ID'; SIMPL-32509/AC1 'resourceDescriptionId (UUID)'; SIMPL-19824 'resource description'. contract-manager-be ContractAgreementCreate.assetId, ContractAgreementData.assetId; CDM:contract-manager-be:Asset (external), ContractAgreement.assetId. SIMPL-35526 technical notes 'use selfDescriptionId instead of assetId + contractDefinitionId'. CDM:consent-management-be:ResourceDescription (owned by Federated Catalogue); CDM:contract-consumption-adapter-be:Dataset.assetId.",
-  "question": "Is the usage contract linked to the resource description (catalogue identity) or to the EDC asset, and under which name?",
-  "options": [
-   "Proposed: reference the resource description by resourceDescriptionId (catalogue owns it); keep assetId only as the EDC reference",
-   "Keep assetId and document how a resource description id is derived from it"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-044",
-   "F-046"
-  ]
- },
- {
-  "id": "D-012",
-  "target": "contract-manager-be.md#VerifiableCredential",
-  "rule": "DDD-13",
-  "severity": "major",
-  "finding": "The Contract Manager CDM defines VerifiableCredential as its own class with its own attributes, while the Issuer Service CDM owns VerifiableCredential with different attributes and the Wallet CDM calls the stored object Credential. The API schema follows the W3C data model, which neither CDM matches. The class should be external and point to its owner.",
-  "evidence": "CDM:contract-manager-be:VerifiableCredential {credentialType, issuer, issuanceDate, validFrom, validUntil, credentialStatus, credentialSubject}, no <<external>> stereotype. CDM:issuer-service-be:VerifiableCredential {type[], issuanceDate, validity, schema}, CredentialStatusType ACTIVE, REVOKED, SUSPENDED. CDM:wallet-service-be:Credential {type, issuer}. contract-manager-be#VerifiableCredential '@context, id, type, name, description, issuer, issuanceDate, credentialSubject, validFrom, validUntil, credentialStatus, credentialSchema, refreshService, termsOfUse, evidence, proof' ('W3C Verifiable Credential').",
-  "question": "Should the Contract Manager CDM mark VerifiableCredential as external (owned by the VC Issuer) and keep only the reference it needs?",
-  "options": [
-   "Proposed: yes, <<external>> VerifiableCredential owned by Issuer Service BE, with the relation 'usage contract is signed by'; no attributes redefined"
-  ],
-  "from_23a": [
-   "contract-manager-be#VerifiableCredential.* DDD-08 (10)"
-  ],
-  "see": [
-   "F-025"
-  ]
- },
- {
-  "id": "D-013",
-  "target": "contract-manager-be.md",
-  "rule": "DDD-13",
-  "severity": "major",
-  "finding": "The external classes of the Contract Manager CDM name no owner, and their names differ from the owners' CDMs: Asset (catalogue says ResourceDescription, the consumption CDM says Dataset), Provider and Consumer as classes (the owners model Participant with a role), ContractNegotiation and ContractDefinition (the consumption CDM names them EDCContractNegotiation and EDCContractDefinition, owned by the EDC Connector).",
-  "evidence": "CDM:contract-manager-be: ContractDefinition, ContractNegotiation, ContractOffer, Asset, Provider, Consumer, all '<<external>>' with no owner. CDM:contract-consumption-adapter-be: 'Participant | Identity Provider', 'PartyRole ... is an interaction role, not a Participant attribute', EDCContractNegotiation and EDCContractDefinition 'External, EDC Connector'. CDM:consent-management-be: Participant (Identity Provider), ResourceDescription (Federated Catalogue), PartyType PROVIDER, CONSUMER.",
-  "question": "Should the Contract Manager CDM reference external concepts by their owners' names and list each owner?",
-  "options": [
-   "Proposed: Participant (Identity Provider) with roles Provider and Consumer; ResourceDescription (Federated Catalogue); EDC contract negotiation, definition and offer marked as EDC Connector references"
-  ],
-  "from_23a": [],
-  "see": []
- },
- {
-  "id": "D-014",
-  "target": "cross",
-  "ids": [
-   "SIMPL-22690/AC1",
-   "SIMPL-35660/AC1",
-   "SIMPL-35677/AC1",
-   "SIMPL-35584/AC1"
-  ],
-  "rule": "DDD-14",
-  "severity": "major",
-  "finding": "The Contract Manager API speaks the EDC connector's language: its paths and payloads are keyed on contract negotiation, contract definition, asset and contract offer ids, and its info says it is for 'interaction with the Dataspace connector'. The translation to EDC also sits in two places: the stories have the Contract Manager call EDC endpoints directly, while SIMPL-22690 and flow.puml put a Contract Orchestrator and Kafka in between. The business process notes that negotiation of terms is not a current requirement, yet 'contract negotiation' is the main key.",
-  "evidence": "contract-manager-be info.description 'Contract Manager HTTP APIs for interaction with the Dataspace connector'; paths with {contractNegotiationId}, {contractDefinitionId}; ContractAgreementCreate {contractNegotiationId, assetId, providerId, consumerId, contractOfferId}. SIMPL-35660 'the EDC endpoint /signed is called'; SIMPL-35677 '/isValid/{contractNegotiationId}/true is called'; SIMPL-35584 'Inform EDC by calling the sign endpoint'. SIMPL-22690 'Contract UI Frontend -> Contract UI Backend -> Contract Backend -> Kafka -> Contract Orchestrator -> EDC'; flow.puml participants EDC, Contract orchestrator, Contract backend. BP07 README: 'usage contract term negotiation ... is not a current requirement'.",
-  "question": "Where is the one translation layer between Contract Management and the EDC connector (Contract Manager itself, or the Contract Orchestrator), and which business terms does the Contract Manager API use instead of EDC terms?",
-  "options": [
-   "Proposed: one anti-corruption layer (the Contract Orchestrator, if it is kept) that maps EDC negotiation, agreement and asset ids to usage contract terms; the Contract Manager API then uses usage contract offer, usage contract and resource description",
-   "The Contract Manager is the translation layer; drop the Contract Orchestrator from the flow and record the EDC term mapping in its CDM"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-021",
-   "F-029"
-  ]
- },
- {
-  "id": "D-015",
-  "target": "cross",
-  "ids": [
-   "SIMPL-35692/AC1",
-   "SIMPL-22690/AC1",
-   "SIMPL-35660/AC1"
-  ],
-  "rule": "DDD-11",
-  "severity": "major",
-  "finding": "The usage contract offer is changed in two components with no named root. The Contract UI backend stores the offer and its status and takes the accept or reject decision; the Contract Manager has its own PATCH on the same path, a PUT that sets the offer status 'on UI side', and creates the offer through the agreement path. It is not said which component owns the offer aggregate.",
-  "evidence": "contract-ui-be POST, GET, PATCH /contractOffers/{contractNegotiationId}[/{operation}]. contract-manager-be POST /contractOffers/{contractNegotiationId} ('Transfers a contract offer presentation to contract-ui-backend'), PATCH /contractOffers/{contractNegotiationId}/{operation}, PUT /contractOffers/{contractNegotiationId}/update ('Get status update from provider side and transfer it to UI side'). CDM:contract-ui-be:HumanReadableContractData.status. SIMPL-35692 'Mark it as terminated in contract UI database' then reject via the Contract Manager.",
-  "question": "Which component is the root of the usage contract offer (holds its state and performs its transitions), and which only shows it?",
-  "options": [
-   "Contract Manager owns the offer; the Contract UI backend keeps a read model",
-   "Contract UI backend owns the offer until acceptance; the Contract Manager owns the usage contract after it"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-005",
-   "F-044"
-  ]
- },
- {
-  "id": "D-016",
-  "target": "cross",
-  "ids": [
-   "SIMPL-21948/AC2",
-   "SIMPL-19933/AC2",
-   "SIMPL-31053/AC1",
-   "SIMPL-28846/AC2",
-   "SIMPL-34633/AC1",
-   "SIMPL-21966/AC1"
-  ],
-  "rule": "DDD-06",
-  "severity": "major",
-  "finding": "Several business objects the stories rely on have no CDM class and no API schema: the validation result with its rejection reason, the revocation request with its reason, the suspension and reactivation reasons, the Contract Clause document with its hash metadata, the usage contract audit data and the notification request. The code writer will invent their names.",
-  "evidence": "SIMPL-21948 table 'Validation result ... SUCCESS | REJECTED / FAILED ... Rejection reason INVALID_PROVIDER_SIGNATURE ...'; SIMPL-19933/AC2 'the rejection reason indicates invalid Consumer signature'. SIMPL-31053/AC1 'provide a reason for the revocation request'; SIMPL-31115/AC2 'provide a reason for the suspension'; SIMPL-31116/AC2 'provide a justification'. SIMPL-28846/AC2 'document metadata including hash, hashAlgorithm, document reference / source reference and documentId, documentName, mediaType'. SIMPL-34633 'the usage contract audit', 'amount of usage contracts per status'. SIMPL-21966 'EmailNotification'. None in CDM:contract-manager-be or CDM:contract-ui-be.",
-  "question": "Which of these are Contract Management business objects that belong in its CDM, and which are owned elsewhere (Notification Service, document storage, logging and monitoring)?",
-  "options": [
-   "Proposed: add ValidationResult (with rejection reason) and the lifecycle request objects to the Contract Manager CDM; mark EmailNotification external (Notification Service); decide the owner of the Contract Clause document before modelling it"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-009",
-   "F-013",
-   "F-015",
-   "F-023"
-  ]
- },
- {
-  "id": "D-017",
-  "target": "cross",
-  "ids": [
-   "SIMPL-32511/AC1"
-  ],
+  "target": "contract-ui-be ContractOffer (GET /contractOffers, GET and PATCH /contractOffers/{contractNegotiationId})",
   "rule": "DDD-08",
-  "severity": "major",
-  "finding": "The attributes of the human-readable offer have three sets of names: humanReadable and hash in both APIs, humanReadableData and contractData in the Contract UI CDM, and usageContract (html) and usageContractHash in the SIMPL-32511 response. The hash is one concept with two names.",
-  "evidence": "contract-manager-be#ContractOffer and contract-ui-be#ContractOffer {humanReadable 'Human readable format of contract offer in html format', hash 'Hash calculated for human readable field', status}. CDM:contract-ui-be:HumanReadableContractData {contractNegotiationId, humanReadableData, status, contractData}. SIMPL-32511/AC1 response 'usageContract (html) usageContractHash'.",
-  "question": "Which attribute names does the human-readable usage contract offer use in the CDM and both APIs?",
+  "severity": "blocker",
+  "finding": "The fields of the offer have two names in the same API. The schema has humanReadable, hash and status. The examples of all three read operations, and the CDM, have humanReadableData, hashData, contractData, createdDate, lastUpdatedDate and contractNegotiationId. A test written from the example and code written from the schema will not agree on the main path. contractData has no definition anywhere.",
+  "evidence": "contract-ui-be components.schemas.ContractOffer properties [humanReadable, hash, status]; contract-ui-be GET /contractOffers/{contractNegotiationId} 200 example 'humanReadableData: ..., contractData: null, hashData: ..., createdDate: ..., lastUpdatedDate: ...'; CDM:contract-ui-be:HumanReadableContractData.humanReadableData, .contractData, .contractNegotiationId; contract-manager-be ContractOffer [humanReadable, hash, status].",
+  "question": "Which field names does the offer carry on the wire (humanReadable or humanReadableData, hash or hashData), and what is contractData?",
   "options": [
-   "Proposed: humanReadable and hash (already in both APIs); align the UI CDM and SIMPL-32511 to them",
-   "humanReadableContent and contentHash everywhere"
+   "The schema is right (humanReadable, hash); fix the examples and the CDM",
+   "The examples are right (humanReadableData, hashData, contractData, dates, contractNegotiationId); fix the schema and add the fields to the CDM"
   ],
   "from_23a": [
    "contract-manager-be#ContractOffer.humanReadable DDD-08",
    "contract-manager-be#ContractOffer.hash DDD-08"
   ],
   "see": [
-   "F-032"
+   "F-033"
+  ]
+ },
+ {
+  "id": "D-008",
+  "target": "CDM:contract-manager-be (ContractOffer, ContractNegotiation, ContractDefinition, Asset, Provider, Consumer)",
+  "rule": "DDD-13",
+  "severity": "major",
+  "finding": "The Contract Manager CDM marks six classes as <<external>> but names no owner for any of them. For ContractOffer the mark looks wrong: this component creates the offer, sends it to the UI backend and changes its status, and the UI CDM models it as its own class. Provider and Consumer are roles; the context CDMs model the party as Participant (Identity Provider) with a PartyRole.",
+  "evidence": "cdm/contract-manager-be.md 'class ContractOffer { <<external>> }' and the same for ContractDefinition, ContractNegotiation, Asset, Provider, Consumer, with no owner text; SIMPL-19829 'I want to create the machine-readable usage contract offer'; contract-manager-be POST /contractOffers/{contractNegotiationId} 'Transfers a contract offer presentation', PUT /contractOffers/{contractNegotiationId}/update 'Set contract offer status'; cdm/consent-management-be.md and cdm/contract-consumption-adapter-be.md 'Participant ... Identity Provider'; adapter CDM 'PartyRole ... CONSUMER, PROVIDER'.",
+  "question": "Who owns the usage contract offer, and which component owns each external class of the Contract Manager CDM?",
+  "options": [
+   "The offer is owned by Contract Management (one of its two services); the other external classes get an owner line as in the consent and adapter CDMs (connector for negotiation and definition, Federated Catalogue for the resource description, Identity Provider for Participant)",
+   "The offer is the connector's (EDC) offer and Contract Management only keeps a presentation of it; then the presentation needs its own owned class"
+  ],
+  "from_23a": [
+   "contract-manager-be#ContractOffer.status DDD-08"
+  ],
+  "see": []
+ },
+ {
+  "id": "D-009",
+  "target": "cross: offer status in contract-manager-be and contract-ui-be (SIMPL-35692, SIMPL-35660)",
+  "rule": "MSV-01",
+  "severity": "major",
+  "finding": "Two services of the component each keep and change the offer status with their own values. The UI backend stores it in its own database and terminates offers on its own clock; the Contract Manager stores CREATED, APPROVED, REJECTED and pushes 'status update from provider side' to the UI side. Which service is the source of truth for the offer state is not written down.",
+  "evidence": "SIMPL-35692 Technical Description 'Mark it as terminated in contract UI database' then 'Send a rejection request to the Contract Manager /contractOffers/{contractNegotiationId}/reject'; contract-manager-be PUT /contractOffers/{contractNegotiationId}/update 'Get status update from provider side and transfer it to UI side'; contract-manager-be ContractOffer.status [CREATED, APPROVED, REJECTED] versus contract-ui-be [CREATED, ACCEPTED, REJECTED, TERMINATED].",
+  "question": "Which service owns the state of the usage contract offer, and is the other one a read copy?",
+  "options": [
+   "Contract Manager owns it; the UI backend keeps a copy and asks the Contract Manager for every change, including the timeout",
+   "The UI backend owns the Consumer's decision and the timeout; the Contract Manager owns the negotiation outcome"
+  ],
+  "from_23a": [],
+  "see": [
+   "F-063",
+   "F-052"
+  ]
+ },
+ {
+  "id": "D-010",
+  "target": "CDM:contract-manager-be:VerifiableCredential; contract-manager-be VerifiableCredential, VerifyCredentialRequest",
+  "rule": "DDD-13",
+  "severity": "major",
+  "finding": "The Contract Manager CDM defines VerifiableCredential as its own class with seven attributes, while the issuer service CDM owns a class of the same name with other attribute names, and the wallet CDM calls it Credential. The API carries the full W3C credential. The attribute names already differ: credentialType against type, validFrom and validUntil against validity, credentialStatus against the issuer's CredentialStatusType.",
+  "evidence": "cdm/contract-manager-be.md 'class VerifiableCredential { credentialType, issuer, issuanceDate, validFrom, validUntil, credentialStatus, credentialSubject }' (no <<external>>); cdm/issuer-service-be.md 'class VerifiableCredential { type[], issuanceDate, validity, schema }' and 'CredentialStatusType ACTIVE REVOKED SUSPENDED'; cdm/wallet-service-be.md 'class Credential { type, issuer }'; contract-manager-be VerifiableCredential.type 'Type definitions for the credential'.",
+  "question": "Is the verifiable credential an external class owned by the VC Issuer, referenced by identity, or does Contract Management own a usage-contract-specific view of it?",
+  "options": [
+   "External, owned by the VC Issuer; the Contract Manager CDM keeps only the link 'ContractAgreement is signed by VerifiableCredential'",
+   "Owned view named for its purpose (for example UsageContractCredential) with only the attributes the component uses"
+  ],
+  "from_23a": [
+   "contract-manager-be#VerifiableCredential.type DDD-08"
+  ],
+  "see": [
+   "F-059",
+   "F-065"
+  ]
+ },
+ {
+  "id": "D-011",
+  "target": "cross: identities (contract-manager-be paths and schemas, contract-ui-be paths, contract-consumption-adapter-be TransferRequest, SIMPL-30959, SIMPL-21928)",
+  "rule": "DDD-09",
+  "severity": "major",
+  "finding": "The usage contract and the offer each have more than one identity name. The contract is addressed by contractAgreementId, but also by contractNegotiationId (POST /agreements/{contractNegotiationId}/search, the UI key 'Contract negotiation ID') and by the pair contractAgreementId plus contractDefinitionId; the adapter calls the agreement reference contractId. The offer is addressed by contractNegotiationId in every path, yet ContractAgreementData also has a contractOfferId. The CDM does not say which id identifies which class.",
+  "evidence": "contract-manager-be GET /agreements/{contractAgreementId}; POST /agreements/{contractNegotiationId}/search; POST /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create; ContractAgreementData.contractOfferId 'Contract offer ID' (example 'C1-12-33'); contract-ui-be /contractOffers/{contractNegotiationId}; adapter TransferRequest.contractId; adapter CDM 'EDCContractAgreement ... referenced by contractAgreementId/contractId'; SIMPL-30959/AC1 'Contract negotiation ID' as first column; SIMPL-21928/AC2 'usage contract offer identifier / contractNegotiationId'.",
+  "question": "What is the identity of the usage contract and of the offer, and are contractOfferId and contractNegotiationId the same offer?",
+  "options": [
+   "The usage contract is identified by contractAgreementId and the offer by contractNegotiationId; contractOfferId is the connector's offer reference, marked as such",
+   "contractNegotiationId identifies the whole usage contract from request to end; contractAgreementId is an attribute set at agreement"
+  ],
+  "from_23a": [],
+  "see": [
+   "F-002",
+   "F-033"
+  ]
+ },
+ {
+  "id": "D-012",
+  "target": "contract-manager-be (all paths and ContractAgreementCreate, ContractAgreementData); CDM:contract-manager-be:ContractAgreement",
+  "rule": "DDD-14",
+  "severity": "major",
+  "finding": "The Contract Manager API is written in the connector's language. Its keys and fields are the connector's (contractNegotiationId, contractDefinitionId, contractAgreementId, assetId, contractOfferId), its status values follow the negotiation state machine, and its CDM keys the business ContractAgreement by the connector's agreement id. The adapter CDM states that the connector's agreement is distinct from the business ContractAgreement and that 'no identifier equivalence is implied', which contradicts the Contract Manager paths. Where the translation between the two models sits is not written down.",
+  "evidence": "contract-manager-be info.description 'Contract Manager HTTP APIs for interaction with the Dataspace connector'; contract-manager-be ContractAgreementCreate {contractNegotiationId, assetId, providerId, consumerId, contractOfferId}; CDM:contract-manager-be:ContractAgreement.contractAgreementId 'UUID PK'; adapter CDM 'These are distinct concepts; no direct integration or identifier equivalence is implied'; adapter NegotiationState includes FINALIZED and TERMINATED; SIMPL-19934/AC1 'marks the contract negotiation state as Finalized'.",
+  "question": "Is the business usage contract identified by the connector's agreement id, and which part of the component translates connector terms into its own?",
+  "options": [
+   "The connector-facing operations form the anti-corruption layer and keep connector terms; the UI-facing operations and the CDM use the component's own terms and ids",
+   "The business usage contract reuses the connector's agreement id on purpose; the adapter CDM note is corrected"
+  ],
+  "from_23a": [],
+  "see": []
+ },
+ {
+  "id": "D-013",
+  "target": "cross: 'resource description' (stories, BP07) and assetId / Asset (contract-manager-be, CDM)",
+  "rule": "DDD-14",
+  "severity": "major",
+  "finding": "The stories and the business process speak of the resource description (and resource); the API and the CDM only know assetId and Asset, the connector's word. 'Asset' never occurs in the stories. A third name, 'resource definition', appears in SIMPL-35994. Whether assetId holds the resource description id, the connector asset id, or something else is not stated, and the overview needs a 'Resource description ID' and a 'Resource name' that no API carries.",
+  "evidence": "SIMPL-19824/AC1 'for this Consumer and resource description'; SIMPL-19829 'for the requested resource description'; SIMPL-30959/AC1 'Resource description ID; Resource name'; SIMPL-35994/AC1 'resource definition'; contract-manager-be ContractAgreementData.assetId 'Asset ID', search body assetId 'Contract asset Id'; CDM:contract-manager-be Asset <<external>>; BP07 prerequisites 'resource description must be published in the catalogue'; consent CDM 'ResourceDescription ... Federated Catalogue'.",
+  "question": "Is assetId the identifier of the resource description, and should the CDM reference ResourceDescription (owned by the Federated Catalogue) instead of Asset?",
+  "options": [
+   "Reference ResourceDescription in the CDM and name the field resourceDescriptionId in the UI-facing API; keep assetId only on connector-facing operations with a stated mapping",
+   "Keep assetId and Asset, and record in the glossary that the asset is the connector's view of one resource description"
+  ],
+  "from_23a": [],
+  "see": [
+   "F-002",
+   "F-033"
+  ]
+ },
+ {
+  "id": "D-014",
+  "target": "CDM:contract-manager-be:ContractAgreement.status; CDM:contract-ui-be:HumanReadableContractData.status",
+  "rule": "DATA-07",
+  "severity": "major",
+  "finding": "Neither CDM lists the values of its status attributes. ContractAgreement.status is typed ContractAgreementStatus with no enumeration; HumanReadableContractData.status has no type or values. The values live only in the API enums and in a cdm.puml next to the UI API that is not the registered CDM and lacks TERMINATED.",
+  "evidence": "cdm/contract-manager-be.md 'status: ContractAgreementStatus' (no value set); cdm/contract-ui-be.md 'status' (no value set); specs/api/contract-ui-be/cdm.puml 'Allowed statuses: CREATED (default) ACCEPTED REJECTED'; contract-ui-be ContractOffer.status includes TERMINATED; 23a: 'enum values not in a CDM value set (the CDM has no value sets)' for 5 schemas.",
+  "question": "Which value sets will the CDMs list for the agreement status and the offer status (see D-001, D-004)?",
+  "options": [
+   "Add the value sets to the registered CDMs once D-001 and D-004 are decided, and retire cdm.puml",
+   "Point the registered CDM to cdm.puml as the source of the values and keep both in step"
+  ],
+  "from_23a": [
+   "contract-manager-be#ConfirmationResponse.status DDD-04",
+   "contract-manager-be#ContractAgreementData.status DDD-04",
+   "contract-manager-be#StatusUpdate.status DDD-04",
+   "contract-ui-be#ContractOffer.status DDD-04"
+  ],
+  "see": [
+   "F-056"
+  ]
+ },
+ {
+  "id": "D-015",
+  "target": "cross: UI labels (SIMPL-30959, SIMPL-30960, SIMPL-31053 to SIMPL-31118, SIMPL-32505, SIMPL-35692/AC4)",
+  "rule": "DDD-05",
+  "severity": "major",
+  "finding": "The UI shows labels that are not stored values, and no mapping is written. 'Empty' is a label for no process status. Labels change case between stories ('pending revocation' in SIMPL-30959, 'Pending revocation' in SIMPL-31053). SIMPL-35692/AC4 shows 'status Terminated' for an offer whose stored value is TERMINATED, but the overview status list has no place for a terminated or rejected offer.",
+  "evidence": "SIMPL-30959/AC1 'Process status (Pending: Empty, Accepted; Active: Empty, Revocation requested, pending revocation; ...)'; SIMPL-31053/AC5 \"Process status 'Pending revocation'\"; SIMPL-32505/AC4 \"Status 'Pending', Process status 'Empty'\"; SIMPL-35692/AC4 'the offer is shown with status Terminated'; contract-ui-be ContractOffer.status [CREATED, ACCEPTED, REJECTED, TERMINATED].",
+  "question": "Where is the table that maps each stored status value to its UI label, per role?",
+  "options": [
+   "A label table in the glossary (stored value, UI label, role), owned by the Contract UI backend",
+   "UI labels equal the stored values in title case; 'Empty' means the field is absent"
+  ],
+  "from_23a": [
+   "contract-ui-be#ContractOffer.status DDD-04 (never used)"
+  ],
+  "see": [
+   "F-035",
+   "F-056"
+  ]
+ },
+ {
+  "id": "D-016",
+  "target": "cross: story concepts without a CDM class or API schema (SIMPL-19933, SIMPL-21948, SIMPL-28846, SIMPL-21966, SIMPL-31047, SIMPL-31053 to SIMPL-31118, SIMPL-34633, SIMPL-30959)",
+  "rule": "DDD-03",
+  "severity": "major",
+  "finding": "Many business concepts of the stories have no CDM class, attribute or API schema, so the glossary cannot give them a CDM class: validation result and rejection reason, process status, the reason of a revocation, suspension, reactivation, termination or rejection, revocation request and reactivation request, the link to a contract consent assertion, the Contract Clause document and its metadata, the notification request, the usage contract statistics, the expiration date, and the resource, Consumer and Provider names.",
+  "evidence": "SIMPL-21948 table 'Validation result ... SUCCESS ... REJECTED / FAILED ... Rejection reason INVALID_PROVIDER_SIGNATURE'; SIMPL-31053/AC3 'I provide the reason for the revocation (free text)'; SIMPL-31047/AC1 'contract linked to a contract consent assertion'; SIMPL-28846/AC2 'document metadata including hash, hashAlgorithm, document reference / source reference and documentId, documentName, mediaType'; SIMPL-21966/AC1 'creates a notification request'; SIMPL-34633/AC1 'number of usage contracts grouped by their current status'; SIMPL-30959/AC1 'Expiration date'; CDM:contract-manager-be has only ContractAgreement and VerifiableCredential as owned classes.",
+  "question": "Which of these concepts belong in the Contract Management CDM, and which belong to another component?",
+  "options": [
+   "Add owned classes or attributes for validation result, rejection reason, lifecycle request, reason, process status, expiration date and Contract Clause document; reference consent assertion and notification as external",
+   "Move the Contract Clause document to the component that serves the upload (SIMPL-28846 sits under BP05B) and keep the rest here"
+  ],
+  "from_23a": [],
+  "see": [
+   "F-013",
+   "F-029",
+   "F-033",
+   "F-037",
+   "F-039",
+   "F-047"
+  ]
+ },
+ {
+  "id": "D-017",
+  "target": "cross: signed artefacts (BP07.07, BP07.10, BP7.5 to BP7.8, SIMPL-19927, SIMPL-19933, SIMPL-19934, SIMPL-19938, SIMPL-21948, SIMPL-21966)",
+  "rule": "DDD-02",
+  "severity": "major",
+  "finding": "The words for the signed artefacts overlap. The business process requirements separate the 'signed usage contract offer' (signed by the Consumer, BP7.5 and BP7.6) from the 'signed usage contract' (signed by both, BP7.7 and BP7.8). The stories add 'fully-signed usage contract', 'final contract signed by both parties', 'finalized contract' and 'Consumer signed contract offer data'. 'Finalised' has two meanings: BP07.07 has the Consumer store the 'finalised usage contract' right after the Consumer signs, before the Provider signs in BP07.09, while SIMPL-19934 calls only the contract signed by both 'finalized'.",
+  "evidence": "BP07.06 'they sign the usage contract' then BP07.07 'The Consumer securely stores the finalised usage contract'; BP07.09 'the Provider signs the usage contract'; BP7.5.2 'stores the signed usage contract offer'; BP7.7.2 'stores the signed usage contract'; SIMPL-19927/AC1 'fully-signed usage contract'; SIMPL-19934 'the finalized contract is signed by both parties', AC1 'the final contract signed by both parties'; SIMPL-19933 'Consumer signed contract offer data'.",
+  "question": "Does 'finalised' mean signed by the Consumer or signed by both, and which artefact does the Consumer store at BP07.07?",
+  "options": [
+   "Use the BP7.x pair: 'signed usage contract offer' (Consumer signature) and 'signed usage contract' (both signatures); 'finalised' only for the second",
+   "BP07.07 is right: the Consumer stores its signed offer; rename it in BP07 to 'signed usage contract offer'"
+  ],
+  "from_23a": [],
+  "see": [
+   "F-008",
+   "F-011"
   ]
  },
  {
   "id": "D-018",
-  "target": "cross",
-  "rule": "DATA-01",
+  "target": "cdm/contract-manager-be.md, cdm/contract-ui-be.md, cdm/contract-consumption-adapter-be.md, cdm-index.md",
+  "rule": "DATA-29",
   "severity": "major",
-  "finding": "Each API has a CDM in the register, but all three are 'In review, not approved for delivery'. The Contract Manager CDM has two own classes and the Contract UI CDM one, against about ten business objects in the stories. The two Contract Management CDMs still point to API definitions in the old development/contract-billing repositories, not to the APIs they describe.",
-  "evidence": "cdm-index.md rows 'Contract Manager BE | C&B Team | In review | No', 'Contract UI BE | C&B Team | In review | No', 'Contract Consumption BE | Data01 | In review | No'. CDM:contract-manager-be classes ContractAgreement, VerifiableCredential (own) plus six external; CDM:contract-ui-be one class. contract-manager-be.md 'API definition: https://code.europa.eu/simpl/simpl-open/development/contract-billing/contract/...'; contract-ui-be.md '.../development/contract-billing/contract-ui-backend/...'. sources.yaml api projects under simpl-open/governance/contract-management/.",
-  "question": "When will the Contract Manager and Contract UI CDMs be completed (offer, lifecycle, validation result), linked to the current API repositories and approved?",
+  "finding": "The three CDMs are 'In review', not approved for delivery. The two own CDMs point to API definitions in the former repositories (development/contract-billing/...), not to the APIs of this input set, so CDM and API are not one versioned source. The UI backend has two CDMs (the registered one and cdm.puml next to the API) that already disagree, and the offer status change of December (TERMINATED) reached the API but no CDM.",
+  "evidence": "cdm-index.md 'Contract Manager BE | C&B Team | In review | No' and 'Contract UI BE | C&B Team | In review | No'; cdm/contract-manager-be.md 'API definition: https://code.europa.eu/simpl/simpl-open/development/contract-billing/contract/...'; cdm/contract-ui-be.md '.../development/contract-billing/contract-ui-backend/-/blob/develop/...'; specs/README.md 'a new offer status TERMINATED' (contract-ui-be f5448c1, 2 Dec 2026); cdm/SOURCES.json contract-ui-be CDM commit of 2026-11-11.",
+  "question": "Will the CDMs move next to the APIs in the governance repositories and be approved before the build?",
+  "options": [
+   "Move each CDM to the repository of its API, update the link, add TERMINATED, and approve",
+   "Build against the CDMs as they are and record the gaps in the glossary as open"
+  ],
   "from_23a": [
    "contract-manager-be DATA-01",
    "contract-ui-be DATA-01",
@@ -428,174 +368,101 @@
  },
  {
   "id": "D-019",
-  "target": "cross",
-  "rule": "DDD-15",
-  "severity": "major",
-  "finding": "There is no context map for Contract Management, although it depends on at least seven other contexts (EDC connector, VC Issuer, Signer Service, Wallet, Notification Service, Consent Management, Federated Catalogue). The register links a concept reference index that is not in the snapshot. The consumption and consent CDMs carry traceability tables; the two Contract Management CDMs do not, so the consent CDM's reference to ContractAgreement is not mirrored.",
-  "evidence": "cdm-index.md 'Related indexes: CDM Concept Ownership and Reference Index (./cdm-concept-reference-index.md)' (not in cdm/). CDM:consent-management-be 'Referenced concepts, by owning CDM: Contract Manager | ContractAgreement'. CDM:contract-consumption-adapter-be 'CDM Traceability' section. CDM:contract-manager-be and CDM:contract-ui-be: no traceability section. bp07-dynamic-view.md participants connector, contract-manager, vc-issuer, signer-service, wallet. SIMPL-21966 Notification Service; SIMPL-31047 consent manager.",
-  "question": "Who draws the context map for Contract Management, and does it live with the CDM register or with the component?",
-  "from_23a": [],
-  "see": [
-   "F-021"
-  ]
- },
- {
-  "id": "D-020",
-  "target": "cross",
-  "ids": [
-   "SIMPL-19824/AC1",
-   "SIMPL-19829/AC1",
-   "SIMPL-32509/AC1"
-  ],
-  "rule": "DDD-01",
+  "target": "CDM:contract-manager-be:ContractAgreement",
+  "rule": "DATA-06",
   "severity": "minor",
-  "finding": "The Consumer's request has three names: 'usage contract offer request' (business process and the newer stories), 'usage contract request' (older stories) and 'Contract Offer Request' (dynamic view).",
-  "evidence": "BP7.1.1 'initiate a usage contract offer request'; SIMPL-32509/AC1 'submits a usage contract offer request'; SIMPL-32511/AC1 'Given a usage contract offer request'. SIMPL-19824 'handling the usage contract request'; SIMPL-19829/AC1 'a usage contract request for a specific resource description'. bp07-dynamic-view.md 'creating a \"Contract Offer Request\"'.",
-  "question": "Adopt 'usage contract offer request' everywhere?",
+  "finding": "The ContractAgreement class repeats its associations as attributes (contractNegotiationId, contractDefinitionId, assetId, providerId, consumerId, contractOfferId next to the links to ContractNegotiation, ContractDefinition, Asset, Provider, Consumer, ContractOffer), keeps a database key ('UUID PK') and uses physical types (UUID, String, DateTime).",
+  "evidence": "cdm/contract-manager-be.md 'contractAgreementId: UUID PK', 'assetId: String', 'consumerSignatureDate: DateTime' and 'Asset \"1\" --> \"0..*\" ContractAgreement : is covered by'.",
+  "question": "May the CDM drop the id attributes that duplicate associations and use business types (Text, Date)?",
   "options": [
-   "Proposed: yes (business process term)"
+   "Yes, as the adapter CDM does ('Relationships instead of duplicate attributes')",
+   "Keep the ids, because they are the connector references the component stores"
   ],
   "from_23a": [],
   "see": []
  },
  {
-  "id": "D-021",
-  "target": "cross",
-  "ids": [
-   "SIMPL-19824/AC1",
-   "SIMPL-19824/AC6",
-   "SIMPL-19829/AC2"
-  ],
-  "rule": "DDD-01",
+  "id": "D-020",
+  "target": "contract-manager-be write operations",
+  "rule": "DDD-11",
   "severity": "minor",
-  "finding": "The end-to-end process has two names: 'contract establishment process' and 'contract negotiation process' or 'flow', sometimes inside the same story.",
-  "evidence": "SIMPL-19824/AC1 'the contract establishment process is continued', AC6 'the contract negotiation process is halted'. SIMPL-19829 user story 'further processing in the contract negotiation flow', AC2 'the contract establishment process is prevented from proceeding'. SIMPL-21963 'usage contract establishment process'. BP07 title 'establish a usage contract'.",
-  "question": "Adopt 'usage contract establishment' for the business process and keep 'contract negotiation' for the EDC protocol exchange only?",
+  "finding": "The aggregate root of each write is unclear. The offer is created under /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create, before any agreement exists in the business process; the signing starts under the same 'credentials' path with /issue; the agreement status changes through a 'definitions' sub-resource; the offer decision goes through /contractOffers/{contractNegotiationId}.",
+  "evidence": "contract-manager-be POST .../create 'Initiate process of collecting all the data for contract presentation'; POST .../issue 'Start the process of signing contract'; PATCH /agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status; SIMPL-19829 'create the machine-readable usage contract offer'.",
+  "question": "Is the usage contract the aggregate root, with the offer and the credential as its parts, or is the offer its own root?",
   "options": [
-   "Proposed: yes"
+   "Usage contract is the root; offer and credential operations sit under it",
+   "Offer and usage contract are two roots linked by contractNegotiationId"
   ],
   "from_23a": [],
   "see": [
-   "F-001"
+   "F-007"
+  ]
+ },
+ {
+  "id": "D-021",
+  "target": "cross: actor names (SIMPL-21924, SIMPL-19824, SIMPL-21928, SIMPL-35660, SIMPL-28846, SIMPL-31053, SIMPL-31076, SIMPL-34633)",
+  "rule": "DDD-01",
+  "severity": "minor",
+  "finding": "The parties have several names: Consumer, Consumer end user, Consumer user, Consumer User; Provider and Provider user; Participant, requesting Participant and counter-Party. The business process uses Consumer and Provider only.",
+  "evidence": "SIMPL-21924 'As a Consumer end user'; SIMPL-19824/AC1 'a Consumer user'; SIMPL-35660 'As a Consumer User'; SIMPL-28846/AC1 'a Provider user'; SIMPL-31076/AC2 'the requesting Participant', 'the counter-Party of the usage contract'; BP07 Actors 'Consumer', 'Provider'.",
+  "question": "Should the stories use Consumer and Provider for the parties, 'user' only where a person acts, and 'counter-party' for the other party of a usage contract?",
+  "options": [
+   "Yes: Consumer, Provider, counter-party; 'Consumer user' and 'Provider user' for a person of that party",
+   "Use Participant with a role (as the CDMs of neighbours do)"
+  ],
+  "from_23a": [],
+  "see": [
+   "F-060"
   ]
  },
  {
   "id": "D-022",
-  "target": "cross",
-  "ids": [
-   "SIMPL-19934/AC1",
-   "SIMPL-19927/AC1",
-   "SIMPL-22690/AC1"
-  ],
+  "target": "cross: names of neighbour components (SIMPL-19934, SIMPL-35660, SIMPL-19927, flow.puml, BP07 dynamic view)",
   "rule": "DDD-01",
   "severity": "minor",
-  "finding": "Collaborating components have several names each: Signer Service and Digital Signature Service; Wallet, digital wallet and wallet service; Contract Manager and Contract Backend; VC Issuer and VC Issuer Service; EDC, EDC connector, Connector and Dataspace connector.",
-  "evidence": "bp07-dynamic-view.md 'Signer Service', 'Wallet', 'VC Issuer', 'Connector'. SIMPL-19934 'Digital Signature Service', 'VC Issuer Service'; SIMPL-35584 'Signer Service', 'wallet service'; SIMPL-19927 'digital wallet'. SIMPL-22690 'Contract Backend'; flow.puml 'Contract backend'. contract-manager-be info 'Dataspace connector'.",
-  "question": "Adopt the dynamic view names (Signer Service, Wallet, VC Issuer, Connector, Contract Manager) in the stories?",
+  "finding": "Neighbours have more than one name: Signer Service and Digital Signature Service; digital wallet, wallet service and Wallet; VC Issuer, VC Issuer Service and 'credential issuing services'; EDC, EDC connector, Connector, Dataspace connector and Provider Connector; Contract Manager and 'Contract backend'; 'Contract orchestrator' appears only in flow.puml.",
+  "evidence": "SIMPL-19934 'the Digital Signature Service signs the VC'; SIMPL-35660 'Sign the contract data using the Signer Service', 'Store the VC in the wallet service'; SIMPL-19927 'digital wallet'; BP07 dynamic view 'Signer Service', 'Wallet', 'VC Issuer', 'Connector'; contract-manager-be info 'Dataspace connector'; flow.puml 'Contract\\nbackend', 'Contract\\norchestrator'.",
+  "question": "Will the stories use the participant names of the BP07 dynamic view (Connector, VC Issuer, Signer Service, Wallet, Contract Manager)?",
   "options": [
-   "Proposed: yes (business process names)"
+   "Yes, the dynamic view names, with 'digital wallet' allowed in user-facing text",
+   "Use the repository names (signer-service, wallet-service, issuer-service, connector)"
   ],
   "from_23a": [],
   "see": [
-   "F-025"
+   "F-059"
   ]
  },
  {
   "id": "D-023",
-  "target": "contract-manager-be",
-  "rule": "DDD-07",
+  "target": "Contract Management context map",
+  "rule": "DDD-15",
   "severity": "minor",
-  "finding": "Two response or command wrappers carry state the CDM lacks: ConfirmationResponse returns a process status with five values, and ContractOfferStatusUpdate carries an offer status and additionalInfo. TransferConfirmationResponse and 'Transfer contract offer presentation' use 'transfer', which in the neighbouring context means an EDC data transfer.",
-  "evidence": "contract-manager-be#ConfirmationResponse.status INITIATED, CREATED, FINALIZING, FINALIZED, TERMINATED; #ContractOfferStatusUpdate {status CREATED, APPROVED, REJECTED; additionalInfo}; #TransferConfirmationResponse {contractNegotiationId, status INITIATED}. CDM:contract-consumption-adapter-be:EDCTransferProcess.",
-  "question": "Once the lifecycle (D-005) is in the CDM, do these wrappers carry only its values, and can 'transfer' be dropped from offer operations?",
+  "finding": "No context map shows which component owns which concept the Contract Management uses. The consent and adapter CDMs each have a traceability table of owned and referenced concepts; the Contract Manager and UI CDMs have none, and the register's concept reference index is linked but not in the snapshot.",
+  "evidence": "cdm/consent-management-be.md 'Referenced concepts, by owning CDM'; cdm/contract-consumption-adapter-be.md 'External CDMs referenced'; cdm/contract-manager-be.md has no such section; cdm-index.md 'Related indexes: CDM Concept Ownership and Reference Index (./cdm-concept-reference-index.md)', not in cdm/.",
+  "question": "Will the Contract Manager and UI CDMs get an owned and referenced concepts table, as the consent CDM has?",
   "options": [
-   "Proposed: yes; rename to OfferHandoverConfirmation or similar"
+   "Add the table to both CDMs, using the boundaries section of domain-review.md as a start",
+   "Rely on the register's concept reference index once it is published"
   ],
-  "from_23a": [
-   "contract-manager-be#ConfirmationResponse DDD-07",
-   "contract-manager-be#ContractOfferStatusUpdate DDD-07"
-  ],
+  "from_23a": [],
   "see": []
  },
  {
   "id": "D-024",
-  "target": "contract-ui-be.md#HumanReadableContractData",
-  "rule": "DATA-09",
+  "target": "contract-consumption-adapter-be Template (context only)",
+  "rule": "DDD-06",
   "severity": "minor",
-  "finding": "The Contract UI CDM's only class is named after data, not a business noun, and two of its attributes are generic ('humanReadableData', 'contractData'). The same pattern appears in the API schema ContractAgreementData. This also touches DATA-04 (describe the business, not the storage).",
-  "evidence": "CDM:contract-ui-be:HumanReadableContractData {contractNegotiationId, humanReadableData, status, contractData}. contract-manager-be#ContractAgreementData. Stories use 'human-readable usage contract offer' (SIMPL-22690/AC1).",
-  "question": "Rename the class to the business term chosen for the human-readable offer (see D-003)?",
+  "finding": "The adapter's only owned CDM class, ResourceAddressTemplate, is exposed under the schema name Template, and the CDM attribute offeringType is a query parameter, not a schema field. The adapter is context only for this component, so this is reported for its owners.",
+  "evidence": "cdm/contract-consumption-adapter-be.md 'ResourceAddressTemplate <<Owned>> label offeringType'; adapter components.schemas.Template {id, label}; GET /resourceAddresses/sharingMethods/{sharingMethodId}/templates parameter offeringType; sources.yaml 'context_only: true'.",
+  "question": "Should the adapter schema be named ResourceAddressTemplate, or the CDM class Template?",
   "options": [
-   "Proposed: HumanReadableUsageContractOffer, or an attribute of UsageContractOffer"
-  ],
-  "from_23a": [
-   "contract-ui-be.md#HumanReadableContractData DDD-01"
-  ],
-  "see": []
- },
- {
-  "id": "D-025",
-  "target": "SIMPL-31047",
-  "ids": [
-   "SIMPL-31047/AC1",
-   "SIMPL-32511/AC1"
-  ],
-  "rule": "DDD-01",
-  "severity": "minor",
-  "finding": "The consent concept has two names in one story ('contract consent assertion status', 'contract consent status'), and SIMPL-32511 adds 'resource consent status'. The owning CDM names it ConsentAssertion with Type CONTRACT or RESOURCE and Status ACTIVE or WITHDRAWN.",
-  "evidence": "SIMPL-31047 title 'contract consent assertion status'; AC1 'check the contract consent status'. SIMPL-32511/AC1 'resource consent status'. CDM:consent-management-be:ConsentAssertion {Type: RESOURCE, CONTRACT; Status: ACTIVE, WITHDRAWN}.",
-  "question": "Use 'contract consent assertion' and 'resource consent assertion' with the owner's status values?",
-  "options": [
-   "Proposed: yes (owner's names)"
-  ],
-  "from_23a": [],
-  "see": [
-   "F-047"
-  ]
- },
- {
-  "id": "D-026",
-  "target": "cross",
-  "rule": "DDD-03",
-  "severity": "minor",
-  "finding": "No glossary existed for Contract Management. This step drafts one (validation/glossary.md); it is a proposal for the spec owners, not an agreed list.",
-  "evidence": "rules.json DDD-03 note 'No Simpl component has one yet; step 23 drafts it.' No glossary in specs/.",
-  "question": "Who owns and approves the Contract Management glossary?",
-  "from_23a": [],
-  "see": []
- },
- {
-  "id": "D-027",
-  "target": "contract-consumption-adapter-be",
-  "rule": "DDD-01",
-  "severity": "minor",
-  "finding": "Context only. The adapter's template has three names: ResourceAddressTemplate in its CDM, Template in the API schema, and DestinationAddressTemplate in the operation ids and summaries.",
-  "evidence": "CDM:contract-consumption-adapter-be:ResourceAddressTemplate (Owned). contract-consumption-adapter-be#Template {id, label}; operationIds getDestinationAddressTemplate, getDestinationAddressTemplates, getDestinationAddressUiSchema.",
-  "question": "Which name does the adapter use for its owned template?",
-  "options": [
-   "Proposed: ResourceAddressTemplate (CDM, paths /resourceAddresses/templates)"
+   "Rename the schema to ResourceAddressTemplate in the next API version",
+   "Record 'wire: Template' in the CDM, as it does for the EDC classes"
   ],
   "from_23a": [
    "contract-consumption-adapter-be#Template DDD-06",
    "contract-consumption-adapter-be.md#ResourceAddressTemplate DDD-06"
   ],
-  "see": []
- },
- {
-  "id": "D-028",
-  "target": "contract-consumption-adapter-be",
-  "ids": [
-   "SIMPL-21924/AC2"
-  ],
-  "rule": "DDD-09",
-  "severity": "minor",
-  "finding": "Context only. The EDC agreement id is contractAgreementId in ContractNegotiation and contractId in TransferRequest and TransferProcess, and the /contracts path creates and returns negotiations, not contracts. SIMPL-21924 is the one Contract Management story that uses this API.",
-  "evidence": "contract-consumption-adapter-be#ContractNegotiation.contractAgreementId; #TransferRequest.contractId; #TransferProcess.contractId; POST /contracts 'Initiate a new contract negotiation' returns ContractNegotiationId. CDM:contract-consumption-adapter-be:EDCContractAgreement 'referenced by contractAgreementId/contractId'. inventory-review.md link 21924/AC2 to POST /contracts.",
-  "question": "Should the adapter use one name for the EDC agreement id and name its negotiation path after negotiations?",
-  "options": [
-   "Proposed: contractAgreementId everywhere; /contractNegotiations for negotiations"
-  ],
-  "from_23a": [],
   "see": []
  }
 ]
