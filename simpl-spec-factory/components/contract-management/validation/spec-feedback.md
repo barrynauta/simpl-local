@@ -1,15 +1,15 @@
 # Spec feedback: Contract Management
 
-Step 29 of the spec factory, assembled on 18 Nov 2026 by `spec-factory/pipeline/build_feedback.py` (engine 2b73430). For the owners of the stories, the API definitions, the CDMs and the business process. Every point cites the ids it is about and the question that needs an answer; the full evidence is in the linked files.
+Step 29 of SAIL, assembled on 18 Dec 2026 by `spec-factory/pipeline/build_feedback.py` (engine be5b635). For the owners of the stories, the API definitions, the CDMs and the business process. Every point cites the ids it is about and the question that needs an answer; the full evidence is in the linked files.
 
 **What this is.** An automated reading of the published specifications, as a builder would read them, before anything is built. A finding says where two careful readers would build different things, or where a builder would have to guess. It is not a judgement on the people who wrote the specs: most points are normal for specifications written by several teams over time.
 
 ## In short
 
-- **Input:** 36 stories with 138 live acceptance criteria, 26 API operations, 31 business process requirements, and the CDMs of each API.
+- **Input:** 25 stories with 141 live acceptance criteria, 26 API operations, 31 business process requirements, and the CDMs of each API.
 - **Findings:** 113: **22 to decide before building**, 65 to confirm, 26 small.
-- **Mechanical checks:** 45 hits on the acceptance criteria and 78 on the API and CDM names; the agents triaged them, and the real ones are part of the findings above.
-- **Coverage:** 54 of 138 criteria link to no operation and no process requirement; 13 of 26 operations and 18 of 31 process requirements have no criterion.
+- **Mechanical checks:** 43 hits on the acceptance criteria and 81 on the API and CDM names; the agents triaged them, and the real ones are part of the findings above.
+- **Coverage:** 84 of 141 criteria link to no operation and no process requirement; 13 of 26 operations and 18 of 31 process requirements have no criterion.
 
 ## Decide first
 
@@ -262,7 +262,7 @@ From the links between criteria, operations and process requirements (step 12b, 
 
 - Operations with no criterion (13): `contract-consumption-adapter-be:GET /transfers/{transferProcessId}/dataAddress`, `contract-consumption-adapter-be:GET /resourceAddresses/templates/{templateId}/schema`, `contract-consumption-adapter-be:POST /transfers`, `contract-consumption-adapter-be:GET /resourceAddresses/sharingMethods/{sharingMethodId}/templates`, `contract-consumption-adapter-be:GET /resourceAddresses/templates/{templateId}/uiSchema`, `contract-consumption-adapter-be:POST /connectorCatalog/assets`, `contract-consumption-adapter-be:GET /contracts/{contractNegotiationId}`, `contract-consumption-adapter-be:GET /transfers/{transferProcessId}`, `contract-manager-be:GET /health`, `contract-manager-be:GET /agreements/{contractAgreementId}/file`, `contract-manager-be:POST /agreements/search`, `contract-manager-be:PUT /contractOffers/{contractNegotiationId}/update`, `contract-ui-be:GET /health`
 - Process requirements with no criterion (18): `BP07.01`, `BP07.02`, `BP07.03`, `BP07.04`, `BP07.05`, `BP07.06`, `BP07.07`, `BP07.08`, `BP07.09`, `BP07.10`, `BP07.11`, `BP07.12`, `BP7.3.2`, `BP10.01`, `BP10.02`, `BP10.03`, `BP10.04`, `BP10.05`
-- Criteria with no operation and no process requirement: 54, listed in the review.
+- Criteria with no operation and no process requirement: 84, listed in the review.
 
 ## The data models (CDMs)
 

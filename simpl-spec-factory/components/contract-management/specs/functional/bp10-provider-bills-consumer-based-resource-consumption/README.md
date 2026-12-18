@@ -93,13 +93,6 @@ Upon successful completion of this business process:
 - **Billing data available for invoicing** - the billing data is made available to the _Provider_'s billing system for the creation of the invoice.
 - **Usage contract enforced** - the usage contract is enforced, with notifications sent and follow-up actions executed.
 
-## Source page metadata
-
-- **Author:** Yevheniia Tkachova
-- **Published:** 25 September 2026
-- **Status on source site:** not shown on the captured page
-- **Snapshot taken:** 25 September 2026
-
 ## Source defects observed at capture (25 September 2026)
 
 Recorded so this mirror can be reconciled when the source page is corrected.
