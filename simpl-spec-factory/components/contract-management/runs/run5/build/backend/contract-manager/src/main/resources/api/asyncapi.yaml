@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Decided message contract (D20, D51).
+---
+asyncapi: 3.0.0
+info:
+  title: Contract Manager notifications
+  version: 2.0.0
+  description: What the Contract Manager publishes (D51). It publishes one message, the EmailNotification of D20, sent when
+    a Provider-side validation ends REJECTED. It consumes no Kafka message. The topic belongs to the Notification Service.
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+defaultContentType: application/json
+servers:
+  test:
+    host: kafka:9092
+    protocol: kafka
+    description: Single broker of the test environment.
+channels:
+  notifications:
+    address: notifications
+    description: Topic NOTIFICATION_TOPIC, default 'notifications', consumed by the Notification Service.
+    messages:
+      EmailNotification:
+        $ref: '#/components/messages/EmailNotification'
+operations:
+  publishEmailNotification:
+    action: send
+    channel:
+      $ref: '#/channels/notifications'
+    summary: Ask the Notification Service to email the Consumer that its signed usage contract offer was rejected.
+    messages:
+    - $ref: '#/channels/notifications/messages/EmailNotification'
+components:
+  messages:
+    EmailNotification:
+      name: EmailNotification
+      title: Email notification
+      summary: 'CloudEvents 1.0.2 in Kafka binary mode: the attributes are record headers, the data is the record value.'
+      contentType: application/json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        $ref: '#/components/schemas/EmailNotificationData'
+      examples:
+      - name: rejected
+        headers:
+          ce_specversion: '1.0'
+          ce_id: 01939c8e-7a3b-7c2d-9e4f-5a6b7c8d9e0f
+          ce_source: contract-manager
+          ce_type: eu.simpl.contract.notification.email.v1
+          ce_time: '2026-12-18T10:20:30Z'
+          ce_correlationid: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+          content-type: application/json
+        payload:
+          channel: EMAIL
+          to:
+          - consumer@example.test
+          cc: []
+          subject: Usage contract offer could not be validated
+          message: 'The signed usage contract offer for contract negotiation neg-1 could not be validated by the Provider.
+            Reason: PAYLOAD_INTEGRITY_MISMATCH. The contract establishment cannot continue with this signed offer.'
+  schemas:
+    CloudEventHeaders:
+      type: object
+      required:
+      - ce_specversion
+      - ce_id
+      - ce_source
+      - ce_type
+      - ce_time
+      - content-type
+      properties:
+        ce_specversion:
+          type: string
+          const: '1.0'
+        ce_id:
+          type: string
+          format: uuid
+          description: UUID version 7.
+        ce_source:
+          type: string
+          const: contract-manager
+        ce_type:
+          type: string
+          const: eu.simpl.contract.notification.email.v1
+        ce_time:
+          type: string
+          format: date-time
+        ce_correlationid:
+          type: string
+          description: Correlation id of the request that caused the message (E7).
+        content-type:
+          type: string
+          const: application/json
+    EmailNotificationData:
+      type: object
+      required:
+      - channel
+      - to
+      - cc
+      - subject
+      - message
+      properties:
+        channel:
+          type: string
+          const: EMAIL
+        to:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: email
+          description: The Consumer's email from the participant directory.
+        cc:
+          type: array
+          items:
+            type: string
+            format: email
+        subject:
+          type: string
+        message:
+          type: string
