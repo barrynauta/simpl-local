@@ -623,7 +623,9 @@
   "affects": [
    "api",
    "tests"
-  ]
+  ],
+  "refined_by": "D60",
+  "later_change": "replaced by the order of API-X01 (D60, Barry, 19 Dec 2026)"
  },
  {
   "id": "D29",
@@ -642,7 +644,9 @@
   "affects": [
    "api",
    "tests"
-  ]
+  ],
+  "refined_by": "D58",
+  "later_change": "a request body without a Content-Type header is read as JSON: not valid JSON gives 400, not 415 (D58, Barry, 19 Dec 2026)"
  },
  {
   "id": "D30",
@@ -701,7 +705,9 @@
   "affects": [
    "api",
    "tests"
-  ]
+  ],
+  "refined_by": "D59",
+  "later_change": "a failure for the circuit breaker is every 5xx answer, a timeout or a connection failure; never a 4xx (D59, Barry, 19 Dec 2026)"
  },
  {
   "id": "D33",
@@ -1493,5 +1499,67 @@
   "affects": [
    "tests"
   ]
+ },
+ {
+  "id": "D58",
+  "topic": "A request body without a Content-Type header",
+  "closes": [
+   "R-001"
+  ],
+  "decision": "On every operation with a JSON request body (including POST /agreements/{contractNegotiationId}/search and PUT /verifications/{contractNegotiationId}), a request without a Content-Type header is read as application/json. A body that is not valid JSON then answers 400 with a problem body naming the body as invalid, and nothing is created or changed, as SIMPL-19824 AC3 and D16 ask; it never answers 415. 415 stays for an explicit Content-Type other than application/json (multipart/form-data for the upload), in the D28 order. Refines D29.",
+  "options": [
+   "415 for a missing Content-Type (D29 as it was)",
+   "Read a missing Content-Type as JSON, 400 for a body that is not JSON"
+  ],
+  "basis": "Barry, 19 Dec 2026, after run 4: 'should be 400, not 415. adapt D29. same for the second.' SIMPL-19824 AC3; D16.",
+  "status": "approved",
+  "approved_by": "Barry Nauta, 19 Dec 2026",
+  "owner_question": "None: decided by the operator. The published OpenAPI files may list 400 for this case.",
+  "affects": [
+   "api",
+   "tests",
+   "code"
+  ],
+  "added": "after run 4, 19 Dec 2026"
+ },
+ {
+  "id": "D59",
+  "topic": "What the circuit breaker counts as a failure",
+  "closes": [
+   "R-002"
+  ],
+  "decision": "For the circuit breaker of every outgoing HTTP call (D32), a failure is: any 5xx answer (500 to 599), a connect or read timeout, or a connection failure. A 4xx answer is never a failure: it is a problem of the request (for example a 409 state conflict), not of the neighbour's health. The thresholds of D32 stay (50 % over the last 10 calls, open 30 s). Refines D32.",
+  "options": [
+   "Every 5xx, timeouts and connection failures; not 4xx",
+   "Only unreachability: timeouts, connection failures, 502, 503, 504"
+  ],
+  "basis": "Barry, 19 Dec 2026, after run 4: option A. Common practice (Resilience4j and Spring HTTP clients treat 5xx as errors); D32's purpose, protecting the neighbours and failing fast; MSV-06, MSV-07.",
+  "status": "approved",
+  "approved_by": "Barry Nauta, 19 Dec 2026",
+  "owner_question": "None: decided by the operator.",
+  "affects": [
+   "code",
+   "tests"
+  ],
+  "added": "after run 4, 19 Dec 2026"
+ },
+ {
+  "id": "D60",
+  "topic": "Order of checks aligned with the extended API rule API-X01",
+  "closes": [],
+  "decision": "The order of D28 is replaced by API-X01: 401 credentials; 403 role or API-key scope of the operation; 404 unknown path; 405 method not declared for the path (with Allow); 406 Accept; 415 Content-Type (D58: a missing Content-Type is read as JSON); 413 size; 400 validation of path, query, headers and body, unknown fields; 404 the addressed object does not exist; 428 and 412 preconditions; 409 state conflict. Health operations need no credentials. The difference with D28: 403 now comes before 405, 406, 415, 413 and 400, so a caller without the role or key scope learns nothing about the request.",
+  "options": [
+   "Keep D28 as a named deviation from API-X01",
+   "Align with API-X01"
+  ],
+  "basis": "Barry, 19 Dec 2026: align D28 with API-X01 in the next patch round. proposals/api-extended (Off-boarding D153, Vocabulary Manager D51, Schema Manager D55); OWASP API1, API2.",
+  "status": "approved",
+  "approved_by": "Barry Nauta, 19 Dec 2026",
+  "owner_question": "None: decided by the operator.",
+  "affects": [
+   "code",
+   "tests"
+  ],
+  "added": "after run 4, 19 Dec 2026"
  }
 ]

@@ -62,11 +62,11 @@ Why: the criteria are what the owners approved as behaviour and what the tests c
 |---|---|---|---|---|
 | D26 | Authentication, roles and whose usage contracts a user reaches | API key for services, Keycloak bearer token for users; CONTRACT_READ and CONTRACT_WRITE; all users of a participant see all. | provisional | F-068, F-040, F-058, F-034, F-032 |
 | D27 | One error format and one status code per situation | RFC 9457 everywhere with urn:problem-type:simpl:...; 500 for all server and dependency failures; 409 for state; safe logging. | provisional | F-003, F-030, F-069 |
-| D28 | Order of checks | Check order 401, 405, 406, 415, 413, 400, 403, 404, 409. | provisional | F-061 |
-| D29 | Media types | JSON in and out; 406 and 415 on every operation. | follows the specs | F-064 |
+| D28 | Order of checks | Check order 401, 405, 406, 415, 413, 400, 403, 404, 409. (replaced by D60: the order of API-X01) | provisional | F-061 |
+| D29 | Media types | JSON in and out; 406 and 415 on every operation (refined by D58: no Content-Type is read as JSON). | follows the specs | F-064 |
 | D30 | Content from the other party | HTML allow list refused (not cleaned) on receipt; reasons are plain text. | provisional | F-066 |
 | D31 | Limits | Page 100, reason 1000, humanReadable 1 MiB, body 2 MiB, upload 10 MiB; rates at the gateway. | provisional | F-067 |
-| D32 | Behaviour when a dependency is slow or down | 2 s / 5 s timeouts, circuit breaker; no retry inside a request; 3 retries after a commit. | provisional | F-062, F-027 |
+| D32 | Behaviour when a dependency is slow or down | 2 s / 5 s timeouts, circuit breaker; no retry inside a request; 3 retries after a commit. (refined by D59: a failure is any 5xx, a timeout or a connection failure) | provisional | F-062, F-027 |
 | D33 | Commit points of the multi-step flows | Commit point per flow; no half-done change. | provisional | F-063 |
 
 ## Data model and language
@@ -121,6 +121,9 @@ Steps 21b (API review, findings `P-nnn` in [api-findings.json](../validation/api
 | D55 | Date and time fields | RFC 3339 date-time in UTC with Z everywhere. | provisional | P-009 | refines D9 |
 | D56 | offerUrl of the UI backend | CONTRACT_UI_FRONTEND_URL + '/contractOffers/' + id; 201 body is {offerUrl}. | provisional | P-010 | none |
 | D57 | Changes to the published contracts, added after steps 21 and 22 | All contract changes of D37 to D56 in one list, next to D36. | provisional | P-012, P-013 | adds to D36 |
+| D58 | A request body without a Content-Type header | Read as JSON: a body that is not JSON gives 400, never 415; 415 only for an explicit other Content-Type. Barry, 19 Dec 2026, after run 4. | approved | R-001 | refines D29 |
+| D59 | What the circuit breaker counts as a failure | Every 5xx answer, timeouts and connection failures; never a 4xx. Barry, 19 Dec 2026, after run 4. | approved | R-002 | refines D32 |
+| D60 | Order of checks aligned with API-X01 | 401, 403, 404 path, 405, 406, 415, 413, 400, 404 object, 428/412, 409; 403 now before 405 to 400. Barry, 19 Dec 2026. | approved | none | replaces the order of D28 |
 
 Minors without a decision: P-014 (connector-facing path shapes kept by D4), P-015 (Belgif rules for the guideline owners), B-015 to B-019 (process text, numbering, links and stories outside BP07; owner questions only).
 

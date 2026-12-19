@@ -4,9 +4,9 @@
 
 | Check | Result |
 |---|---|
-| Decisions | 73 (accepted risk 10, follows the specs 5, provisional 58) |
+| Decisions | 76 (accepted risk 10, approved 3, follows the specs 5, provisional 58) |
 | Blockers closed | 33 of 33 (7 only as accepted risk) |
-| Majors with a default | 73 of 73 |
+| Majors with a default | 75 of 75 |
 | Glossary terms decided | 38 of 38 |
 | Decisions citing unknown finding ids | 0 |
 | AI risk (tier, data level, providers) | passed: minimal, level 1, anthropic-api |
@@ -20,7 +20,7 @@
 | EU AI Act tier of the system | minimal |
 | Data level fed to AI | 1 (Publicly available (PA)) |
 | Providers | anthropic-api (external-corporate) |
-| Models | default=default |
+| Models | default=default, design_70c=sonnet, report_70b=sonnet, review_45a=sonnet, write_tests=sonnet |
 | Confirmed by | Barry Nauta, 9 Dec 2026 |
 | Account | personal |
 | Rationale | Runs are fed only with published Simpl-Open specs and code (EUPL). The components are data space services that take no decisions about natural persons and are not an Annex III use (working assumption, not legal advice). A run fed with Jira or other non-public content must declare data_level 2 in its build.yaml. The Simpl stories (Jira) are published too, under simpl-open/foundations/requirements, so runs fed with them stay at data level 1. |
