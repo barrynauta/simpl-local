@@ -1,0 +1,54 @@
+# DOME-17: [API] Governance Authority AI services withdraw a DOME offering
+- Status: Draft
+- Type: Story
+- Created: 2026-12-19
+- Source: step 3 of the dome-bridge process
+
+## Description and acceptance criteria
+
+**As a** Governance Authority AI services,  
+**I want** to withdraw the DOME offering of an AI service,  
+**so that** a decommissioned or no longer published AI service disappears from DOME.
+
+Traces to: DOME-R20, BP-DOME.12, AD-07, I6, I8, withdrawOffering
+
+### How
+
+DELETE /v1/offerings/{aiServiceId}. Asynchronous: 202; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN.
+
+### Notes
+
+- *Step 2, A6:* retire, do not delete, in DOME.
+
+Priority: P3
+
+Independent test: with svc-1 PUBLISHED, DELETE /v1/offerings/svc-1 answers 202 and GET then answers WITHDRAWN.
+
+Acceptance Criteria:
+
+**AC1 (main)**  
+Traces to: DOME-R20, A6, withdrawOffering  
+**Given** svc-1 has state PUBLISHED  
+**And** DOME accepts the change  
+**When** I send DELETE /v1/offerings/svc-1  
+**Then** I receive 202 Accepted  
+**And** GET /v1/offerings/svc-1 later answers state WITHDRAWN  
+**And** the DOME offering has lifecycleStatus retired
+
+**AC2 (main)**  
+Traces to: withdrawOffering  
+**Given** no offering exists for svc-9  
+**When** I send DELETE /v1/offerings/svc-9  
+**Then** I receive 404 Not Found
+
+**AC3 (corner)**  
+Traces to: DOME-R20, withdrawOffering  
+**Given** svc-1 has state WITHDRAWN  
+**When** I send DELETE /v1/offerings/svc-1  
+**Then** I receive 409 Conflict with problem type urn:problem-type:dome-bridge:invalidState
+
+**AC4 (corner)**  
+Traces to: DOME-R20, withdrawOffering  
+**Given** svc-1 has state PUBLISHING  
+**When** I send DELETE /v1/offerings/svc-1  
+**Then** I receive 409 Conflict with problem type urn:problem-type:dome-bridge:invalidState

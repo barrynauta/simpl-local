@@ -1,0 +1,62 @@
+# DOME-11: [API] Federation Manager records the onboarding decision of DOME
+- Status: Draft
+- Type: Story
+- Created: 2026-12-19
+- Source: step 3 of the dome-bridge process
+
+## Description and acceptance criteria
+
+**As a** Federation Manager,  
+**I want** to record the decision DOME took on our onboarding request,  
+**so that** Simpl-Open knows whether the data space may publish in DOME.
+
+Traces to: DOME-R13, BP-DOME.07, I5, recordOnboardingDecision
+
+### How
+
+POST /v1/onboarding/decision with If-Match. DOME takes the decision in its own portal; the Federation Manager records it (A5).
+
+### Notes
+
+- *Step 2, A5:* recorded by hand until DOME offers an API for the decision.
+
+Priority: P2
+
+Independent test: with an onboarding in state REQUESTED, POST /v1/onboarding/decision with APPROVED answers 200 with state APPROVED.
+
+Acceptance Criteria:
+
+**AC1 (main)**  
+Traces to: DOME-R13, recordOnboardingDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state REQUESTED and version 1  
+**When** I send POST /v1/onboarding/decision with decision APPROVED and If-Match "1"  
+**Then** I receive 200 OK with state APPROVED and version 2
+
+**AC2 (main)**  
+Traces to: DOME-R13, recordOnboardingDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state REQUESTED and version 1  
+**When** I send POST /v1/onboarding/decision with decision REJECTED and If-Match "1"  
+**Then** I receive 200 OK with state REJECTED
+
+**AC3 (main)**  
+Traces to: DOME-R13, recordOnboardingDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**When** I send POST /v1/onboarding/decision with decision APPROVED and its current If-Match  
+**Then** I receive 409 Conflict with problem type urn:problem-type:dome-bridge:invalidState
+
+**AC4 (corner)**  
+Traces to: recordOnboardingDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state REQUESTED and version 2  
+**When** I send POST /v1/onboarding/decision with decision APPROVED and If-Match "1"  
+**Then** I receive 412 Precondition Failed with problem type urn:problem-type:dome-bridge:versionMismatch
+
+**AC5 (corner)**  
+Traces to: recordOnboardingDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state REQUESTED  
+**When** I send POST /v1/onboarding/decision with decision MAYBE and its current If-Match  
+**Then** I receive 400 Bad Request with a problem body whose invalidParams names decision
