@@ -1,0 +1,75 @@
+# Contract Manager. Every value comes from an environment variable (MACH-07, NFR-11); defaults are the production
+# values of the decisions where one exists (E5, E9), never secrets.
+server:
+  port: ${SERVER_PORT:8086}
+  shutdown: graceful
+  error:
+    whitelabel:
+      enabled: false
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:50}
+    accept-count: 100
+    max-swallow-size: 12MB
+    reject-illegal-header: true
+spring:
+  application:
+    name: contract-ui
+  main:
+    banner-mode: off
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/contract_ui}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 2000
+      keepalive-time: 60000
+      data-source-properties:
+        socketTimeout: 5
+        connectTimeout: 3
+        loginTimeout: 3
+        tcpKeepAlive: true
+      initialization-fail-timeout: -1
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: prometheus
+  endpoint:
+    health:
+      show-details: never
+  tracing:
+    sampling:
+      probability: 1.0
+  observations:
+    key-values:
+      application: contract-ui
+logging:
+  structured:
+    format:
+      console: eu.simpl.contract.common.JsonLogFormatter
+  level:
+    root: INFO
+contract:
+  base-path: /contract-ui/v1
+  security:
+    jwk-set-uri: ${KEYCLOAK_JWKS_URL:http://keycloak:8080/realms/simpl/protocol/openid-connect/certs}
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8593/realms/simpl}
+    audience: ${TOKEN_AUDIENCE:contract-manager}
+  breaker:
+    open-seconds: ${CIRCUIT_BREAKER_OPEN_SECONDS:30}
+  http:
+    connect-timeout: ${OUTGOING_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${OUTGOING_READ_TIMEOUT:PT5S}
+  ui-api-key: ${UI_API_KEY:}
+  manager-api-key: ${CM_API_KEY_UI_BACKEND:}
+  manager-url: ${CONTRACT_MANAGER_URL:http://contract-manager:8085/contract/v1}
+  frontend-url: ${CONTRACT_UI_FRONTEND_URL}
+  offer-timeout: ${OFFER_TIMEOUT:P7D}
+  offer-timeout-cron: ${OFFER_TIMEOUT_CRON:0 0 1 * * *}

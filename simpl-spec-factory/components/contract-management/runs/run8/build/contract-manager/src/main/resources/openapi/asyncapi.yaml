@@ -1,0 +1,87 @@
+asyncapi: 3.0.0
+info:
+  title: Contract Manager notifications
+  version: 2.0.0
+  description: >-
+    Email notification that the Provider side publishes when it rejects a signed usage contract offer
+    (D20, D51). The message uses the CloudEvents Kafka protocol binding in binary mode: the event
+    attributes travel as Kafka headers with the ce_ prefix and the body is the event data.
+  license:
+    name: European Union Public License (EUPL) 1.2
+defaultContentType: application/json
+servers:
+  kafka:
+    host: kafka:9092
+    protocol: kafka
+channels:
+  notifications:
+    address: notifications
+    description: Topic read by the Notification Service. The record key is the contractNegotiationId.
+    messages:
+      emailNotification:
+        $ref: '#/components/messages/EmailNotification'
+operations:
+  publishEmailNotification:
+    action: send
+    channel:
+      $ref: '#/channels/notifications'
+    messages:
+      - $ref: '#/channels/notifications/messages/emailNotification'
+components:
+  messages:
+    EmailNotification:
+      name: EmailNotification
+      contentType: application/json
+      headers:
+        type: object
+        required: [ce_id, ce_source, ce_type, ce_specversion, ce_time, content-type]
+        properties:
+          ce_id:
+            type: string
+            description: UUID version 7, unique per event.
+          ce_source:
+            type: string
+            const: contract-manager
+          ce_type:
+            type: string
+            const: eu.simpl.contract.notification.email.v1
+          ce_specversion:
+            type: string
+            const: '1.0'
+          ce_time:
+            type: string
+            format: date-time
+          ce_datacontenttype:
+            type: string
+            const: application/json
+          ce_correlationid:
+            type: string
+            description: Correlation id of the request or task that caused the event, when known.
+          content-type:
+            type: string
+            const: application/json
+      payload:
+        type: object
+        required: [channel, to, subject, message]
+        additionalProperties: false
+        properties:
+          channel:
+            type: string
+            const: EMAIL
+          to:
+            type: array
+            minItems: 1
+            items:
+              type: string
+              format: email
+            description: Consumer email address from the participant directory.
+          cc:
+            type: array
+            items:
+              type: string
+              format: email
+          subject:
+            type: string
+          message:
+            type: string
+            description: Plain text. Names the contractNegotiationId and the rejection reason.
