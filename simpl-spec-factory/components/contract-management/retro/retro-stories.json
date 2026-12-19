@@ -1,0 +1,843 @@
+{
+ "stories": [
+  {
+   "id": "RETRO-1",
+   "title": "[API] Update Contract Agreement Status",
+   "actor": "Authenticated participant",
+   "goal": "I want to finalize or terminate a contract agreement so that its lifecycle progresses",
+   "endpoints": [
+    "PATCH /contract/v1/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Unrecognized status value",
+     "given": "A valid contractAgreementId and contractDefinitionId",
+     "when": "PATCH with statusUpdateRequestTO.status that is not a valid ContractAgreementStatusType enum name",
+     "then": "400 BadArgumentException 'Status not recognized.'",
+     "code": "ContractAgreementController.updateContractAgreementStatus"
+    },
+    {
+     "id": "AC2",
+     "title": "Disallowed status value",
+     "given": "A valid contractAgreementId and contractDefinitionId",
+     "when": "PATCH with status that parses to a ContractAgreementStatusType other than FINALIZED or TERMINATED",
+     "then": "400 BadArgumentException 'Status is not allowed.'",
+     "code": "ContractAgreementController.updateContractAgreementStatus"
+    },
+    {
+     "id": "AC3",
+     "title": "Valid status update sends Kafka event",
+     "given": "A valid contractAgreementId and contractDefinitionId",
+     "when": "PATCH with status FINALIZED or TERMINATED",
+     "then": "200 OK with ContractResponseTO containing contractAgreementId, contractDefinitionId, status=FINALIZING; a StatusUpdateRequestEvent is sent to the STATUS_UPDATE Kafka topic",
+     "code": "ContractAgreementService.sendStatusUpdateRequest"
+    },
+    {
+     "id": "AC4",
+     "title": "Kafka consumer applies status update - agreement found",
+     "given": "A ContractAgreement exists in DB with matching contractDefinitionId and status not FINALIZED/TERMINATED",
+     "when": "StatusUpdateConsumer receives StatusUpdateRequestEvent",
+     "then": "ContractAgreement status is updated in DB; if FINALIZED a file is stored and BP07_09 SUCCESS is logged; if TERMINATED BP07_06 SUCCESS is logged",
+     "code": "ContractAgreementService.updateContractStatus"
+    },
+    {
+     "id": "AC5",
+     "title": "Kafka consumer applies status update - agreement not found",
+     "given": "No ContractAgreement exists for the given contractAgreementId",
+     "when": "StatusUpdateConsumer receives StatusUpdateRequestEvent",
+     "then": "RecordNotFoundException thrown; BP07_09 or BP07_06 FAILURE logged depending on status",
+     "code": "ContractAgreementService.updateContractStatus"
+    },
+    {
+     "id": "AC6",
+     "title": "Kafka consumer applies status update - contractDefinitionId mismatch",
+     "given": "A ContractAgreement exists but its contractDefinitionId differs from the event's",
+     "when": "StatusUpdateConsumer receives StatusUpdateRequestEvent",
+     "then": "400 BadArgumentException 'ContractDefinitionId is not the same'",
+     "code": "ContractAgreementService.validateContractAgreement"
+    },
+    {
+     "id": "AC7",
+     "title": "Kafka consumer applies status update - already finalized/terminated",
+     "given": "A ContractAgreement exists with status FINALIZED or TERMINATED",
+     "when": "StatusUpdateConsumer receives StatusUpdateRequestEvent",
+     "then": "400 BadArgumentException 'Contract already finalized'",
+     "code": "ContractAgreementService.validateContractAgreement"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-2",
+   "title": "[API] Get Contract Agreement",
+   "actor": "Authenticated participant",
+   "goal": "I want to retrieve a contract agreement's details by its ID",
+   "endpoints": [
+    "GET /contract/v1/agreements/{contractAgreementId}"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Agreement found",
+     "given": "A ContractAgreement exists in DB for the given contractAgreementId",
+     "when": "GET /contract/v1/agreements/{contractAgreementId}",
+     "then": "200 OK with ContractAgreementTO (contractAgreementId, contractDefinitionId, consumerSignatureDate, providerSignatureDate, status, contractNegotiationId, assetId, providerId, consumerId, contractOfferId)",
+     "code": "ContractAgreementService.getContractAgreement"
+    },
+    {
+     "id": "AC2",
+     "title": "Agreement not found",
+     "given": "No ContractAgreement exists for the given contractAgreementId",
+     "when": "GET /contract/v1/agreements/{contractAgreementId}",
+     "then": "RecordNotFoundException (404) 'ContractAgreement' with contractAgreementId",
+     "code": "ContractAgreementService.getContractAgreement"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-3",
+   "title": "[API] Get Contract Agreement File",
+   "actor": "Authenticated participant",
+   "goal": "I want to download the text file of a finalized contract agreement",
+   "endpoints": [
+    "GET /contract/v1/agreements/{contractAgreementId}/file"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "File retrieved for finalized agreement",
+     "given": "A ContractAgreement exists with status FINALIZED and its file exists on disk",
+     "when": "GET /contract/v1/agreements/{contractAgreementId}/file",
+     "then": "200 OK with text/plain body containing the file content",
+     "code": "ContractAgreementService.getContractAgreementFile"
+    },
+    {
+     "id": "AC2",
+     "title": "Agreement not finalized",
+     "given": "A ContractAgreement exists but its status is not FINALIZED",
+     "when": "GET /contract/v1/agreements/{contractAgreementId}/file",
+     "then": "RecordNotFoundException (404) 'ContractAgreementFile'",
+     "code": "ContractAgreementService.getContractAgreementFile"
+    },
+    {
+     "id": "AC3",
+     "title": "Agreement not found",
+     "given": "No ContractAgreement exists for the given contractAgreementId",
+     "when": "GET /contract/v1/agreements/{contractAgreementId}/file",
+     "then": "RecordNotFoundException (404) 'ContractAgreement'",
+     "code": "ContractAgreementService.getContractAgreementFile"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-4",
+   "title": "[API] Search Active Contract",
+   "actor": "Authenticated participant",
+   "goal": "I want to check whether an active contract exists matching certain search criteria",
+   "endpoints": [
+    "POST /contract/v1/agreements/{contractNegotiationId}/search"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "All search parameters null/blank",
+     "given": "A valid contractNegotiationId",
+     "when": "POST with ContractSearchTO where all fields are null or blank",
+     "then": "400 BadArgumentException 'At least one search parameter must be provided correctly.'",
+     "code": "ContractAgreementController.isActiveContractPresent"
+    },
+    {
+     "id": "AC2",
+     "title": "Valid search sends Kafka event",
+     "given": "A valid contractNegotiationId and at least one non-blank search parameter",
+     "when": "POST /contract/v1/agreements/{contractNegotiationId}/search",
+     "then": "200 OK with ContractSearchConfirmationTO (contractAgreementId, contractSearchTO); a ContractSearchRequestEvent is sent to SEARCH_ACTIVE_CONTRACT_REQUEST topic",
+     "code": "ContractAgreementService.sendIsActiveContractRequest"
+    },
+    {
+     "id": "AC3",
+     "title": "Kafka consumer checks active contract presence",
+     "given": "A ContractSearchRequestEvent is received",
+     "when": "ContractSearchRequestConsumer processes the event",
+     "then": "Queries DB for non-TERMINATED agreements matching the search criteria; sends ContractSearchResponseEvent to SEARCH_ACTIVE_CONTRACT_RESPONSE topic with isPresent boolean",
+     "code": "ContractSearchRequestConsumer.listen"
+    },
+    {
+     "id": "AC4",
+     "title": "Kafka consumer notifies EDC of search result",
+     "given": "A ContractSearchResponseEvent is received",
+     "when": "ContractSearchResponseConsumer processes the event",
+     "then": "Calls EDC POST /isPresent/{contractNegotiationId}/{isPresent}",
+     "code": "ContractSearchResponseConsumer.listen"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-5",
+   "title": "[API] Issue Verifiable Credential (deprecated)",
+   "actor": "Authenticated participant",
+   "goal": "I want to issue a verifiable credential for a contract agreement (deprecated endpoint)",
+   "endpoints": [
+    "POST /contract/v1/credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Issue VC sends Kafka event",
+     "given": "A valid contractAgreementId, contractDefinitionId, and ContractAgreementCreateTO with non-null contractNegotiationId",
+     "when": "POST /contract/v1/credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}",
+     "then": "200 OK with ContractResponseTO (contractAgreementId, contractDefinitionId, status=INITIATED); a ContractAgreementRequestEvent is sent to SIGN_CONTRACT_REQUEST topic",
+     "code": "ContractAgreementService.issueVerifiableCredential"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-6",
+   "title": "[API] Issue Verifiable Credential (new)",
+   "actor": "Authenticated participant",
+   "goal": "I want to issue a verifiable credential for a contract agreement",
+   "endpoints": [
+    "POST /contract/v1/credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/issue"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Issue VC sends Kafka event",
+     "given": "A valid contractAgreementId, contractDefinitionId, and ContractAgreementCreateTO with non-null contractNegotiationId",
+     "when": "POST /contract/v1/credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/issue",
+     "then": "201 CREATED with ContractResponseTO (contractAgreementId, contractDefinitionId, status=INITIATED); a ContractAgreementRequestEvent is sent to SIGN_CONTRACT_REQUEST topic",
+     "code": "ContractAgreementService.issueVerifiableCredential"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-7",
+   "title": "[API] Create Contract Data",
+   "actor": "Authenticated participant",
+   "goal": "I want to create contract data for a contract agreement",
+   "endpoints": [
+    "POST /contract/v1/credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Create contract data sends Kafka event",
+     "given": "A valid contractAgreementId, contractDefinitionId, and ContractAgreementCreateTO with non-null contractNegotiationId",
+     "when": "POST /contract/v1/credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create",
+     "then": "201 CREATED with ContractResponseTO (contractAgreementId, contractDefinitionId, status=INITIATED); a CreateContractDataRequestEvent is sent to CREATE_CONTRACT_REQUEST topic",
+     "code": "ContractAgreementService.createContractData"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-8",
+   "title": "[Kafka] Sign Contract Request Processing",
+   "actor": "System (Kafka)",
+   "goal": "I want to sign a contract, issue a VC, and store it in the wallet when a sign-contract-request event arrives",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Successful sign, issue VC, and store in wallet",
+     "given": "A ContractAgreementRequestEvent is received on the sign-contract-request topic",
+     "when": "SignContractRequestConsumer processes the event",
+     "then": "ContractAgreement is saved with status INITIATED; signContractService.sign() is called (POST to signer /v1/documents/sign); issueVerifiableCredential() is called (POST to vc-issuer /v1/credentials/issue); storeInWallet() is called (POST to wallet /{walletId}/credentials); contract agreement status updated to CREATED with signature date; response event sent to SIGN_CONTRACT_RESPONSE with signed=true",
+     "code": "SignContractRequestConsumer.listen"
+    },
+    {
+     "id": "AC2",
+     "title": "Sign fails with BAD_REQUEST",
+     "given": "A ContractAgreementRequestEvent is received",
+     "when": "signContractService.sign() throws ResponseStatusSingleException with statusCode 400",
+     "then": "Exception is caught and swallowed; response event sent to SIGN_CONTRACT_RESPONSE with signed=false",
+     "code": "SignContractRequestConsumer.listen"
+    },
+    {
+     "id": "AC3",
+     "title": "Sign fails with non-BAD_REQUEST",
+     "given": "A ContractAgreementRequestEvent is received",
+     "when": "signContractService.sign() throws ResponseStatusSingleException with statusCode != 400",
+     "then": "Exception is re-thrown, triggering Kafka retry (up to 10 attempts)",
+     "code": "SignContractRequestConsumer.listen"
+    },
+    {
+     "id": "AC4",
+     "title": "Sign service call - document not signed",
+     "given": "Signer service returns null or blank signedDocument",
+     "when": "SignContractService.sign() is called",
+     "then": "ResponseStatusSingleException(500, 'Document NOT signed.') is thrown",
+     "code": "SignContractService.sign"
+    },
+    {
+     "id": "AC5",
+     "title": "VC issuance - proof missing",
+     "given": "VC issuer returns null or blank proofValue",
+     "when": "SignContractService.issueVerifiableCredential() is called",
+     "then": "ResponseStatusSingleException(500, 'Issue Verifiable Credential error.') is thrown",
+     "code": "SignContractService.issueVerifiableCredential"
+    },
+    {
+     "id": "AC6",
+     "title": "Wallet store - credential ID missing",
+     "given": "Wallet service returns null or null credentialId",
+     "when": "SignContractService.storeInWallet() is called",
+     "then": "ResponseStatusSingleException(500, 'Storing Verifiable Credential in the Wallet error.') is thrown",
+     "code": "SignContractService.storeInWallet"
+    },
+    {
+     "id": "AC7",
+     "title": "Wallet creation when no wallet exists",
+     "given": "No wallets exist in the wallet repository",
+     "when": "SignContractService.storeInWallet() needs a walletId",
+     "then": "A new wallet is created via POST to wallet service /v1/wallets; the wallet is saved to DB; the new walletId is used",
+     "code": "SignContractService.getWalletID"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-9",
+   "title": "[Kafka] Sign Contract Response - Notify EDC",
+   "actor": "System (Kafka)",
+   "goal": "I want to notify the EDC connector that a contract has been signed",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Notify EDC of contract signature",
+     "given": "A ContractAgreementResponseEvent is received on the sign-contract-response topic",
+     "when": "SignContractResponseConsumer processes the event",
+     "then": "Calls EDC POST /signed/{contractNegotiationId}/{signed} with the verifiable credential as body",
+     "code": "SignContractResponseConsumer.listen"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-10",
+   "title": "[Kafka] Create Contract Data Request Processing",
+   "actor": "System (Kafka)",
+   "goal": "I want to create contract data by fetching it from the catalog and rendering it",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Contract data successfully created",
+     "given": "A CreateContractDataRequestEvent is received on the create-contract-request topic",
+     "when": "CreateContractDataRequestConsumer processes the event",
+     "then": "Gets token from catalog, finds contract DID, fetches contract data, renders HTML, calculates SHA-256 hash; sends CreateContractDataResponseEvent to CREATE_CONTRACT_RESPONSE topic with errorCode=0",
+     "code": "CreateContractDataRequestConsumer.listen"
+    },
+    {
+     "id": "AC2",
+     "title": "Contract DID not found in catalog",
+     "given": "A CreateContractDataRequestEvent is received",
+     "when": "CatalogConnector.getContractDid() returns null",
+     "then": "Response has errorCode=404 and errorMessage 'Contract data not found for definitionId: ..., assetId: ...'",
+     "code": "ContractDataService.createContractDataResponse"
+    },
+    {
+     "id": "AC3",
+     "title": "HTML rendering fails",
+     "given": "Contract data is fetched successfully",
+     "when": "ContractHtmlRenderer.render() throws JsonProcessingException",
+     "then": "Response has errorCode=500 and errorMessage 'Exception in human readable format generation: ...'",
+     "code": "ContractDataService.createContractDataResponse"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-11",
+   "title": "[Kafka] Create Contract Data Response - Notify EDC",
+   "actor": "System (Kafka)",
+   "goal": "I want to notify the EDC connector that contract data has been created",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Notify EDC of contract data",
+     "given": "A CreateContractDataResponseEvent is received on the create-contract-response topic",
+     "when": "CreateContractDataResponseConsumer processes the event",
+     "then": "Calls EDC POST /contractData/{contractNegotiationId} with responseData as body",
+     "code": "CreateContractDataResponseConsumer.listen"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-12",
+   "title": "[API] Update Contract Offer Status",
+   "actor": "Authenticated participant",
+   "goal": "I want to accept or reject a contract offer",
+   "endpoints": [
+    "PATCH /contract/v1/contractOffer/{contractNegotiationId}/{operation}"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Unrecognized operation",
+     "given": "A valid contractNegotiationId",
+     "when": "PATCH with operation that is not a valid ContractOfferStatusType",
+     "then": "400 BadArgumentException 'Status not recognized.'",
+     "code": "ContractOfferController.updateContractOfferStatus"
+    },
+    {
+     "id": "AC2",
+     "title": "Disallowed operation",
+     "given": "A valid contractNegotiationId",
+     "when": "PATCH with operation that resolves to a status other than ACCEPTED or REJECTED",
+     "then": "400 BadArgumentException 'Requested status should be ACCEPTED or REJECTED.'",
+     "code": "ContractOfferController.updateContractOfferStatus"
+    },
+    {
+     "id": "AC3",
+     "title": "Valid status update sends Kafka event",
+     "given": "A valid contractNegotiationId and operation ACCEPTED or REJECTED",
+     "when": "PATCH /contract/v1/contractOffer/{contractNegotiationId}/{operation}",
+     "then": "200 OK with CreateContractOfferResponseTO (contractNegotiationId, offerStatus=INITIATED); a ContractOfferStatusUpdateEvent is sent to CONTRACT_OFFER_STATUS_UPDATE topic",
+     "code": "ContractOfferService.sendStatusUpdateRequest"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-13",
+   "title": "[API] Create Contract Offer",
+   "actor": "Authenticated participant",
+   "goal": "I want to create a contract offer with human-readable and hash data",
+   "endpoints": [
+    "POST /contract/v1/contractOffer/{contractNegotiationId}"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Missing mandatory fields",
+     "given": "A valid contractNegotiationId",
+     "when": "POST with CreateContractOfferRequestTO where humanReadableData or hashData is null",
+     "then": "400 BadArgumentException 'All input data is mandatory.'",
+     "code": "ContractOfferController.createContractOffer"
+    },
+    {
+     "id": "AC2",
+     "title": "Valid contract offer creation sends Kafka event",
+     "given": "A valid contractNegotiationId with non-null humanReadableData and hashData",
+     "when": "POST /contract/v1/contractOffer/{contractNegotiationId}",
+     "then": "200 OK with CreateContractOfferResponseTO (contractNegotiationId, offerStatus=INITIATED); a CreateContractOfferDataRequestEvent is sent to CREATE_CONTRACT_OFFER_REQUEST topic",
+     "code": "ContractOfferService.createContractOfferRequest"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-14",
+   "title": "[Kafka] Contract Offer Status Update - Notify EDC",
+   "actor": "System (Kafka)",
+   "goal": "I want to notify the EDC connector of a contract offer status change",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Notify EDC of offer status update",
+     "given": "A ContractOfferStatusUpdateEvent is received on the contract-offer-status-update topic",
+     "when": "ContractOfferStatusChangeRequestConsumer processes the event",
+     "then": "Calls EDC POST /contractOffer/{contractNegotiationId}/{status}",
+     "code": "ContractOfferStatusChangeRequestConsumer.listen"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-15",
+   "title": "[Kafka] Create Contract Offer Data Request Processing",
+   "actor": "System (Kafka)",
+   "goal": "I want to create contract offer data by invoking the Contract-UI-Backend",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Offer created successfully",
+     "given": "A CreateContractOfferDataRequestEvent is received on the create-contract-offer-request topic",
+     "when": "CreateContractOfferDataRequestConsumer processes the event",
+     "then": "Calls Contract-UI-Backend POST /contractUiBackend/v1/contractOffer/{contractNegotiationId}; if response offerStatus is 'CREATED' sends response with offerStatus=CREATED; otherwise sends with offerStatus=FAILED and error details; result sent to CREATE_CONTRACT_OFFER_RESPONSE topic",
+     "code": "CreateContractOfferDataRequestConsumer.listen"
+    },
+    {
+     "id": "AC2",
+     "title": "Contract-UI-Backend returns null or blank offerUrl",
+     "given": "A CreateContractOfferDataRequestEvent is received",
+     "when": "ContractOfferDataService.invokeContractUiBackend() gets null response or blank offerUrl",
+     "then": "ResponseStatusSingleException(500, 'Error in getting response from Contract-UI-Backend.') is thrown",
+     "code": "ContractOfferDataService.invokeContractUiBackend"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-16",
+   "title": "[Kafka] Create Contract Offer Data Response - Notify EDC",
+   "actor": "System (Kafka)",
+   "goal": "I want to notify the EDC connector that a contract offer has been created",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Notify EDC of contract offer creation",
+     "given": "A CreateContractOfferDataResponseEvent is received on the create-contract-offer-response topic",
+     "when": "CreateContractOfferDataResponseConsumer processes the event",
+     "then": "Calls EDC POST /contractOffer/{contractNegotiationId} with responseData as body",
+     "code": "CreateContractOfferDataResponseConsumer.listen"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-17",
+   "title": "[API] Verify Verifiable Credential",
+   "actor": "Authenticated participant",
+   "goal": "I want to verify a verifiable credential associated with a contract negotiation",
+   "endpoints": [
+    "PUT /contract/v1/verifications/{contractNegotiationId}"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Verification request sends Kafka event",
+     "given": "A valid contractNegotiationId and a VerifiableCredential body",
+     "when": "PUT /contract/v1/verifications/{contractNegotiationId}",
+     "then": "200 OK with VerificationConfirmationResponseTO (contractNegotiationId, status=INITIATED); a VerificationRequestEvent is sent to VERIFICATION_REQUEST topic",
+     "code": "VerificationService.sendVerificationRequest"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-18",
+   "title": "[Kafka] Verification Request Processing",
+   "actor": "System (Kafka)",
+   "goal": "I want to verify a verifiable credential's technical and business validity",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Verification succeeds",
+     "given": "A VerificationRequestEvent is received on the verification-request topic",
+     "when": "VerificationRequestConsumer processes the event",
+     "then": "Calls vc-issuer verify endpoint; performs business validation against stored contract agreement; if both valid, sends VerificationResponseEvent to VERIFICATION_RESPONSE topic with isValid=true; no DB record stored",
+     "code": "VerificationService.verify"
+    },
+    {
+     "id": "AC2",
+     "title": "Verification fails - record stored",
+     "given": "A VerificationRequestEvent is received",
+     "when": "Either technical or business validation fails",
+     "then": "A ContractVerification entity is stored in DB with technical and business validation details; VerificationResponseEvent sent with isValid=false and correlationId set",
+     "code": "VerificationService.verify"
+    },
+    {
+     "id": "AC3",
+     "title": "Business validation - credential parse error",
+     "given": "A VerificationRequestEvent is received",
+     "when": "The verifiable credential JSON cannot be parsed to extract credentialSubject",
+     "then": "BusinessValidationTO has isValid=false and errors list contains 'Failed to parse verifiable credential subject'",
+     "code": "VerificationService.getBusinessValidation"
+    },
+    {
+     "id": "AC4",
+     "title": "Business validation - claims mismatch",
+     "given": "A stored ContractAgreement exists for the contractAgreementId in the credential subject",
+     "when": "Credential subject fields do not match the stored agreement",
+     "then": "BusinessValidationTO has isValid=false with mismatch errors for each differing field",
+     "code": "ContractAgreementTO.validate"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-19",
+   "title": "[Kafka] Verification Response - Notify EDC",
+   "actor": "System (Kafka)",
+   "goal": "I want to notify the EDC connector of the VC verification result",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Notify EDC of verification result",
+     "given": "A VerificationResponseEvent is received on the verification-response topic",
+     "when": "VerificationResponseConsumer processes the event",
+     "then": "Calls EDC POST /isValid/{contractNegotiationId}/{isValid} with the verification event as body",
+     "code": "VerificationResponseConsumer.listen"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-20",
+   "title": "[API] List All Contract Offers (Contract-UI)",
+   "actor": "Authenticated participant",
+   "goal": "I want to retrieve a paginated list of all contract offers",
+   "endpoints": [
+    "GET /contractUiBackend/v1/contractOffer/contractOffers"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Paginated list returned",
+     "given": "Contract offers exist in the database",
+     "when": "GET /contractUiBackend/v1/contractOffer/contractOffers with optional page/size/sort params (default sort: lastUpdatedDate DESC)",
+     "then": "200 OK with Page<ContractOfferDetailsResponseDTO>",
+     "code": "ContractOfferController.getAllContractOffer"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-21",
+   "title": "[API] Get Contract Offer by Negotiation ID (Contract-UI)",
+   "actor": "Authenticated participant",
+   "goal": "I want to retrieve a specific contract offer by its negotiation ID",
+   "endpoints": [
+    "GET /contractUiBackend/v1/contractOffer/{contractNegotiationId}"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Offer found",
+     "given": "A ContractOfferDetails exists for the given contractNegotiationId",
+     "when": "GET /contractUiBackend/v1/contractOffer/{contractNegotiationId}",
+     "then": "200 OK with ContractOfferDetailsResponseDTO",
+     "code": "ContractOfferController.getContractOffer"
+    },
+    {
+     "id": "AC2",
+     "title": "Offer not found",
+     "given": "No ContractOfferDetails exists for the given contractNegotiationId",
+     "when": "GET /contractUiBackend/v1/contractOffer/{contractNegotiationId}",
+     "then": "NoSuchElementException thrown (results in error response)",
+     "code": "ContractOfferController.getContractOffer"
+    },
+    {
+     "id": "AC3",
+     "title": "Invalid contractNegotiationId pattern",
+     "given": "A contractNegotiationId that does not match [\\w:-]+",
+     "when": "GET /contractUiBackend/v1/contractOffer/{contractNegotiationId}",
+     "then": "400 Bad Request (HandlerMethodValidationException)",
+     "code": "ContractOfferController.getContractOffer"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-22",
+   "title": "[API] Create Contract Offer (Contract-UI)",
+   "actor": "Authenticated participant",
+   "goal": "I want to create a new contract offer with human-readable data, contract data, and hash",
+   "endpoints": [
+    "POST /contractUiBackend/v1/contractOffer/{contractNegotiationId}"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Duplicate negotiation ID",
+     "given": "A ContractOfferDetails already exists for the given contractNegotiationId",
+     "when": "POST /contractUiBackend/v1/contractOffer/{contractNegotiationId}",
+     "then": "400 BadArgumentException 'ContractNegotiationId is present for existing ContractOffer.'",
+     "code": "ContractOfferController.createContractOffer"
+    },
+    {
+     "id": "AC2",
+     "title": "Successful creation",
+     "given": "No ContractOfferDetails exists for the given contractNegotiationId",
+     "when": "POST with valid CreateContractOfferRequestDTO (humanReadableData not blank, hashData not blank, contractData optional)",
+     "then": "200 OK with CreateContractOfferResponseTO (offerUrl, offerStatus=CREATED); ContractOfferDetails saved with status CREATED and timestamps set to current UTC time",
+     "code": "ContractOfferController.createContractOffer"
+    },
+    {
+     "id": "AC3",
+     "title": "Missing mandatory fields in request body",
+     "given": "A valid contractNegotiationId",
+     "when": "POST with humanReadableData or hashData blank/null",
+     "then": "400 validation error",
+     "code": "ContractOfferController.createContractOffer"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-23",
+   "title": "[API] Update Contract Offer Status (Contract-UI)",
+   "actor": "Authenticated participant",
+   "goal": "I want to accept or reject a contract offer and have the decision synced to the Contract Manager",
+   "endpoints": [
+    "PATCH /contractUiBackend/v1/contractOffer/{contractNegotiationId}/{operation}"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Unrecognized operation",
+     "given": "A valid contractNegotiationId",
+     "when": "PATCH with operation not matching any ContractOfferStatusType",
+     "then": "400 BadArgumentException 'Status not recognized.'",
+     "code": "ContractOfferController.updateContractOfferStatus"
+    },
+    {
+     "id": "AC2",
+     "title": "Disallowed operation",
+     "given": "A valid contractNegotiationId",
+     "when": "PATCH with operation resolving to a status other than ACCEPTED or REJECTED",
+     "then": "400 BadArgumentException 'Requested status should be ACCEPTED or REJECTED.'",
+     "code": "ContractOfferController.updateContractOfferStatus"
+    },
+    {
+     "id": "AC3",
+     "title": "Offer not found",
+     "given": "A valid contractNegotiationId with operation ACCEPTED or REJECTED",
+     "when": "No ContractOfferDetails exists for the contractNegotiationId",
+     "then": "400 BadArgumentException 'ContractOffer not found for this ContractNegotiationId.'",
+     "code": "ContractOfferController.updateContractOfferStatus"
+    },
+    {
+     "id": "AC4",
+     "title": "Offer not in CREATED status",
+     "given": "A ContractOfferDetails exists but its status is not CREATED",
+     "when": "PATCH with operation ACCEPTED or REJECTED",
+     "then": "400 BadArgumentException 'ContractOffer should be CREATED status.'",
+     "code": "ContractOfferController.updateContractOfferStatus"
+    },
+    {
+     "id": "AC5",
+     "title": "Successful status update with sync",
+     "given": "A ContractOfferDetails exists with status CREATED",
+     "when": "PATCH with operation ACCEPTED or REJECTED",
+     "then": "DB status updated via optimistic lock (updateStatusIfCurrent); PATCH sent to Contract Manager /contract/v1/contractOffer/{contractNegotiationId}/{operation}; 200 OK with updated ContractOfferDetailsResponseDTO",
+     "code": "ContractOfferService.updateContractOfferAndSyncToContract"
+    },
+    {
+     "id": "AC6",
+     "title": "Concurrent modification - offer no longer CREATED",
+     "given": "A ContractOfferDetails existed as CREATED but was concurrently changed",
+     "when": "updateStatusIfCurrent returns 0",
+     "then": "409 CONFLICT 'ContractOffer is no longer CREATED.'",
+     "code": "ContractOfferService.updateContractOfferAndSyncToContract"
+    },
+    {
+     "id": "AC7",
+     "title": "Contract Manager call fails after DB update",
+     "given": "DB status was successfully updated",
+     "when": "PATCH to Contract Manager fails (exception or null response)",
+     "then": "500 'Status Updated but NOT sent to contract.' (DB update is NOT rolled back)",
+     "code": "ContractOfferService.sendStatusToContract"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-24",
+   "title": "[Scheduled] Terminate Timed-Out Contract Offers",
+   "actor": "System (scheduler)",
+   "goal": "I want to automatically terminate contract offers that have been pending (CREATED) longer than the configured timeout",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Offer terminated successfully",
+     "given": "A ContractOfferDetails with status CREATED and createdDate older than (now - timeout)",
+     "when": "Scheduled job runs (cron configurable via contract-offer.termination.cron, default '0 0 1 * * *')",
+     "then": "Status updated to TERMINATED via optimistic lock; REJECTED sent to Contract Manager; outcome counted as TERMINATED",
+     "code": "ContractOfferTerminationJob.terminate"
+    },
+    {
+     "id": "AC2",
+     "title": "Offer skipped - no longer CREATED",
+     "given": "An offer was found by the query but its status changed before the update",
+     "when": "updateStatusIfCurrent returns 0",
+     "then": "Outcome counted as SKIPPED; no Contract Manager call made",
+     "code": "ContractOfferTerminationJob.terminate"
+    },
+    {
+     "id": "AC3",
+     "title": "Offer termination failed - rejection not sent",
+     "given": "Status was updated to TERMINATED in DB",
+     "when": "sendStatusToContract throws RuntimeException",
+     "then": "Status reverted back to CREATED (so next run retries); outcome counted as FAILED",
+     "code": "ContractOfferTerminationJob.terminate"
+    },
+    {
+     "id": "AC4",
+     "title": "Offer termination failed - DB update error",
+     "given": "An offer was found by the query",
+     "when": "updateStatusIfCurrent throws RuntimeException",
+     "then": "Outcome counted as FAILED; no Contract Manager call made",
+     "code": "ContractOfferTerminationJob.terminate"
+    },
+    {
+     "id": "AC5",
+     "title": "Revert fails after rejection not sent",
+     "given": "Status was TERMINATED and rejection failed",
+     "when": "Revert updateStatusIfCurrent also throws RuntimeException",
+     "then": "Offer stays TERMINATED; error logged",
+     "code": "ContractOfferTerminationJob.revert"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-25",
+   "title": "[Kafka] Message Deserialization and Validation",
+   "actor": "System (Kafka)",
+   "goal": "I want incoming Kafka messages to be validated for size, depth, and bean constraints before processing",
+   "endpoints": [],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Message is blank or too long",
+     "given": "A Kafka message arrives",
+     "when": "Message is blank or exceeds 10000 characters",
+     "then": "ResponseStatusSingleException(400, 'Message JSON is empty or too long') thrown, triggering retry/DLT",
+     "code": "MessageMapper.initialMessageCheck"
+    },
+    {
+     "id": "AC2",
+     "title": "Message JSON too deeply nested",
+     "given": "A Kafka message passes the size check",
+     "when": "JSON tree depth exceeds 5",
+     "then": "ResponseStatusSingleException(400, 'Message JSON too deeply nested') thrown",
+     "code": "MessageMapper.treeDepthCheck"
+    },
+    {
+     "id": "AC3",
+     "title": "Message fails bean validation",
+     "given": "A Kafka message passes size and depth checks and deserializes successfully",
+     "when": "Bean validation constraints are violated",
+     "then": "ValidationException thrown with message 'Message validation failed: ...'",
+     "code": "MessageMapper.validate"
+    },
+    {
+     "id": "AC4",
+     "title": "Message deserialization fails",
+     "given": "A Kafka message passes size and depth checks",
+     "when": "Jackson cannot parse the message into the target class",
+     "then": "ResponseStatusSingleException(500, 'Failed to deserialize JSON message') thrown",
+     "code": "MessageMapper.createEvent"
+    }
+   ]
+  },
+  {
+   "id": "RETRO-26",
+   "title": "[API] Health Endpoints",
+   "actor": "Any (unauthenticated)",
+   "goal": "I want to check the health and readiness of the services",
+   "endpoints": [
+    "GET /contract/v1/health",
+    "GET /contract/v1/health/liveness",
+    "GET /contract/v1/health/readiness",
+    "GET /contractUiBackend/v1/health",
+    "GET /contractUiBackend/v1/health/liveness",
+    "GET /contractUiBackend/v1/health/readiness"
+   ],
+   "criteria": [
+    {
+     "id": "AC1",
+     "title": "Health endpoints are unauthenticated",
+     "given": "No authentication token provided",
+     "when": "GET any health endpoint",
+     "then": "200 OK with health details (show-details=always, show-components=always); security is ignored for these paths",
+     "code": "WebBeanConfig.webSecurityCustomizer"
+    }
+   ]
+  }
+ ],
+ "not_understood": [],
+ "source": {
+  "dirs": [
+   "/Users/barrynauta/src/gitlab/governance/contract-management/contract-lifecycle-management/contract-manager/contract-manager-be",
+   "/Users/barrynauta/src/gitlab/governance/contract-management/contract-lifecycle-management/contract-manager/contract-ui-be"
+  ],
+  "files": 128,
+  "model": "qwen4-200k",
+  "engine": "`spec-factory/pipeline/retro_docs.py` (engine 9bb2c5a)"
+ }
+}
