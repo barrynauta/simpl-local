@@ -1,0 +1,96 @@
+[
+ {
+  "id": "API-X01",
+  "level": "MUST",
+  "applies_to": [
+   "code",
+   "api-spec"
+  ],
+  "check": "test",
+  "steps": [
+   30,
+   40,
+   50,
+   70
+  ],
+  "rule": "When a request has several problems, the first in this order is answered, and nothing after it is evaluated: 401 credentials; 403 role or key scope of the operation; 404 unknown path; 405 method not declared for the path (with Allow); 406 Accept; 415 Content-Type; 413 size; 400 path, query, header and body validation, unknown fields; 404 the addressed object does not exist; 428 and 412 preconditions (If-Match); 409 state conflict. Health operations need no credentials.",
+  "check_hint": "Black-box tests that combine two problems in one request (no token and an invalid body; no role and an unknown field; no role and an unknown object) and expect the earlier code.",
+  "sources": [
+   "offboarding D153",
+   "vocabulary-manager D51",
+   "schema-manager D55",
+   "contract-management D28 (differs, see deviations)"
+  ],
+  "why": "Three of four components chose access first. It is also what OWASP API1 and API2 ask: a caller without access learns nothing about the validity of the request or the existence of objects. It is the order Spring Security filters give before dispatch, so it is the simplest to build.",
+  "status": "proposed",
+  "approver": ""
+ },
+ {
+  "id": "API-X02",
+  "level": "MUST",
+  "applies_to": [
+   "code",
+   "api-spec"
+  ],
+  "check": "test",
+  "steps": [
+   30,
+   40,
+   50,
+   70
+  ],
+  "rule": "A request with a body and no Content-Type header, on an operation that accepts JSON, is read as application/json. 415 is only for an explicit Content-Type the operation does not accept.",
+  "check_hint": "POST or PUT a valid JSON body without Content-Type: expect the normal answer; the same with Content-Type text/plain: expect 415.",
+  "sources": [
+   "contract-management D58 (Barry Nauta, 19 Dec 2026)"
+  ],
+  "why": "The answer then follows from what the client sent, not from a missing header many clients leave out; SIMPL-19824 AC3 and D16 expect 400 for an invalid body, which only holds when the body is read.",
+  "status": "proposed",
+  "approver": ""
+ },
+ {
+  "id": "API-X03",
+  "level": "MUST",
+  "applies_to": [
+   "code"
+  ],
+  "check": "test",
+  "steps": [
+   30,
+   40,
+   50,
+   70
+  ],
+  "rule": "A request whose body, query or headers cannot be parsed (not valid JSON, a JSON value of the wrong type at the root, unreadable parameters) answers 400 in the problem form, with the part that could not be read named in the problem body. Never 415 for a body of the accepted media type, never 5xx.",
+  "check_hint": "Send '{not json', '[]' where an object is expected, and multipart without a boundary: expect 400 with application/problem+json naming body or the parameter.",
+  "sources": [
+   "contract-management D58",
+   "offboarding D161 (an unreadable request gave 500)"
+  ],
+  "why": "It is a client error (API-44); naming the part lets the client fix it.",
+  "status": "proposed",
+  "approver": ""
+ },
+ {
+  "id": "API-X04",
+  "level": "MUST",
+  "applies_to": [
+   "code"
+  ],
+  "check": "test",
+  "steps": [
+   50,
+   70
+  ],
+  "rule": "No input a client controls causes a 5xx answer: malformed or oversized bodies, unknown fields, wrong types, odd encodings, unexpected headers or methods. A 5xx is only for a fault of the service itself or of a dependency (500, 502, 503, 504).",
+  "check_hint": "The fuzz step (Schemathesis) counts server errors; acceptance check server_errors must be 0. A 5xx found by fuzzing is a build defect, not a finding to explain away.",
+  "sources": [
+   "API-44",
+   "offboarding D161",
+   "acceptance check server_errors"
+  ],
+  "why": "API-44 says 4xx for client errors, but as a SHOULD without a test; the fuzz step already measures it, so it can be a MUST.",
+  "status": "proposed",
+  "approver": ""
+ }
+]
