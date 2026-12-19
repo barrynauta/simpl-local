@@ -1,0 +1,656 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Decided contract (D36, D57). Generated from the decisions and the implementation; see docs/api-notes.md.
+---
+openapi: 3.0.3
+info:
+  title: Contract UI Service API
+  version: 2.0.0
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  contact:
+    name: Simpl Programme
+    email: cnect-simpl@ec.europa.eu
+    url: https://simpl-programme.ec.europa.eu/
+  description: 'Contract UI backend: stores the presentation of a usage contract offer, lets the Consumer user decide on it,
+    and ends offers without a decision after the offer timeout.
+
+
+    Version 2.0.0 on the /v1 base path (D49). Changes from 1.0.0 are listed in docs/api-notes.md. Errors are RFC 9457 problems
+    (D27) in the check order of D28; unknown body fields and query parameters answer 400.'
+servers:
+- url: http://localhost:8086/contract-ui/v1
+  description: Contract UI backend
+tags:
+- name: health
+- name: contract-offer
+paths:
+  /health:
+    get:
+      tags:
+      - health
+      summary: Health of the service
+      operationId: health
+      description: Public, no credentials (D52). Answers the overall status and the liveness and readiness groups only. Also
+        served at /health outside the base path.
+      security: []
+      responses:
+        '200':
+          description: The service is UP.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: UP
+                groups:
+                - liveness
+                - readiness
+        '503':
+          description: The service is DOWN.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: DOWN
+                groups:
+                - liveness
+                - readiness
+  /openapi.yaml:
+    get:
+      tags:
+      - health
+      summary: This OpenAPI document
+      operationId: getOpenapi
+      security: []
+      description: Public, no credentials.
+      responses:
+        '200':
+          description: The OpenAPI document.
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '404':
+          description: Not served by this service.
+  /contractOffers/{contractNegotiationId}:
+    post:
+      tags:
+      - contract-offer
+      summary: Store a usage contract offer presentation
+      operationId: createContractOfferPresentation
+      description: '400 for a hash mismatch, HTML outside the allow list or humanReadable over 1 MiB. 409 when an offer for
+        the contractNegotiationId exists.
+
+
+        Caller: Contract Manager (UI_API_KEY).'
+      x-caller: Contract Manager (UI_API_KEY)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      responses:
+        '201':
+          description: Stored; the answer is the front end page of the offer.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractOfferResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractOfferCreate'
+    get:
+      tags:
+      - contract-offer
+      summary: Get a usage contract offer
+      operationId: getContractOffer
+      description: 'Caller: user with CONTRACT_READ or CONTRACT_WRITE (bearer token).'
+      x-caller: user with CONTRACT_READ or CONTRACT_WRITE (bearer token)
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      responses:
+        '200':
+          description: The offer.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractOffer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /contractOffers:
+    get:
+      tags:
+      - contract-offer
+      summary: List usage contract offers
+      operationId: getAllContractOffers
+      description: 'Unknown query parameters answer 400 (D36(13)).
+
+
+        Caller: user with CONTRACT_READ or CONTRACT_WRITE (bearer token).'
+      x-caller: user with CONTRACT_READ or CONTRACT_WRITE (bearer token)
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of offers.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractOfferPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /contractOffers/{contractNegotiationId}/{operation}:
+    patch:
+      tags:
+      - contract-offer
+      summary: Accept or reject the offer
+      operationId: setContractOfferState
+      description: '404 for an unknown offer, 409 when the offer is not CREATED. A failure of the Contract Manager answers
+        500 and changes nothing.
+
+
+        Caller: user with CONTRACT_WRITE (bearer token).'
+      x-caller: user with CONTRACT_WRITE (bearer token)
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      - name: operation
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - ACCEPTED
+          - REJECTED
+      responses:
+        '200':
+          description: The Contract Manager took the decision first; then the copy here changed (D3, D14).
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionResponse'
+              example:
+                contractNegotiationId: neg-1
+                status: ACCEPTED
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: UI_API_KEY, used by the Contract Manager on POST /contractOffers/{contractNegotiationId} only.
+    BearerAuth:
+      type: openIdConnect
+      openIdConnectUrl: http://localhost:8593/realms/simpl/.well-known/openid-configuration
+      description: Keycloak access token of realm 'simpl'; realm roles CONTRACT_READ and CONTRACT_WRITE (D26).
+  headers:
+    XCorrelationId:
+      description: 'Correlation id of the request: the one sent, or a new UUID (E7).'
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9-]{1,64}$
+  parameters:
+    XCorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Optional correlation id, 1 to 64 characters of letters, digits and hyphens. Another value is replaced by
+        a new UUID (E7).
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Page number, from 0.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      required: false
+      description: Page size, 1 to 100 (D31).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    ContractNegotiationId:
+      name: contractNegotiationId
+      in: path
+      required: true
+      description: Contract negotiation id, the identity of the usage contract (D2).
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9:-]{1,128}$
+        maxLength: 128
+      example: neg-0ec61c92-677b
+  responses:
+    BadRequest:
+      description: A request field, path parameter or query parameter is missing or invalid; errors names each one.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:badRequest
+            title: Bad Request
+            status: 400
+            detail: A request field, path parameter or query parameter is missing or invalid; errors names each one.
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+            errors:
+            - field: assetId
+              message: is required
+    Unauthorized:
+      description: Missing or invalid credentials.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:unauthorized
+            title: Unauthorized
+            status: 401
+            detail: Missing or invalid credentials
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    Forbidden:
+      description: The credentials do not allow this operation.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:forbidden
+            title: Forbidden
+            status: 403
+            detail: The credentials do not allow this operation.
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    NotFound:
+      description: The resource does not exist.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:notFound
+            title: Not Found
+            status: 404
+            detail: The resource does not exist.
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    MethodNotAllowed:
+      description: The method is not offered on this path; the Allow header lists the methods that are.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+        Allow:
+          description: The methods offered on this path.
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:methodNotAllowed
+            title: Method Not Allowed
+            status: 405
+            detail: The method is not offered on this path; the Allow header lists the methods that are.
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    NotAcceptable:
+      description: The Accept header does not allow the media type of the answer.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:notAcceptable
+            title: Not Acceptable
+            status: 406
+            detail: The Accept header does not allow the media type of the answer.
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    Conflict:
+      description: The state of the resource does not allow the request.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:conflict
+            title: Conflict
+            status: 409
+            detail: The state of the resource does not allow the request.
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    PayloadTooLarge:
+      description: The body is larger than the limit (2 MiB for JSON, 10 MiB for an upload).
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:payloadTooLarge
+            title: Payload Too Large
+            status: 413
+            detail: The body is larger than the limit (2 MiB for JSON, 10 MiB for an upload).
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    UnsupportedMediaType:
+      description: The Content-Type of the body is not accepted.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:unsupportedMediaType
+            title: Unsupported Media Type
+            status: 415
+            detail: The Content-Type of the body is not accepted.
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    InternalServerError:
+      description: The service or one of its dependencies failed. Quote the correlationId when you report it.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:internalServerError
+            title: Internal Server Error
+            status: 500
+            detail: The service or one of its dependencies failed. Quote the correlationId when you report it.
+            instance: /contract-ui/v1/contractOffers/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+  schemas:
+    Problem:
+      description: RFC 9457 problem details (D27). Every error answer of this service has this form.
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      - correlationId
+      properties:
+        type:
+          type: string
+          format: uri
+          enum:
+          - urn:problem-type:simpl:badRequest
+          - urn:problem-type:simpl:unauthorized
+          - urn:problem-type:simpl:forbidden
+          - urn:problem-type:simpl:notFound
+          - urn:problem-type:simpl:methodNotAllowed
+          - urn:problem-type:simpl:notAcceptable
+          - urn:problem-type:simpl:conflict
+          - urn:problem-type:simpl:payloadTooLarge
+          - urn:problem-type:simpl:unsupportedMediaType
+          - urn:problem-type:simpl:internalServerError
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Plain text. A 401 always says 'Missing or invalid credentials'. A 500 never carries technical details.
+        instance:
+          type: string
+          format: uri-reference
+          description: The request path, a relative URI reference (D57).
+        correlationId:
+          type: string
+          description: The correlation id of the request (E7); the error reference.
+        errors:
+          type: array
+          description: 'Only on 400: one entry per invalid field.'
+          items:
+            $ref: '#/components/schemas/FieldError'
+    FieldError:
+      type: object
+      required:
+      - field
+      - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    HealthResponse:
+      type: object
+      required:
+      - status
+      - groups
+      description: Overall status and the probe groups only; no component details (D52).
+      properties:
+        status:
+          type: string
+          enum:
+          - UP
+          - DOWN
+        groups:
+          type: array
+          items:
+            type: string
+            enum:
+            - liveness
+            - readiness
+    ContractOfferCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - humanReadable
+      - hash
+      properties:
+        humanReadable:
+          type: string
+          maxLength: 1048576
+          description: Human-readable terms in HTML, only the allowed elements of D30.
+        hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: SHA-256 of humanReadable, lowercase hex.
+        status:
+          type: string
+          enum:
+          - CREATED
+          description: Optional; only CREATED is accepted.
+    ContractOffer:
+      type: object
+      required:
+      - contractNegotiationId
+      - humanReadable
+      - hash
+      - status
+      - createdDate
+      - lastUpdatedDate
+      properties:
+        contractNegotiationId:
+          type: string
+        humanReadable:
+          type: string
+          maxLength: 1048576
+          description: Human-readable terms in HTML, only the allowed elements of D30.
+        hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: SHA-256 of humanReadable, lowercase hex.
+        status:
+          type: string
+          enum:
+          - CREATED
+          - ACCEPTED
+          - REJECTED
+          - TERMINATED
+          description: 'TERMINATED: no decision within the offer timeout; the Contract Manager was sent a rejection (D15).'
+        createdDate:
+          type: string
+          format: date-time
+          description: Creation date. RFC 3339 in UTC with Z (D55).
+        lastUpdatedDate:
+          type: string
+          format: date-time
+          description: Date of the last change. RFC 3339 in UTC with Z (D55).
+    ContractOfferPage:
+      type: object
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractOffer'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+          format: int64
+    ContractOfferResponse:
+      type: object
+      required:
+      - offerUrl
+      properties:
+        offerUrl:
+          type: string
+          format: uri
+          description: 'The front end page: CONTRACT_UI_FRONTEND_URL + ''/contractOffers/'' + contractNegotiationId (D56).'
+          example: http://frontend.test/contractOffers/neg-1
+    DecisionResponse:
+      type: object
+      required:
+      - contractNegotiationId
+      - status
+      properties:
+        contractNegotiationId:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACCEPTED
+          - REJECTED
+security:
+- BearerAuth: []
