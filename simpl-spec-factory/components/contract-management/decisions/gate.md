@@ -4,7 +4,7 @@
 
 | Check | Result |
 |---|---|
-| Decisions | 76 (accepted risk 10, approved 3, follows the specs 5, provisional 58) |
+| Decisions | 77 (accepted risk 10, approved 3, follows the specs 5, provisional 58, replaced 1) |
 | Blockers closed | 33 of 33 (7 only as accepted risk) |
 | Majors with a default | 75 of 75 |
 | Glossary terms decided | 38 of 38 |
@@ -61,6 +61,7 @@ Check that these decisions agree.
 - F-052: D13, D15
 - F-064: D29, D36
 - F-067: D31, D36
+- R-001: D58, D61
 
 ## Warning: the decisions carry no level
 
