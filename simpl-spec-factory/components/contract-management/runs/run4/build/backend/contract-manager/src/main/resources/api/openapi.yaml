@@ -1,0 +1,1930 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Decided contract (D36, D57). Generated from the decisions and the implementation; see docs/api-notes.md.
+---
+openapi: 3.0.3
+info:
+  title: Contract Manager
+  version: 2.0.0
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  contact:
+    name: Simpl Programme
+    email: cnect-simpl@ec.europa.eu
+    url: https://simpl-programme.ec.europa.eu/
+  description: 'Contract Manager HTTP API: establishment of usage contracts with the Dataspace connector, the user-facing
+    usage contract operations, lifecycle messages between the parties, statistics and Contract Clause documents.
+
+
+    Version 2.0.0 on the /v1 base path (D49). Changes from 1.1 are listed in docs/api-notes.md. Every operation answers errors
+    as RFC 9457 problems (D27) in the check order 401, 405, 406, 415, 413, 400, 403, 404, 409 (D28). Unknown body fields and
+    unknown query parameters answer 400, except in the VC body of PUT /verifications. Each API key reaches only its caller''s
+    operations; any other operation answers 403 (D50).'
+servers:
+- url: http://localhost:8085/contract/v1
+  description: Contract Manager (TLS is terminated in front of the service in a deployment)
+tags:
+- name: health
+- name: verifiable-credentials
+- name: contract-agreements
+- name: contract-ui
+- name: usage-contracts
+- name: reporting
+- name: contract-clause-documents
+paths:
+  /health:
+    get:
+      tags:
+      - health
+      summary: Health of the service
+      operationId: health
+      description: Public, no credentials (D52). Answers the overall status and the liveness and readiness groups only. Also
+        served at /health outside the base path.
+      security: []
+      responses:
+        '200':
+          description: The service is UP.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: UP
+                groups:
+                - liveness
+                - readiness
+        '503':
+          description: The service is DOWN.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: DOWN
+                groups:
+                - liveness
+                - readiness
+  /openapi.yaml:
+    get:
+      tags:
+      - health
+      summary: This OpenAPI document
+      operationId: getOpenapi
+      security: []
+      description: Public, no credentials.
+      responses:
+        '200':
+          description: The OpenAPI document.
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '404':
+          description: Not served by this service.
+  /asyncapi.yaml:
+    get:
+      tags:
+      - health
+      summary: This AsyncAPI document
+      operationId: getAsyncapi
+      security: []
+      description: Public, no credentials.
+      responses:
+        '200':
+          description: The AsyncAPI document.
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '404':
+          description: Not served by this service.
+  /agreements/{contractNegotiationId}/search:
+    post:
+      tags:
+      - contract-agreements
+      summary: Existence check of an active usage contract
+      operationId: contract#ContractAgreementSearchParams
+      description: 'Registers the Provider-side usage contract as INITIATED when none exists. Active means FINALIZED with
+        lifecycleStatus ACTIVE or SUSPENDED for the same consumerId and assetId on another contract negotiation; then an INITIATED
+        record goes to TERMINATED (D11).
+
+
+        Caller: connector (CM_API_KEY_CONNECTOR).'
+      x-caller: connector (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      responses:
+        '200':
+          description: The result. Also sent to the connector as EXISTENCE_CHECK_COMPLETED.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSearchConfirmation'
+              example:
+                activeContractFound: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractSearchRequest'
+            example:
+              consumerId: did:web:consumer.test
+              assetId: resource-1
+  /agreements/search:
+    post:
+      tags:
+      - contract-agreements
+      summary: List active Provider-side usage contracts (billing read)
+      operationId: contract#ContractAgreementList
+      description: 'Active means establishmentStatus FINALIZED and lifecycleStatus ACTIVE or SUSPENDED (D46).
+
+
+        Caller: connector or billing (CM_API_KEY_CONNECTOR).'
+      x-caller: connector or billing (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of active usage contracts.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgreementSearchRequest'
+  /agreements/{contractAgreementId}:
+    get:
+      tags:
+      - contract-agreements
+      summary: Get the usage contract by agreement id
+      operationId: contract#ContractAgreement
+      description: 'Caller: connector or billing (CM_API_KEY_CONNECTOR).'
+      x-caller: connector or billing (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractAgreementId'
+      responses:
+        '200':
+          description: The usage contract data, with lifecycleStatus (D22). The Provider-side record is answered first when
+            both sides live here.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractAgreementData'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /agreements/{contractAgreementId}/file:
+    get:
+      tags:
+      - contract-agreements
+      summary: Get the signed usage contract VC
+      operationId: contract#ContractAgreementFile
+      description: '404 until a signed usage contract exists (D36(6)).
+
+
+        Caller: connector (CM_API_KEY_CONNECTOR).'
+      x-caller: connector (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractAgreementId'
+      responses:
+        '200':
+          description: The Provider-signed usage contract VC. application/json by default; text/plain with the same bytes
+            when the Accept header asks for it (D54).
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifiableCredential'
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create:
+    post:
+      tags:
+      - verifiable-credentials
+      summary: Create the usage contract offer (Provider side)
+      operationId: contract#CreateContractData
+      description: '409 when the contractAgreementId already belongs to a usage contract, or the record is TERMINATED or past
+        CREATED (D12, D38).
+
+
+        Caller: connector (CM_API_KEY_CONNECTOR).'
+      x-caller: connector (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractAgreementId'
+      - $ref: '#/components/parameters/ContractDefinitionId'
+      responses:
+        '201':
+          description: The usage contract is CREATED. The offer then goes to the connector as OFFER_CREATED.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationResponse'
+              example:
+                contractAgreementId: 677186f6-1179-4cf1-b845-68d1c00c185f
+                contractDefinitionId: def-1
+                status: CREATED
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractAgreementCreate'
+  /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/issue:
+    post:
+      tags:
+      - verifiable-credentials
+      summary: Run the Provider signing now
+      operationId: contract#CreateVerifiableCredential
+      description: 'Signs over the Consumer''s validated subject plus contractAgreementId. 409 when the validation has not
+        succeeded or the usage contract is already signed (D18, D40).
+
+
+        Caller: connector (CM_API_KEY_CONNECTOR).'
+      x-caller: connector (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractAgreementId'
+      - $ref: '#/components/parameters/ContractDefinitionId'
+      responses:
+        '201':
+          description: The Provider signed and stored the usage contract; the record stays FINALIZING until the Consumer confirms
+            (D40).
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationResponse'
+              example:
+                contractAgreementId: 677186f6-1179-4cf1-b845-68d1c00c185f
+                contractDefinitionId: def-1
+                status: FINALIZING
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractAgreementCreate'
+        description: Optional. Validated when present, never used for signing (D53).
+  /agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status:
+    patch:
+      tags:
+      - contract-agreements
+      summary: Confirm or end the establishment (Provider side)
+      operationId: contract#ContractAgreementSignatureConfirmation
+      description: 'FINALIZED moves a signed Provider record to FINALIZED and ACTIVE (D40). TERMINATED ends a usage contract
+        that is still being established (D6, D41).
+
+
+        Caller: connector (CM_API_KEY_CONNECTOR).'
+      x-caller: connector (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractAgreementId'
+      - $ref: '#/components/parameters/ContractDefinitionId'
+      responses:
+        '200':
+          description: The new establishment status.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdate'
+            example:
+              status: FINALIZED
+  /verifications/{contractNegotiationId}:
+    put:
+      tags:
+      - verifiable-credentials
+      summary: Validate a received usage contract VC
+      operationId: contract#verifyCredential
+      description: 'Provider side: the Consumer-signed usage contract offer. Consumer side: the Provider-signed usage contract.
+        409 for a duplicate or replayed submission (D16).
+
+
+        Caller: connector (CM_API_KEY_CONNECTOR).'
+      x-caller: connector (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      responses:
+        '200':
+          description: Validation started; read the result on GET /usageContracts/{contractNegotiationId}.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationConfirmationResponse'
+              example:
+                contractNegotiationId: neg-1
+                status: INITIATED
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifiableCredential'
+  /contractOffers/{contractNegotiationId}:
+    post:
+      tags:
+      - contract-ui
+      summary: Receive a usage contract offer (Consumer side)
+      operationId: transferContractOfferPresentation
+      description: '400 for a hash mismatch, HTML outside the allow list, humanReadable over 1 MiB, or a status other than
+        CREATED. The UI backend is called first; when it fails nothing is stored (D12).
+
+
+        Caller: connector (CM_API_KEY_CONNECTOR).'
+      x-caller: connector (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      responses:
+        '200':
+          description: The offer is stored in the UI backend and the Consumer-side record exists.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferConfirmationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractOffer'
+  /contractOffers/{contractNegotiationId}/{operation}:
+    patch:
+      tags:
+      - contract-ui
+      summary: Accept or reject the offer (Consumer side)
+      operationId: setContractOfferState
+      description: '409 when the offer is no longer open or another decision is running (D14, D42).
+
+
+        Caller: Contract UI backend (CM_API_KEY_UI_BACKEND).'
+      x-caller: Contract UI backend (CM_API_KEY_UI_BACKEND)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      - name: operation
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - accept
+          - reject
+      responses:
+        '200':
+          description: 'Accept: signed, stored and sent to the connector; the record is FINALIZING. Reject: the record is
+            TERMINATED.'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferConfirmationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /usageContracts:
+    get:
+      tags:
+      - usage-contracts
+      summary: List usage contracts
+      operationId: listUsageContracts
+      description: 'Filters combine with AND. Unknown or repeated parameters answer 400 (D21).
+
+
+        Caller: user with CONTRACT_READ or CONTRACT_WRITE (bearer token).'
+      x-caller: user with CONTRACT_READ or CONTRACT_WRITE (bearer token)
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - name: contractNegotiationId
+        in: query
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        description: Exact match.
+      - name: resourceName
+        in: query
+        schema:
+          type: string
+          maxLength: 256
+        description: Case-insensitive contains.
+      - name: providerName
+        in: query
+        schema:
+          type: string
+          maxLength: 256
+        description: Case-insensitive contains.
+      - name: lifecycleStatus
+        in: query
+        schema:
+          $ref: '#/components/schemas/LifecycleStatus'
+      - name: processStatus
+        in: query
+        schema:
+          $ref: '#/components/schemas/ProcessStatus'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page, sorted by lastUpdatedDate descending.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageContractPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /usageContracts/{contractNegotiationId}:
+    get:
+      tags:
+      - usage-contracts
+      summary: Details of a usage contract
+      operationId: getUsageContract
+      description: 'Caller: user with CONTRACT_READ or CONTRACT_WRITE (bearer token).'
+      x-caller: user with CONTRACT_READ or CONTRACT_WRITE (bearer token)
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      responses:
+        '200':
+          description: The usage contract. On the Provider side the consent assertion is read live; when Consent Management
+            is down it is left out (D23).
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageContract'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /usageContracts/{contractNegotiationId}/actions:
+    post:
+      tags:
+      - usage-contracts
+      summary: Take a lifecycle action
+      operationId: actOnUsageContract
+      description: 'The action is sent to the counter-party first; when it does not confirm the answer is 500 and nothing
+        changes. 409 when D7 does not allow the action (D22).
+
+
+        Caller: user with CONTRACT_WRITE (bearer token).'
+      x-caller: user with CONTRACT_WRITE (bearer token)
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      responses:
+        '200':
+          description: The counter-party confirmed and the usage contract changed.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageContract'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+            example:
+              action: SUSPEND
+              reason: Late payment
+  /usageContracts/{contractNegotiationId}/lifecycleMessages:
+    post:
+      tags:
+      - usage-contracts
+      summary: Receive a lifecycle action from the counter-party
+      operationId: receiveLifecycleMessage
+      description: '403 when senderId is not the counter-party or the sender''s role may not take the action (D44). 409 when
+        D7 does not allow it.
+
+
+        Caller: the counter-party''s Contract Manager through the connector (CM_API_KEY_CONNECTOR).'
+      x-caller: the counter-party's Contract Manager through the connector (CM_API_KEY_CONNECTOR)
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      - $ref: '#/components/parameters/ContractNegotiationId'
+      responses:
+        '200':
+          description: Applied, or a repeat of a known messageId (no change).
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageContract'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LifecycleMessage'
+  /reporting/contractStatistics:
+    get:
+      tags:
+      - reporting
+      summary: Usage contract counts by establishment status
+      operationId: getContractStatistics
+      description: 'Caller: monitoring (CM_API_KEY_MONITORING, scope ''statistics'').'
+      x-caller: monitoring (CM_API_KEY_MONITORING, scope 'statistics')
+      security:
+      - ApiKeyAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      responses:
+        '200':
+          description: Counts over both sides (D24).
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractStatistics'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /contractClauseDocuments:
+    post:
+      tags:
+      - contract-clause-documents
+      summary: Upload a Contract Clause document
+      operationId: uploadContractClauseDocument
+      description: 'The type is detected from the content and must match the declared part type, else 415.
+
+
+        Caller: Provider user with CONTRACT_WRITE (bearer token).'
+      x-caller: Provider user with CONTRACT_WRITE (bearer token)
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/XCorrelationId'
+      responses:
+        '201':
+          description: Stored; every upload makes a new document (D25).
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/XCorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClauseDocument'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ClauseDocumentUpload'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Service API key; each key reaches only its caller's operations (D50).
+    BearerAuth:
+      type: openIdConnect
+      openIdConnectUrl: http://localhost:8593/realms/simpl/.well-known/openid-configuration
+      description: Keycloak access token of realm 'simpl' with audience contract-manager; realm roles CONTRACT_READ and CONTRACT_WRITE
+        (D26).
+  headers:
+    XCorrelationId:
+      description: 'Correlation id of the request: the one sent, or a new UUID (E7).'
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9-]{1,64}$
+  parameters:
+    XCorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Optional correlation id, 1 to 64 characters of letters, digits and hyphens. Another value is replaced by
+        a new UUID (E7).
+      schema:
+        type: string
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Page number, from 0.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      required: false
+      description: Page size, 1 to 100 (D31).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    ContractNegotiationId:
+      name: contractNegotiationId
+      in: path
+      required: true
+      description: Contract negotiation id, the identity of the usage contract (D2).
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9:-]{1,128}$
+        maxLength: 128
+      example: neg-0ec61c92-677b
+    ContractAgreementId:
+      name: contractAgreementId
+      in: path
+      required: true
+      description: Contract agreement id (UUID).
+      schema:
+        type: string
+        format: uuid
+        pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      example: 677186f6-1179-4cf1-b845-68d1c00c185f
+    ContractDefinitionId:
+      name: contractDefinitionId
+      in: path
+      required: true
+      description: Contract definition id (D57).
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9:-]{1,128}$
+        maxLength: 128
+      example: def-1
+  responses:
+    BadRequest:
+      description: A request field, path parameter or query parameter is missing or invalid; errors names each one.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:badRequest
+            title: Bad Request
+            status: 400
+            detail: A request field, path parameter or query parameter is missing or invalid; errors names each one.
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+            errors:
+            - field: assetId
+              message: is required
+    Unauthorized:
+      description: Missing or invalid credentials.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:unauthorized
+            title: Unauthorized
+            status: 401
+            detail: Missing or invalid credentials
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    Forbidden:
+      description: The credentials do not allow this operation.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:forbidden
+            title: Forbidden
+            status: 403
+            detail: The credentials do not allow this operation.
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    NotFound:
+      description: The resource does not exist.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:notFound
+            title: Not Found
+            status: 404
+            detail: The resource does not exist.
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    MethodNotAllowed:
+      description: The method is not offered on this path; the Allow header lists the methods that are.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+        Allow:
+          description: The methods offered on this path.
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:methodNotAllowed
+            title: Method Not Allowed
+            status: 405
+            detail: The method is not offered on this path; the Allow header lists the methods that are.
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    NotAcceptable:
+      description: The Accept header does not allow the media type of the answer.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:notAcceptable
+            title: Not Acceptable
+            status: 406
+            detail: The Accept header does not allow the media type of the answer.
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    Conflict:
+      description: The state of the resource does not allow the request.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:conflict
+            title: Conflict
+            status: 409
+            detail: The state of the resource does not allow the request.
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    PayloadTooLarge:
+      description: The body is larger than the limit (2 MiB for JSON, 10 MiB for an upload).
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:payloadTooLarge
+            title: Payload Too Large
+            status: 413
+            detail: The body is larger than the limit (2 MiB for JSON, 10 MiB for an upload).
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    UnsupportedMediaType:
+      description: The Content-Type of the body is not accepted.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:unsupportedMediaType
+            title: Unsupported Media Type
+            status: 415
+            detail: The Content-Type of the body is not accepted.
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+    InternalServerError:
+      description: The service or one of its dependencies failed. Quote the correlationId when you report it.
+      headers:
+        X-Correlation-Id:
+          $ref: '#/components/headers/XCorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:internalServerError
+            title: Internal Server Error
+            status: 500
+            detail: The service or one of its dependencies failed. Quote the correlationId when you report it.
+            instance: /contract/v1/usageContracts/neg-1
+            correlationId: 4c1f2a9e-8f3b-4d1a-9a77-2f3c5b6d7e80
+  schemas:
+    Problem:
+      description: RFC 9457 problem details (D27). Every error answer of this service has this form.
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      - correlationId
+      properties:
+        type:
+          type: string
+          format: uri
+          enum:
+          - urn:problem-type:simpl:badRequest
+          - urn:problem-type:simpl:unauthorized
+          - urn:problem-type:simpl:forbidden
+          - urn:problem-type:simpl:notFound
+          - urn:problem-type:simpl:methodNotAllowed
+          - urn:problem-type:simpl:notAcceptable
+          - urn:problem-type:simpl:conflict
+          - urn:problem-type:simpl:payloadTooLarge
+          - urn:problem-type:simpl:unsupportedMediaType
+          - urn:problem-type:simpl:internalServerError
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Plain text. A 401 always says 'Missing or invalid credentials'. A 500 never carries technical details.
+        instance:
+          type: string
+          format: uri-reference
+          description: The request path, a relative URI reference (D57).
+        correlationId:
+          type: string
+          description: The correlation id of the request (E7); the error reference.
+        errors:
+          type: array
+          description: 'Only on 400: one entry per invalid field.'
+          items:
+            $ref: '#/components/schemas/FieldError'
+    FieldError:
+      type: object
+      required:
+      - field
+      - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    HealthResponse:
+      type: object
+      required:
+      - status
+      - groups
+      description: Overall status and the probe groups only; no component details (D52).
+      properties:
+        status:
+          type: string
+          enum:
+          - UP
+          - DOWN
+        groups:
+          type: array
+          items:
+            type: string
+            enum:
+            - liveness
+            - readiness
+    EstablishmentStatus:
+      type: string
+      enum:
+      - INITIATED
+      - CREATED
+      - FINALIZING
+      - FINALIZED
+      - TERMINATED
+    LifecycleStatus:
+      type: string
+      enum:
+      - PENDING
+      - ACTIVE
+      - SUSPENDED
+      - REVOKED
+      - TERMINATED
+    ProcessStatus:
+      type: string
+      enum:
+      - NONE
+      - ACCEPTED
+      - REVOCATION_REQUESTED
+      - REVOCATION_PENDING
+      - REACTIVATION_REQUESTED
+      - REACTIVATION_PENDING
+    LifecycleAction:
+      type: string
+      enum:
+      - REQUEST_REVOCATION
+      - ACCEPT_REVOCATION
+      - REJECT_REVOCATION
+      - SUSPEND
+      - REQUEST_REACTIVATION
+      - REACTIVATE
+      - TERMINATE
+    RejectionReason:
+      type: string
+      enum:
+      - MISSING_CONTRACT_DATA
+      - SCHEMA_OR_CONTENT_VALIDATION_FAILURE
+      - PAYLOAD_INTEGRITY_MISMATCH
+      - CONTRACT_VALIDITY_ISSUE
+      - CONSUMER_CREDENTIAL_TRUST_ISSUE
+      - PROVIDER_CREDENTIAL_TRUST_ISSUE
+      - INVALID_CONSUMER_SIGNATURE
+      - INVALID_PROVIDER_SIGNATURE
+      - EXISTING_USAGE_CONTRACT
+      - TECHNICAL_VALIDATION_ERROR
+      - ESTABLISHMENT_TIMEOUT
+    ConfirmationResponse:
+      type: object
+      required:
+      - contractAgreementId
+      - contractDefinitionId
+      - status
+      properties:
+        contractAgreementId:
+          type: string
+          format: uuid
+        contractDefinitionId:
+          type: string
+        status:
+          $ref: '#/components/schemas/EstablishmentStatus'
+    ContractSearchRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - consumerId
+      - assetId
+      properties:
+        consumerId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Consumer id. Participant id; dots are allowed so did:web ids fit (see DEVIATIONS.md).
+        assetId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Resource description id.
+        contractAgreementId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Optional extra filter.
+        contractDefinitionId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Optional extra filter.
+        providerId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Optional extra filter. Participant id; dots are allowed so did:web ids fit (see DEVIATIONS.md).
+    ContractSearchConfirmation:
+      type: object
+      required:
+      - activeContractFound
+      description: Result of the existence check (D11). The ids are present only when an active usage contract was found.
+      properties:
+        activeContractFound:
+          type: boolean
+        contractAgreementId:
+          type: string
+        contractDefinitionId:
+          type: string
+    AgreementSearchRequest:
+      type: object
+      additionalProperties: false
+      description: Optional exact filters, combined with AND. An empty or missing body lists all (D46).
+      properties:
+        contractDefinitionId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Filter.
+        assetId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Filter.
+        providerId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Filter. Participant id; dots are allowed so did:web ids fit (see DEVIATIONS.md).
+        consumerId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Filter. Participant id; dots are allowed so did:web ids fit (see DEVIATIONS.md).
+    ContractSearchItem:
+      type: object
+      required:
+      - contractAgreementId
+      - consumerId
+      properties:
+        contractAgreementId:
+          type: string
+        consumerId:
+          type: string
+        contractDefinitionId:
+          type: string
+        contractNegotiationId:
+          type: string
+        assetId:
+          type: string
+        providerId:
+          type: string
+        lifecycleStatus:
+          $ref: '#/components/schemas/LifecycleStatus'
+    ContractSearchResponse:
+      type: object
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      description: Active Provider-side usage contracts, sorted by contractAgreementId ascending (D46).
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractSearchItem'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+          format: int64
+    ContractAgreementCreate:
+      type: object
+      additionalProperties: false
+      required:
+      - contractNegotiationId
+      - assetId
+      - providerId
+      - consumerId
+      - humanReadable
+      - hash
+      properties:
+        contractNegotiationId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Contract negotiation id.
+        assetId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Resource description id.
+        providerId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Provider id. Participant id; dots are allowed so did:web ids fit (see DEVIATIONS.md).
+        consumerId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Consumer id. Participant id; dots are allowed so did:web ids fit (see DEVIATIONS.md).
+        contractOfferId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Optional contract offer id.
+        resourceName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Optional display name of the resource. Plain text.
+        providerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Optional display name of the Provider. Plain text.
+        consumerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Optional display name of the Consumer. Plain text.
+        humanReadable:
+          type: string
+          maxLength: 1048576
+          description: Human-readable terms in HTML. Only the allowed elements of D30 (table, tr, td, th, p, br, b, i, ul,
+            ol, li and similar text markup); anything else is refused with 400, not cleaned.
+        hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: SHA-256 of humanReadable (UTF-8), lowercase hex (D17).
+    StatusUpdate:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - FINALIZED
+          - TERMINATED
+    ContractAgreementData:
+      type: object
+      required:
+      - contractAgreementId
+      - contractDefinitionId
+      - status
+      - lifecycleStatus
+      description: Fields without a value are left out.
+      properties:
+        contractAgreementId:
+          type: string
+          format: uuid
+        contractDefinitionId:
+          type: string
+        consumerSignatureDate:
+          type: string
+          format: date-time
+          description: Consumer signature date. RFC 3339 in UTC with Z (D55).
+        providerSignatureDate:
+          type: string
+          format: date-time
+          description: Provider signature date. RFC 3339 in UTC with Z (D55).
+        status:
+          $ref: '#/components/schemas/EstablishmentStatus'
+        contractNegotiationId:
+          type: string
+        assetId:
+          type: string
+        providerId:
+          type: string
+        consumerId:
+          type: string
+        contractOfferId:
+          type: string
+        lifecycleStatus:
+          $ref: '#/components/schemas/LifecycleStatus'
+    VerifiableCredential:
+      type: object
+      additionalProperties: true
+      description: 'W3C Verifiable Credential (VC Data Model 2.0) with a Data Integrity proof (D17). The body stays open:
+        other fields are kept.'
+      required:
+      - '@context'
+      - type
+      - issuer
+      - credentialSubject
+      properties:
+        '@context':
+          oneOf:
+          - type: string
+          - type: array
+            items: {}
+        id:
+          type: string
+        type:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+        issuer:
+          oneOf:
+          - type: string
+          - type: object
+            properties:
+              id:
+                type: string
+        validFrom:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+        credentialSubject:
+          $ref: '#/components/schemas/UsageContractSubject'
+        proof:
+          type: object
+          additionalProperties: true
+    UsageContractSubject:
+      type: object
+      additionalProperties: true
+      required:
+      - contractNegotiationId
+      - assetId
+      - providerId
+      - consumerId
+      - offerHash
+      properties:
+        contractNegotiationId:
+          type: string
+        assetId:
+          type: string
+        providerId:
+          type: string
+        consumerId:
+          type: string
+        offerHash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        contractAgreementId:
+          type: string
+          description: Present in the Provider-signed usage contract.
+    VerificationConfirmationResponse:
+      type: object
+      required:
+      - contractNegotiationId
+      - status
+      properties:
+        contractNegotiationId:
+          type: string
+        status:
+          type: string
+          enum:
+          - INITIATED
+    ContractOffer:
+      type: object
+      additionalProperties: false
+      required:
+      - humanReadable
+      - hash
+      properties:
+        humanReadable:
+          type: string
+          maxLength: 1048576
+          description: Human-readable terms in HTML. Only the allowed elements of D30 (table, tr, td, th, p, br, b, i, ul,
+            ol, li and similar text markup); anything else is refused with 400, not cleaned.
+        hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: SHA-256 of humanReadable (UTF-8), lowercase hex (D17).
+        status:
+          type: string
+          enum:
+          - CREATED
+          - APPROVED
+          - REJECTED
+          description: Optional; only CREATED is accepted on receipt (D36(8)). APPROVED means ACCEPTED (D8).
+        assetId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Resource description id.
+        providerId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Provider id. Participant id; dots are allowed so did:web ids fit (see DEVIATIONS.md).
+        consumerId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Consumer id. Participant id; dots are allowed so did:web ids fit (see DEVIATIONS.md).
+        contractAgreementId:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+          description: Contract agreement id.
+        resourceName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Display name of the resource. Plain text.
+        providerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Display name of the Provider. Plain text.
+        consumerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Display name of the Consumer. Plain text.
+    TransferConfirmationResponse:
+      type: object
+      required:
+      - contractNegotiationId
+      - status
+      properties:
+        contractNegotiationId:
+          type: string
+        status:
+          type: string
+          enum:
+          - INITIATED
+    Validation:
+      type: object
+      required:
+      - result
+      properties:
+        result:
+          type: string
+          enum:
+          - PENDING
+          - SUCCESS
+          - REJECTED
+          - FAILED
+        rejectionReason:
+          $ref: '#/components/schemas/RejectionReason'
+        detail:
+          type: string
+        validatedAt:
+          type: string
+          format: date-time
+          description: End of the validation. RFC 3339 in UTC with Z (D55).
+    LastRequest:
+      type: object
+      required:
+      - action
+      - requestedBy
+      - requestedDate
+      properties:
+        action:
+          $ref: '#/components/schemas/LifecycleAction'
+        reason:
+          type: string
+        requestedBy:
+          type: string
+          enum:
+          - SELF
+          - COUNTERPARTY
+        requestedDate:
+          type: string
+          format: date-time
+          description: Date of the request. RFC 3339 in UTC with Z (D55).
+    ConsentAssertion:
+      type: object
+      required:
+      - consentAssertionId
+      - manageUrl
+      properties:
+        consentAssertionId:
+          type: string
+        status:
+          type: string
+          description: For example ACTIVE or WITHDRAWN, as read live from Consent Management (D23).
+        manageUrl:
+          type: string
+          format: uri
+    UsageContract:
+      type: object
+      description: A usage contract as the user sees it (D21). Fields without a value are left out, not null.
+      required:
+      - contractNegotiationId
+      - side
+      - lifecycleStatus
+      - processStatus
+      - establishmentStatus
+      - availableActions
+      - createdDate
+      - lastUpdatedDate
+      properties:
+        contractNegotiationId:
+          type: string
+        side:
+          type: string
+          enum:
+          - PROVIDER
+          - CONSUMER
+        contractAgreementId:
+          type: string
+        resourceDescriptionId:
+          type: string
+          description: The assetId value (D4).
+        resourceName:
+          type: string
+        consumerId:
+          type: string
+        consumerName:
+          type: string
+        providerId:
+          type: string
+        providerName:
+          type: string
+        lifecycleStatus:
+          $ref: '#/components/schemas/LifecycleStatus'
+        processStatus:
+          $ref: '#/components/schemas/ProcessStatus'
+        establishmentStatus:
+          $ref: '#/components/schemas/EstablishmentStatus'
+        offerStatus:
+          type: string
+          enum:
+          - CREATED
+          - ACCEPTED
+          - REJECTED
+          description: Consumer side only.
+        expirationDate:
+          type: string
+          format: date-time
+          description: End of validity of the signed usage contract. RFC 3339 in UTC with Z (D55).
+        consumerSignatureDate:
+          type: string
+          format: date-time
+          description: Consumer signature date. RFC 3339 in UTC with Z (D55).
+        providerSignatureDate:
+          type: string
+          format: date-time
+          description: Provider signature date. RFC 3339 in UTC with Z (D55).
+        validation:
+          $ref: '#/components/schemas/Validation'
+        lastRequest:
+          $ref: '#/components/schemas/LastRequest'
+        consentAssertion:
+          $ref: '#/components/schemas/ConsentAssertion'
+        availableActions:
+          type: array
+          description: Empty for a caller without CONTRACT_WRITE.
+          items:
+            type: string
+            enum:
+            - ACCEPT_OFFER
+            - REJECT_OFFER
+            - REQUEST_REVOCATION
+            - ACCEPT_REVOCATION
+            - REJECT_REVOCATION
+            - SUSPEND
+            - REQUEST_REACTIVATION
+            - REACTIVATE
+            - TERMINATE
+            - UPDATE_CONSENT
+        createdDate:
+          type: string
+          format: date-time
+          description: Creation date. RFC 3339 in UTC with Z (D55).
+        lastUpdatedDate:
+          type: string
+          format: date-time
+          description: Date of the last change. RFC 3339 in UTC with Z (D55).
+    UsageContractPage:
+      type: object
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageContract'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+          format: int64
+    ActionRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - action
+      properties:
+        action:
+          $ref: '#/components/schemas/LifecycleAction'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Plain text. Required for every action except ACCEPT_REVOCATION and REACTIVATE.
+    LifecycleMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - messageId
+      - action
+      - senderId
+      properties:
+        messageId:
+          type: string
+          format: uuid
+          description: UUID v5 over contractNegotiationId, action and record version (D43); a repeat answers 200 with no change.
+        action:
+          $ref: '#/components/schemas/LifecycleAction'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Required for every action except ACCEPT_REVOCATION and REACTIVATE.
+        occurredAt:
+          type: string
+          format: date-time
+        senderId:
+          type: string
+          pattern: ^[A-Za-z0-9:.-]{1,128}$
+          maxLength: 128
+          description: Participant id of the sender; must be the counter-party of the record (D44). Participant id; dots are
+            allowed so did:web ids fit (see DEVIATIONS.md).
+    ContractStatistics:
+      type: object
+      required:
+      - usageContractsByStatus
+      - generatedDate
+      properties:
+        usageContractsByStatus:
+          type: array
+          minItems: 5
+          maxItems: 5
+          description: Always the five establishment statuses in the order INITIATED, CREATED, FINALIZING, FINALIZED, TERMINATED.
+          items:
+            type: object
+            required:
+            - status
+            - count
+            properties:
+              status:
+                $ref: '#/components/schemas/EstablishmentStatus'
+              count:
+                type: integer
+                format: int64
+                minimum: 0
+        generatedDate:
+          type: string
+          format: date-time
+          description: Time of the count. RFC 3339 in UTC with Z (D55).
+    ClauseDocumentUpload:
+      type: object
+      required:
+      - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PDF, plain text or DOCX, at most 10 MiB. The part's file name becomes documentName (1 to 256 characters).
+    ClauseDocument:
+      type: object
+      required:
+      - documentId
+      - documentName
+      - mediaType
+      - hash
+      - hashAlgorithm
+      - documentReference
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        documentName:
+          type: string
+        mediaType:
+          type: string
+          enum:
+          - application/pdf
+          - text/plain
+          - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+        hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        hashAlgorithm:
+          type: string
+          enum:
+          - SHA-256
+        documentReference:
+          type: string
+          example: /contract/v1/contractClauseDocuments/0b6f7e2c-1a8d-4e57-9b3c-2d4e5f6a7b8c
+security:
+- ApiKeyAuth: []
