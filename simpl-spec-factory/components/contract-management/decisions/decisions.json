@@ -386,6 +386,9 @@
       "api",
       "data",
       "tests"
+    ],
+    "refined_by": [
+      "D66"
     ]
   },
   {
@@ -407,6 +410,9 @@
       "api",
       "data",
       "tests"
+    ],
+    "refined_by": [
+      "D66"
     ]
   },
   {
@@ -427,6 +433,9 @@
     "affects": [
       "api",
       "tests"
+    ],
+    "refined_by": [
+      "D64"
     ]
   },
   {
@@ -495,6 +504,9 @@
       "data",
       "tests",
       "events"
+    ],
+    "refined_by": [
+      "D65"
     ]
   },
   {
@@ -618,14 +630,15 @@
       "405 first, then 401, then the rest"
     ],
     "basis": "OWA-API2 (authentication first, fail closed); this is the order Spring Boot gives with a security filter for authentication and method-level role checks, so it is the simplest to build.",
-    "status": "provisional",
+    "status": "replaced",
     "owner_question": "Confirm the order, in particular 400 before 403.",
     "affects": [
       "api",
       "tests"
     ],
     "refined_by": "D60",
-    "later_change": "replaced by the order of API-X01 (D60, Barry, 19 Dec 2026)"
+    "later_change": "replaced by the order of API-X01 (D60, Barry, 19 Dec 2026)",
+    "replaced_by": "D60"
   },
   {
     "id": "D29",
@@ -706,7 +719,10 @@
       "api",
       "tests"
     ],
-    "refined_by": "D59",
+    "refined_by": [
+      "D59",
+      "D64"
+    ],
     "later_change": "a failure for the circuit breaker is every 5xx answer, a timeout or a connection failure; never a 4xx (D59, Barry, 19 Dec 2026)"
   },
   {
@@ -794,6 +810,9 @@
     "affects": [
       "api",
       "tests"
+    ],
+    "refined_by": [
+      "D67"
     ]
   },
   {
@@ -931,7 +950,10 @@
       "D13": "a seventh notification type VALIDATION_FAILED and rejectionReason ESTABLISHMENT_TIMEOUT",
       "D16": "FAILED is also notified",
       "D18": "failed automatic signing is retried 3 times"
-    }
+    },
+    "refined_by": [
+      "D64"
+    ]
   },
   {
     "id": "D42",
@@ -1001,7 +1023,10 @@
     "added": "after steps 21b and 22b, 18 Dec 2026",
     "changes_earlier": {
       "D22": "inbound lifecycleMessages require senderId and a role check"
-    }
+    },
+    "refined_by": [
+      "D65"
+    ]
   },
   {
     "id": "D45",
@@ -1129,7 +1154,10 @@
     "added": "after steps 21b and 22b, 18 Dec 2026",
     "changes_earlier": {
       "E3": "every key is limited to its caller's operations, not only the statistics key"
-    }
+    },
+    "refined_by": [
+      "D65"
+    ]
   },
   {
     "id": "D51",
@@ -1631,5 +1659,90 @@
       "tests"
     ],
     "added": "after run 6, 19 Dec 2026"
+  },
+  {
+    "closes": [
+      "R-007"
+    ],
+    "status": "approved",
+    "approved_by": "Barry Nauta, 19 Dec 2026",
+    "owner_question": "None: decided by the operator.",
+    "added": "after run 7, 19 Dec 2026",
+    "id": "D64",
+    "topic": "Circuit breaker: blocked tries, the answer while open, separate breakers (applies API-X05)",
+    "decision": "Applies API-X05. (1) Each neighbour has two breakers: one for calls inside a request (VC Issuer, Signer Service, wallet, connector /signed, UI backend, counter-party, participant directory) and one for background calls (connector notifications, the automatic signing retries of D41). (2) A call refused because its breaker is open is not one of the 3 retries of D32 and D41: the retry waits until the breaker lets calls through and then makes its try; all 3 tries are made within ESTABLISHMENT_TIMEOUT, after which the ERROR line of D32 is logged. (3) While the request breaker is open, the caller gets 500 with the 'unavailable' detail of the neighbour (for the wallet 'Secure storage location unavailable', D19), and the record does not change (D33). (4) Thresholds stay as D32 and D59 (50 % of the last 10 calls, open 30 s; test profile 5 s, D62); half-open lets 1 call through. Refines D32, D41, D19.",
+    "options": [
+      "Separate breakers and blocked tries not counted (API-X05)",
+      "One breaker per neighbour, blocked tries counted as retries"
+    ],
+    "basis": "Run 7 F1, F3, F4 and spec gaps 1 to 3; the suite review asked the same. Barry Nauta, 19 Dec 2026: agreed with all five review points (proposals/round3/README.md).",
+    "affects": [
+      "code",
+      "tests"
+    ]
+  },
+  {
+    "closes": [
+      "R-008"
+    ],
+    "status": "approved",
+    "approved_by": "Barry Nauta, 19 Dec 2026",
+    "owner_question": "None: decided by the operator.",
+    "added": "after run 7, 19 Dec 2026",
+    "id": "D65",
+    "topic": "Credential on the counter-party channel (applies SEC-X01, SIMPL-S01)",
+    "decision": "Outgoing lifecycle messages to the counter-party (D22) carry COUNTERPARTY_API_KEY, a key of its own. The Contract Manager refuses to start when it is missing, or when it equals any inbound key (CM_API_KEY_*, UI_API_KEY). No fallback to another key. The Tier 2 participant credential replaces it when the channel exists (SIMPL-S01); until then D44's accepted risk on sender identity stays. The test profile sets a separate value, and a scenario checks that the counter-party stub never receives an inbound key. Refines D22, D44, D50.",
+    "options": [
+      "Own outgoing key, start-up check",
+      "Keep the fallback (accepted risk)"
+    ],
+    "basis": "Run 7 design review: application.yaml counterparty-api-key falls back to CM_API_KEY_CONNECTOR. Barry Nauta, 19 Dec 2026: agreed with all five review points (proposals/round3/README.md).",
+    "affects": [
+      "code",
+      "tests"
+    ]
+  },
+  {
+    "closes": [
+      "R-009"
+    ],
+    "status": "approved",
+    "approved_by": "Barry Nauta, 19 Dec 2026",
+    "owner_question": "None: decided by the operator.",
+    "added": "after run 7, 19 Dec 2026",
+    "id": "D66",
+    "topic": "What the Provider signs (applies SEC-X02, SIMPL-S02)",
+    "decision": "The Provider builds the credentialSubject of its usage contract VC from its own record: contractNegotiationId, assetId, providerId, consumerId, offerHash and contractAgreementId (D17), nothing else. It signs only when the Consumer's VC has the same values for the first five (checked in validation, D16 and D17); a difference makes validation FAILED with TECHNICAL_VALIDATION_ERROR. Extra fields of the Consumer's subject are never copied. Refines D17, D18.",
+    "options": [
+      "Build from own record, only named fields",
+      "Copy the Consumer's subject (run 7 build)"
+    ],
+    "basis": "Run 7 design review: SigningService copies the whole credentialSubject. Barry Nauta, 19 Dec 2026: agreed with all five review points (proposals/round3/README.md).",
+    "affects": [
+      "code",
+      "tests"
+    ]
+  },
+  {
+    "closes": [
+      "R-010"
+    ],
+    "status": "approved",
+    "approved_by": "Barry Nauta, 19 Dec 2026",
+    "owner_question": "None: decided by the operator.",
+    "added": "after run 7, 19 Dec 2026",
+    "id": "D67",
+    "topic": "Participant ids with dots in id patterns (applies SIMPL-S03)",
+    "decision": "Every path or body pattern that can hold a participant id becomes ^[A-Za-z0-9:.%_-]{1,256}$; contractNegotiationId keeps the D36 pattern. Refines D36.",
+    "options": [
+      "Widen the participant id patterns",
+      "Keep D36 and restrict participant ids"
+    ],
+    "basis": "Run 7 build gap G1 and spec gap 6: the test profile's own id did:web:participant.self.test does not match D36. Barry Nauta, 19 Dec 2026: agreed with all five review points (proposals/round3/README.md).",
+    "affects": [
+      "code",
+      "tests",
+      "api-spec"
+    ]
   }
 ]

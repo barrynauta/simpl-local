@@ -62,7 +62,7 @@ Why: the criteria are what the owners approved as behaviour and what the tests c
 |---|---|---|---|---|
 | D26 | Authentication, roles and whose usage contracts a user reaches | API key for services, Keycloak bearer token for users; CONTRACT_READ and CONTRACT_WRITE; all users of a participant see all. | provisional | F-068, F-040, F-058, F-034, F-032 |
 | D27 | One error format and one status code per situation | RFC 9457 everywhere with urn:problem-type:simpl:...; 500 for all server and dependency failures; 409 for state; safe logging. | provisional | F-003, F-030, F-069 |
-| D28 | Order of checks | Check order 401, 405, 406, 415, 413, 400, 403, 404, 409. (replaced by D60: the order of API-X01) | provisional | F-061 |
+| D28 | Order of checks | Check order 401, 405, 406, 415, 413, 400, 403, 404, 409. (replaced by D60: the order of API-X01) | replaced | F-061 |
 | D29 | Media types | JSON in and out; 406 and 415 on every operation (D58 replaced by D61: no Content-Type gives 415, invalid JSON 400). | follows the specs | F-064 |
 | D30 | Content from the other party | HTML allow list refused (not cleaned) on receipt; reasons are plain text. | provisional | F-066 |
 | D31 | Limits | Page 100, reason 1000, humanReadable 1 MiB, body 2 MiB, upload 10 MiB; rates at the gateway. | provisional | F-067 |
@@ -127,6 +127,10 @@ Steps 21b (API review, findings `P-nnn` in [api-findings.json](../validation/api
 | D61 | No Content-Type or invalid JSON (replaces D58) | No Content-Type: 415 (D29, Belgif); application/json that is not valid JSON: 400. The build already does this; the two run 4 scenarios are test bugs. Barry, 19 Dec 2026. | approved | R-001 | confirms D29, replaces D58 |
 | D62 | Breaker open time in the test profile | 5 s in the test profile (below OFFER_TIMEOUT PT20S); a recovery scenario waits 6 s. Barry, 19 Dec 2026. | approved | R-003 | refines E5 |
 | D63 | Path without a live operation | Answers 405 (with Allow) to every authenticated caller, not 403; 403 is for a missing role on an operation that exists. Barry, 19 Dec 2026. | approved | R-004 | refines D60 |
+| D64 | Circuit breaker (API-X05) | Separate breakers for requests and background calls; a try refused by an open breaker is not a retry, all 3 tries within ESTABLISHMENT_TIMEOUT; while open the caller gets 500 with the 'unavailable' detail. Barry, 19 Dec 2026. | approved | R-007 | refines D32, D41, D19 |
+| D65 | Counter-party credential (SEC-X01, SIMPL-S01) | Own COUNTERPARTY_API_KEY; no start when missing or equal to an inbound key; no fallback. Barry, 19 Dec 2026. | approved | R-008 | refines D22, D44, D50 |
+| D66 | What the Provider signs (SEC-X02, SIMPL-S02) | credentialSubject from its own record, only the D17 fields; a difference with the Consumer's values fails validation. Barry, 19 Dec 2026. | approved | R-009 | refines D17, D18 |
+| D67 | Participant ids with dots (SIMPL-S03) | Participant id patterns become ^[A-Za-z0-9:.%_-]{1,256}$. Barry, 19 Dec 2026. | approved | R-010 | refines D36 |
 
 Minors without a decision: P-014 (connector-facing path shapes kept by D4), P-015 (Belgif rules for the guideline owners), B-015 to B-019 (process text, numbering, links and stories outside BP07; owner questions only).
 
@@ -195,7 +199,7 @@ Highest impact first: a wrong guess here changes the data model, an interface to
 31. **D31 Limits** (provisional): Confirm the limits, and which gateway rate limit applies to offer requests.
 32. **D32 Behaviour when a dependency is slow or down** (provisional): Confirm the timeouts and the retry policy per dependency.
 33. **D33 Commit points of the multi-step flows** (provisional): Is an orphan VC in the wallet after a failed accept acceptable?
-34. **D28 Order of checks** (provisional): Confirm the order, in particular 400 before 403.
+34. **D28 Order of checks** (replaced by D60; question closed): Confirm the order, in particular 400 before 403.
 35. **D35 Terms for parties, neighbours and objects** (follows the specs): Align the story headings (SIMPL-21924 'A Provider requests' is a Consumer action).
 
 ### Added after step 21 and step 22 (18 Dec 2026), by impact

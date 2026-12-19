@@ -22,7 +22,7 @@ stack:
   identity_provider: Keycloak 26.2 or later, realm 'simpl', public client 'contract-manager-ui' with direct access grants and an audience mapper adding 'contract-manager', realm roles CONTRACT_READ and CONTRACT_WRITE, users cm-writer, cm-reader and cm-norole (decision E2), imported at startup; access token lifespan 60 seconds for that client
   messaging: Kafka, one KRaft broker, topic 'notifications' (decisions E4, D20, D51); no Notification Service in the stack
   stubs: one stub service 'stubs' that keeps state in memory and serves every neighbour of decision E6 under its own path prefix, each with its own GET and DELETE /__calls and POST /__control; base URLs inside the stack http://stubs:8080/connector, /vc-issuer, /signer, /wallet, /counterparty, /consent, /consent-ui and /participants, given to the services as CONNECTOR_URL, VC_ISSUER_URL, SIGNER_URL, WALLET_URL, COUNTERPARTY_URL, CONSENT_URL, CONSENT_UI_URL and PARTICIPANT_DIRECTORY_URL; the counter-party stub sends senderId did:web:participant.counterparty.test (decision E9)
-  settings: the test profile values of decisions E5 and E9 (OFFER_TIMEOUT PT20S, ESTABLISHMENT_TIMEOUT PT30S, schedulers every 5 seconds, read timeout 5 s, circuit breaker open 5 s (D62), TRUSTED_ISSUERS, PARTICIPANT_ID did:web:participant.self.test, CONTRACT_UI_FRONTEND_URL http://frontend.test); all configuration through environment variables
+  settings: the test profile values of decisions E5 and E9 (OFFER_TIMEOUT PT20S, ESTABLISHMENT_TIMEOUT PT30S, schedulers every 5 seconds, read timeout 5 s, circuit breaker open 5 s (D62), COUNTERPARTY_API_KEY test-key-counterparty-out (D65, never one of the inbound keys), TRUSTED_ISSUERS, PARTICIPANT_ID did:web:participant.self.test, CONTRACT_UI_FRONTEND_URL http://frontend.test); all configuration through environment variables
 ports:            # host ports; only these may be exposed. Inside the stack the decision E1 ports apply.
   api: 8590              # Contract Manager, base http://localhost:8590/contract/v1
   api_ui_backend: 8591   # Contract UI backend, base http://localhost:8591/contract-ui/v1
@@ -64,6 +64,7 @@ tests:
     OFFER_TIMEOUT_SECONDS: "20"
     ESTABLISHMENT_TIMEOUT_SECONDS: "30"
     CIRCUIT_BREAKER_OPEN_SECONDS: "5"
+    COUNTERPARTY_API_KEY: test-key-counterparty-out
   users: from decision E2 (cm-writer with CONTRACT_READ and CONTRACT_WRITE, cm-reader with CONTRACT_READ, cm-norole with no role; password USER_PASSWORD)
   ui: none. 'run.sh ui' exits 0 and writes an empty UI report that says 'no front end in this run (decision D1)'; the UI criteria are scenarios of the API suite at the operations a UI would call
   reset: tests may not reset the stores; every scenario uses its own contractNegotiationId (a UUID) and sets and resets its own stub state with /__control and /__calls; scenarios that change a stub mode for everyone are tagged @serial
