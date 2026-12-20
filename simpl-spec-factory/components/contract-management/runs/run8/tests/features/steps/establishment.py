@@ -668,8 +668,10 @@ def step_validation(context, result, reason):
     assert not old or v.get("validatedAt") != old, f"no new validation after the resubmission: {v}"
     if reason:
         assert v.get("rejectionReason") == reason, v
-    else:
+    elif result == "SUCCESS":
         assert not v.get("rejectionReason"), v
+    else:  # a REJECTED or FAILED result always carries a reason (D16, D21); the scenario does not name which
+        assert v.get("rejectionReason"), v
     assert sf.is_utc_datetime(v.get("validatedAt")), v
 
 
