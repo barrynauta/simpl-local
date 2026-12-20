@@ -148,7 +148,8 @@ Feature: The Provider creates the usage contract offer (SIMPL-19829)
 
   @AC_SIMPL-19829_AC1 @D13 @D32 @D64 @slow @serial
   Scenario: A failing connector notification is retried three times and undoes nothing
-    Given a new negotiation on the Provider side
+    Given no other connector notification is still being retried
+    And a new negotiation on the Provider side
     And the connector stub is in mode FAIL_500
     When the connector creates the usage contract offer
     Then the creation is acknowledged with status CREATED

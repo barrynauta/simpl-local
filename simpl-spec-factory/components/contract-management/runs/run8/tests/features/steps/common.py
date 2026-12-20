@@ -171,6 +171,26 @@ def step_recover(context, stub):
     time.sleep(sf.BREAKER_OPEN + 1)
 
 
+@given(r"no other connector notification is still being retried")
+def step_connector_quiet(context):
+    # D64: one background breaker per neighbour is shared by every negotiation. A failing notification left by an
+    # earlier scenario keeps it open and takes the half-open probes, so this scenario's 4 tries would not fit in
+    # ESTABLISHMENT_TIMEOUT (CM run 8 rerun, 20 Dec 2026). Let the connector answer, wait until its journal is
+    # quiet for longer than the breaker stays open, then wait out the breaker.
+    sf.set_mode("connector", "OK")
+    quiet = sf.BREAKER_OPEN + 2
+    count, since, start = -1, time.time(), time.time()
+    while time.time() - start < 60:
+        n = len(sf.calls("connector", "POST", r"/notifications/"))
+        if n != count:
+            count, since = n, time.time()
+        elif time.time() - since >= quiet:
+            break
+        time.sleep(1)
+    assert time.time() - since >= quiet, "setup: connector notifications kept arriving for 60 s"
+    time.sleep(sf.BREAKER_OPEN + 1)
+
+
 @when(r"(?P<seconds>\d+) seconds pass")
 def step_wait(context, seconds):
     time.sleep(int(seconds))
