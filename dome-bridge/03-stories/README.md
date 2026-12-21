@@ -20,7 +20,7 @@ Stories DOME-7, DOME-8 and DOME-9 change neighbour components (Query Mapper Adap
 | [DOME-8](DOME-8.md) | Consumer selects the DOME Marketplace scope and sees where each result comes from | UI | P1 | JELGAVA | 4 / 2 |
 | [DOME-9](DOME-9.md) | Schema Manager keeps the DOME search schema as its own schema type | API | P1 | JELGAVA | 3 / 1 |
 | [DOME-10](DOME-10.md) | Federation Manager requests the onboarding of the data space into DOME | API | P2 | KOPRIVNICA, LYON | 3 / 2 |
-| [DOME-11](DOME-11.md) | Federation Manager records the onboarding decision of DOME | API | P2 | KOPRIVNICA, LYON | 3 / 2 |
+| [DOME-11](DOME-11.md) | Federation Manager records the onboarding decision of DOME | API | P2 | KOPRIVNICA, LYON | 5 / 2 |
 | [DOME-12](DOME-12.md) | Federation Manager configures the publication connection with DOME | API | P2 | KOPRIVNICA, LYON | 3 / 3 |
 | [DOME-13](DOME-13.md) | Federation Manager updates the onboarding profile | API | P2 | KOPRIVNICA, LYON | 2 / 2 |
 | [DOME-14](DOME-14.md) | Federation Manager deactivates the onboarding of the data space | API | P2 | KOPRIVNICA, LYON | 3 / 2 |
