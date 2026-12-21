@@ -66,6 +66,9 @@ stateDiagram-v2
   [*] --> Requested: request (DOME-R12)
   Requested --> Approved: DOME approves, recorded (DOME-R13)
   Requested --> Rejected: DOME rejects, recorded (DOME-R13)
+  Requested --> ClarificationRequested: DOME asks for clarification, recorded (DOME-R13, Q13)
+  ClarificationRequested --> Approved: DOME approves, recorded (DOME-R13)
+  ClarificationRequested --> Rejected: DOME rejects, recorded (DOME-R13)
   Rejected --> Requested: request again
   Approved --> Connected: publication connection configured (DOME-R14, DOME-R15)
   Connected --> Connected: profile updated (DOME-R16)

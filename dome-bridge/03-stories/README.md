@@ -28,6 +28,6 @@ Stories DOME-7, DOME-8 and DOME-9 change neighbour components (Query Mapper Adap
 | [DOME-16](DOME-16.md) | Governance Authority AI services align a DOME offering with a new version | API | P3 | MARIBOR, NITRA | 3 / 1 |
 | [DOME-17](DOME-17.md) | Governance Authority AI services withdraw a DOME offering | API | P3 | MARIBOR, NITRA | 2 / 2 |
 
-Total: 17 stories, 95 criteria.
+Total: 17 stories, 97 criteria.
 
 Open questions: [QUESTIONS.md](QUESTIONS.md).
