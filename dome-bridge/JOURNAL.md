@@ -51,3 +51,5 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 - Steps 4 to 7 not started: no factory component to refresh.
 - Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors.
 - Counts after carrying: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 17 operations, 19 stories (P1 9, P2 7, P3 3), 123 criteria (62 main, 61 corner); step 1 questions 15 answered, 0 open; step 2 questions 9 open; step 3 questions 7 open.
+
+- Step 1 approved by the business owner (Barry), 21 Dec 2026, after validation round 1 and Q14; recorded with health.py --approve 01.
