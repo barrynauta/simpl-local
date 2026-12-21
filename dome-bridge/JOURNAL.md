@@ -53,3 +53,15 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 - Counts after carrying: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 17 operations, 19 stories (P1 9, P2 7, P3 3), 123 criteria (62 main, 61 corner); step 1 questions 15 answered, 0 open; step 2 questions 9 open; step 3 questions 7 open.
 
 - Step 1 approved by the business owner (Barry), 21 Dec 2026, after validation round 1 and Q14; recorded with health.py --approve 01.
+
+## Step 2 questions A1 to A9 carried (21 Dec 2026)
+
+- Answers carried: step 2 A1 to A9, all "as proposed" (business owner, 21 Dec 2026).
+- A1 (full specification, differences are step 21 findings) and A3 to A8 were already in the step 2 files as proposed; nothing to change.
+- A2 accepted with its own text "Confirm against the existing contract". The confirmation against the SC-3 sprint 6 contract is still to do and its result is not recorded here. ARCHITECTURE.md section 8 now says so for I2, and that a difference becomes a finding for step 21 of the factory.
+- A9: rule ids taken from the factory project (guidelines/rules.json and rules.md, 277 rules, read only). ARCHITECTURE.md: the intro, the Rules column of the twelve decisions in section 7 (AD-06 says none), and the "Rule family" lines of section 6 now name rule ids. The engine families DDD, MACH, MSV, REUSE and NFR have no numbered rule in that set, so they are gone from the column; the ADR-01 reference stays on AD-01.
+- Step 1 files not changed (approved). Steps 3 to 7: nothing to carry.
+- New question raised: step 2 A10. The numbered rules API-06, API-24 and API-46 do not match the kebab-case paths, the server URL and the problem types of the step 2 API. Changing them touches OpenAPI and the stories that name the paths, so it waits for the architect. No step 1 id is affected.
+- Steps 5 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors; no earlier errors.
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 17 operations, 19 stories (P1 9, P2 7, P3 3), 123 criteria (62 main, 61 corner); step 1 questions 15 answered, 0 open; step 2 questions 9 answered, 1 open (A10); step 3 questions 7 open.
