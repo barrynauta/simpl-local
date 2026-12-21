@@ -1,0 +1,203 @@
+name: cm-factory-run4
+
+x-contract-manager-env: &cm-env
+  SERVER_PORT: "8085"
+  DB_URL: jdbc:postgresql://postgres:5432/contract_manager
+  DB_USER: contract_manager
+  DB_PASSWORD: ${CM_DB_PASSWORD}
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  NOTIFICATION_TOPIC: notifications
+  OIDC_ISSUER_URI: http://localhost:8593/realms/simpl
+  OIDC_JWKS_URI: http://keycloak:8080/realms/simpl/protocol/openid-connect/certs
+  OIDC_AUDIENCE: contract-manager
+  PARTICIPANT_ID: did:web:participant.self.test
+  CONNECTOR_URL: http://stubs:8080/connector
+  VC_ISSUER_URL: http://stubs:8080/vc-issuer
+  SIGNER_URL: http://stubs:8080/signer
+  WALLET_URL: http://stubs:8080/wallet
+  COUNTERPARTY_URL: http://stubs:8080/counterparty
+  COUNTERPARTY_API_KEY: ${CM_API_KEY_CONNECTOR}
+  CONSENT_URL: http://stubs:8080/consent
+  CONSENT_UI_URL: http://stubs:8080/consent-ui
+  PARTICIPANT_DIRECTORY_URL: http://stubs:8080/participants
+  CONTRACT_UI_URL: http://contract-ui:8086/contract-ui/v1
+  UI_API_KEY: ${UI_API_KEY}
+  CM_API_KEY_CONNECTOR: ${CM_API_KEY_CONNECTOR}
+  CM_API_KEY_UI_BACKEND: ${CM_API_KEY_UI_BACKEND}
+  CM_API_KEY_MONITORING: ${CM_API_KEY_MONITORING}
+  CM_API_KEY_PLAIN: ${CM_API_KEY_PLAIN}
+  TRUSTED_ISSUERS: did:web:issuer.provider.test,did:web:issuer.consumer.test,did:web:issuer.federated.test
+  CONNECT_TIMEOUT: PT2S
+  READ_TIMEOUT: PT5S
+  CIRCUIT_OPEN: PT30S
+  RETRY_BACKOFF: PT1S,PT2S,PT4S
+  ACCEPT_MARKER_AGE: PT60S
+  ESTABLISHMENT_TIMEOUT: PT30S
+  ESTABLISHMENT_TIMEOUT_CRON: "*/5 * * * * *"
+  SCHEDULER_LOCK_AT_MOST_FOR: PT20S
+  MINIO_URL: http://minio:9000
+  MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+  MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+  DOCUMENT_BUCKET: contract-clause-documents
+
+services:
+  postgres:
+    image: cm-factory-run4/postgres:local
+    build: images/postgres
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      CM_DB_PASSWORD: ${CM_DB_PASSWORD}
+      UI_DB_PASSWORD: ${UI_DB_PASSWORD}
+    volumes:
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d contract_ui"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    cpus: 1.0
+    mem_limit: 512m
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: http://localhost:8593
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      CM_USER_PASSWORD: ${CM_USER_PASSWORD}
+    volumes:
+      - ./keycloak/realm-simpl.json:/opt/keycloak/data/import/realm-simpl.json:ro
+    ports:
+      - "8593:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    cpus: 1.0
+    mem_limit: 1g
+
+  kafka:
+    image: cm-factory-run4/kafka:local
+    build: images/kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://127.0.0.1:8595
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xmx384m -Xms128m
+    ports:
+      - "127.0.0.1:8595:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic notifications --partitions 1 --replication-factor 1 >/dev/null 2>&1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic notifications >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 20s
+      retries: 30
+    cpus: 1.0
+    mem_limit: 768m
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest@sha256:a9e0dbb756a51d4fdbf529f1b8918ef497578517cb964d9a1c57ab7978dacd4a
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - miniodata:/data
+    ports:
+      - "8597:9000"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r line <&3 && [[ $$line == *200* ]]"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    cpus: 0.5
+    mem_limit: 512m
+
+  stubs:
+    build: ./stubs
+    image: cm-factory-run4/stubs:local
+    ports:
+      - "8596:8080"
+    cpus: 0.5
+    mem_limit: 256m
+
+  contract-manager:
+    build:
+      context: ./backend
+      dockerfile: contract-manager/Dockerfile
+    image: cm-factory-run4/contract-manager:local
+    environment: *cm-env
+    ports:
+      - "8590:8085"
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      minio: {condition: service_healthy}
+      stubs: {condition: service_healthy}
+    stop_grace_period: 35s
+    cpus: 1.0
+    mem_limit: 1g
+
+  contract-ui:
+    build:
+      context: ./backend
+      dockerfile: contract-ui/Dockerfile
+    image: cm-factory-run4/contract-ui:local
+    environment:
+      SERVER_PORT: "8086"
+      DB_URL: jdbc:postgresql://postgres:5432/contract_ui
+      DB_USER: contract_ui
+      DB_PASSWORD: ${UI_DB_PASSWORD}
+      OIDC_ISSUER_URI: http://localhost:8593/realms/simpl
+      OIDC_JWKS_URI: http://keycloak:8080/realms/simpl/protocol/openid-connect/certs
+      OIDC_AUDIENCE: contract-manager
+      CONTRACT_MANAGER_URL: http://contract-manager:8085/contract/v1
+      CM_API_KEY_UI_BACKEND: ${CM_API_KEY_UI_BACKEND}
+      UI_API_KEY: ${UI_API_KEY}
+      CONTRACT_UI_FRONTEND_URL: http://frontend.test
+      OFFER_TIMEOUT: PT20S
+      OFFER_TIMEOUT_CRON: "*/5 * * * * *"
+      CONNECT_TIMEOUT: PT2S
+      READ_TIMEOUT: PT5S
+      CIRCUIT_OPEN: PT30S
+      SCHEDULER_LOCK_AT_MOST_FOR: PT20S
+    ports:
+      - "8591:8086"
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    stop_grace_period: 35s
+    cpus: 1.0
+    mem_limit: 1g
+
+  contract-manager-store-down:
+    profiles: ["store-down"]
+    image: cm-factory-run4/contract-manager:local
+    environment:
+      <<: *cm-env
+      DB_URL: jdbc:postgresql://127.0.0.1:1/contract_manager
+      FLYWAY_ENABLED: "false"
+    ports:
+      - "8599:8085"
+    healthcheck:
+      disable: true
+    cpus: 1.0
+    mem_limit: 1g
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,51 @@
+asyncapi: 3.0.0
+info:
+  title: Contract Manager published events
+  version: 2.0.0
+  description: >
+    D51. The Contract Manager publishes one kind of message: the e-mail notification of a Provider-side rejection (D20)
+    to the topic owned by the Notification Service. It consumes no Kafka message.
+defaultContentType: application/json
+channels:
+  notifications:
+    address: notifications
+    description: NOTIFICATION_TOPIC (default 'notifications'), owned by the Notification Service.
+    messages:
+      emailNotification:
+        $ref: '#/components/messages/EmailNotification'
+operations:
+  publishEmailNotification:
+    action: send
+    channel:
+      $ref: '#/channels/notifications'
+    messages:
+      - $ref: '#/channels/notifications/messages/emailNotification'
+components:
+  messages:
+    EmailNotification:
+      name: EmailNotification
+      contentType: application/json
+      headers:
+        type: object
+        required: [ce_id, ce_source, ce_type, ce_specversion, ce_time]
+        properties:
+          ce_id: {type: string, description: UUIDv7}
+          ce_source: {type: string, const: contract-manager}
+          ce_type: {type: string, const: eu.simpl.contract.notification.email.v1}
+          ce_specversion: {type: string, const: '1.0'}
+          ce_time: {type: string, format: date-time}
+          ce_correlationid: {type: string}
+          content-type: {type: string, const: application/json}
+      payload:
+        type: object
+        required: [channel, to, subject, message]
+        properties:
+          channel: {type: string, const: EMAIL}
+          to:
+            type: array
+            items: {type: string, format: email}
+          cc:
+            type: array
+            items: {type: string, format: email}
+          subject: {type: string}
+          message: {type: string}

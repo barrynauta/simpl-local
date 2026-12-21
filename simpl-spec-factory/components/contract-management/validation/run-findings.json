@@ -1,0 +1,92 @@
+[
+  {
+    "id": "R-001",
+    "target": "POST /agreements/{contractNegotiationId}/search and PUT /verifications/{contractNegotiationId}: request body that is not JSON, sent without a Content-Type header",
+    "rule": "RUN-70",
+    "severity": "major",
+    "finding": "Run 4: the build answered 415 to a body that is not JSON sent without a Content-Type header (D29: Content-Type must be application/json, otherwise 415; D28: 415 before 400). SIMPL-19824 AC3 and D16 expect 400 for an invalid request. With Content-Type application/json the build already answers 400.",
+    "question": "Is a body without a Content-Type header refused for its media type (415) or read as JSON and refused for its content (400)?",
+    "evidence": "simpl-open-contract-management-run4, report/TRIAGE.md 2 and 3; scenarios 'A body that is not JSON is refused and no record is created' and 'Text that is not JSON is refused with 400'"
+  },
+  {
+    "id": "R-002",
+    "target": "Circuit breaker of every outgoing call (D32), seen on the counter-party channel (D22)",
+    "rule": "RUN-70",
+    "severity": "major",
+    "finding": "D32 does not define a failure for the circuit breaker. Run 4's first build counted a 500 answer and the breaker opened; the fix round counted only timeouts, connection failures and 502 to 504, so a counter-party answering 500 to everything kept receiving every call and the scenario 'Ten failing calls open the breaker and the eleventh does not reach the counter-party' failed.",
+    "question": "Does a 500 answer of a neighbour count as a failure for the circuit breaker?",
+    "evidence": "simpl-open-contract-management-run4, report/TRIAGE.md 9; REPORT.md fix round"
+  },
+  {
+    "id": "R-003",
+    "target": "Wallet failure during accept, recovery retry (D14, D59, E5)",
+    "rule": "RUN-70",
+    "severity": "minor",
+    "finding": "With a 30 s breaker open time, a scenario that waits out the breaker outlasts OFFER_TIMEOUT PT20S, so the offer is terminated before the retry and the retry gets 409.",
+    "question": "None: decided by the operator in D62.",
+    "evidence": "simpl-open-contract-management-run6, report/acceptance.md, BUILD-LOG round 3"
+  },
+  {
+    "id": "R-004",
+    "target": "Retired PUT /contractOffers/{id}/update (D37) under the order of D60",
+    "rule": "RUN-70",
+    "severity": "minor",
+    "finding": "D60 puts 403 before 405. The build read a path with no live operation as one nobody may use and answered 403, so the 405 of D37 was unreachable.",
+    "question": "None: decided by the operator in D63.",
+    "evidence": "simpl-open-contract-management-run6, report/acceptance.md"
+  },
+  {
+    "id": "R-005",
+    "target": "Scenario 'Revocation is not offered for a usage contract that is not active' @1.7 (D7, D21)",
+    "rule": "RUN-70",
+    "severity": "minor",
+    "finding": "Test bug: the step counts the REQUEST_REVOCATION its own setup sent. It must count only messages sent after the refused request.",
+    "question": "None: fixed in the suite.",
+    "evidence": "simpl-open-contract-management-run7, report/REPORT.md"
+  },
+  {
+    "id": "R-006",
+    "target": "Order of checks after the fix round (D60, API-X01)",
+    "rule": "RUN-70",
+    "severity": "minor",
+    "finding": "Build bug: the fix round moved 403 after 406, 415 and 413, citing the replaced D28 (GateFilter.java:71). D60 was in the input.",
+    "question": "None: build bug. Engine lesson: a writer must not cite a replaced decision.",
+    "evidence": "simpl-open-contract-management-run7, report/REPORT.md"
+  },
+  {
+    "id": "R-007",
+    "target": "Circuit breaker: blocked tries, the answer while open, shared breakers (D19, D32, D41, D59, D62)",
+    "rule": "RUN-70",
+    "severity": "major",
+    "finding": "F1, F3, F4 and spec gaps 1 to 3: whether a try refused by an open breaker is one of the retries, which message the caller gets while it is open, and whether background retries and requests share a breaker are not decided.",
+    "question": "Proposed D64 (API-X05).",
+    "evidence": "simpl-open-contract-management-run7, report/REPORT.md"
+  },
+  {
+    "id": "R-008",
+    "target": "Credential on the counter-party channel (D22, D44, D50)",
+    "rule": "RUN-70",
+    "severity": "major",
+    "finding": "Design review: the outgoing key falls back to CM_API_KEY_CONNECTOR, so the connector key is sent to the other participant. Spec gap 4.",
+    "question": "Proposed D65 (SEC-X01, SIMPL-S01).",
+    "evidence": "simpl-open-contract-management-run7, report/REPORT.md"
+  },
+  {
+    "id": "R-009",
+    "target": "Claims in the Provider's usage contract VC (D17, D18)",
+    "rule": "RUN-70",
+    "severity": "major",
+    "finding": "Design review: the Provider copies the Consumer's whole credentialSubject and signs claims it never checked. Spec gap 5.",
+    "question": "Proposed D66 (SEC-X02, SIMPL-S02).",
+    "evidence": "simpl-open-contract-management-run7, report/REPORT.md"
+  },
+  {
+    "id": "R-010",
+    "target": "Participant id pattern (D36, D44, E9)",
+    "rule": "RUN-70",
+    "severity": "minor",
+    "finding": "Participant ids are DIDs with dots; the D36 pattern has no dot. Build gap G1, spec gap 6.",
+    "question": "Proposed D67 (SIMPL-S03).",
+    "evidence": "simpl-open-contract-management-run7, report/REPORT.md"
+  }
+]

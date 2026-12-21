@@ -1,0 +1,103 @@
+# Build profile of Contract Management for steps 40 to 70: the first full SAIL run (run 4), prepared 18 Dec 2026
+# on the input set of 18 Dec 2026 (25 approved stories) and the decisions D1 to D57, E1 to E9 and Q1 to Q7 of
+# that day. Runs 1 to 3 (29 Oct to 16 Nov 2026) were made by hand or with the earlier pipeline, from the old
+# spec digest; they are compared with, not reused. Ports are new, so they do not collide with the other components.
+component: contract-management
+compose_project: cm-factory-run4
+start: bash stack.sh up
+agents:           # cost-saving settings, as Off-boarding run 8; write_code stays on the CLI default model
+  models:
+    write_tests: sonnet   # also fix_45b and ui_60
+    review_45a: sonnet
+    design_70c: sonnet
+    report_70b: sonnet
+  max_budget_usd: 40      # per agent call
+# No technology_stack file for the governance domain yet. The stack below follows upstream contract-manager-be
+# (main 2 Dec 2026, 7aaafb7: spring-boot-starter-parent 4.0.9, Java 21, Maven).
+stack:
+  backend: Java 21, Spring Boot 4.0 (spring-boot-starter-parent 4.0.9, as upstream contract-manager-be), Maven with mvnw; two services, one project each (decision D1); the Contract Manager 'contract-manager' (port 8085, base path /contract/v1) and the Contract UI backend 'contract-ui' (port 8086, base path /contract-ui/v1), decision E1; shared code in a common module if useful
+  frontend: none in this run (decision D1); every UI criterion is built and tested at the API a UI would call
+  store: PostgreSQL 16, one database per service, 'contract_manager' and 'contract_ui', schema by migrations in each service (decision E4)
+  documents: MinIO, bucket 'contract-clause-documents' (decisions E4, D25)
+  identity_provider: Keycloak 26.2 or later, realm 'simpl', public client 'contract-manager-ui' with direct access grants and an audience mapper adding 'contract-manager', realm roles CONTRACT_READ and CONTRACT_WRITE, users cm-writer, cm-reader and cm-norole (decision E2), imported at startup; access token lifespan 60 seconds for that client
+  messaging: Kafka, one KRaft broker, topic 'notifications' (decisions E4, D20, D51); no Notification Service in the stack
+  stubs: one stub service 'stubs' that keeps state in memory and serves every neighbour of decision E6 under its own path prefix, each with its own GET and DELETE /__calls and POST /__control; base URLs inside the stack http://stubs:8080/connector, /vc-issuer, /signer, /wallet, /counterparty, /consent, /consent-ui and /participants, given to the services as CONNECTOR_URL, VC_ISSUER_URL, SIGNER_URL, WALLET_URL, COUNTERPARTY_URL, CONSENT_URL, CONSENT_UI_URL and PARTICIPANT_DIRECTORY_URL; the counter-party stub sends senderId did:web:participant.counterparty.test (decision E9)
+  settings: the test profile values of decisions E5 and E9 (OFFER_TIMEOUT PT20S, ESTABLISHMENT_TIMEOUT PT30S, schedulers every 5 seconds, read timeout 5 s, circuit breaker open 5 s (D62), COUNTERPARTY_API_KEY test-key-counterparty-out (D65, never one of the inbound keys), TRUSTED_ISSUERS, PARTICIPANT_ID did:web:participant.self.test, CONTRACT_UI_FRONTEND_URL http://frontend.test); all configuration through environment variables
+ports:            # host ports; only these may be exposed. Inside the stack the decision E1 ports apply.
+  api: 8590              # Contract Manager, base http://localhost:8590/contract/v1
+  api_ui_backend: 8591   # Contract UI backend, base http://localhost:8591/contract-ui/v1
+  keycloak: 8593         # token endpoint http://localhost:8593/realms/simpl/protocol/openid-connect/token
+  kafka: 8595            # external listener for the tests
+  stubs: 8596            # the stub service, prefixes as above
+  minio: 8597            # MinIO S3 API, for the restore check of Q4
+  api_store_down: 8599   # second Contract Manager with an unreachable store (stack.sh store-down-up)
+stub_journals:    # the stub of decision E6 keeps a call list per neighbour, not a WireMock journal (engine sail PR #27)
+  - {url: http://localhost:8596/connector/__calls, format: calls}
+  - {url: http://localhost:8596/vc-issuer/__calls, format: calls}
+  - {url: http://localhost:8596/signer/__calls, format: calls}
+  - {url: http://localhost:8596/wallet/__calls, format: calls}
+  - {url: http://localhost:8596/counterparty/__calls, format: calls}
+  - {url: http://localhost:8596/consent/__calls, format: calls}
+  - {url: http://localhost:8596/consent-ui/__calls, format: calls}
+  - {url: http://localhost:8596/participants/__calls, format: calls}
+tests:
+  harness: Python 3, behave, requests; a Kafka consumer library for the notifications topic; no browser steps (no front end, decision D1)
+  environment:
+    API_URL: http://localhost:8590/contract/v1
+    UI_BACKEND_URL: http://localhost:8591/contract-ui/v1
+    HEALTH_URL: http://localhost:8590/health
+    UI_BACKEND_HEALTH_URL: http://localhost:8591/health
+    TOKEN_URL: http://localhost:8593/realms/simpl/protocol/openid-connect/token
+    TOKEN_CLIENT: contract-manager-ui
+    USER_PASSWORD: "Password1!"   # the one password of cm-writer, cm-reader and cm-norole (decision E2: from an environment variable)
+    KAFKA_BOOTSTRAP: "127.0.0.1:8595"   # not localhost: macOS tries ::1 first, the port is published on IPv4 only
+    KAFKA_TOPIC: notifications
+    STUBS_URL: http://localhost:8596
+    STORE_DOWN_API_URL: http://localhost:8599/contract/v1
+    CM_API_KEY_CONNECTOR: test-key-connector
+    CM_API_KEY_UI_BACKEND: test-key-ui-backend
+    CM_API_KEY_MONITORING: test-key-monitoring
+    CM_API_KEY_PLAIN: test-key-plain
+    UI_API_KEY: test-key-contract-manager
+    PARTICIPANT_ID: did:web:participant.self.test
+    COUNTERPARTY_ID: did:web:participant.counterparty.test
+    OFFER_TIMEOUT_SECONDS: "20"
+    ESTABLISHMENT_TIMEOUT_SECONDS: "30"
+    CIRCUIT_BREAKER_OPEN_SECONDS: "5"
+    COUNTERPARTY_API_KEY: test-key-counterparty-out
+  users: from decision E2 (cm-writer with CONTRACT_READ and CONTRACT_WRITE, cm-reader with CONTRACT_READ, cm-norole with no role; password USER_PASSWORD)
+  ui: none. 'run.sh ui' exits 0 and writes an empty UI report that says 'no front end in this run (decision D1)'; the UI criteria are scenarios of the API suite at the operations a UI would call
+  reset: tests may not reset the stores; every scenario uses its own contractNegotiationId (a UUID) and sets and resets its own stub state with /__control and /__calls; scenarios that change a stub mode for everyone are tagged @serial
+  timing: scenarios that wait for the offer or establishment timeout are tagged @slow; asynchronous results are polled every 500 ms for up to 10 s (decision E5)
+  load: the load test creates its own usage contracts with new contractNegotiationIds and leaves the stubs in mode OK; it never lifts a limit of the component
+  lessons:   # harness lessons of the earlier runs; they say how to write the harness, not what to test
+    - every step parameter that may hold a placeholder passes through one resolve() helper before it is sent or compared
+    - validate every stub answer against its decision (E6) before handing over
+    - a scenario that changes a stub mode puts it back in its cleanup
+    - check the Kafka client options against the installed client version
+    - token expiry uses a token that has expired (60 s lifespan, decision E2) only in scenarios tagged @slow; prefer a tampered or wrong-issuer token where the criterion allows it
+    - before handing over, run every setup step once for real against the stack, and run 'run.sh load' once with LOAD_DURATION=30s and check that reports/load.json is written
+    - every variable a suite mode needs is in tests.environment above; run.py passes them to every suite run
+finish_line:
+  - the start command succeeds from a clean state
+  - smoke.sh: token for cm-writer; the connector (API key) runs the existence check and creates an offer; the UI backend lists it; cm-writer accepts; the usage contract reaches its final establishment state; cm-reader gets 403 on a change; no token gets 401
+  - mvn verify green for both services, with a JaCoCo report
+  - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md (Trivy is at /opt/homebrew/bin/trivy)
+  - leave the stack running
+compare_with:
+  run: "run 1.1 (29 Oct 2026, earlier pipeline, old digest D1 to D83, other input set): own suite 383 of 383; run 3 (16 Nov 2026, PSO tests as specification): 399 of 399 own, 8 of 8 visible PSO, 2 of 6 hidden PSO"
+fuzz:             # step 70: property-based API fuzzing with Schemathesis (pipeline/fuzz_api.py)
+  openapi: specs/api/contract-manager-be/openapi3-v1.yaml
+  user: cm-writer
+  password: Password1!
+  max_examples: 30
+  seed: 1
+  max_time: 300
+
+# Good enough bar (engine pipeline/acceptance.py). Frozen for this cycle.
+acceptance:
+  cycle: "2026-12-18"
+  block: [regressions, server_errors, criteria]
+  criteria_min: 90
+  regression_block_severity: [blocker, major]
+  max_fix_rounds: 2

@@ -1,0 +1,1765 @@
+openapi: 3.0.3
+info:
+  title: Contract Manager
+  description: 'Contract Manager HTTP APIs for interaction with the Dataspace connector.
+
+
+    Version 2.0.0: the decided contract (D36, D49, D57). Every error is application/problem+json (D27).'
+  version: 2.0.0
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  contact:
+    name: Simpl Programme
+    email: cnect-simpl@ec.europa.eu
+    url: https://simpl-programme.ec.europa.eu/
+servers:
+- url: https://localhost:8085/contract/v1
+  description: Contract Manager
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Health without credentials or details (D52)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - UP
+                    - DOWN
+                  groups:
+                    type: array
+                    items:
+                      type: string
+                additionalProperties: true
+                required:
+                - status
+  /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create:
+    post:
+      operationId: createUsageContractOffer
+      summary: Provider creates the usage contract offer (D12, D38)
+      parameters:
+      - &id001
+        name: contractAgreementId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      - &id002
+        name: contractDefinitionId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+      - &id003
+        name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9-]{1,64}$
+      security: &id004
+      - ApiKeyAuth: []
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: &id005
+                type: object
+                properties:
+                  contractAgreementId:
+                    type: string
+                  contractDefinitionId:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                    - INITIATED
+                    - CREATED
+                    - FINALIZING
+                    - FINALIZED
+                    - TERMINATED
+                additionalProperties: false
+                required:
+                - contractAgreementId
+                - status
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: &id006
+                contractNegotiationId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:-]{1,128}$
+                assetId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:-]{1,128}$
+                providerId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+                consumerId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+                contractOfferId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:-]{1,128}$
+                resourceName:
+                  type: string
+                  maxLength: 256
+                providerName:
+                  type: string
+                  maxLength: 256
+                consumerName:
+                  type: string
+                  maxLength: 256
+                humanReadable:
+                  type: string
+                  maxLength: 1048576
+                hash:
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+              additionalProperties: false
+              required:
+              - contractNegotiationId
+              - assetId
+              - providerId
+              - consumerId
+              - humanReadable
+              - hash
+  /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/issue:
+    post:
+      operationId: issueUsageContract
+      summary: Provider signs manually; 201 FINALIZING, 409 when already signed (D40, D53)
+      parameters:
+      - *id001
+      - *id002
+      - *id003
+      security: *id004
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: *id005
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: *id006
+              additionalProperties: false
+              required: []
+  /agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status:
+    patch:
+      operationId: updateAgreementStatus
+      summary: Consumer confirmation FINALIZED or TERMINATED (D40)
+      parameters:
+      - *id001
+      - *id002
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id005
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - FINALIZED
+                  - TERMINATED
+              additionalProperties: false
+              required:
+              - status
+  /agreements/{contractAgreementId}:
+    get:
+      operationId: getAgreement
+      summary: Usage contract by agreement id
+      parameters:
+      - *id001
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: &id008
+                type: object
+                properties:
+                  contractAgreementId:
+                    type: string
+                  contractDefinitionId:
+                    type: string
+                  contractNegotiationId:
+                    type: string
+                  assetId:
+                    type: string
+                  providerId:
+                    type: string
+                  consumerId:
+                    type: string
+                  contractOfferId:
+                    type: string
+                  consumerSignatureDate: &id007
+                    type: string
+                    format: date-time
+                  providerSignatureDate: *id007
+                  status:
+                    type: string
+                    enum:
+                    - INITIATED
+                    - CREATED
+                    - FINALIZING
+                    - FINALIZED
+                    - TERMINATED
+                  lifecycleStatus:
+                    type: string
+                    enum:
+                    - PENDING
+                    - ACTIVE
+                    - SUSPENDED
+                    - REVOKED
+                    - TERMINATED
+                additionalProperties: false
+                required:
+                - contractAgreementId
+                - status
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /agreements/{contractAgreementId}/file:
+    get:
+      operationId: getAgreementFile
+      summary: The signed usage contract VC (D54)
+      parameters:
+      - *id001
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+            text/plain:
+              schema:
+                type: string
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /agreements/{contractNegotiationId}/search:
+    post:
+      operationId: existenceCheck
+      summary: Existence check (D11); records an INITIATED negotiation
+      parameters:
+      - &id009
+        name: contractNegotiationId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  activeContractFound:
+                    type: boolean
+                  contractAgreementId:
+                    type: string
+                  contractDefinitionId:
+                    type: string
+                additionalProperties: false
+                required:
+                - activeContractFound
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                consumerId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+                assetId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:-]{1,128}$
+                contractAgreementId:
+                  type: string
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                contractDefinitionId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:-]{1,128}$
+                providerId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+              additionalProperties: false
+              required:
+              - consumerId
+              - assetId
+  /agreements/search:
+    post:
+      operationId: billingSearch
+      summary: Active usage contracts, paged (D46)
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 21474836
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: *id008
+                  page:
+                    type: integer
+                  size:
+                    type: integer
+                  totalItems:
+                    type: integer
+                additionalProperties: false
+                required:
+                - items
+                - page
+                - size
+                - totalItems
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contractDefinitionId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:-]{1,128}$
+                assetId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:-]{1,128}$
+                providerId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+                consumerId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+              additionalProperties: false
+  /verifications/{contractNegotiationId}:
+    put:
+      operationId: verifyCredential
+      summary: Submit the counter-party's signed VC; validation runs asynchronously (D16, D17)
+      parameters:
+      - *id009
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: &id010
+                type: object
+                properties:
+                  contractNegotiationId:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                    - INITIATED
+                additionalProperties: false
+                required:
+                - contractNegotiationId
+                - status
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                '@context': {}
+                type: {}
+                issuer: {}
+                credentialSubject: {}
+              additionalProperties: true
+              required:
+              - '@context'
+              - type
+              - issuer
+              - credentialSubject
+  /contractOffers/{contractNegotiationId}:
+    post:
+      operationId: receiveOffer
+      summary: Consumer side receives the offer (D12)
+      parameters:
+      - *id009
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id010
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                humanReadable:
+                  type: string
+                  maxLength: 1048576
+                hash:
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                status:
+                  type: string
+                  enum:
+                  - CREATED
+                assetId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:-]{1,128}$
+                providerId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+                consumerId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+                contractAgreementId:
+                  type: string
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                resourceName:
+                  type: string
+                  maxLength: 256
+                providerName:
+                  type: string
+                  maxLength: 256
+                consumerName:
+                  type: string
+                  maxLength: 256
+              additionalProperties: false
+              required:
+              - humanReadable
+              - hash
+  /contractOffers/{contractNegotiationId}/{operation}:
+    patch:
+      operationId: decideOffer
+      summary: Consumer accepts or rejects (D14), called by the UI backend
+      parameters:
+      - *id009
+      - name: operation
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - accept
+          - reject
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id010
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /usageContracts:
+    get:
+      operationId: listUsageContracts
+      summary: Usage contracts overview (D21)
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 21474836
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: contractNegotiationId
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 256
+      - name: resourceName
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 256
+      - name: providerName
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 256
+      - name: lifecycleStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - ACTIVE
+          - SUSPENDED
+          - REVOKED
+          - TERMINATED
+      - name: processStatus
+        in: query
+        required: false
+        schema:
+          type: string
+      - *id003
+      security: &id011
+      - BearerAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: &id012
+                      type: object
+                      properties:
+                        contractNegotiationId:
+                          type: string
+                        side:
+                          type: string
+                          enum:
+                          - PROVIDER
+                          - CONSUMER
+                        contractAgreementId:
+                          type: string
+                        resourceDescriptionId:
+                          type: string
+                        resourceName:
+                          type: string
+                        consumerId:
+                          type: string
+                        consumerName:
+                          type: string
+                        providerId:
+                          type: string
+                        providerName:
+                          type: string
+                        lifecycleStatus:
+                          type: string
+                          enum:
+                          - PENDING
+                          - ACTIVE
+                          - SUSPENDED
+                          - REVOKED
+                          - TERMINATED
+                        processStatus:
+                          type: string
+                          enum:
+                          - NONE
+                          - ACCEPTED
+                          - REVOCATION_REQUESTED
+                          - REVOCATION_PENDING
+                          - REACTIVATION_REQUESTED
+                          - REACTIVATION_PENDING
+                        establishmentStatus:
+                          type: string
+                          enum:
+                          - INITIATED
+                          - CREATED
+                          - FINALIZING
+                          - FINALIZED
+                          - TERMINATED
+                        offerStatus:
+                          type: string
+                          enum:
+                          - CREATED
+                          - ACCEPTED
+                          - REJECTED
+                        expirationDate: *id007
+                        consumerSignatureDate: *id007
+                        providerSignatureDate: *id007
+                        validation:
+                          type: object
+                          properties:
+                            result:
+                              type: string
+                              enum:
+                              - PENDING
+                              - SUCCESS
+                              - REJECTED
+                              - FAILED
+                            rejectionReason:
+                              type: string
+                            detail:
+                              type: string
+                            validatedAt: *id007
+                          additionalProperties: false
+                        lastRequest:
+                          type: object
+                          properties:
+                            action:
+                              type: string
+                            reason:
+                              type: string
+                            requestedBy:
+                              type: string
+                              enum:
+                              - SELF
+                              - COUNTERPARTY
+                            requestedDate: *id007
+                          additionalProperties: false
+                        consentAssertion:
+                          type: object
+                          properties:
+                            consentAssertionId:
+                              type: string
+                            status:
+                              type: string
+                            manageUrl:
+                              type: string
+                          additionalProperties: false
+                        availableActions:
+                          type: array
+                          items:
+                            type: string
+                        createdDate: *id007
+                        lastUpdatedDate: *id007
+                      additionalProperties: false
+                      required:
+                      - contractNegotiationId
+                      - availableActions
+                  page:
+                    type: integer
+                  size:
+                    type: integer
+                  totalItems:
+                    type: integer
+                additionalProperties: false
+                required:
+                - items
+                - page
+                - size
+                - totalItems
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /usageContracts/{contractNegotiationId}:
+    get:
+      operationId: getUsageContract
+      summary: One usage contract (D21)
+      parameters:
+      - *id009
+      - *id003
+      security: *id011
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id012
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /usageContracts/{contractNegotiationId}/actions:
+    post:
+      operationId: takeLifecycleAction
+      summary: A user's lifecycle action (D7), sent to the counter-party first
+      parameters:
+      - *id009
+      - *id003
+      security: *id011
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id012
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum: &id013
+                  - REQUEST_REVOCATION
+                  - ACCEPT_REVOCATION
+                  - REJECT_REVOCATION
+                  - SUSPEND
+                  - REQUEST_REACTIVATION
+                  - REACTIVATE
+                  - TERMINATE
+                reason:
+                  type: string
+                  maxLength: 1000
+              additionalProperties: false
+              required:
+              - action
+  /usageContracts/{contractNegotiationId}/lifecycleMessages:
+    post:
+      operationId: receiveLifecycleMessage
+      summary: The counter-party's lifecycle action (D7, D44)
+      parameters:
+      - *id009
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: *id012
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                messageId:
+                  type: string
+                  pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+                action:
+                  type: string
+                  enum: *id013
+                reason:
+                  type: string
+                  maxLength: 1000
+                occurredAt: *id007
+                senderId:
+                  type: string
+                  pattern: ^[A-Za-z0-9:.%_-]{1,256}$
+              additionalProperties: false
+              required:
+              - messageId
+              - action
+              - senderId
+  /reporting/contractStatistics:
+    get:
+      operationId: contractStatistics
+      summary: Counts per establishment status (monitoring key)
+      parameters:
+      - *id003
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  usageContractsByStatus:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        status:
+                          type: string
+                        count:
+                          type: integer
+                      additionalProperties: false
+                      required:
+                      - status
+                      - count
+                additionalProperties: true
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /contractClauseDocuments:
+    post:
+      operationId: uploadContractClauseDocument
+      summary: PDF, plain text or Word document up to 10 MiB (D25)
+      parameters:
+      - *id003
+      security: *id011
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  documentId:
+                    type: string
+                    format: uuid
+                  documentName:
+                    type: string
+                  mediaType:
+                    type: string
+                  hash:
+                    type: string
+                    pattern: ^[0-9a-f]{64}$
+                  hashAlgorithm:
+                    type: string
+                    enum:
+                    - SHA-256
+                  documentReference:
+                    type: string
+                additionalProperties: false
+                required:
+                - documentId
+                - hash
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not Found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method Not Allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: Not Acceptable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Unsupported Media Type
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              additionalProperties: false
+              required:
+              - file
+  /openapi.yaml:
+    get:
+      operationId: openapi
+      summary: This document
+      security: *id004
+      responses:
+        '200':
+          description: OK
+          content:
+            application/yaml:
+              schema:
+                type: string
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: One key per calling service with its own scope (D50)
+    BearerAuth:
+      type: openIdConnect
+      openIdConnectUrl: /realms/simpl/.well-known/openid-configuration
+      description: Keycloak access token; realm roles CONTRACT_READ and CONTRACT_WRITE (D26)
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        correlationId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+            additionalProperties: false
+            required:
+            - field
+            - message
+      additionalProperties: true
+      required:
+      - type
+      - title
+      - status
+security: *id004

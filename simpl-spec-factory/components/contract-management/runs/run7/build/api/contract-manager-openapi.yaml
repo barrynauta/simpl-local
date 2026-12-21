@@ -1,0 +1,3382 @@
+openapi: 3.0.3
+info:
+  title: Contract Manager
+  description: Contract Manager HTTP APIs for interaction with the Dataspace connector.
+  version: 2.0.0
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+  contact:
+    name: Simpl Programme
+    email: cnect-simpl@ec.europa.eu
+    url: https://simpl-programme.ec.europa.eu/
+servers:
+- url: https://localhost:8085/contract/v1
+  description: Contract Manager
+paths:
+  /health:
+    get:
+      tags:
+      - health
+      summary: health check endpoint
+      description: Health check endpoint
+      operationId: health#Liveness
+      responses:
+        '200':
+          description: OK response.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Store not reachable.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+      parameters:
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      security: []
+  /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/issue:
+    post:
+      tags:
+      - verifiable-credentials
+      summary: Issue Verifiable credential
+      description: 'Issue Verifiable credential. Start the process of signing contract.
+
+
+        Caller: connector (D50).'
+      operationId: contract#CreateVerifiableCredential
+      requestBody:
+        description: Request body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractAgreementCreate'
+            example:
+              contractNegotiationId: 0ec61c92-677b-4e97-aef1-ed542e37183b
+              assetId: MyResource1
+              providerId: FirstProvider
+              consumerId: Cons2000
+              contractOfferId: 32c61c92-677b-4e97-aef1-ed542e371234
+        required: false
+      parameters:
+      - name: contractAgreementId
+        in: path
+        description: Contract Agreement Id
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: contractDefinitionId
+        in: path
+        description: Contract Definition Id
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      responses:
+        '201':
+          description: Signed by the Provider; status FINALIZING (D40).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationResponse'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict with the current state.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: &id001
+      - ApiKeyAuth: []
+  /credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/create:
+    post:
+      tags:
+      - verifiable-credentials
+      summary: Create contract agreement data
+      description: 'Initiate process of collecting all the data for contract presentation
+
+
+        Caller: connector (D50).'
+      operationId: contract#CreateContractData
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractAgreementCreate'
+      parameters:
+      - name: contractAgreementId
+        in: path
+        description: Contract Agreement Id
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: contractDefinitionId
+        in: path
+        description: Contract Definition Id
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationResponse'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict with the current state.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: *id001
+  /agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status:
+    patch:
+      tags:
+      - contract-agreements
+      summary: Confirm signing of the Contract Agreement
+      description: 'Confirm signing of the Contract Agreement by the consumer to the provider. Final step in the process.
+
+
+        Caller: connector (D50).'
+      operationId: contract#ContractAgreementSignatureConfirmation
+      requestBody:
+        description: Request body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdate'
+            example:
+              status: FINALIZED
+        required: true
+      parameters:
+      - name: contractAgreementId
+        in: path
+        description: Contract Agreement Id
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: contractDefinitionId
+        in: path
+        description: Contract Definition Id
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      responses:
+        '200':
+          description: OK response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationResponse'
+              example:
+                contractAgreementId: 677186f6-1179-4cf1-b845-68d1c00c185f
+                contractDefinitionId: 777186f6-1179-4cf1-b845-68d1c00c185f
+                status: FINALIZING
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict with the current state.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: *id001
+  /agreements/{contractAgreementId}:
+    get:
+      tags:
+      - contract-agreements
+      summary: Get Contract Agreement
+      description: 'Get stored Contract Agreement data from database.
+
+
+        Caller: connector (D50).'
+      operationId: contract#ContractAgreement
+      parameters:
+      - name: contractAgreementId
+        in: path
+        description: Contract Agreement Id
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      responses:
+        '200':
+          description: OK response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractAgreementData'
+              example:
+                contractAgreementId: 677186f6-1179-4cf1-b845-68d1c00c185f
+                contractDefinitionId: 777186f6-1179-4cf1-b845-68d1c00c185f
+                consumerSignatureDate: '2024-05-05T10:20:30'
+                providerSignatureDate: '2024-05-05T10:20:30'
+                status: FINALIZING
+                contractNegotiationId: C1-12
+                assetId: As5
+                providerId: PR1
+                consumerId: CNS44
+                contractOfferId: C1-12-33
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: *id001
+  /agreements/{contractAgreementId}/file:
+    get:
+      tags:
+      - contract-agreements
+      summary: Get Contract Agreement File
+      description: 'Get stored Contract Agreement data file from filesystem.
+
+
+        Caller: connector (D50).'
+      operationId: contract#ContractAgreementFile
+      parameters:
+      - name: contractAgreementId
+        in: path
+        description: Contract Agreement Id
+        required: true
+        schema:
+          type: string
+          format: uuid
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      responses:
+        '200':
+          description: The Provider's signed usage contract VC (D54).
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifiableCredential'
+            text/plain:
+              schema:
+                type: string
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: *id001
+  /agreements/{contractNegotiationId}/search:
+    post:
+      tags:
+      - contract-agreements
+      summary: Search for existing active Contract Agreement with multiple parameters
+      description: 'Get confirmation if Contract Agreement is stored in database.
+
+
+        Caller: connector (CM_API_KEY_CONNECTOR) (D50).'
+      operationId: contract#ContractAgreementSearchParams
+      parameters:
+      - name: contractNegotiationId
+        in: path
+        description: Contract Negotiation Id
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractSearchParams'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSearchConfirmation'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: *id001
+  /agreements/search:
+    post:
+      tags:
+      - contract-agreements
+      summary: Get list of existing active Contract Agreement for multiple parameters
+      description: 'Get list of Contract Agreement stored in database matching search criteria.
+
+
+        Caller: connector (D50).'
+      operationId: contract#ContractAgreementList
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgreementSearchFilter'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSearchResponse'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      - &id002
+        name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 21474836
+          default: 0
+      - &id003
+        name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      security: *id001
+  /verifications/{contractNegotiationId}:
+    put:
+      tags:
+      - verifiable-credentials
+      summary: Verify a Verifiable Credential
+      description: 'Verify a Verifiable Credential request and provide response in async way
+
+
+        Caller: connector (D50).'
+      operationId: contract#verifyCredential
+      requestBody:
+        description: Request body
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCredentialRequest'
+            example:
+              '@context':
+              - https://www.w3.org/2018/credentials/v1
+              type:
+              - VerifiableCredential
+              - ContractCreated
+              issuer: did:jwk:...
+              issuanceDate: '2024-10-01T10:09:52Z'
+              credentialSubject:
+                userId: user-789
+                collectionId: X
+              proof:
+                type: Ed25519Signature2020
+                created: '2024-10-01T10:09:53Z'
+                proofPurpose: assertionMethod
+                verificationMethod: did:jwk:...#0
+                proofValue: z4byXHND...
+        required: true
+      parameters:
+      - name: contractNegotiationId
+        in: path
+        description: Contract Negotiation Id
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+        example: 0ec61c92-677b-4e97-aef1-ed542e37183b
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      responses:
+        '200':
+          description: OK response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationConfirmationResponse'
+              example:
+                contractNegotiationId: 677186f6-1179-4cf1-b845-68d1c00c185f
+                status: INITIATED
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict with the current state.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: *id001
+  /contractOffers/{contractNegotiationId}:
+    post:
+      tags:
+      - contract-ui
+      summary: Transfer contract offer presentation
+      description: 'Transfers a contract offer presentation to contract-ui-backend
+
+
+        Caller: connector (D50).'
+      operationId: transferContractOfferPresentation
+      parameters:
+      - name: contractNegotiationId
+        in: path
+        required: true
+        description: Contract Negotiation Id
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+        example: 12345
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractOfferReceipt'
+      responses:
+        '200':
+          description: Transfer initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferConfirmationResponse'
+              example:
+                contractNegotiationId: 677186f6-1179-4cf1-b845-68d1c00c185f
+                status: INITIATED
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict with the current state.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: *id001
+  /contractOffers/{contractNegotiationId}/{operation}:
+    patch:
+      tags:
+      - contract-ui
+      summary: Set contract offer status
+      description: 'Capture user decision about accepting or rejecting contract offer
+
+
+        Caller: Contract UI backend (CM_API_KEY_UI_BACKEND) (D50).'
+      operationId: setContractOfferState
+      parameters:
+      - name: contractNegotiationId
+        in: path
+        required: true
+        description: Contract Negotiation Id
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+        example: 12345
+      - name: operation
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - accept
+          - reject
+        example: accept
+      - name: X-Correlation-Id
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Kept when it matches ^[A-Za-z0-9-]{1,64}$; any other value is replaced by a new id, never refused.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferDecision'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict with the current state.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security: *id001
+  /usageContracts:
+    get:
+      operationId: listUsageContracts
+      tags:
+      - usage contracts
+      security: &id004
+      - BearerAuth: []
+      description: 'Caller: users with CONTRACT_READ or CONTRACT_WRITE (D21, D45).'
+      parameters:
+      - name: contractNegotiationId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+      - name: resourceName
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+      - name: providerName
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+      - name: lifecycleStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: &id007
+          - PENDING
+          - ACTIVE
+          - SUSPENDED
+          - REVOKED
+          - TERMINATED
+      - name: processStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: &id008
+          - NONE
+          - ACCEPTED
+          - REVOCATION_REQUESTED
+          - REVOCATION_PENDING
+          - REACTIVATION_REQUESTED
+          - REACTIVATION_PENDING
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UsageContract'
+                  page:
+                    type: integer
+                    minimum: 0
+                  size:
+                    type: integer
+                    minimum: 1
+                    maximum: 100
+                  totalItems:
+                    type: integer
+                    format: int64
+                additionalProperties: false
+                required:
+                - items
+                - page
+                - size
+                - totalItems
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /usageContracts/{contractNegotiationId}:
+    get:
+      operationId: getUsageContract
+      tags:
+      - usage contracts
+      security: *id004
+      description: 'Caller: users with CONTRACT_READ or CONTRACT_WRITE. consentAssertion is read live (D23).'
+      parameters:
+      - &id005
+        name: contractNegotiationId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+          maxLength: 128
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageContract'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /usageContracts/{contractNegotiationId}/actions:
+    post:
+      operationId: performLifecycleAction
+      tags:
+      - usage contracts
+      security: *id004
+      description: 'Caller: users with CONTRACT_WRITE (D7, D22). The counter-party is told first.'
+      parameters:
+      - *id005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LifecycleActionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageContract'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict with the current state.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /usageContracts/{contractNegotiationId}/lifecycleMessages:
+    post:
+      operationId: receiveLifecycleMessage
+      tags:
+      - usage contracts
+      security: *id001
+      description: 'Caller: connector, relaying the counter-party (D43, D44). Idempotent on messageId.'
+      parameters:
+      - *id005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LifecycleMessage'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageContract'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not found.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict with the current state.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /reporting/contractStatistics:
+    get:
+      operationId: getContractStatistics
+      tags:
+      - reporting
+      security: *id001
+      description: 'Caller: monitoring (CM_API_KEY_MONITORING).'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractStatistics'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /contractClauseDocuments:
+    post:
+      operationId: uploadContractClauseDocument
+      tags:
+      - documents
+      security:
+      - BearerAuth: []
+      description: 'Caller: users with CONTRACT_WRITE (D25). pdf, txt or docx up to 10 MiB, type checked against the content.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              additionalProperties: false
+              required:
+              - file
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractClauseDocument'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+        '400':
+          description: 'Bad request: the request does not match the contract. errors names the fields.'
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Missing or invalid credentials.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The credentials are valid but not allowed for this operation.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: Method not allowed; the Allow header lists the methods of the path.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '406':
+          description: The Accept header names no media type this operation produces.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The Content-Type is not supported.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Internal error, store failure (D27) or dependency failure.
+          headers:
+            X-Correlation-Id:
+              description: Correlation id of the request (D36).
+              schema:
+                type: string
+                pattern: ^[A-Za-z0-9-]{1,64}$
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: One key per caller (D50).
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak access token; roles CONTRACT_READ, CONTRACT_WRITE in realm_access.roles.
+  schemas:
+    ConfirmationResponse:
+      type: object
+      required:
+      - contractAgreementId
+      - contractDefinitionId
+      - status
+      properties:
+        contractAgreementId:
+          type: string
+          format: uuid
+          description: ID of contract agreement
+        contractDefinitionId:
+          type: string
+          description: ID of contract definition
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        status:
+          type: string
+          description: Status of the process, in initiated state.
+          example: TERMINATED
+          format: string
+          enum:
+          - INITIATED
+          - CREATED
+          - FINALIZING
+          - FINALIZED
+          - TERMINATED
+      example:
+        contractAgreementId: 677186f6-1179-4cf1-b845-68d1c00c185f
+        contractDefinitionId: 777186f6-1179-4cf1-b845-68d1c00c185f
+        status: FINALIZING
+    ContractSearchConfirmation:
+      type: object
+      properties:
+        activeContractFound:
+          type: boolean
+        contractAgreementId:
+          type: string
+          format: uuid
+        contractDefinitionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+      additionalProperties: false
+      required:
+      - activeContractFound
+    ContractOffer:
+      type: object
+      required:
+      - humanReadable
+      - hash
+      properties:
+        humanReadable:
+          description: Human readable format of contract offer in html format
+          type: string
+        hash:
+          description: Hash calculated for human readable field
+          type: string
+        status:
+          description: Offer status
+          enum:
+          - CREATED
+          - APPROVED
+          - REJECTED
+          type: string
+    ContractSearchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContractSearchItem'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalItems:
+          type: integer
+          format: int64
+      additionalProperties: false
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+    ContractSearchItem:
+      type: object
+      required:
+      - contractAgreementId
+      - consumerId
+      properties:
+        contractAgreementId:
+          type: string
+          description: ID of contract agreement
+          format: uuid
+        consumerId:
+          type: string
+          description: ID of consumer
+      example:
+      - contractAgreementId: 677186f6-1179-4cf1-b845-68d1c00c185f
+        consumerId: 123456
+      - contractAgreementId: 777186f6-1179-4cf1-b845-68d1c00c185f
+        consumerId: 789012
+    VerificationConfirmationResponse:
+      type: object
+      required:
+      - contractNegotiationId
+      properties:
+        contractNegotiationId:
+          type: string
+          description: ID of contract negotiation
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        status:
+          type: string
+          description: Status of the process, in initiated state.
+          example: INITIATED
+          format: string
+          enum:
+          - INITIATED
+      example:
+        contractNegotiationId: 677186f6-1179-4cf1-b845-68d1c00c185f
+        status: INITIATED
+    TransferConfirmationResponse:
+      type: object
+      required:
+      - contractNegotiationId
+      properties:
+        contractNegotiationId:
+          type: string
+          description: ID of contract negotiation
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        status:
+          type: string
+          description: Status of the process, in initiated state.
+          example: INITIATED
+          format: string
+          enum:
+          - INITIATED
+      example:
+        contractNegotiationId: 677186f6-1179-4cf1-b845-68d1c00c185f
+        status: INITIATED
+    ContractOfferStatusUpdate:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          description: New offer status
+          enum:
+          - CREATED
+          - APPROVED
+          - REJECTED
+          type: string
+        additionalInfo:
+          description: Additional info about status change
+          type: string
+      additionalProperties: false
+    ContractAgreementData:
+      type: object
+      required:
+      - contractAgreementId
+      - contractDefinitionId
+      - status
+      properties:
+        contractAgreementId:
+          type: string
+          format: uuid
+          description: ID of contract agreement
+        contractDefinitionId:
+          type: string
+          description: ID of contract definition
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        consumerSignatureDate: &id006
+          type: string
+          format: date-time
+          description: UTC, RFC 3339 (D55).
+        providerSignatureDate: *id006
+        status:
+          type: string
+          description: Status of the process, in initiated state.
+          example: TERMINATED
+          format: string
+          enum:
+          - INITIATED
+          - CREATED
+          - FINALIZING
+          - FINALIZED
+          - TERMINATED
+        contractNegotiationId:
+          type: string
+          description: Contract negotiation ID
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        assetId:
+          type: string
+          description: Asset ID
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        providerId:
+          type: string
+          description: Provider ID
+        consumerId:
+          type: string
+          description: Consumer ID
+        contractOfferId:
+          type: string
+          description: Contract offer ID
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        lifecycleStatus:
+          type: string
+          enum: *id007
+      example:
+        contractAgreementId: 677186f6-1179-4cf1-b845-68d1c00c185f
+        contractDefinitionId: 777186f6-1179-4cf1-b845-68d1c00c185f
+        consumerSignatureDate: '2024-05-05T10:20:30'
+        providerSignatureDate: '2024-05-05T10:20:30'
+        status: FINALIZING
+        contractNegotiationId: C1-12
+        assetId: As5
+        providerId: PR1
+        consumerId: CNS44
+        contractOfferId: C1-12-33
+    HealthResponse:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          description: Overall health status
+          enum:
+          - UP
+          - DOWN
+          example: UP
+        groups:
+          type: array
+          description: Groups of probes aggregated in this health response
+          items:
+            type: string
+          example:
+          - liveness
+          - readiness
+        components:
+          type: object
+          description: Detailed component health information. Keys are component names, values are health objects.
+          additionalProperties:
+            type: object
+            required:
+            - status
+            properties:
+              status:
+                type: string
+                enum:
+                - UP
+                - DOWN
+                description: Component status
+                example: UP
+              details:
+                type: object
+                description: Component-specific details
+                additionalProperties: true
+          example:
+            db:
+              status: UP
+              details:
+                database: PostgreSQL
+                validationQuery: isValid()
+            diskSpace:
+              status: UP
+              details:
+                total: 207929917440
+                free: 40679194624
+                threshold: 10485760
+                path: /.
+                exists: true
+    ContractAgreementCreate:
+      type: object
+      properties:
+        contractNegotiationId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        assetId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        providerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+        consumerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+        contractOfferId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        humanReadable:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+          description: HTML of the D30 allow list, at most 1 MiB.
+        hash:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[0-9a-f]{64}$
+        resourceName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+        providerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+        consumerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+      additionalProperties: false
+      required:
+      - contractNegotiationId
+      - assetId
+      - providerId
+      - consumerId
+      - humanReadable
+      - hash
+      description: hash must be the SHA-256 (lower-case hex) of humanReadable; a mismatch answers 400 (D38).
+    StatusUpdate:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          example: TERMINATED
+          format: string
+          enum:
+          - FINALIZED
+          - TERMINATED
+      example:
+        status: FINALIZED
+      additionalProperties: false
+    VerifyCredentialRequest:
+      description: Verifiable Credential JSON
+      type: object
+      additionalProperties: true
+      allOf:
+      - $ref: '#/components/schemas/VerifiableCredential'
+    VerifiableCredential:
+      type: object
+      description: W3C Verifiable Credential
+      additionalProperties: true
+      required:
+      - '@context'
+      - type
+      - issuer
+      - credentialSubject
+      properties:
+        '@context':
+          description: JSON-LD context defining the semantic meaning of the credential
+          oneOf:
+          - type: string
+            format: uri
+          - type: array
+            items:
+              oneOf:
+              - type: string
+                format: uri
+              - type: object
+        id:
+          type: string
+          format: uri
+          description: Globally unique identifier for the verifiable credential
+        type:
+          description: Type definitions for the credential
+          oneOf:
+          - type: string
+          - type: array
+            minItems: 1
+            items:
+              type: string
+          example:
+          - VerifiableCredential
+        name:
+          type: string
+          description: Human-readable name of the credential
+        description:
+          type: string
+          description: Human-readable description of the credential
+        issuer:
+          description: Entity that issued the verifiable credential
+          oneOf:
+          - type: string
+            format: uri
+          - type: object
+            additionalProperties: true
+        issuanceDate:
+          type: string
+          format: date-time
+        credentialSubject:
+          description: Subject(s) to which the claims in the credential apply
+          oneOf:
+          - type: object
+            additionalProperties: true
+          - type: array
+            items:
+              type: object
+              additionalProperties: true
+        validFrom:
+          type: string
+          format: date-time
+          description: Date and time when the credential becomes valid
+        validUntil:
+          type: string
+          format: date-time
+          description: Date and time when the credential expires
+        credentialStatus:
+          description: Information used to determine the current status of the credential
+          type: object
+          additionalProperties: true
+        credentialSchema:
+          description: Schema defining the structure of the credential subject
+          oneOf:
+          - type: object
+            additionalProperties: true
+          - type: array
+            items:
+              type: object
+              additionalProperties: true
+        refreshService:
+          description: Service used to refresh the credential
+          oneOf:
+          - type: object
+            additionalProperties: true
+          - type: array
+            items:
+              type: object
+              additionalProperties: true
+        termsOfUse:
+          description: Terms of use associated with the credential
+          oneOf:
+          - type: object
+            additionalProperties: true
+          - type: array
+            items:
+              type: object
+              additionalProperties: true
+        evidence:
+          description: Evidence used to support the claims in the credential
+          oneOf:
+          - type: object
+            additionalProperties: true
+          - type: array
+            items:
+              type: object
+              additionalProperties: true
+        proof:
+          description: Cryptographic proofs used to verify the credential
+          oneOf:
+          - type: object
+            additionalProperties: true
+          - type: array
+            items:
+              type: object
+              additionalProperties: true
+      example:
+        '@context':
+        - https://www.w3.org/2018/credentials/v1
+        type:
+        - VerifiableCredential
+        - ContractCreated
+        issuer: did:jwk:eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9...
+        issuanceDate: '2024-10-01T10:09:52Z'
+        credentialSubject:
+          userId: user-789
+          collectionId: X
+          validUntil: '2026-10-01T10:09:53Z'
+        proof:
+          type: Ed25519Signature2020
+          created: '2024-10-01T10:09:53Z'
+          proofPurpose: assertionMethod
+          verificationMethod: did:jwk:...#0
+          proofValue: z4byXHNDw6FS37D3HVj2bApCfGQzNUmA7opvuNFe6mae...
+    Problem:
+      description: A Problem Details object (RFC 9457). Additional properties specific to the problem type may be present.
+      type: object
+      properties:
+        type:
+          type: string
+          description: urn:problem-type:simpl:<code> (D27).
+        title:
+          type: string
+          description: A short summary of the problem type. Written in English and readable for engineers (usually not suited for non technical
+            stakeholders and not localized).
+          example: Service Unavailable
+        status:
+          type: integer
+          format: int32
+          description: The HTTP status code generated by the origin server for this occurrence of the problem.
+          minimum: 400
+          maximum: 600
+          exclusiveMaximum: true
+          example: 503
+        detail:
+          type: string
+          description: A human-readable explanation specific to this occurrence of the problem
+        instance:
+          type: string
+          format: uri-reference
+          description: Relative URI reference (D57).
+        correlationId:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+            additionalProperties: false
+            required:
+            - field
+            - message
+    ContractSearchParams:
+      type: object
+      properties:
+        consumerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+        assetId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        providerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+        contractAgreementId:
+          type: string
+          format: uuid
+        contractDefinitionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+      additionalProperties: false
+      required:
+      - consumerId
+      - assetId
+    ContractOfferReceipt:
+      type: object
+      properties:
+        humanReadable:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+        hash:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[0-9a-f]{64}$
+        status:
+          type: string
+          enum:
+          - CREATED
+        assetId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        providerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+        consumerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+        contractAgreementId:
+          type: string
+          format: uuid
+        resourceName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+        providerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+        consumerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+      additionalProperties: false
+      required:
+      - humanReadable
+      - hash
+      description: hash must be the SHA-256 (lower-case hex) of humanReadable; a mismatch answers 400 (D38).
+    OfferDecision:
+      type: object
+      properties:
+        contractNegotiationId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        status:
+          type: string
+          enum:
+          - APPROVED
+          - REJECTED
+      additionalProperties: false
+      required:
+      - contractNegotiationId
+      - status
+    AgreementSearchFilter:
+      type: object
+      properties:
+        assetId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        consumerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+        providerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+        contractDefinitionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+      additionalProperties: false
+    UsageContract:
+      type: object
+      properties:
+        contractNegotiationId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        side:
+          type: string
+          enum:
+          - PROVIDER
+          - CONSUMER
+        contractAgreementId:
+          type: string
+          format: uuid
+        contractDefinitionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        contractOfferId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        resourceDescriptionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        resourceName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+        providerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        providerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+        consumerId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        consumerName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+        establishmentStatus:
+          type: string
+          enum: &id010
+          - INITIATED
+          - CREATED
+          - FINALIZING
+          - FINALIZED
+          - TERMINATED
+        lifecycleStatus:
+          type: string
+          enum: *id007
+        processStatus:
+          type: string
+          enum: *id008
+        offerStatus:
+          type: string
+          enum:
+          - CREATED
+          - ACCEPTED
+          - REJECTED
+        availableActions:
+          type: array
+          items:
+            type: string
+        validation:
+          type: object
+          properties:
+            result:
+              type: string
+              enum:
+              - PENDING
+              - SUCCESS
+              - REJECTED
+              - FAILED
+            rejectionReason:
+              type: string
+              enum:
+              - MISSING_CONTRACT_DATA
+              - SCHEMA_OR_CONTENT_VALIDATION_FAILURE
+              - PAYLOAD_INTEGRITY_MISMATCH
+              - CONTRACT_VALIDITY_ISSUE
+              - CONSUMER_CREDENTIAL_TRUST_ISSUE
+              - PROVIDER_CREDENTIAL_TRUST_ISSUE
+              - INVALID_CONSUMER_SIGNATURE
+              - INVALID_PROVIDER_SIGNATURE
+              - TECHNICAL_VALIDATION_ERROR
+              - EXISTING_USAGE_CONTRACT
+              - ESTABLISHMENT_TIMEOUT
+            detail:
+              type: string
+              minLength: 1
+              maxLength: 1000
+            validatedAt: *id006
+          additionalProperties: false
+        lastRequest:
+          type: object
+          properties:
+            action:
+              type: string
+              enum: &id009
+              - REQUEST_REVOCATION
+              - ACCEPT_REVOCATION
+              - REJECT_REVOCATION
+              - SUSPEND
+              - REQUEST_REACTIVATION
+              - REACTIVATE
+              - TERMINATE
+            reason:
+              type: string
+              minLength: 1
+              maxLength: 1000
+              pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+            requestedBy:
+              type: string
+              enum:
+              - SELF
+              - COUNTERPARTY
+            requestedDate: *id006
+          additionalProperties: false
+        consentAssertion:
+          type: object
+          properties:
+            consentAssertionId:
+              type: string
+              minLength: 1
+              maxLength: 128
+            status:
+              type: string
+              minLength: 1
+              maxLength: 128
+            manageUrl:
+              type: string
+              format: uri
+          additionalProperties: false
+        consumerSignatureDate: *id006
+        providerSignatureDate: *id006
+        expirationDate: *id006
+        createdDate: *id006
+        lastUpdatedDate: *id006
+      required:
+      - contractNegotiationId
+      - side
+      - establishmentStatus
+      - lifecycleStatus
+      - processStatus
+      - createdDate
+      - lastUpdatedDate
+    LifecycleActionRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: *id009
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Required for five actions (D22).
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+      additionalProperties: false
+      required:
+      - action
+      anyOf:
+      - properties:
+          action:
+            enum:
+            - ACCEPT_REVOCATION
+            - REACTIVATE
+      - required:
+        - reason
+    LifecycleMessage:
+      type: object
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        action:
+          type: string
+          enum: *id009
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]*$
+        occurredAt: *id006
+        senderId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:._%-]{1,128}$
+      additionalProperties: false
+      required:
+      - messageId
+      - action
+      - senderId
+      anyOf:
+      - properties:
+          action:
+            enum:
+            - ACCEPT_REVOCATION
+            - REACTIVATE
+      - required:
+        - reason
+    ContractStatistics:
+      type: object
+      properties:
+        usageContractsByStatus:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+                enum: *id010
+              count:
+                type: integer
+                format: int64
+            additionalProperties: false
+            required:
+            - status
+            - count
+        generatedDate: *id006
+      additionalProperties: false
+      required:
+      - usageContractsByStatus
+      - generatedDate
+    ContractClauseDocument:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        documentName:
+          type: string
+          minLength: 1
+          maxLength: 256
+        mediaType:
+          type: string
+          enum:
+          - application/pdf
+          - text/plain
+          - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+        hash:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[0-9a-f]{64}$
+        hashAlgorithm:
+          type: string
+          enum:
+          - SHA-256
+        documentReference:
+          type: string
+          minLength: 1
+          maxLength: 512
+      additionalProperties: false
+      required:
+      - documentId
+      - documentName
+      - mediaType
+      - hash
+      - hashAlgorithm
+      - documentReference
+    Initiated:
+      type: object
+      properties:
+        contractNegotiationId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9:-]{1,128}$
+        status:
+          type: string
+          enum: *id010
+      additionalProperties: false
+      required:
+      - contractNegotiationId
+      - status
+tags:
+- name: health
+  description: Health service provides health check endpoints.
+- name: verifiable-credentials
+  description: Operations with verifiable credentials.
+- name: contract-agreements
+  description: Operations with contracts.
+- name: contract-ui
+  description: Operations related with communication between EDC and contract-ui
+security:
+- ApiKeyAuth: []

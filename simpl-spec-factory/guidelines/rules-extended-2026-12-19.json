@@ -1,0 +1,110 @@
+[
+  {
+    "id": "API-X01",
+    "source": "proposals/api-extended/README.md (from component decisions)",
+    "quote": "",
+    "rule": "When a request has several problems, the first in this order is answered, and nothing after it is evaluated: 401 credentials; 403 role or key scope of the operation (only where the path has an operation the caller could be granted; a path with no live operation, such as a retired one, answers 405); 404 unknown path; 405 method not declared for the path (with Allow); 406 Accept; 415 Content-Type; 413 size; 400 path, query, header and body validation, unknown fields; 404 the addressed object does not exist; 428 and 412 preconditions (If-Match); 409 state conflict. Health operations need no credentials.",
+    "level": "MUST",
+    "applies_to": [
+      "code",
+      "api-spec"
+    ],
+    "check": "test",
+    "check_hint": "Black-box tests that combine two problems in one request (no token and an invalid body; no role and an unknown field; no role and an unknown object) and expect the earlier code.",
+    "steps": [
+      30,
+      40,
+      50,
+      70
+    ],
+    "notes": "Extended rule, not in the frozen Simpl guidelines; proposal for the architecture owners.",
+    "sources": [
+      "offboarding D153",
+      "vocabulary-manager D51",
+      "schema-manager D55",
+      "contract-management D28 (differs, see deviations)"
+    ],
+    "why": "Three of four components chose access first. It is also what OWASP API1 and API2 ask: a caller without access learns nothing about the validity of the request or the existence of objects. It is the order Spring Security filters give before dispatch, so it is the simplest to build.",
+    "status": "approved",
+    "approver": "Barry Nauta, 19 Dec 2026"
+  },
+  {
+    "id": "API-X02",
+    "source": "proposals/api-extended/README.md (from component decisions)",
+    "quote": "",
+    "rule": "A request with a body and no Content-Type header answers 415, as one with a Content-Type the operation does not accept. A body sent as application/json that is not valid JSON answers 400 (API-X03).",
+    "level": "MUST",
+    "applies_to": [
+      "code",
+      "api-spec"
+    ],
+    "check": "test",
+    "check_hint": "POST or PUT a valid JSON body without Content-Type: expect 415; with Content-Type text/plain: expect 415; with application/json and '{not json': expect 400.",
+    "steps": [
+      30,
+      40,
+      50,
+      70
+    ],
+    "notes": "Extended rule, not in the frozen Simpl guidelines; proposal for the architecture owners.",
+    "sources": [
+      "Belgif statuscodes.adoc 415 ('must be used when the media type of a request's payload cannot be processed'), http.adoc line 155",
+      "RFC 9110 section 8.3 (no Content-Type: the recipient may treat the body as application/octet-stream)",
+      "contract-management D61 (replaces D58)"
+    ],
+    "why": "Follows Belgif and HTTP: without a Content-Type the server cannot know the body is JSON, so it cannot process the media type. Barry, 19 Dec 2026, reversing the first proposal (read as JSON).",
+    "status": "approved",
+    "approver": "Barry Nauta, 19 Dec 2026"
+  },
+  {
+    "id": "API-X03",
+    "source": "proposals/api-extended/README.md (from component decisions)",
+    "quote": "",
+    "rule": "A request whose body, query or headers cannot be parsed (not valid JSON, a JSON value of the wrong type at the root, unreadable parameters) answers 400 in the problem form, with the part that could not be read named in the problem body. Never 415 for a body of the accepted media type, never 5xx.",
+    "level": "MUST",
+    "applies_to": [
+      "code"
+    ],
+    "check": "test",
+    "check_hint": "Send '{not json', '[]' where an object is expected, and multipart without a boundary: expect 400 with application/problem+json naming body or the parameter.",
+    "steps": [
+      30,
+      40,
+      50,
+      70
+    ],
+    "notes": "Extended rule, not in the frozen Simpl guidelines; proposal for the architecture owners.",
+    "sources": [
+      "contract-management D58",
+      "offboarding D161 (an unreadable request gave 500)"
+    ],
+    "why": "It is a client error (API-44); naming the part lets the client fix it.",
+    "status": "approved",
+    "approver": "Barry Nauta, 19 Dec 2026"
+  },
+  {
+    "id": "API-X04",
+    "source": "proposals/api-extended/README.md (from component decisions)",
+    "quote": "",
+    "rule": "No input a client controls causes a 5xx answer: malformed or oversized bodies, unknown fields, wrong types, odd encodings, unexpected headers or methods. A 5xx is only for a fault of the service itself or of a dependency (500, 502, 503, 504).",
+    "level": "MUST",
+    "applies_to": [
+      "code"
+    ],
+    "check": "test",
+    "check_hint": "The fuzz step (Schemathesis) counts server errors; acceptance check server_errors must be 0. A 5xx found by fuzzing is a build defect, not a finding to explain away.",
+    "steps": [
+      50,
+      70
+    ],
+    "notes": "Extended rule, not in the frozen Simpl guidelines; proposal for the architecture owners.",
+    "sources": [
+      "API-44",
+      "offboarding D161",
+      "acceptance check server_errors"
+    ],
+    "why": "API-44 says 4xx for client errors, but as a SHOULD without a test; the fuzz step already measures it, so it can be a MUST.",
+    "status": "approved",
+    "approver": "Barry Nauta, 19 Dec 2026"
+  }
+]

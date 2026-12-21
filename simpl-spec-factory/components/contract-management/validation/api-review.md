@@ -1,106 +1,157 @@
 # API review (step 21b): contract-management
 
-Input: the three OpenAPI files under `specs/api/`, `api-checks.json` (21a), `ac-findings.json` (20b), `domain-findings.json` (23b), `decisions/decisions.json` (step 30), `inventory/` and the `API-`, `SEC-` and `OWASP-` review rules for `api-spec` in `guidelines/rules.json`. Findings are in [`api-findings.json`](api-findings.json), ids P-001 to P-013. contract-consumption-adapter-be is context only (D2): reviewed lightly, no coverage findings.
+Reviewed on 18 Dec 2026 against the input set of 18 Dec 2026: `contract-manager-be/openapi3-v1.yaml` (7aaafb7), `contract-ui-be/openapi3-v1.yaml` with `cdm.puml` and `flow.puml` (f5448c1), and `contract-consumption-adapter-be/openapi-contract-consumption-be-tier1-v1.yaml` (59c9225, context only). Read with the 21a checks, the 20b findings (F-), the 23b findings (D-) and the step 30 decisions (D1 to D36, E1 to E8, Q1 to Q7). Findings are in [`api-findings.json`](api-findings.json).
+
+Step 30 already decides most of what the API lacks (D36 lists the changes to the published contracts). This review therefore adds what the decisions leave open or decide against a guideline.
 
 ## Summary
 
-13 findings: **1 blocker, 6 major, 6 minor.**
+15 findings: **1 blocker, 10 major, 4 minor**.
 
-| Rule | Blocker | Major | Minor | Findings |
-|---|---|---|---|---|
-| API-12 (status codes) | 1 | 2 | | P-001, P-003, P-007 |
-| COV-01 (uncovered operation) | | 1 | | P-002 |
-| API-60 (required flags) | | 1 | | P-004 |
-| API-21 (examples) | | 1 | | P-005 |
-| API-46 (problem type) | | 1 | | P-006 |
-| SEC-07 (user authentication) | | | 1 | P-008 |
-| API-49 (info.description) | | | 1 | P-009 |
-| API-22 (realistic examples) | | | 1 | P-010 |
-| API-57 (parameter description) | | | 1 | P-011 |
-| API-11 (method fits action) | | | 1 | P-012 |
-| API-03 (hand-written spec) | | | 1 | P-013 |
+| Rule (main) | Blocker | Major | Minor |
+|---|---|---|---|
+| COV-01, OWA-API9 | P-001 | P-004 | |
+| MACH-05, BLG-evo-compat | | P-002 | |
+| OWA-API5, OWT-A01 | | P-003 | |
+| API-62, MSV-05 | | P-005 | |
+| OWT-A02, OWA-API2 | | P-006 | |
+| BLG-opbody-req | | P-007 | |
+| BLG-evo-object, BLG-rep-struct | | P-008 | |
+| OWT-A05 (date formats) | | P-009 | |
+| MACH-10, BLG-hyp-links | | P-010 | |
+| OWA-API7 and others (adapter) | | P-011 | |
+| API-21, API-22 | | | P-012 |
+| OWT-A05, API-57, BLG-oas-* | | | P-013 |
+| SOA-09, API-11 | | | P-014 |
+| BLG rules for the guideline owners | | | P-015 |
 
-The five findings with most impact:
+The 5 findings with most impact:
 
-1. **P-001 (blocker).** POST `.../issue` and PATCH `/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status` are still in the OpenAPI but no decision says whether they are built. PATCH `.../status` would let any API-key caller set FINALIZED or TERMINATED and skip the D12 state machine.
-2. **P-003 (major).** The OpenAPI does not list the 404, 406, 409, 415 and 502 answers that D3, D4, D5, D8 and D14 define. It also lists a 404 for GET `/contractOffers`, which D14 forbids.
-3. **P-004 (major).** Request schemas do not match the decisions. The search body and ContractAgreementCreate have no required fields, the VC body of PUT `/verifications` is required although D8 says it is ignored, and the contract-ui-be ContractOffer lacks the ids that D4 and D14 add.
-4. **P-005 (major).** Every success example in contract-ui-be contradicts its schema (`humanReadableData`, `createdDate`, `offerStatus`). `lastUpdatedDate` and the target of `offerUrl` are decided nowhere.
-5. **P-002 (major).** Four Contract Manager operations have no story and no decision. Three are leftovers of the orchestrator design and can be retired. POST `/agreements/search` needs a story.
-
-The API is in good shape on many points. Both main APIs use RFC 9457 problem details everywhere, declare license, contact and servers, have examples for almost every body, and keep plural collection names. The 21a script found nothing on 31 of its 41 rules.
+1. **P-001 (blocker)**: PUT /contractOffers/{id}/update must be built under D36(10), but nothing says what it does.
+2. **P-002**: D36 breaks the connector and UI clients while both services stay on /v1 with no versioning decision.
+3. **P-003**: every API key reaches every Contract Manager operation (E3), so the connector key can accept an offer for the Consumer.
+4. **P-004**: POST /agreements/search has no story, no caller and no paging; most likely the billing side (BP10) is missing a story.
+5. **P-005**: the Kafka producer of D20 has no AsyncAPI file (API-62 MUST), and the Kafka events in flow.puml are not retired.
 
 ## Blockers and their questions
 
 | Id | Question | Options |
 |---|---|---|
-| P-001 | Are POST `/credentials/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/issue` and PATCH `/agreements/{contractAgreementId}/definitions/{contractDefinitionId}/status` retired in the target design, or kept? If kept, which D12 transitions may they cause and on which side? | (1) Retire both (simplest, matches D5 and D7). (2) Keep `/issue` as an internal alias of the D5 or D7 signing step, retire PATCH `.../status`. (3) Keep both, guarded by D12 with 409 otherwise. |
+| P-001 | Is PUT /contractOffers/{contractNegotiationId}/update retired, or kept, and then who calls it, on which side, with which status transitions, and what does a 200 change? | Retire it (D3, D14, D15 cover every offer change, and the UI backend has no receiver); or keep it as an inbound connector call on the Consumer side with a transition table and a story. |
 
-Context: D1 says SIMPL-19934 is superseded and that SIMPL-21928 and 21963 are made concrete by D5, D6, D7 and D10. links.json still links those stories to the two operations. If the step 30 owners choose option 1, this closes as a short addition to D1.
+## Rule by rule
 
-## Rule-by-rule table per API
+Columns are the three APIs: CM = contract-manager-be, UI = contract-ui-be, AD = contract-consumption-adapter-be (context only). "Decided" means the gap is open in the published file and closed by a step 30 decision that the build follows.
 
-Review rules (`check: review`) that apply to `api-spec`: 20 rules (18 API, 1 SEC, 0 OWASP). CM = contract-manager-be, UI = contract-ui-be, AD = contract-consumption-adapter-be (light).
+### Project review rules (with the Belgif rules that say the same)
 
-| Rule | Level | CM | UI | AD (light) | Evidence, finding |
-|---|---|---|---|---|---|
-| API-01 CDM delivered | MUST | partly | partly | partly | A CDM exists in the register for each API (sources.yaml `cdm:`), but all are in review and point to old repositories. UI also has `cdm.puml` with other names. Covered by D-018, D-017, D24. |
-| API-02 schemas reference the CDM | SHOULD | not met | not met | not met | All schemas are local, and the CM VerifiableCredential redefines an external class. Covered by D-012, D-013, D24. |
-| API-03 hand-written | SHOULD | met | met | not met | CM and UI have hand-written examples and comments. AD looks generated: a property named `additionalProperties` in four problem schemas, and `JsonNode`. P-013. |
-| API-10 plural collections | SHOULD | met | met | met | `/agreements`, `/credentials`, `/verifications`, `/contractOffers`, `/transfers`, `/contracts`. |
-| API-11 method fits action | SHOULD | partly | met | partly | PUT `/verifications` starts an async check, POST `/agreements/search` reads, PUT `.../update` pushes a status. P-012, P-002. AD: POST create answers 200. |
-| API-15 American spelling | SHOULD | met | met | met | No British spellings in property names. |
-| API-19 business meaning | SHOULD | partly | partly | met | `contractSearchTO` (example only), `humanReadable`, `hash`, `ContractAgreementData`. P-012, D-024. |
-| API-22 realistic examples | SHOULD | partly | partly | met | VC example `credentialSubject` {userId, collectionId}, `consumerId: 123456`, `did:jwk:...`, Windows paths. P-010. |
-| API-28 document, collection, controller | SHOULD | partly | met | met | `/agreements/{contractNegotiationId}/search` is a controller under a document addressed by another id (D-004, D20). `.../update` is a verb segment (P-002). |
-| API-30 detail path form | SHOULD | met | met | met | GET `/agreements/{contractAgreementId}`, GET `/contractOffers/{contractNegotiationId}`. |
-| API-49 business info.description | SHOULD | not met | not met | met | CM "for interaction with the Dataspace connector". UI "UI for contract and billing module". P-009. |
-| API-50 own id named id or code | SHOULD | not met | not met | partly | `contractAgreementId` in ContractAgreementData. The UI ContractOffer has no id (D14 adds `contractNegotiationId`). D19 and D20 keep wire names. P-012. |
-| API-51 reference named after relation | SHOULD | not met | n/a | not met | `providerId`, `consumerId`, `assetId`, `contractDefinitionId`. Kept by D19 and D23. P-012. |
-| API-54 identifier schema types end in Id | SHOULD | n/a | n/a | met | CM and UI have no identifier schemas (inline strings). AD has `ContractNegotiationId` and `TransferProcessId`. |
-| API-55 standard identifier names | SHOULD | n/a | n/a | n/a | No standardised business identifier applies. Participant ids are opaque strings. |
-| API-58 enum for closed lists | SHOULD | met | met | met | `operation` [accept, reject], status enums, Policy.type. |
-| API-60 required flags | SHOULD | partly | met | met | All path parameters are `required: true`. Bodies: search and ContractAgreementCreate have no `required`, and `/issue` has `required: false`. P-004. |
-| API-62 AsyncAPI for Kafka | MUST | n/a | n/a | n/a | D2: no Kafka flow and no orchestrator in the target. The Kafka events in `flow.puml` belong to the replaced design. |
-| API-79 topic owner prefix | SHOULD | n/a | n/a | n/a | No topics (D2). |
-| SEC-07 Tier 1 OIDC | SHOULD | n/a | partly | met | CM is called by the Connector and contract-ui-be (machine callers). UI declares only an API key, and D2 and E2 put user login at the gateway, which the spec does not say. 403 responses cannot occur. P-008. AD declares bearer JWT from the gateway. |
+| Rule(s) | CM | UI | AD | Evidence |
+|---|---|---|---|---|
+| API-01, API-02, DATA-27, DATA-29 | Partly | Partly | Partly | CDMs are 'In review' and point to the former repositories; the UI has a second, stale cdm.puml. Decided by D34; already D-018, D-024. |
+| API-03, BLG-ctr-first | Partly | Met | Not met | AD has springdoc artefacts (a property named 'additionalProperties', JsonNode). CM history not visible. P-011. |
+| API-10, BLG-col-name | Met | Met | Met | agreements, credentials, verifications, contractOffers, contracts, transfers. |
+| API-11, BLG-meth-http, BLG-doc-patch | Partly | Partly | Met | Search writes (D11), PUT triggers validation, PATCH with the action in the path and no body. P-014. |
+| API-15 | Met | Met | Met | American spelling throughout. |
+| API-19, BLG-jsn-naming | Partly | Met | Met | ContractOfferStatusUpdate.additionalInfo (A-006). P-001. |
+| API-22, BLG-oas-exampl | Partly | Partly | Partly | Examples contradict schemas. P-012, P-010, P-011; field names decided in D9. |
+| API-28, BLG-ctl-res, BLG-ctl-reific, BLG-api-matur | Partly | Partly | Met | /create, /issue, /update, {operation} are verbs in paths; kept by D4. P-014. |
+| API-30 | Met | Met | Met | /agreements/{id}, /contractOffers/{id}, /contracts/{id}. |
+| API-49, ARCH-23, BLG-oas-doc, BLG-oas-descr | Partly | Not met | Met | CM description is technical only; UI says 'UI for contract and billing module'. P-013. |
+| API-50, API-55, BLG-id-name, BLG-id-choice | Partly | Partly | Partly | Identifier properties keep connector names (contractAgreementId) and '@id' (JSON-LD). Decided by D2, D4. |
+| API-51, BLG-hyp-links | Not met | Partly | Not met | References are bare ids (providerId, consumerId, assetId); decided by D4. offerUrl undefined: P-010. |
+| API-54 | Not applicable | Not applicable | Met | Only AD has id schemas (ContractNegotiationId, TransferProcessId). |
+| API-58, BLG-oas-enum | Met | Met | Partly | AD: ContractNegotiation.state and TransferProcess.state are free strings; Policy.type example outside its enum. P-011. |
+| API-60, BLG-prop-req, BLG-opbody-req | Not met | Met | Met | .../issue body 'required: false' (P-007); no required fields in ContractAgreementCreate and search bodies (decided D11, D12, D36). |
+| API-62, API-63, MSV-05, BLG-async-contract | Not met | Not applicable | Not applicable | Kafka producer of D20 without AsyncAPI. P-005. |
+| API-79 | Not met | Not applicable | Not applicable | Default topic 'notifications' has no owner namespace. P-005. |
+| ARCH-05 | Partly | Partly | Partly | Health exposes database and disk details (P-006); AD exposes EDC internals (protocol, counterPartyAddress). |
+| ARCH-11 | Partly | Partly | Met | The UI backend serves one UI; CM mixes connector and user operations (D21). No finding. |
+| SEC-07, OWT-A07, BLG-sec-req | Not met | Not met | Partly | Only an API key in the files; OpenID Connect bearer decided by D26, D36(11), D36(12), E2. AD: http bearer JWT from the IAA gateway, not an openIdConnect scheme. |
 
-Rules not met (any API): API-02, API-03 (AD), API-49, API-50, API-51. Partly met: API-01, API-11, API-19, API-22, API-28, API-60, SEC-07.
+### Engine rules (MACH, MSV, OWASP)
+
+| Rule(s) | CM | UI | AD | Evidence |
+|---|---|---|---|---|
+| MACH-03 | Partly | Met | Met | Six new operations (D21, D22, D24, D25) are not in the file; decided by D36(11). |
+| MACH-04 | Met | Met | Not applicable | User-facing operations are public with a bearer token (D26); no private UI channel. |
+| MACH-05, BLG-evo-compat, BLG-api-version, BLG-ver-del, BLG-api-evol | Not met | Not met | Partly | Breaking D36 changes stay on /v1. P-002. AD version '1.0' has major and minor. |
+| MACH-08, BLG-hlth-res | Met | Met | Not met | GET /health with liveness and readiness groups in CM and UI; none in AD (P-011). Security of health: P-006. |
+| MACH-10 | Met | Partly | Not met | UI offerUrl may point to a front end page (P-010); AD returns UI layout from GET .../uiSchema (P-011). |
+| MSV-09, BLG-trace-w3c | Not met | Not met | Not met | No correlation header in any file; decided by E7, D27, D36 for CM and UI. |
+| OWT-A01, OWA-API1, OWA-API5 | Partly | Partly | Not met | Roles and ownership decided by D26; API keys not scoped per operation (P-003). AD states no role per operation. |
+| OWT-A02, OWA-API8, BLG-err-sanit | Partly | Partly | Partly | Health details public, no CORS rule (P-006); 500 detail decided by D27. |
+| OWT-A04 | Met | Met | Partly | https servers; TLS terminated in front (E1); secrets from OpenBao (E3). AD returns a Kafka accessToken in a response body, by design. |
+| OWT-A05, BLG-req-valid | Partly | Partly | Not met | Patterns, limits and unknown-field refusal decided by D30, D31, D36; contractDefinitionId path has no pattern (P-013); dates without format (P-009); AD dataDestination is a free JsonNode. |
+| OWT-A10, BLG-stat-codes | Partly | Partly | Not met | Outcomes decided by D6, D12, D14, D33, except PUT .../update (P-001). AD: five operations with only 200 (P-011). |
+| OWA-API2 | Partly | Partly | Partly | 401 everywhere in CM and UI, but health is not exempt in the files (P-006); AD lacks 401 on five operations. |
+| OWA-API3, BLG-oas-rdonly | Partly | Partly | Met | ContractOffer.status settable in requests (refused unless CREATED, D36(8)); createdDate and lastUpdatedDate not readOnly (P-013). |
+| OWA-API4, BLG-col-paging | Not met | Met | Partly | POST /agreements/search unbounded (P-004); UI paging decided by D36(13); AD catalogue result unbounded. |
+| OWA-API6 | Partly | Not applicable | Not applicable | One offer per contractNegotiationId (D31); call rates at the gateways. |
+| OWA-API7 | Met | Not applicable | Not met | CM calls only configured URLs (D13, E6). AD calls the client's providerEndpoint (P-011). |
+| OWA-API9 | Not met | Met | Partly | Two CM operations without a requirement (P-001, P-004). AD has no story (context only). |
+
+### Other Belgif rules
+
+| Rule(s) | CM | UI | AD | Evidence |
+|---|---|---|---|---|
+| BLG-api-scope | Partly | Met | Met | CM serves connector, UI backend and users (D21, D22). No finding. |
+| BLG-uri-format, BLG-uri-notat | Met | Partly | Met | UI base segment 'contract-ui' (A-012), fixed by E1. |
+| BLG-oas-contra, BLG-oas-yaml | Met | Met | Met | OpenAPI 3.0.x in YAML. |
+| BLG-oas-tags | Met | Partly | Met | Undeclared tags in UI (P-013). |
+| BLG-openapi-opid | Partly | Met | Met | Unique, but '#' in CM operationIds (P-013). |
+| BLG-gen-header, BLG-hdr-case | Met | Met | Met | No general headers listed; X-Api-Key and x-api-key are the same header (D26). |
+| BLG-oas-defaul | Met | Met | Met | Only Problem.type has a default. |
+| BLG-path-param | Met | Met | Met | lowerCamelCase. |
+| BLG-oas-comp, BLG-oas-reuse, BLG-prb-defaul | Not met | Not met | Partly | Problem responses repeated per operation; ContractOffer defined twice (P-013). AD has six identical problem schemas. |
+| BLG-oas-types | Met | Met | Met | UpperCamelCase schema names. |
+| BLG-addi-prop | Partly | Met | Not met | VerifiableCredential open by W3C design (kept by D36); AD 'additionalProperties' as a property (P-011). |
+| BLG-sch-allof, BLG-sch-oneof, BLG-sch-discr | Met | Not applicable | Partly | AD: discriminator on a writeOnly property, oneOf with one member. |
+| BLG-err-problem, BLG-prb-type | Partly | Partly | Partly | problem+json used; types missing or inconsistent; decided by D27. |
+| BLG-async-cespec, BLG-async-ctxt, BLG-async-svctype, BLG-async-prbl, BLG-async-size, BLG-async-generic, BLG-async-order | Partly | Not applicable | Not applicable | CloudEvents 1.0.2 decided in D20, but no contract file (P-005). |
+| BLG-cnt-negot | Partly | Partly | Partly | Decided by D29. |
+| BLG-int-conlang, BLG-int-negot, BLG-multi-lang | Not applicable | Not applicable | Not applicable | No localised text. |
+| BLG-rep-struct | Partly | Met | Met | GET .../file returns JSON as text/plain (P-008). |
+| BLG-evo-object | Met | Not met | Not met | UI PATCH bare string (P-008); AD templates list (P-011). |
+| BLG-jsn-null | Met | Partly | Met | contractData null in UI examples, dropped by D9; D21 leaves empty fields out. |
+| BLG-prf-embed, BLG-col-embed, BLG-col-repres | Partly | Partly | Partly | Items without links (P-015, for the guideline owners). |
+| BLG-prf-cach, BLG-prf-lstmod | Not applicable | Not applicable | Not applicable | No caching is specified; nothing repeatedly read at a rate that needs it (Q1). |
+| BLG-cst-header, BLG-trc-header | Not met | Not met | Not met | X-Api-Key, X-Correlation-Id (P-015). |
+| BLG-col-get, BLG-qry-filter, BLG-qry-multi, BLG-col-sort, BLG-col-filter | Partly | Met | Partly | POST /agreements/search instead of GET (P-004); filters of D21 on GET. |
+| BLG-child-ent, BLG-res-repres, BLG-dec-type, BLG-id-numer, BLG-evo-deprec | Not applicable | Not applicable | Not applicable | No case in these APIs. |
+| BLG-id-design, BLG-cod-design | Partly | Partly | Partly | String ids; UPPER_CASE codes (P-015). |
+| BLG-lng-task | Partly | Not applicable | Partly | Validation runs asynchronously with the result read on the usage contract (D16), not on a task resource. Acceptable. |
+| BLG-uri-extens, BLG-sens-dat | Met | Met | Met | No file extensions; no secrets in paths or queries. |
+| BLG-doc-refdata, BLG-oas-comdef | Not met | Not met | Not met | No /doc resource; Belgian common types (P-015). |
 
 ## Coverage
 
-| Check | Operation | Class | Basis |
+| 21a | Operation | Class | Outcome |
 |---|---|---|---|
-| COV-01 | CM GET `/agreements/{contractAgreementId}/file` | retire (should not be there) | Reads a text file from the filesystem. The D12 record and the E8 rendering do not have it, and no story uses it. P-002. |
-| COV-01 | CM POST `/agreements/search` | story missing | It lists "active" usage contracts. This could be the overview after acceptance that D14 leaves open. P-002. |
-| COV-01 | CM PUT `/contractOffers/{contractNegotiationId}/update` | retire (should not be there) | An orchestrator push of a status to the UI side. It conflicts with D21 (the Contract Manager is the root) and D2. Its example status SIGNED is not in its own enum. P-002. |
-| COV-01 (extra, inferred link only) | CM POST `/contractOffers/{contractNegotiationId}` | retire (should not be there) | Relays the offer to contract-ui-be for the orchestrator (`flow.puml`). D4 does this inside `/create`. P-002. |
-| COV-01 (extra, superseded links only) | CM POST `.../issue`, PATCH `.../status` | undecided, blocker | Linked only from SIMPL-19934 (superseded) and 21928, 21963 (made concrete by D5, D7). P-001. |
-| COV-02 | SIMPL-32509: POST `/resourceDescriptions/{resourceDescriptionId}/validateExistenceContract` | already decided | D3 (not built). F-001, F-020. |
-| COV-02 | SIMPL-35440: GET `/verifications/{contractNegotiationId}/vc` | already decided | D10 (new operation, owner asked to add it). F-020, F-036. |
-| COV-02 | SIMPL-35584: POST `.../validateAndIssue` | already decided | D7. F-012, F-020. |
-| COV-02 | SIMPL-35584: GET `/vcExchange/{contractNegotiationId}/request` | already decided | A Connector endpoint, used as a stub (E4). F-021. |
-| COV-02 | SIMPL-35660: POST `/contractOffers/{contractNegotiationId}/{operation}` | already decided | D5 (PATCH, 200). F-010. |
+| A-010 COV-01 | contract-manager-be GET /agreements/{contractAgreementId}/file | Internal plumbing (fine) | D19 makes it the oracle for 'retrievable via Contract Manager API' (SIMPL-19938); the 12b link was missed. Media type point in P-008. |
+| A-010 COV-01 | contract-manager-be POST /agreements/search | Story missing | Most likely the billing side (BP10). P-004. |
+| A-010 COV-01 | contract-manager-be PUT /contractOffers/{contractNegotiationId}/update | Should not be there (retire), unless a story defines it | No effect defined, no receiver in the UI backend. P-001 (blocker). |
+| A-015 COV-02 | GET /reporting/contractStatistics (SIMPL-34633) | Already covered | F-047 and decision D24. No new finding. |
 
-Coverage classes in numbers: COV-01 (3 from 21a): 1 story missing, 2 retire, 0 internal plumbing. Three more operations with only inferred or superseded links: 1 retire, 2 undecided (P-001). COV-02 (5): all 5 already covered by 20b or step 30, 0 new. The adapter is context only: no coverage findings.
+Coverage classes: 1 story missing, 1 retire, 1 internal plumbing; 1 COV-02 already covered.
 
 ## 21a triage
 
-14 findings: **6 harmless, 8 real.** Of the 8 real ones, 7 became part of P-findings and 1 (A-014) was already covered.
+15 hits: **10 real, 5 harmless**.
 
-| A-id | Rule | Verdict | Reason or finding |
-|---|---|---|---|
-| A-001 | API-63 | harmless | No Kafka in the target design (D2), so there is no channel to describe. |
-| A-002 | API-13 | harmless | `@id` is a JSON-LD keyword that the EDC payload requires. |
-| A-003 | API-20 | real | `Policy.policyConstraints`. Context only, P-013. |
-| A-004 | API-52 | harmless | The rule's own example (`/users/{userId}`) uses a prefix. In these paths the prefix says which of two id kinds is meant (D20). The adapter is context only. |
-| A-005 | API-13 | harmless | `@context` is required by the W3C VC data model. |
-| A-006 | API-18 | real | `ContractOfferStatusUpdate.additionalInfo`, on an operation to retire. P-002. |
-| A-007 | API-21 | real | The search request bodies have no body-level example. P-010. |
-| A-008 | API-52 | harmless | Same as A-004. Under `/agreements` a bare `id` would hide whether it is a negotiation id or an agreement id (D-004, D20). Wire names are kept (D19). |
-| A-009 | API-57 | real | The `operation` parameter has no description. P-011. |
-| A-010 | COV-01 | real | Three uncovered operations, classified above. P-002. |
-| A-011 | API-26 | real | The base path segment `contract-ui`, kept for this build by E1. P-011. |
-| A-012 | API-52 | harmless | Same as A-004. |
-| A-013 | API-57 | real | Same parameter in contract-ui-be. P-011. |
-| A-014 | COV-02 | real, already covered | All five are decided or raised (D3, D5, D7, D10, E4; F-010, F-020, F-021). No new finding. |
+| 21a | Verdict | Where it went, or why harmless |
+|---|---|---|
+| A-001 API-63 | Real | P-005 |
+| A-002 API-13 adapter '@id' | Harmless | JSON-LD keyword returned by the EDC management API; the standard fixes the name. |
+| A-003 API-20 Policy.policyConstraints | Real | P-011 (adapter owners) |
+| A-004 API-52 adapter path parameters | Real | P-011 (adapter owners) |
+| A-005 API-13 VerifiableCredential.@context | Harmless | Required by the W3C VC data model (D17). |
+| A-006 API-18 additionalInfo | Real | P-001 |
+| A-007 API-21 request examples | Real | P-012, P-004 |
+| A-008 API-52 contract-manager-be path parameters | Harmless | Connector-facing names kept on purpose as the translation layer (D4); renaming breaks the connector. |
+| A-009 API-57 'operation' parameter | Real | P-013 |
+| A-010 COV-01 | Real | P-001, P-004; the file operation is plumbing |
+| A-011 SOA-09 | Real | P-014 |
+| A-012 API-26 'contract-ui' | Harmless | Base path fixed by E1; a rename breaks the Contract Manager as client for no gain. |
+| A-013 API-52 contract-ui-be contractNegotiationId | Harmless | D2 makes contractNegotiationId the identity name in every API of the component. |
+| A-014 API-57 'operation' parameter | Real | P-013 |
+| A-015 COV-02 | Real | Already F-047 and D24; no new finding |

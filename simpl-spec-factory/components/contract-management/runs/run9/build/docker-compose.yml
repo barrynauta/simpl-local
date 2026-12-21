@@ -1,0 +1,232 @@
+# Contract Management test stack (build profile, decisions E1 to E9). Test profile values only:
+# in a real deployment the keys and passwords come from OpenBao (E3, E8), never from this file.
+name: cm-factory-run4
+
+x-app-env: &app-env
+  JWT_JWKS_URI: http://keycloak:8080/realms/simpl/protocol/openid-connect/certs
+  JWT_ISSUER: http://localhost:8593/realms/simpl
+  JWT_AUDIENCE: contract-manager
+  CIRCUIT_BREAKER_OPEN_SECONDS: "5"
+  READ_TIMEOUT: PT5S
+  CONNECT_TIMEOUT: PT2S
+
+x-manager-env: &manager-env
+  <<: *app-env
+  SERVER_PORT: "8085"
+  DB_URL: jdbc:postgresql://postgres:5432/contract_manager
+  DB_USER: contract_manager
+  DB_PASSWORD: cm-db-test-password
+  KAFKA_BOOTSTRAP: kafka:9092
+  NOTIFICATION_TOPIC: notifications
+  CM_API_KEY_CONNECTOR: test-key-connector
+  CM_API_KEY_UI_BACKEND: test-key-ui-backend
+  CM_API_KEY_MONITORING: test-key-monitoring
+  CM_API_KEY_PLAIN: test-key-plain
+  UI_API_KEY: test-key-contract-manager
+  COUNTERPARTY_API_KEY: test-key-counterparty-out
+  CONNECTOR_URL: http://stubs:8080/connector
+  VC_ISSUER_URL: http://stubs:8080/vc-issuer
+  SIGNER_URL: http://stubs:8080/signer
+  WALLET_URL: http://stubs:8080/wallet
+  COUNTERPARTY_URL: http://stubs:8080/counterparty
+  CONSENT_URL: http://stubs:8080/consent
+  CONSENT_UI_URL: http://stubs:8080/consent-ui
+  PARTICIPANT_DIRECTORY_URL: http://stubs:8080/participants
+  CONTRACT_UI_URL: http://contract-ui:8086/contract-ui/v1
+  PARTICIPANT_ID: did:web:participant.self.test
+  TRUSTED_ISSUERS: did:web:issuer.provider.test,did:web:issuer.consumer.test,did:web:issuer.federated.test
+  ESTABLISHMENT_TIMEOUT: PT30S
+  ESTABLISHMENT_TIMEOUT_CRON: "*/5 * * * * *"
+  MINIO_URL: http://minio:9000
+  MINIO_ACCESS_KEY: cm-minio-test
+  MINIO_SECRET_KEY: cm-minio-test-secret
+  MINIO_BUCKET: contract-clause-documents
+
+services:
+  postgres:
+    build: infra/postgres
+    image: cm-factory-run4/postgres:16-local
+    environment:
+      POSTGRES_PASSWORD: pg-admin-test-password
+      CM_DB_PASSWORD: cm-db-test-password
+      UI_DB_PASSWORD: ui-db-test-password
+    volumes:
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - pgdata_run9:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d contract_ui"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+
+  kafka:
+    build: infra/kafka
+    image: cm-factory-run4/kafka:4.3.1-local
+    ports:
+      - "127.0.0.1:8595:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:8595
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx384m -Xms256m"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 768M}
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.2@sha256:9d1f1b2b7261ff53c66cb1092dfcdc34a5fb77e81f9e6a6e75b8b6a795de8067
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "127.0.0.1:8593:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: kc-admin-test-password
+      KC_HOSTNAME: http://localhost:8593
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      CM_USER_PASSWORD: "Password1!"
+    volumes:
+      - ./keycloak/simpl-realm.json:/opt/keycloak/data/import/simpl-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    deploy:
+      resources:
+        limits: {cpus: "2.0", memory: 1G}
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest@sha256:d55f7d1f66811a6c43e045dcbda56809e1d7517af3e873db801970799a4a30b1
+    command: ["server", "/data"]
+    ports:
+      - "127.0.0.1:8597:9000"
+    environment:
+      MINIO_ROOT_USER: cm-minio-test
+      MINIO_ROOT_PASSWORD: cm-minio-test-secret
+    volumes:
+      - miniodata_run9:/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /minio/health/live HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r line <&3 && [[ $$line == *200* ]]"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+
+  stubs:
+    build: ./stubs
+    image: cm-factory-run4/stubs:local
+    ports:
+      - "127.0.0.1:8596:8080"
+    environment:
+      VC_ISSUER_DID: did:web:issuer.provider.test
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 128M}
+
+  contract-manager:
+    build:
+      context: .
+      args: {MODULE: contract-manager}
+    image: cm-factory-run4/contract-manager:local
+    ports:
+      - "127.0.0.1:8590:8085"
+    environment:
+      <<: *manager-env
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      minio: {condition: service_healthy}
+      stubs: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8085/actuator/health/readiness"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+
+  contract-ui:
+    build:
+      context: .
+      args: {MODULE: contract-ui}
+    image: cm-factory-run4/contract-ui:local
+    ports:
+      - "127.0.0.1:8591:8086"
+    environment:
+      <<: *app-env
+      SERVER_PORT: "8086"
+      DB_URL: jdbc:postgresql://postgres:5432/contract_ui
+      DB_USER: contract_ui
+      DB_PASSWORD: ui-db-test-password
+      UI_API_KEY: test-key-contract-manager
+      UI_API_KEY_MONITORING: test-key-ui-monitoring
+      CM_API_KEY_UI_BACKEND: test-key-ui-backend
+      CONTRACT_MANAGER_URL: http://contract-manager:8085/contract/v1
+      CONTRACT_UI_FRONTEND_URL: http://frontend.test
+      OFFER_TIMEOUT: PT20S
+      OFFER_TIMEOUT_CRON: "*/5 * * * * *"
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8086/actuator/health/readiness"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+
+  contract-manager-store-down:
+    profiles: ["storedown"]
+    image: cm-factory-run4/contract-manager:local
+    ports:
+      - "127.0.0.1:8599:8085"
+    environment:
+      <<: *manager-env
+      DB_URL: jdbc:postgresql://store-unreachable.invalid:5432/contract_manager
+      FLYWAY_ENABLED: "false"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8085/actuator/health/liveness"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 1G}
+
+volumes:
+  pgdata_run9:
+  miniodata_run9:

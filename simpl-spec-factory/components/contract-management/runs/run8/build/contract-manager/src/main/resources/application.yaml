@@ -1,0 +1,125 @@
+# Contract Manager. Every value comes from an environment variable (MACH-07, NFR-11); defaults are the production
+# values of the decisions where one exists (E5, E9), never secrets.
+server:
+  port: ${SERVER_PORT:8085}
+  shutdown: graceful
+  error:
+    whitelabel:
+      enabled: false
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:50}
+    accept-count: 100
+    max-swallow-size: 12MB
+    reject-illegal-header: true
+spring:
+  application:
+    name: contract-manager
+  main:
+    banner-mode: off
+  lifecycle:
+    timeout-per-shutdown-phase: 25s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://postgres:5432/contract_manager}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 2000
+      keepalive-time: 60000
+      data-source-properties:
+        socketTimeout: 5
+        connectTimeout: 3
+        loginTimeout: 3
+        tcpKeepAlive: true
+      initialization-fail-timeout: -1
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10304KB
+      file-size-threshold: 1MB
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:kafka:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        delivery.timeout.ms: 30000
+        request.timeout.ms: 10000
+        max.block.ms: 30000
+        retry.backoff.ms: 1000
+        linger.ms: 0
+        enable.idempotence: true
+    admin:
+      fail-fast: false
+      auto-create: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: prometheus
+  endpoint:
+    health:
+      show-details: never
+  tracing:
+    sampling:
+      probability: 1.0
+  observations:
+    key-values:
+      application: contract-manager
+logging:
+  structured:
+    format:
+      console: eu.simpl.contract.common.JsonLogFormatter
+  level:
+    root: INFO
+    org.apache.kafka: WARN
+contract:
+  base-path: /contract/v1
+  security:
+    jwk-set-uri: ${KEYCLOAK_JWKS_URL:http://keycloak:8080/realms/simpl/protocol/openid-connect/certs}
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8593/realms/simpl}
+    audience: ${TOKEN_AUDIENCE:contract-manager}
+  breaker:
+    open-seconds: ${CIRCUIT_BREAKER_OPEN_SECONDS:30}
+  http:
+    connect-timeout: ${OUTGOING_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${OUTGOING_READ_TIMEOUT:PT5S}
+  keys:
+    connector: ${CM_API_KEY_CONNECTOR:}
+    ui-backend: ${CM_API_KEY_UI_BACKEND:}
+    monitoring: ${CM_API_KEY_MONITORING:}
+    plain: ${CM_API_KEY_PLAIN:}
+  ui-api-key: ${UI_API_KEY:}
+  counterparty-api-key: ${COUNTERPARTY_API_KEY:}
+  participant-id: ${PARTICIPANT_ID}
+  urls:
+    connector: ${CONNECTOR_URL}
+    vc-issuer: ${VC_ISSUER_URL}
+    signer: ${SIGNER_URL}
+    wallet: ${WALLET_URL}
+    counterparty: ${COUNTERPARTY_URL}
+    consent: ${CONSENT_URL}
+    consent-ui: ${CONSENT_UI_URL}
+    participants: ${PARTICIPANT_DIRECTORY_URL}
+    contract-ui: ${CONTRACT_UI_URL:http://contract-ui:8086/contract-ui/v1}
+  trusted-issuers: ${TRUSTED_ISSUERS:}
+  clock-skew: ${CLOCK_SKEW:PT60S}
+  establishment-timeout: ${ESTABLISHMENT_TIMEOUT:P8D}
+  establishment-timeout-cron: ${ESTABLISHMENT_TIMEOUT_CRON:0 0 2 * * *}
+  accept-marker-seconds: ${ACCEPT_MARKER_SECONDS:60}
+  notification-topic: ${NOTIFICATION_TOPIC:notifications}
+  documents:
+    endpoint: ${MINIO_URL:http://minio:9000}
+    access-key: ${MINIO_ACCESS_KEY:}
+    secret-key: ${MINIO_SECRET_KEY:}
+    bucket: ${MINIO_BUCKET:contract-clause-documents}
+  tasks:
+    batch: 50
+    lease: PT90S
+    workers: 4
+    poll-interval: PT0.25S

@@ -1,0 +1,103 @@
+app:
+  base-path: /contract/v1
+  participant-id: ${PARTICIPANT_ID:did:web:participant.self.test}
+  trusted-issuers: ${TRUSTED_ISSUERS:did:web:issuer.provider.test,did:web:issuer.consumer.test,did:web:issuer.federated.test}
+  urls:
+    connector: ${CONNECTOR_URL:http://localhost:8596/connector}
+    vc-issuer: ${VC_ISSUER_URL:http://localhost:8596/vc-issuer}
+    signer: ${SIGNER_URL:http://localhost:8596/signer}
+    wallet: ${WALLET_URL:http://localhost:8596/wallet}
+    counterparty: ${COUNTERPARTY_URL:http://localhost:8596/counterparty}
+    consent: ${CONSENT_URL:http://localhost:8596/consent}
+    consent-ui: ${CONSENT_UI_URL:http://localhost:8596/consent-ui}
+    participants: ${PARTICIPANT_DIRECTORY_URL:http://localhost:8596/participants}
+    ui-backend: ${UI_BACKEND_URL:http://localhost:8591/contract-ui/v1}
+  ui-api-key: ${UI_API_KEY:}
+  counterparty-api-key: ${COUNTERPARTY_API_KEY:${CM_API_KEY_CONNECTOR:}}
+  keys:
+    connector: ${CM_API_KEY_CONNECTOR:}
+    ui-backend: ${CM_API_KEY_UI_BACKEND:}
+    monitoring: ${CM_API_KEY_MONITORING:}
+    plain: ${CM_API_KEY_PLAIN:}
+  security:
+    jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8593/realms/simpl/protocol/openid-connect/certs}
+    issuer: ${JWT_ISSUER:http://localhost:8593/realms/simpl}
+    audience: ${JWT_AUDIENCE:contract-manager}
+  http:
+    connect-timeout: ${HTTP_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${HTTP_READ_TIMEOUT:PT5S}
+    breaker-open: PT${CIRCUIT_BREAKER_OPEN_SECONDS:30}S
+  establishment-timeout: PT${ESTABLISHMENT_TIMEOUT_SECONDS:691200}S
+  establishment-timeout-cron: ${ESTABLISHMENT_TIMEOUT_CRON:0 0 2 * * *}
+  clock-skew-seconds: ${CLOCK_SKEW_SECONDS:60}
+  decision-marker-seconds: ${DECISION_MARKER_SECONDS:60}
+  retry-base: ${RETRY_BASE:PT1S}
+  notification-topic: ${NOTIFICATION_TOPIC:notifications}
+  worker-threads: ${WORKER_THREADS:8}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:8597}
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    bucket: ${MINIO_BUCKET:contract-clause-documents}
+
+server:
+  port: ${PORT:8085}
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 50
+    max-swallow-size: 12MB
+    accept-count: 100
+
+spring:
+  application:
+    name: contract-manager
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/contract_manager}
+    username: ${DB_USER:contract_manager}
+    password: ${DB_PASSWORD:contract_manager}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 2000
+      validation-timeout: 1000
+      initialization-fail-timeout: -1
+      data-source-properties:
+        connectTimeout: 2
+        socketTimeout: ${DB_SOCKET_TIMEOUT_SECONDS:5}
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+      file-size-threshold: 1MB
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:8595}
+    producer:
+      acks: all
+      properties:
+        delivery.timeout.ms: 30000
+        request.timeout.ms: 10000
+        max.block.ms: 5000
+        linger.ms: 0
+  mvc:
+    problemdetails:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: prometheus
+  metrics:
+    tags:
+      application: contract-manager
+
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    org.apache.kafka: WARN

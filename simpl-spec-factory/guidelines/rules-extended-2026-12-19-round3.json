@@ -1,0 +1,80 @@
+[
+  {
+    "id": "API-X05",
+    "source": "proposals/round3/README.md (CM run 7 failures F1, F3, F4)",
+    "quote": "",
+    "rule": "Every outgoing call to a neighbour goes through a circuit breaker per neighbour and per kind of caller: calls made inside a request and background calls (retries, notifications, scheduled work) never share one breaker. A failure is a 5xx answer, a timeout or a connection failure, never a 4xx. A call refused because the breaker is open is not a try: it does not use up a retry, and the retry is moved to the moment the breaker lets calls through again. While the breaker is open, a request that needs the neighbour gets 503 with Retry-After, or the 500 the component's specification names, with the problem detail 'unavailable' for that neighbour; it never gets the message of a neighbour answer it did not receive. The breaker's thresholds, open time and half-open probes are named values of the component's specification, with shorter values for the test profile.",
+    "level": "MUST",
+    "applies_to": [
+      "code",
+      "api-spec"
+    ],
+    "check": "test",
+    "check_hint": "Open a neighbour's breaker with failing calls, then: a request gets the 'unavailable' answer; a background retry made while it is open is still delivered after it closes, with the full number of tries; a request breaker opened by background failures does not exist.",
+    "steps": [
+      30,
+      50,
+      70
+    ],
+    "sources": [
+      "contract-management D32, D41, D59, D62",
+      "run 7 F1, F3, F4"
+    ],
+    "why": "Three of five run 7 failures came from one unclear breaker: blocked tries counted as retries in one fix and not in the next, background retries opened the breaker that user requests needed, and the caller got a message about a failure that never reached the neighbour. Each component would otherwise decide this again.",
+    "status": "approved",
+    "approver": "Barry Nauta, 19 Dec 2026",
+    "notes": "Draft after CM run 7 (19 Dec 2026), approved by Barry."
+  },
+  {
+    "id": "SEC-X01",
+    "source": "proposals/round3/README.md (CM run 7 design review)",
+    "quote": "",
+    "rule": "A credential a component accepts from callers (API key, client secret, token audience) is never sent by it to anyone. Each outgoing channel has its own credential, configured on its own; a missing outgoing credential stops the component at start-up, with no fallback to another credential.",
+    "level": "MUST",
+    "applies_to": [
+      "code",
+      "deployment"
+    ],
+    "check": "review",
+    "check_hint": "Read the configuration for fallbacks such as ${OUT:${IN}}; start the component without the outgoing credential and expect it to refuse to start.",
+    "steps": [
+      30,
+      50,
+      70
+    ],
+    "sources": [
+      "contract-management D22, D44, D50",
+      "run 7 design review OWT-A02, OWT-A04"
+    ],
+    "why": "Run 7 sent its own connector API key to the other participant because the outgoing key fell back to it. Whoever receives that key can call the component as its connector. OWASP API2 and API8.",
+    "status": "approved",
+    "approver": "Barry Nauta, 19 Dec 2026",
+    "notes": "Draft after CM run 7 (19 Dec 2026), approved by Barry."
+  },
+  {
+    "id": "SEC-X02",
+    "source": "proposals/round3/README.md (CM run 7 design review)",
+    "quote": "",
+    "rule": "A component that signs or issues a credential or attestation puts in it only claims it produced itself or verified itself, named field by field in its specification. It never copies a structure it received from another party as a whole; unknown fields are dropped.",
+    "level": "MUST",
+    "applies_to": [
+      "code",
+      "api-spec"
+    ],
+    "check": "test",
+    "check_hint": "Send an input with an extra field and a field that differs from the signer's own record; the signed result has neither.",
+    "steps": [
+      30,
+      50,
+      70
+    ],
+    "sources": [
+      "contract-management D17, D18",
+      "run 7 design review OWT-A08"
+    ],
+    "why": "Run 7's Provider copied the Consumer's whole credentialSubject into the credential it signed, so it vouched for claims it never checked.",
+    "status": "approved",
+    "approver": "Barry Nauta, 19 Dec 2026",
+    "notes": "Draft after CM run 7 (19 Dec 2026), approved by Barry."
+  }
+]
