@@ -11,3 +11,11 @@ Id letters: Q requirements, A architecture, S stories, C criteria, U UX and UI, 
 | C1 | The problem types of the Query Mapper Adapter (unknownScope, scopeNotAvailable) are invented here. | Use them as proposals; the catalogue team confirms or renames them. | The sprint 6 review shows an undefined scope returns an error, without its type. | contract | DOME-7 | |
 | C2 | DOME-6 AC4 allows 12 seconds for the degraded answer (5 seconds, 1 retry, margin). Is that the bar? | Yes, until Q6 is decided; the number follows Q6. | Testable bound from the proposed limits. | nfr | DOME-6 | |
 | C3 | DOME-15 AC4 expects 4 attempts (first try plus 3 retries). | Accept, following Q11. | Q11 proposes 3 retries. | nfr | DOME-15 | |
+
+## Validation round 1 (V1)
+
+From `validation/01-r1/VERIFIED.md`. Each row is a kept finding that needs a choice; plain corrections are listed in VERIFIED.md and carried after approval of the round.
+
+| # | Finding | Proposed answer | Why | Level | Affects | Approver |
+|---|---|---|---|---|---|---|
+| V1 | K9 (CON-2): DOME-13 allows a profile update in APPROVED and CONNECTED; state model 3.2 allows it in Connected only; BP-DOME.09 says "onboarding not active". | CONNECTED only: change DOME-13 and add a 409 criterion for APPROVED; align BP-DOME.09. | The profile in DOME is meaningful once the connection exists; one rule for the builder. Architect and product owner decide. | story | DOME-13, 3.2, BP-DOME.09 | |
