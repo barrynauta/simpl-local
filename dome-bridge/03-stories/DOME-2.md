@@ -1,0 +1,90 @@
+# DOME-2: [API] Federation Manager enables DOME discovery for the data space
+- Status: Draft
+- Type: Story
+- Created: 2026-12-19
+- Source: step 3 of the dome-bridge process
+
+## Description and acceptance criteria
+
+**As a** Federation Manager,  
+**I want** to enable the DOME Marketplace as a search scope of my data space,  
+**so that** Consumers can find DOME offerings with the normal Simpl-Open search.
+
+Traces to: DOME-R01, DOME-R03, DOME-R04, DOME-R23, BP-DOME.01, AD-03, AD-09, I2, I7, putDiscoveryConfiguration
+
+### How
+
+PUT /v1/discovery-configuration without If-Match while no configuration exists. The Bridge loads the DOME search schema into the Schema Manager before it stores the configuration. One configuration per data space (AD-03).
+
+### Notes
+
+- *Step 1, Q8:* when the DOME search schema cannot be loaded, discovery is not enabled.
+- *Step 1, Q9:* one active configuration per data space.
+
+Priority: P1
+
+Independent test: with sandbox declared and no configuration stored, PUT /v1/discovery-configuration with environment sandbox answers 201 and GET then answers 200 with enabled true.
+
+Acceptance Criteria:
+
+**AC1 (main)**  
+Traces to: DOME-R01, DOME-R04, putDiscoveryConfiguration  
+**Given** I am authenticated with the Federation Manager role  
+**And** no discovery configuration exists  
+**And** the deployment declares the DOME environment sandbox  
+**When** I send PUT /v1/discovery-configuration with environment sandbox  
+**Then** I receive 201 Created with enabled true and version 1  
+**And** the ETag header is "1"  
+**And** the Schema Manager holds a schema of type DOME_SEARCH whose version equals searchSchemaVersion
+
+**AC2 (main)**  
+Traces to: DOME-R03, putDiscoveryConfiguration  
+**Given** I am authenticated with the Federation Manager role  
+**And** the data space has no onboarding into DOME and no DOME credentials  
+**When** I send PUT /v1/discovery-configuration with environment sandbox  
+**Then** I receive 201 Created with enabled true
+
+**AC3 (main)**  
+Traces to: DOME-R01, AD-09, putDiscoveryConfiguration  
+**Given** I am authenticated with the Federation Manager role  
+**And** no DOME environment named unknown-env is declared  
+**When** I send PUT /v1/discovery-configuration with environment unknown-env  
+**Then** I receive 422 Unprocessable Entity with problem type urn:problem-type:dome-bridge:unknownEnvironment  
+**And** no configuration is stored
+
+**AC4 (main)**  
+Traces to: DOME-R04, Q8, putDiscoveryConfiguration  
+**Given** I am authenticated with the Federation Manager role  
+**And** the Schema Manager cannot provide the DOME search schema  
+**When** I send PUT /v1/discovery-configuration with environment sandbox  
+**Then** I receive 502 Bad Gateway with problem type urn:problem-type:dome-bridge:schemaNotLoaded  
+**And** no configuration is stored
+
+**AC5 (corner)**  
+Traces to: DOME-R23, putDiscoveryConfiguration  
+**Given** I am authenticated without the Federation Manager role  
+**When** I send PUT /v1/discovery-configuration with environment sandbox  
+**Then** I receive 403 Forbidden  
+**And** no configuration is stored
+
+**AC6 (corner)**  
+Traces to: putDiscoveryConfiguration  
+**Given** I am authenticated with the Federation Manager role  
+**When** I send PUT /v1/discovery-configuration with an empty body  
+**Then** I receive 400 Bad Request with a problem body whose invalidParams names environment
+
+**AC7 (corner)**  
+Traces to: DOME-R23, putDiscoveryConfiguration  
+**Given** I send no bearer token  
+**When** I send PUT /v1/discovery-configuration with environment sandbox  
+**Then** I receive 401 Unauthorized  
+**And** no configuration is stored
+
+**AC8 (corner)**  
+Traces to: DOME-R23, putDiscoveryConfiguration  
+**Given** I am authenticated with the Federation Manager role  
+**And** no discovery configuration exists  
+**And** the deployment declares the DOME environment sandbox  
+**When** I send PUT /v1/discovery-configuration with environment sandbox  
+**Then** I receive 201 Created  
+**And** the structured log holds one audit entry with my user, the time, the action putDiscoveryConfiguration and the result success

@@ -1,0 +1,57 @@
+# Technology stack of the DOME Marketplace Bridge (integration / resource-discovery domain)
+# Versions taken from the upstream Bridge repository (develop branch, commit 82703c7 of 18 Dec 2026,
+# simpl-contributions/infratex/simpl-open/integration/resource-discovery/marketplace/dome, pom.xml) on 19 Dec 2026.
+# Proposed for A8; the Simpl-Open architect approves the freeze.
+domain: integration-resource-discovery
+component: dome-marketplace-bridge
+collected: 2026-12-19
+source: upstream Bridge repository, develop 82703c7 (18 Dec 2026), pom.xml
+backend:
+  parent: org.springframework.boot:spring-boot-starter-parent:4.1.3
+  java: 25
+  camel_spring_boot: 4.22.3     # camel-spring-boot-bom
+  required:
+    - spring-boot-starter-webmvc
+    - spring-boot-starter-actuator
+    - spring-boot-starter-security-oauth2-resource-server
+    - spring-boot-starter-jdbc
+    - spring-boot-starter-liquibase
+    - org.apache.camel.springboot:camel-spring-boot-starter      # STD-06
+    - org.apache.camel.springboot:camel-direct-starter
+    - org.apache.camel.springboot:camel-rest-starter
+    - org.apache.camel.springboot:camel-rest-openapi-starter
+    - org.apache.camel.springboot:camel-platform-http-starter
+    - org.apache.camel.springboot:camel-http-starter
+    - org.apache.camel.springboot:camel-resilience4j-starter     # STD-10
+    - org.apache.camel.springboot:camel-jackson3-starter
+    - org.apache.camel.springboot:camel-micrometer-starter
+    - io.micrometer:micrometer-registry-prometheus
+    - org.postgresql:postgresql:42.7.15
+  not_used: [spring-boot-starter-data-jpa, flyway, lombok]       # upstream uses JDBC, Liquibase and no Lombok
+  schema_migration: liquibase   # src/main/resources/db/changelog (A8)
+  test:
+    - spring-boot-starter-test
+    - spring-boot-resttestclient
+    - spring-boot-micrometer-metrics-test
+    - spring-boot-testcontainers
+    - org.testcontainers:testcontainers-postgresql
+    - org.testcontainers:testcontainers-junit-jupiter
+    - com.tngtech.archunit:archunit-junit5:1.5.1
+  plugins:
+    - spotless-maven-plugin:3.10.4
+    - jacoco-maven-plugin:0.8.16
+    - license-maven-plugin:2.7.1
+    - maven-enforcer-plugin
+frontend: none                   # UI changes live in the Catalogue Client Application (Vue, data domain) and the GA UI
+deployment:
+  packaging: container image
+  helm: sub-chart of the Governance Authority agent
+  values:
+    dome.environments: [{name: sandbox, baseUrl: "https://<dome sandbox>"}]
+    dome.quickSearchAttributes: [name, description, category.name, productSpecification.name]
+    dome.search.timeoutMs: 5000          # Q6
+    dome.search.retries: 1               # Q6
+    dome.circuit.failureThreshold: 5     # Q6
+    dome.circuit.openSeconds: 30         # Q6
+repository:
+  required: [Dockerfile, charts/, documents/, openapi/, LICENSE, NOTICE, CHANGELOG.md, README.md, sonar-project.properties, pipeline.variables.sh]

@@ -1,0 +1,55 @@
+# DOME Marketplace Bridge: journal
+
+Started 19 Dec 2026. Operator: architect (DG Connect, Simpl-Open). Approvers: business owner (step 1), architect (step 2), product owner (step 3), designer (step 4), operator at the factory gates (steps 5 and 6), document owner (step 7).
+
+One entry per event, newest last. Entries are never rewritten; a correction is a new entry.
+
+## Steps 1 to 3 drafted (19 Dec 2026)
+
+- Drafted from sources, not dictated: 26 requirements (DOME-R01 to DOME-R26, 12 public, 14 internal), 12 process steps (BP-DOME.01 to BP-DOME.12).
+- Step 2: 8 components, 3 state models, 9 interfaces, 12 decisions (AD-01 to AD-12), OpenAPI draft with 15 operations.
+- Step 3: 17 stories (DOME-1 to DOME-17), 91 criteria (53 main, 38 corner).
+- Questions: Q0 to Q12 and O1 to O3 (step 1), A1 to A9 (step 2), S1 to S4 and C1 to C3 (step 3).
+- Checks: local format and id checks passed (see the delivery note); the skill scripts are still to run.
+
+## 19 Dec 2026: unpacked on the Mac, checks made to pass
+
+- The 30 files came from three KB inbox notes (the chat was not linked to the Mac) and were unpacked by script.
+- lifecycle.yaml used its own keys (ids, coverage exceptions as a list), so the scripts ran on their defaults; converted to the template keys (prefixes, question_letters, coverage_exceptions as a map).
+- check_ids found 28 response codes without a criterion and getSearchScopes traced as a Bridge operation. Added four P1 corner criteria (401 on PUT and DELETE discovery configuration and on searchDome, 403 on GET discovery configuration: DOME-2 AC7, DOME-3 AC4, DOME-5 AC7, DOME-6 AC11); 401 and 403 are generic codes under the one security rule; the other P2 and P3 codes are coverage exceptions until those stories are elaborated. DOME-7 now traces the search scopes to I4 (Query Mapper Adapter).
+- Stack corrected to the upstream Bridge (develop 82703c7, 18 Dec 2026): Spring Boot 4.1.3, Java 25, Camel 4.22.3, JDBC with Liquibase (proposed answer to A8).
+- All four checks pass: 26 requirements, 12 process steps, 12 decisions, 9 interfaces, 15 operations, 17 stories, 95 criteria (53 main, 42 corner).
+
+## 21 Dec 2026
+
+- Business owner answers: Q0 yes (fourteen requirements dictated, Class column updated), Q1 mapping in the Bridge, Q2 Governance Authority only. Publication path unblocked; questions Q3 to Q12 and the step approvals still open.
+- Business owner answers Q3 to Q12: all as proposed; Q6 and Q11 provisional for the architect. Q6 changed to 5 seconds per call: stack timeoutMs 5000, DOME-6 AC4 now 5 seconds and 12 seconds for the degraded answer, C2 text follows. Q5 checked against the published BP02F: mapping holds, issue keys corrected from SIMPL3- to SIMPL-, step ids cited, clarification loop of BP02F.02 raised as Q13.
+- Q13 answered as proposed: clarification requested carried through steps 1 to 3 (D2); Q1 logged as D1. Step 1 has no open questions left.
+
+## Validation round 1 carried (21 Dec 2026)
+
+- Answers carried: step 1 V1 (option A) to V12, step 3 V1, and the plain corrections of validation/01-r1/VERIFIED.md (K8, K12, K16 to K22 and the plain parts of K6, K7, K18), all approved by the business owner on 21 Dec 2026. V9 also answers yes: the Federation Manager can withdraw a pending request.
+- Step 1 (REQUIREMENTS.md): opening paragraph and input rule (twelve public, fourteen dictated, data level 1); DOME-R01 (Q9, class), R07 (Q7, Q12, V4), R10 (Q6), R11 (V2), R12 and R13 (V1, Q13 changed, A5), R14 (V12), R16 (V11), R17 (Q3), R18 to R20 (V5, Q11, K12), R23 (V8, V12), R24 (K20), R25 and R26 (V7); new DOME-R27 (V3); process steps BP-DOME.04, .05, .06, .07, .09; section 5 gets the onboarding states table (V9); section 6 intro; section 8. QUESTIONS.md: new Q14.
+- Step 2 (ARCHITECTURE.md, QUESTIONS.md A3, openapi/dome-bridge-v1.yaml): state model 3.2 (Withdrawn, credentials replaced and removed, profile after DOME confirms), 3.3 (rejection not retried, Failed to Withdrawn), 4.2 and 4.3, section 6 (roles, retries, audit record), AD-05, AD-07, AD-08, I5, known limits, coverage table. OpenAPI: operation withdrawOnboardingRequest, state WITHDRAWN, response 422 profileRefused on patchOnboardingProfile, providerContacts on the DOME offering summary.
+- Step 3: DOME-2 AC8; DOME-6 header, AC1, AC10, AC12 and notes; DOME-7 AC9; DOME-8 AC7; DOME-10 How, AC6 to AC8; DOME-11 How and notes; DOME-12 How, notes, AC7, AC8; DOME-13 How, AC1, AC5, AC6 (profile in CONNECTED only, DOME confirms); DOME-14 header, How, AC6; DOME-15 How, notes, AC4, AC8, AC9; DOME-16 How, AC1; DOME-17 How, header, AC5; new DOME-18 (withdraw a pending onboarding request, 7 criteria); README and QUESTIONS.md (S1, S3, C2).
+- Other files: DECISIONS.md D2 rewritten to what holds now (Q13, V1, V9); D3 (Q6, V7), D4 (Q11, V5), D5 (data level, V6) added; STANDARDS.md STD-15 rewritten without a condition; README status table, count date and step 1 cell.
+- New question raised: step 1 Q14. Option A of V1 has Simpl-Open submit the onboarding request and a correction, but neither BP02F nor D131 names a DOME interface for it. The operation for sending a correction, and the fields that carry the information DOME requires, wait for Q14. The result of DOME is entered by the Federation Manager (A5), not fetched by the Bridge: this follows the existing step 2 answer and needed no choice.
+- Details chosen to carry an answer and for the architect to confirm: a profile change is applied only after DOME confirms and a refusal answers 422 profileRefused (V11); a FAILED offering is withdrawn without a call to DOME (V5); the audit record is a structured log entry (V12); the new onboarding state is named WITHDRAWN (V9); 12 seconds and 60 seconds (V7) are provisional.
+- Question rows Q6, Q11, Q12 and Q13 keep their original proposed text and Approver cell; the current wording is in the requirements, D2 to D4 and this entry.
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors; no earlier errors.
+- Counts after carrying: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 16 operations, 18 stories (P1 9, P2 6, P3 3), 119 criteria (60 main, 59 corner); step 1 questions 14 answered, 1 open (Q14); step 2 questions 9 open; step 3 questions 7 open.
+
+## Q14 carried (21 Dec 2026)
+
+- Answer carried: step 1 Q14, "yes, as proposed" (business owner, 21 Dec 2026). Until DOME names an interface, the Bridge prepares the onboarding request and each correction with the information DOME requires, the Federation Manager sends them through the channel DOME gives, and the Federation Manager enters the answer (A5).
+- Step 1: DOME-R12 and DOME-R13 reworded; BP-DOME.06 and BP-DOME.07 reworded; new O4 (open with the DOME initiative: an interface for requests, corrections and withdrawals); section 8.
+- Step 2: ARCHITECTURE.md (3.2 note, known limits, I5 now lists prepareOnboardingCorrection); OpenAPI: new operation prepareOnboardingCorrection (POST /v1/onboarding/correction, allowed in CLARIFICATION_REQUESTED, does not call DOME) with schemas CorrectionInput and CorrectionPackage.
+- Step 3: new story DOME-19 (2 main, 2 corner); notes of DOME-10, DOME-11 and DOME-18 no longer say the channel is open; README and QUESTIONS.md (S1, S3).
+- DECISIONS.md: D2 rewritten (now Q13, V1, V9, Q14), carried column lists DOME-19. README: counts, and the step "answer Q14" removed.
+- New questions: none. Detail for the architect: the correction operation takes a message and document references and returns the prepared package without a state change.
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors.
+- Counts after carrying: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 17 operations, 19 stories (P1 9, P2 7, P3 3), 123 criteria (62 main, 61 corner); step 1 questions 15 answered, 0 open; step 2 questions 9 open; step 3 questions 7 open.
+
+- Step 1 approved by the business owner (Barry), 21 Dec 2026, after validation round 1 and Q14; recorded with health.py --approve 01.
