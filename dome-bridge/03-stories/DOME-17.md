@@ -10,11 +10,11 @@
 **I want** to withdraw the DOME offering of an AI service,  
 **so that** a decommissioned or no longer published AI service disappears from DOME.
 
-Traces to: DOME-R20, BP-DOME.12, AD-07, I6, I8, withdrawOffering
+Traces to: DOME-R18, DOME-R20, BP-DOME.12, AD-07, I6, I8, withdrawOffering
 
 ### How
 
-DELETE /v1/offerings/{aiServiceId}. Asynchronous: 202; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN.
+DELETE /v1/offerings/{aiServiceId}. Asynchronous: 202; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN. An offering in state FAILED is not in DOME: DELETE only records it as WITHDRAWN, without a call to DOME (DOME-R18).
 
 ### Notes
 
@@ -52,3 +52,11 @@ Traces to: DOME-R20, withdrawOffering
 **Given** svc-1 has state PUBLISHING  
 **When** I send DELETE /v1/offerings/svc-1  
 **Then** I receive 409 Conflict with problem type urn:problem-type:dome-bridge:invalidState
+
+**AC5 (corner)**  
+Traces to: DOME-R18, withdrawOffering  
+**Given** svc-1 has state FAILED  
+**When** I send DELETE /v1/offerings/svc-1  
+**Then** I receive 202 Accepted  
+**And** GET /v1/offerings/svc-1 later answers state WITHDRAWN  
+**And** no call reaches DOME

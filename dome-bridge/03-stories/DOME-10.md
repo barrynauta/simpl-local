@@ -14,7 +14,7 @@ Traces to: DOME-R12, DOME-R23, BP-DOME.06, I5, requestOnboarding, getOnboarding
 
 ### How
 
-POST /v1/onboarding with the onboarding profile. Allowed when there is no onboarding, or after a rejection or a deactivation.
+POST /v1/onboarding with the onboarding profile, which carries the information DOME requires for onboarding (DOME-R12; the Bridge prepares the request and the Federation Manager sends it to DOME through the channel DOME gives, Q14). Allowed when there is no onboarding, or after a rejection, a withdrawal or a deactivation.
 
 ### Notes
 
@@ -60,3 +60,24 @@ Traces to: requestOnboarding
 **Given** I am authenticated with the Federation Manager role  
 **When** I send POST /v1/onboarding with contactEmail not-an-address  
 **Then** I receive 400 Bad Request with a problem body whose invalidParams names contactEmail
+
+**AC6 (corner)**  
+Traces to: DOME-R12, requestOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state REQUESTED  
+**When** I send POST /v1/onboarding with displayName Energy Data Space  
+**Then** I receive 409 Conflict with problem type urn:problem-type:dome-bridge:invalidState
+
+**AC7 (corner)**  
+Traces to: DOME-R12, requestOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CLARIFICATION_REQUESTED  
+**When** I send POST /v1/onboarding with displayName Energy Data Space  
+**Then** I receive 409 Conflict with problem type urn:problem-type:dome-bridge:invalidState
+
+**AC8 (corner)**  
+Traces to: DOME-R12, requestOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state WITHDRAWN  
+**When** I send POST /v1/onboarding with displayName Energy Data Space  
+**Then** I receive 201 Created with state REQUESTED

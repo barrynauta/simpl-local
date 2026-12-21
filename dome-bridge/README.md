@@ -4,19 +4,19 @@ Prepared for a SAIL run with the `spec-lifecycle` skill. One folder per step; pe
 
 | Folder | Step | Who writes | Approver | Status | Counts |
 |---|---|---|---|---|---|
-| [01-requirements](01-requirements/REQUIREMENTS.md) | 1 Requirements | drafted from sources, to be confirmed as dictation | business owner | draft | 26 requirements, 12 process steps, 14 questions (all answered), 3 with other owners |
-| [02-architecture](02-architecture/ARCHITECTURE.md) | 2 Architecture | AI drafts against patterns and API rules | architect | draft | 8 components, 3 state models, 9 interfaces, 12 decisions, 15 operations, 9 questions |
-| [03-stories](03-stories/README.md) | 3 User stories and acceptance criteria | drafted, to be confirmed by the product owner; corner criteria by AI | product owner | draft | 17 stories, 97 criteria, 7 questions |
+| [01-requirements](01-requirements/REQUIREMENTS.md) | 1 Requirements | drafted from public sources; fourteen requirements taken over as dictation on 21 Dec 2026 | business owner | approved 21 Dec 2026 (Barry, business owner) | 27 requirements, 12 process steps, 15 questions (all answered), 3 with other owners |
+| [02-architecture](02-architecture/ARCHITECTURE.md) | 2 Architecture | AI drafts against patterns and API rules | architect | draft | 8 components, 3 state models, 9 interfaces, 12 decisions, 17 operations, 9 questions |
+| [03-stories](03-stories/README.md) | 3 User stories and acceptance criteria | drafted, to be confirmed by the product owner; corner criteria by AI | product owner | draft | 19 stories, 123 criteria, 7 questions |
 | 04-ux-ui | 4 UX and UI | AI and the designer together | designer | not started | DOME scope control, origin label, unavailable notice (DOME-8); GA screens for discovery and onboarding |
 | 05-code | 5 Code | AI (factory step 50) | gates (operator) | not started | |
 | 06-testing | 6 Testing | AI (factory steps 40, 45, 60, 70) | gates (operator) | not started | |
 | 07-documentation | 7 Documentation | AI (factory step 80) | document owner | not started | |
 
-Counts were made by script on 19 Dec 2026; run `scripts/counts.py` of the skill to refresh them.
+Counts were made by script on 21 Dec 2026; run `scripts/counts.py` of the skill to refresh them.
 
 ## Before the factory run
 
-1. ~~Answer Q0.~~ Done 21 Dec 2026: the business owner took over the fourteen internal requirements as dictation, so the input set is no longer held at data level 2.
+1. ~~Answer Q0.~~ Done 21 Dec 2026: the business owner took over the fourteen internal requirements as dictation, so the run is held at data level 1 (STD-15).
 2. ~~Decide the blockers for the publication path.~~ Done 21 Dec 2026: Q1 mapping in the Bridge (DOME publication schema in the Schema Manager, DOME-R15), Q2 Governance Authority only (O1 stays open with the owner of the AI services functional description).
 3. **Run the loop of steps 1 to 3** of the skill: `check_files.py`, `check_ids.py`, `check_criteria.py`, then two reviewer lenses per step, the verifier, the approvers, the carrier.
 4. **Freeze the stack** (A8): take the versions and the migration tool from the upstream Bridge repository into `guidelines/technology-stack-dome-bridge.yaml` of the factory project.

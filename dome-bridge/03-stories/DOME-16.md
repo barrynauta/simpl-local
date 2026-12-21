@@ -14,7 +14,7 @@ Traces to: DOME-R19, BP-DOME.12, AD-07, I6, I8, alignOffering
 
 ### How
 
-PUT /v1/offerings/{aiServiceId} with the new version and description. Asynchronous: 202 and state ALIGNING. Simpl-Open is the authoritative source.
+PUT /v1/offerings/{aiServiceId} with the new version and description. Asynchronous: 202 and state ALIGNING. Simpl-Open is the authoritative source. The existing DOME offering is updated in place, so DOME is never without an offering for the AI service (DOME-R19).
 
 Priority: P3
 
@@ -29,7 +29,8 @@ Traces to: DOME-R19, alignOffering
 **When** I send PUT /v1/offerings/svc-1 with aiServiceVersion 1.1 and its description  
 **Then** I receive 202 Accepted with state ALIGNING  
 **And** GET /v1/offerings/svc-1 later answers state PUBLISHED with aiServiceVersion 1.1  
-**And** the DOME offering carries the description of version 1.1
+**And** the DOME offering carries the description of version 1.1  
+**And** DOME held an offering for svc-1 at every moment of the change
 
 **AC2 (main)**  
 Traces to: alignOffering  

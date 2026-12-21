@@ -164,6 +164,46 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/InvalidState'}
+  /onboarding/correction:
+    post:
+      tags: [onboarding]
+      operationId: prepareOnboardingCorrection
+      summary: Prepare the answer to a clarification request of DOME; the Federation Manager sends it to DOME (Q14)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CorrectionInput'}
+      responses:
+        '200':
+          description: Correction prepared
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CorrectionPackage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+  /onboarding/withdrawal:
+    post:
+      tags: [onboarding]
+      operationId: withdrawOnboardingRequest
+      summary: Withdraw an onboarding request that is still requested or waiting for clarification (DOME-R12)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Withdrawn
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Onboarding'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '412': {$ref: '#/components/responses/VersionMismatch'}
+        '428': {$ref: '#/components/responses/VersionRequired'}
   /onboarding/decision:
     post:
       tags: [onboarding]
@@ -223,7 +263,7 @@ paths:
     patch:
       tags: [onboarding]
       operationId: patchOnboardingProfile
-      summary: Update the onboarding profile of the data space
+      summary: Update the onboarding profile of the data space; applied only after DOME confirms (DOME-R16)
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -244,6 +284,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/InvalidState'}
         '412': {$ref: '#/components/responses/VersionMismatch'}
+        '422': {$ref: '#/components/responses/ProfileRefused'}
         '428': {$ref: '#/components/responses/VersionRequired'}
   /onboarding/deactivation:
     post:
@@ -457,6 +498,12 @@ components:
           type: string
           format: uri
           description: Link to the offering in DOME
+        providerContacts:
+          type: array
+          description: Provider contact points as DOME provides them, also when they are not search fields (DOME-R07)
+          items:
+            type: object
+            additionalProperties: true
         properties:
           type: object
           description: The properties shown, as defined by the DOME search schema (Q12)
@@ -468,6 +515,24 @@ components:
         description: {type: string, maxLength: 4000}
         contactEmail: {type: string, format: email}
         website: {type: string, format: uri}
+    CorrectionInput:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string, maxLength: 4000}
+        documentRefs:
+          type: array
+          items: {type: string}
+    CorrectionPackage:
+      type: object
+      required: [onboardingVersion, message, preparedAt]
+      properties:
+        onboardingVersion: {type: integer}
+        message: {type: string}
+        documentRefs:
+          type: array
+          items: {type: string}
+        preparedAt: {type: string, format: date-time}
     OnboardingDecision:
       type: object
       required: [decision]
@@ -490,7 +555,7 @@ components:
       properties:
         state:
           type: string
-          enum: [REQUESTED, CLARIFICATION_REQUESTED, APPROVED, REJECTED, CONNECTED, DEACTIVATED]
+          enum: [REQUESTED, CLARIFICATION_REQUESTED, WITHDRAWN, APPROVED, REJECTED, CONNECTED, DEACTIVATED]
         version: {type: integer, minimum: 1}
         profile: {$ref: '#/components/schemas/OnboardingProfile'}
         domeReference: {type: string}
@@ -589,6 +654,11 @@ components:
           schema: {$ref: '#/components/schemas/Problem'}
     CredentialsRefused:
       description: urn:problem-type:dome-bridge:credentialsRefused, DOME refused the credentials
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ProfileRefused:
+      description: urn:problem-type:dome-bridge:profileRefused, DOME refused the profile change; the profile is unchanged
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}

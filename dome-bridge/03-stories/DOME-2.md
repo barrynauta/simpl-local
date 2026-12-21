@@ -79,3 +79,12 @@ Traces to: DOME-R23, putDiscoveryConfiguration
 **When** I send PUT /v1/discovery-configuration with environment sandbox  
 **Then** I receive 401 Unauthorized  
 **And** no configuration is stored
+
+**AC8 (corner)**  
+Traces to: DOME-R23, putDiscoveryConfiguration  
+**Given** I am authenticated with the Federation Manager role  
+**And** no discovery configuration exists  
+**And** the deployment declares the DOME environment sandbox  
+**When** I send PUT /v1/discovery-configuration with environment sandbox  
+**Then** I receive 201 Created  
+**And** the structured log holds one audit entry with my user, the time, the action putDiscoveryConfiguration and the result success

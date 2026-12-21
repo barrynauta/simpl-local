@@ -14,11 +14,12 @@ Traces to: DOME-R13, BP-DOME.07, I5, recordOnboardingDecision
 
 ### How
 
-POST /v1/onboarding/decision with If-Match. DOME takes the decision in its own portal; the Federation Manager records it (A5).
+POST /v1/onboarding/decision with If-Match. DOME takes the decision in its own portal; the Federation Manager records it (A5). A clarification is answered from Simpl-Open with a correction or extra documents (DOME-R13, DOME-19).
 
 ### Notes
 
 - *Step 2, A5:* recorded by hand until DOME offers an API for the decision.
+- *Step 1, Q14:* the Bridge prepares the correction; the Federation Manager sends it to DOME.
 
 Priority: P2
 
