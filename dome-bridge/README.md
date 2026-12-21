@@ -16,8 +16,8 @@ Counts were made by script on 19 Dec 2026; run `scripts/counts.py` of the skill 
 
 ## Before the factory run
 
-1. **Answer Q0.** Fourteen requirements rest on internal sources (D1.3.1, the sprint 6 review, the RI-DOME-02 review). Until the business owner takes them over as dictation, the input set is data level 2: Claude with a corporate account or a local model only, no Ollama Cloud (STD-15).
-2. **Decide the blockers for the publication path:** Q1 (mapping in the Bridge or conformity at the source) and Q2 (who publishes). The search path (P1) does not depend on them.
+1. ~~Answer Q0.~~ Done 21 Dec 2026: the business owner took over the fourteen internal requirements as dictation, so the input set is no longer held at data level 2.
+2. ~~Decide the blockers for the publication path.~~ Done 21 Dec 2026: Q1 mapping in the Bridge (DOME publication schema in the Schema Manager, DOME-R15), Q2 Governance Authority only (O1 stays open with the owner of the AI services functional description).
 3. **Run the loop of steps 1 to 3** of the skill: `check_files.py`, `check_ids.py`, `check_criteria.py`, then two reviewer lenses per step, the verifier, the approvers, the carrier.
 4. **Freeze the stack** (A8): take the versions and the migration tool from the upstream Bridge repository into `guidelines/technology-stack-dome-bridge.yaml` of the factory project.
 5. **Neighbour contracts** for the run (S3): the published contracts of the Query Mapper Adapter and the Schema Manager, and a TMF620 v4 stub of DOME with seed offerings, in `specs/reference/published/` and `specs/reference/seed/`.
