@@ -10,16 +10,16 @@
 **I want** to send a Consumer search to the DOME Marketplace and get the matching offerings back,  
 **so that** DOME offerings can be returned with the data space results.
 
-Traces to: DOME-R06, DOME-R08, DOME-R09, DOME-R10, DOME-R11, DOME-R22, DOME-R25, BP-DOME.04, AD-02, AD-05, I3, I8, searchDome
+Traces to: DOME-R04, DOME-R05, DOME-R06, DOME-R07, DOME-R08, DOME-R09, DOME-R10, DOME-R11, DOME-R22, DOME-R25, DOME-R27, BP-DOME.04, AD-02, AD-05, I3, I8, searchDome
 
 ### How
 
-POST /v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema. DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row.
+POST /v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema (advanced search, DOME-R27). DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row.
 
 ### Notes
 
 - *Step 1, Q6:* time limits are proposals until the architect approves them.
-- *Step 1, Q12:* the properties shown are those of the DOME search schema.
+- *Step 1, Q12 and V4:* the properties shown are those of the DOME search schema, plus the origin, the link, the offering information and the provider contact points that DOME provides.
 
 Priority: P1
 
@@ -30,11 +30,12 @@ Acceptance Criteria:
 **AC1 (main)**  
 Traces to: DOME-R06, DOME-R07, searchDome  
 **Given** discovery is enabled for sandbox  
-**And** DOME holds the offering Translation AI  
+**And** DOME holds the offering Translation AI with the provider contact point support@translation-ai.example  
 **And** I call with the Query Mapper Adapter service account  
 **When** I send POST /v1/searches with text translation  
 **Then** I receive 200 OK  
-**And** the offerings contain Translation AI with origin DOME and an href to the offering in DOME
+**And** the offerings contain Translation AI with origin DOME, its description and an href to the offering in DOME  
+**And** that offering carries the provider contact point support@translation-ai.example
 
 **AC2 (main)**  
 Traces to: DOME-R09, searchDome  
@@ -94,7 +95,7 @@ Traces to: searchDome
 **Then** it receives 400 Bad Request with a problem body whose invalidParams names size
 
 **AC10 (corner)**  
-Traces to: DOME-R04, searchDome  
+Traces to: DOME-R04, DOME-R27, searchDome  
 **Given** discovery is enabled  
 **And** the DOME search schema has no field colour  
 **When** the Query Mapper Adapter sends POST /v1/searches with a filter on colour  
@@ -108,3 +109,13 @@ Traces to: DOME-R22, searchDome
 **When** I send POST /v1/searches with text translation  
 **Then** I receive 401 Unauthorized  
 **And** no request reaches DOME
+
+**AC12 (main)**  
+Traces to: DOME-R27, searchDome  
+**Given** discovery is enabled  
+**And** the DOME search schema has the field category  
+**And** DOME holds the offering Translation AI in category AI and the offering Weather Feed in category Data  
+**When** the Query Mapper Adapter sends POST /v1/searches with a filter category equal to AI  
+**Then** I receive 200 OK  
+**And** the offerings contain Translation AI  
+**And** the offerings do not contain Weather Feed

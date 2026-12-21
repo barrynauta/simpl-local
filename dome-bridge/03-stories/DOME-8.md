@@ -70,3 +70,13 @@ Traces to: DOME-R05
 **Given** discovery is enabled  
 **When** I reach the DOME scope control with the keyboard only  
 **Then** I can select it with the space key
+
+**AC7 (main)**  
+Traces to: DOME-R07  
+**Given** discovery is enabled  
+**And** DOME holds the offering Translation AI with the provider contact point support@translation-ai.example  
+**And** I searched for translation with the DOME scope selected  
+**When** I open the result Translation AI  
+**Then** I see the offering information  
+**And** the provider contact point support@translation-ai.example  
+**And** a link to the offering in DOME

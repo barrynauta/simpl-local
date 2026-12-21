@@ -66,3 +66,7 @@ Step 3 (03-stories/QUESTIONS.md):
 | # | Finding | Proposed answer | Why | Level | Affects | Approver |
 |---|---|---|---|---|---|---|
 | V1 | K9 (CON-2): DOME-13 allows a profile update in APPROVED and CONNECTED; state model 3.2 allows it in Connected only; BP-DOME.09 says "onboarding not active". | CONNECTED only: change DOME-13 and add a 409 criterion for APPROVED; align BP-DOME.09. | The profile in DOME is meaningful once the connection exists; one rule for the builder. Architect and product owner decide. | story | DOME-13, 3.2, BP-DOME.09 | |
+
+## Approval
+
+Barry, 21 Dec 2026: the plain corrections (needs a choice: no) are approved as a group. Questions answered in the step QUESTIONS.md files.

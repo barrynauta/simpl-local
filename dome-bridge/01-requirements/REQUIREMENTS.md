@@ -2,9 +2,9 @@
 
 Status: draft for approval. Approver: business owner (Simpl-Open product owner for the DOME extension).
 
-"People write" means human-dictated. This draft was not dictated: it is assembled from the sources below, and every requirement names its source. Nothing in it is invented. Where the sources are silent or disagree, the point is a question in [QUESTIONS.md](QUESTIONS.md) with a proposed answer, not a requirement.
+"People write" means human-dictated. Twelve requirements rest on public sources; fourteen were taken over by the business owner as dictation on 21 Dec 2026 (Q0). Every requirement names its source. Nothing in it is invented. Where the sources are silent or disagree, the point is a question in [QUESTIONS.md](QUESTIONS.md) with a proposed answer, not a requirement.
 
-**Input rule.** The spec-lifecycle method allows only public programme material as input, never correspondence, meeting notes or contract material. Only BP02 and BP06 (and WEB, a public community event) meet that rule. D131 is a contractor deliverable and SR6 and RI2 are internal reviews. Requirements that rest on them are marked "internal" in the Class column: they count only once the business owner confirms them as dictation (Q0). The business owner did so on 21 Dec 2026: those fourteen now read "dictated 21 Dec 2026".
+**Input rule.** The spec-lifecycle method allows only public programme material as input, never correspondence, meeting notes or contract material. Only BP02 and BP06 (and WEB, a public community event) meet that rule. D131 is a contractor deliverable and SR6 and RI2 are internal reviews. Requirements that rest on them are marked "internal" in the Class column: they count only once the business owner confirms them as dictation (Q0). The business owner did so on 21 Dec 2026: those fourteen now read "dictated 21 Dec 2026". The run is held at data level 1 (STD-15): the input is public programme material and the owner's dictation.
 
 Sources used:
 
@@ -52,36 +52,37 @@ Simpl-Open data spaces and the DOME Marketplace (Distributed Open Marketplace fo
 
 | Id | Requirement | Source | Rationale | Class |
 |---|---|---|---|---|
-| DOME-R01 | The Federation Manager can enable the DOME Marketplace as a search scope of the data space, for one of the DOME environments declared for the deployment. | BP02 (BP02G, SIMPL-6752); SR6 (list of declared DOME environments) | A data space chooses to open its search to DOME. | public |
+| DOME-R01 | The Federation Manager can enable the DOME Marketplace as a search scope of the data space, for one of the DOME environments declared for the deployment. One discovery configuration is active per data space (Q9). | BP02 (BP02G, SIMPL-6752); SR6 (list of declared DOME environments) | A data space chooses to open its search to DOME. | public, environment list dictated 21 Dec 2026 |
 | DOME-R02 | The Federation Manager can view, update and remove the DOME discovery configuration. An update or a removal is refused when the configuration was changed by someone else since it was read. | SR6 (delete with version check); D131 (Search engine card) | Two managers must not overwrite each other without knowing. | dictated 21 Dec 2026 |
 | DOME-R03 | Enabling DOME discovery needs no onboarding into DOME and no DOME credentials. | D131 (BP02G) | The DOME catalogue is searchable without credentials. | dictated 21 Dec 2026 |
 | DOME-R04 | When DOME discovery is enabled, the DOME search schema is available in the Schema Manager as a schema type of its own. It defines the fields a Consumer can search in DOME and the DOME offering properties shown. | BP02 (BP02G); D131 (Schema Management card, glossary) | Search fields are configuration, not code (NFR03). | public |
 | DOME-R05 | A Consumer can add the DOME Marketplace as a search scope only when DOME discovery is enabled for the data space. DOME is queried only when the Consumer selects it. | BP06 (6.8, SIMPL-6760) | DOME is an opt-in scope. | public |
 | DOME-R06 | The Governance Authority forwards the Consumer search to the DOME Marketplace and receives the offerings that match the search criteria. | BP06 (6.9, SIMPL-6761) | The Consumer never calls DOME directly. | public |
-| DOME-R07 | The Governance Authority returns the DOME offerings together with the results of the other selected search scopes, and each DOME offering shows its DOME origin. | BP06 (6.10, SIMPL-6762, step BP06.12); SR6 ("origin DOME" attribute) | The Consumer sees one result set and knows where each result comes from. | public |
+| DOME-R07 | The Governance Authority returns the DOME offerings together with the results of the other selected search scopes, in a list of their own that is not interleaved with the others; each list has its own total and paging (Q7). Each DOME offering shows its DOME origin and a link to the offering in DOME. Each DOME offering also gives the offering information and the provider contact points that DOME provides, even when they are not search fields (Q12, V4). | BP06 (6.10, SIMPL-6762, step BP06.12, outcome); SR6 ("origin DOME" attribute) | The Consumer sees one result view, knows where each result comes from and can reach the provider, because contracting happens outside Simpl-Open. | public |
 | DOME-R08 | DOME offerings are read at search time and are not stored in Simpl-Open; DOME stays authoritative for them. DOME offerings do not pass the Simpl-Open policy-based filtering. | D131 (BP06 constraints, Catalogue Service card) | No replication, no stale copies. | dictated 21 Dec 2026 |
 | DOME-R09 | The quick-search attributes sent to DOME are set at deployment. The default set is name, description, category name and product specification name. | SR6 | Data spaces differ in what they want to match. | dictated 21 Dec 2026 |
-| DOME-R10 | A failure or a slow answer of DOME does not make the Simpl-Open search fail: the results of the data space catalogues are returned and the DOME results are reported as degraded. | D131 (NFR02, NFR12) | DOME is outside the data space's control. | dictated 21 Dec 2026 |
-| DOME-R11 | An error returned by DOME reaches the Consumer as a generic error and is recorded in the technical log. | D131 (NFR11, NFR14, Schema Management constraints) | No internal details in user-facing errors. | dictated 21 Dec 2026 |
+| DOME-R10 | A failure or a slow answer of DOME does not make the Simpl-Open search fail: the results of the data space catalogues are returned and the DOME results are reported as degraded. Each DOME call waits at most 5 seconds and is retried once, and DOME calls stop for 30 seconds after 5 failures in a row (Q6, provisional: the architect confirms in step 2). | D131 (NFR02, NFR12) | DOME is outside the data space's control. | dictated 21 Dec 2026 |
+| DOME-R11 | An error returned by DOME is recorded in the technical log without its details reaching the Consumer; the Consumer sees the DOME part as degraded (DOME-R10). Only a fault of the Bridge itself reaches the Consumer as a generic error. | D131 (NFR11, NFR14, Schema Management constraints) | No internal details in user-facing errors. | dictated 21 Dec 2026 |
+| DOME-R27 | A Consumer can use advanced search with the DOME Marketplace scope. The advanced search criteria are mapped with the DOME search schema (DOME-R04); a criterion that DOME cannot take is reported to the Consumer. The quality filter and the quality rating apply to data space results only, because DOME has no quality profile. | BP06 (step BP06.12, "Both quick and advanced search are supported"; step BP06.01, quality filter) | The Consumer gets the same search options as for the data space, as far as DOME has them. | public |
 
 ### 4.2 Onboarding into DOME (BP02F; releases KOPRIVNICA and LYON)
 
 | Id | Requirement | Source | Rationale | Class |
 |---|---|---|---|---|
-| DOME-R12 | The Federation Manager can request the onboarding of the data space into the DOME Marketplace. | BP02 (BP02F, SIMPL-6747 to 6751); D131 (Marketplace card) | Onboarding is the precondition for publishing (WEB). | public |
-| DOME-R13 | The onboarding decision is taken by DOME in its own portal. Simpl-Open records the result: approved, rejected, or clarification requested; a clarification is answered in the DOME portal and Simpl-Open shows it as pending until DOME approves or rejects (Q13). | D131 (Marketplace card constraints) | DOME owns its membership. | dictated 21 Dec 2026 |
-| DOME-R14 | After DOME approves, the Federation Manager configures the publication connection with the DOME credentials of the data space. The credentials are kept for the Bridge only. | D131 (Marketplace card assumptions, Bridge card: machine credential and access token) | Publication needs credentials; search does not. | dictated 21 Dec 2026 |
+| DOME-R12 | The Federation Manager can request the onboarding of the data space into the DOME Marketplace from Simpl-Open. Simpl-Open submits the request with the information DOME requires for onboarding (Q14: how it reaches DOME). A request that is still requested or waiting for clarification can be withdrawn by the Federation Manager. | BP02 (BP02F, SIMPL-6747 to 6751; HLR 2F.1); D131 (Marketplace card) | Onboarding is the precondition for publishing (WEB). | public |
+| DOME-R13 | The onboarding decision is taken by DOME in its own portal. DOME may ask for clarification or a correction of the request; the Federation Manager can answer it from Simpl-Open by sending a correction or additional information or documents (Q14: how it reaches DOME). Simpl-Open records the result: approved, rejected, or clarification requested, and shows clarification requested as pending until DOME approves or rejects. Simpl-Open does not read the decision from DOME: the Federation Manager enters the result (A5). | D131 (Marketplace card constraints) | DOME owns its membership. | dictated 21 Dec 2026 |
+| DOME-R14 | After DOME approves, the Federation Manager configures the publication connection with the DOME credentials of the data space. The credentials are kept for the Bridge only. They are removed when the onboarding is deactivated and the Federation Manager can replace them. | D131 (Marketplace card assumptions, Bridge card: machine credential and access token) | Publication needs credentials; search does not. | dictated 21 Dec 2026 |
 | DOME-R15 | When the publication connection is configured, the DOME publication schema is available in the Schema Manager as a schema type of its own, distinct from the DOME search schema. It defines how data space AI services are described as DOME offerings. | BP02 (BP02F.03, SIMPL-6748); D131 (Schema Management card, glossary) | The mapping is configuration held by the Governance Authority. See Q1. | public |
-| DOME-R16 | The Federation Manager can update the onboarding profile of the data space. | BP02 (BP02F); D131 (Marketplace card) | The data space's presentation in DOME changes over time. | public |
-| DOME-R17 | The Federation Manager can deactivate the onboarding of the data space. | BP02 (BP02F); D131 (Marketplace card) | A data space can leave DOME. See Q3. | public |
+| DOME-R16 | The Federation Manager can update the onboarding profile of the data space once the data space is connected. The change shows as done only after DOME confirms it; if DOME refuses it, the change is not applied and the refusal is reported. | BP02 (BP02F); D131 (Marketplace card) | The data space's presentation in DOME changes over time. | public |
+| DOME-R17 | The Federation Manager can deactivate the onboarding of the data space. Deactivation first withdraws every published offering of the data space; if a withdrawal fails, the deactivation stops and reports which offerings are still published (Q3). | BP02 (BP02F); D131 (Marketplace card) | A data space can leave DOME. See Q3. | public |
 
 ### 4.3 Publication of AI services (SA12; releases MARIBOR and NITRA)
 
 | Id | Requirement | Source | Rationale | Class |
 |---|---|---|---|---|
-| DOME-R18 | On request of the Governance Authority AI services, a data space AI service marked for publication is published as a DOME offering. | BP02 (SA12, SIMPL-6755); D131 (Marketplace SA12 card) | Wider visibility of data space AI services. | public |
-| DOME-R19 | Simpl-Open is the authoritative source of a published AI service: a change or a new version in Simpl-Open is propagated to its DOME offering. | BP02 (SA12, SIMPL-6756); WEB | DOME must not drift from the data space. | public |
-| DOME-R20 | A published DOME offering can be withdrawn, when the AI service is decommissioned or is no longer to be published in DOME. | BP02 (SA12, SIMPL-6757); WEB | Retirement must reach DOME. | public |
+| DOME-R18 | When a data space AI service is flagged for publication, the Governance Authority AI services order its publication and it is published as a DOME offering. If DOME rejects the offering, the rejection reason is recorded and can be read by the requester; a rejection is not retried. Only technical errors (DOME unavailable, timeout) are retried, with increasing delay, up to 3 times, and then the offering is recorded as FAILED with the reason (Q11, provisional: the architect confirms in step 2). A FAILED offering can be submitted again, or withdrawn when its publication flag is removed. | BP02 (SA12, SIMPL-6755); D131 (Marketplace SA12 card) | Wider visibility of data space AI services. | public |
+| DOME-R19 | Simpl-Open is the authoritative source of a published AI service: a change or a new version in Simpl-Open is propagated to its DOME offering. A new version is aligned in place: the existing DOME offering is updated, so DOME is never left without an offering for the AI service. A failure follows DOME-R18. | BP02 (SA12, SIMPL-6756); WEB | DOME must not drift from the data space. | public |
+| DOME-R20 | A published DOME offering can be withdrawn, when the AI service is decommissioned, is no longer eligible for publication, is no longer discoverable in the data space, or is no longer to be published in DOME. Withdrawals ordered by a deactivation follow DOME-R17; a failure follows DOME-R18. | BP02 (SA12, SIMPL-6757); WEB | Retirement must reach DOME. | public |
 | DOME-R21 | Contracting, provisioning and consumption of DOME offerings stay outside the integration; DOME does not host or run the AI service. | D131 | Scope boundary. | dictated 21 Dec 2026 |
 
 ### 4.4 Cross-cutting
@@ -89,8 +90,8 @@ Simpl-Open data spaces and the DOME Marketplace (Distributed Open Marketplace fo
 | Id | Requirement | Source | Rationale | Class |
 |---|---|---|---|---|
 | DOME-R22 | The Bridge is the only Simpl-Open component that calls DOME, and it is not exposed outside the Governance Authority agent. The Query Mapper Adapter calls it with a service account. | D131 (Bridge card, NFR06, NFR14, ADR-02 of RI-DOME-01) | One place for the DOME interface, its credentials and its mapping. | dictated 21 Dec 2026 |
-| DOME-R23 | Changes to the DOME configuration (discovery, onboarding, publication connection) are allowed only to the Federation Manager role, checked by Tier 1 Authorisation and again by the Bridge. | D131 (NFR14); SR6 (role and token rejection demonstrated) | Defence in depth. | dictated 21 Dec 2026 |
-| DOME-R24 | The Bridge keeps its state only in the PostgreSQL database of the Governance Authority agent, exposes health endpoints, can run with several replicas and is deployed as a sub-chart of the Governance Authority agent. | D131 (NFR02, NFR09, NFR13) | Same operations model as the rest of the agent. | dictated 21 Dec 2026 |
+| DOME-R23 | Changes to the DOME configuration (discovery, onboarding, publication connection) are allowed only to the Federation Manager role, checked by Tier 1 Authorisation and again by the Bridge. Only the Governance Authority AI services, with their own service account, can order the publication, alignment or withdrawal of an offering (A4); the Federation Manager role can view the configuration and the onboarding status. Every configuration change and every publication action is recorded with user, time and result. | D131 (NFR14); SR6 (role and token rejection demonstrated) | Defence in depth. | dictated 21 Dec 2026 |
+| DOME-R24 | The Bridge keeps its state only in the PostgreSQL database of the Governance Authority agent, exposes health endpoints, can run with several replicas and is deployed as a sub-chart of the Governance Authority agent. The exception is the DOME credentials, which stay in the secret store (Q4). | D131 (NFR02, NFR09, NFR13) | Same operations model as the rest of the agent. | dictated 21 Dec 2026 |
 
 ## 5. Process steps
 
@@ -101,26 +102,38 @@ Happy path first, then the failure exits. The official step ids are given where 
 | BP-DOME.01 | Federation Manager enables DOME discovery for a declared DOME environment | BP02G.01 | Federation Manager | DOME-R01, DOME-R03, DOME-R04, DOME-R23 | environment not declared; caller lacks the role; DOME search schema cannot be loaded (Q8) |
 | BP-DOME.02 | Federation Manager updates or removes the discovery configuration | BP02G (maintenance, SR6) | Federation Manager | DOME-R02, DOME-R23 | configuration changed since it was read |
 | BP-DOME.03 | Consumer selects the DOME Marketplace as a search scope | BP06.01, 6.8 | Consumer | DOME-R05 | DOME discovery not enabled: the scope is not offered |
-| BP-DOME.04 | Governance Authority forwards the search to DOME | BP06.12, 6.9 | Query Mapper Adapter, Bridge | DOME-R06, DOME-R09, DOME-R22 | DOME unavailable or too slow: results degraded (DOME-R10); DOME returns an error (DOME-R11) |
-| BP-DOME.05 | Governance Authority aggregates and returns the results | BP06.12, 6.10 | Query Mapper Adapter | DOME-R07, DOME-R08 | none |
-| BP-DOME.06 | Federation Manager requests onboarding of the data space into DOME | BP02F.01 | Federation Manager | DOME-R12, DOME-R23 | onboarding already requested or active |
-| BP-DOME.07 | DOME decides or asks for clarification; Simpl-Open records the result | BP02F.01, BP02F.02 | DOME, Federation Manager | DOME-R13 | DOME rejects: no publication possible |
+| BP-DOME.04 | Governance Authority forwards the search to DOME | BP06.12, 6.9 | Query Mapper Adapter, Bridge | DOME-R06, DOME-R09, DOME-R22, DOME-R27 | DOME unavailable or too slow: results degraded (DOME-R10); DOME returns an error (DOME-R11) |
+| BP-DOME.05 | Governance Authority aggregates and returns the results | BP06.12, 6.10 | Query Mapper Adapter | DOME-R07, DOME-R08 | DOME part degraded (DOME-R10) |
+| BP-DOME.06 | Federation Manager requests onboarding of the data space into DOME, with the information DOME requires, or withdraws a pending request | BP02F.01 | Federation Manager | DOME-R12, DOME-R23 | onboarding already requested or active; request not pending, so it cannot be withdrawn |
+| BP-DOME.07 | DOME decides or asks for clarification; the Federation Manager answers a clarification from Simpl-Open and enters the result; Simpl-Open records it | BP02F.01, BP02F.02 | DOME, Federation Manager | DOME-R13 | DOME rejects: no publication possible |
 | BP-DOME.08 | Federation Manager configures the publication connection; the DOME publication schema is loaded | BP02F.03 | Federation Manager | DOME-R14, DOME-R15 | credentials refused by DOME; schema cannot be loaded |
-| BP-DOME.09 | Federation Manager updates the onboarding profile | BP02F.04 | Federation Manager | DOME-R16 | onboarding not active |
+| BP-DOME.09 | Federation Manager updates the onboarding profile | BP02F.04 | Federation Manager | DOME-R16 | onboarding not connected; DOME refuses the change |
 | BP-DOME.10 | Federation Manager deactivates the onboarding | BP02F.05 | Federation Manager | DOME-R17 | offerings still published (Q3) |
 | BP-DOME.11 | AI service published as a DOME offering | SA12.01 | Governance Authority AI services, Bridge | DOME-R18, DOME-R21 | data space not onboarded; DOME refuses the offering (Q11) |
 | BP-DOME.12 | Change or new version propagated; offering withdrawn | SA12.02 | Governance Authority AI services, Bridge | DOME-R19, DOME-R20 | offering unknown in DOME; DOME unavailable (Q11) |
 
-Note: BP-DOME.06 to BP-DOME.10 were drafted from the D1.3.1 description of BP02F and checked against the published page on 21 Dec 2026 (Q5). The clarification loop of BP02F.02 is covered by DOME-R13 since Q13.
+### Onboarding states
+
+| State | Moves |
+|---|---|
+| Requested | from none, Rejected, Withdrawn or Deactivated by a request (DOME-R12); to Approved, Rejected or Clarification requested when the Federation Manager enters the DOME result (DOME-R13); to Withdrawn when the Federation Manager withdraws the request (DOME-R12) |
+| Clarification requested | to Approved or Rejected when the result is entered (DOME-R13); to Withdrawn when the Federation Manager withdraws the request (DOME-R12) |
+| Approved | to Connected when the publication connection is configured (DOME-R14, DOME-R15); to Deactivated (DOME-R17) |
+| Rejected | to Requested by a new request (DOME-R12) |
+| Withdrawn | to Requested by a new request (DOME-R12) |
+| Connected | stays Connected when the profile is updated after DOME confirms (DOME-R16) or the credentials are replaced (DOME-R14); to Deactivated (DOME-R17). Only Connected allows publication and a profile update |
+| Deactivated | to Requested by a new request (DOME-R12); the credentials are removed (DOME-R14) |
+
+Note: BP-DOME.06 to BP-DOME.10 were drafted from the D1.3.1 description of BP02F and checked against the published page on 21 Dec 2026 (Q5). The clarification loop of BP02F.02 is covered by DOME-R13 since Q13 and V1.
 
 ## 6. Quality targets
 
-The sources give qualitative targets only (D131, NFR table). No number is stated by a business owner, so every target below is "to measure in step 2" and has a question with a proposed number.
+The sources give qualitative targets only (D131, NFR table). The numbers below are proposals of the business owner of 21 Dec 2026 (V7) and are provisional: the architect confirms them in step 2.
 
 | Id | Target | Source | Class |
 |---|---|---|---|
-| DOME-R25 | The Simpl-Open search answers within its usual time when DOME is slow or down, because the time and the retries given to DOME are limited and DOME calls stop while DOME fails. Number to fix: Q6. | D131 (NFR12) | dictated 21 Dec 2026 |
-| DOME-R26 | The Bridge is available whenever the Governance Authority agent is; it is restarted by the platform through its health endpoints. To measure in step 2. | D131 (NFR02) | dictated 21 Dec 2026 |
+| DOME-R25 | A search that includes DOME returns the data space results within 12 seconds even when DOME does not answer, because the time and the retries given to DOME are limited and DOME calls stop while DOME fails (limits in DOME-R10). | D131 (NFR12) | dictated 21 Dec 2026 |
+| DOME-R26 | The Bridge is available whenever the Governance Authority agent is; it is restarted by the platform through its health endpoints. The Bridge is ready within 60 seconds after the agent is ready, reported by its health endpoint. | D131 (NFR02) | dictated 21 Dec 2026 |
 
 ## 7. Known limits
 
@@ -130,4 +143,4 @@ The sources give qualitative targets only (D131, NFR table). No number is stated
 
 ## 8. Open questions
 
-In [QUESTIONS.md](QUESTIONS.md), ids Q0 to Q13, and O1 to O3 open with other owners.
+In [QUESTIONS.md](QUESTIONS.md), ids Q0 to Q14, V1 to V12, and O1 to O3 open with other owners.

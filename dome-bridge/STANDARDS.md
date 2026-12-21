@@ -18,4 +18,4 @@ Status: draft. Every entry needs its owner's approval. Changed only through an A
 | STD-12 | Acceptance criteria in Given, When, Then; one action per criterion; main and corner criteria | method | step 3 | Simpl-Open product owner | adopted |
 | STD-13 | SAIL engine rules (DDD, MACH, MSV, OWT, OWA, REUSE, NFR, SOA, BLG), numbered by factory step 11 | guideline rules | steps 2 to 6 | operator | adopted |
 | STD-14 | Licence EUPL-1.2; repository layout as the other Simpl-Open components (Dockerfile, charts/, documents/, openapi/, LICENSE, NOTICE, CHANGELOG.md, README.md, sonar-project.properties, pipeline.variables.sh) | policy | step 5 | Simpl-Open product owner | adopted |
-| STD-15 | AI risk: AI Act tier minimal; data level 2 while internal sources are in the input set (see README), level 1 once Q0 is answered and only public sources remain | policy | factory run | governance owner | proposed |
+| STD-15 | AI risk: AI Act tier minimal; data level 1: the input is public programme material and the business owner's dictation of 21 Dec 2026 | policy | factory run | governance owner | proposed |

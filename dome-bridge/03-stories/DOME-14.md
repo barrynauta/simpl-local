@@ -10,11 +10,11 @@
 **I want** to take my data space out of the DOME Marketplace,  
 **so that** no DOME offering remains for a data space that has left DOME.
 
-Traces to: DOME-R17, DOME-R20, DOME-R23, BP-DOME.10, I5, deactivateOnboarding
+Traces to: DOME-R14, DOME-R17, DOME-R20, DOME-R23, BP-DOME.10, I5, deactivateOnboarding
 
 ### How
 
-POST /v1/onboarding/deactivation with If-Match. The Bridge first withdraws every published offering; if one withdrawal fails, the onboarding stays CONNECTED (Q3).
+POST /v1/onboarding/deactivation with If-Match. The Bridge first withdraws every published offering; if one withdrawal fails, the onboarding stays CONNECTED (Q3). After deactivation the reference to the DOME credentials is removed (DOME-R14).
 
 ### Notes
 
@@ -68,3 +68,13 @@ Traces to: DOME-R23, deactivateOnboarding
 **When** I send POST /v1/onboarding/deactivation with the current If-Match  
 **Then** I receive 403 Forbidden  
 **And** the onboarding still has state CONNECTED
+
+**AC6 (corner)**  
+Traces to: DOME-R14, deactivateOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**And** no offering is published  
+**When** I send POST /v1/onboarding/deactivation with the current If-Match  
+**Then** I receive 200 OK with state DEACTIVATED  
+**And** GET /v1/onboarding answers connected false  
+**And** a publication request from the GA AI services answers 409 with problem type urn:problem-type:dome-bridge:notOnboarded

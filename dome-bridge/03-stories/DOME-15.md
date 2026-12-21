@@ -14,13 +14,13 @@ Traces to: DOME-R18, DOME-R21, BP-DOME.11, AD-06, AD-07, I6, I8, publishOffering
 
 ### How
 
-POST /v1/offerings with the service account of the GA AI services (role dome-publisher, A4). Asynchronous: 202 and state PUBLISHING; the state is read with GET /v1/offerings/{aiServiceId}. Idempotent on aiServiceId and aiServiceVersion. Retries from Q11: up to 3, with increasing delay.
+POST /v1/offerings with the service account of the GA AI services (role dome-publisher, A4). Asynchronous: 202 and state PUBLISHING; the state is read with GET /v1/offerings/{aiServiceId}. Idempotent on aiServiceId and aiServiceVersion. Retries from Q11: up to 3, with increasing delay, for technical errors only. A rejection by DOME is recorded with its reason and not retried (DOME-R18).
 
 ### Notes
 
 - *Step 1, Q1:* the description is mapped with the DOME publication schema in the Bridge.
 - *Step 1, Q2:* only the Governance Authority publishes.
-- *Step 1, Q11:* failure handling is a proposal.
+- *Step 1, Q11 and V5:* failure handling is provisional; the architect confirms it in step 2.
 
 Priority: P3
 
@@ -56,7 +56,7 @@ Traces to: DOME-R15, AD-06, publishOffering
 **AC4 (main)**  
 Traces to: DOME-R18, Q11, getOffering  
 **Given** the onboarding has state CONNECTED  
-**And** DOME refuses every attempt to create the offering for svc-1  
+**And** DOME is unavailable for every attempt to create the offering for svc-1  
 **When** the Bridge has made its first attempt and 3 retries  
 **Then** GET /v1/offerings/svc-1 answers state FAILED with a failureReason and attempts 4
 
@@ -78,3 +78,19 @@ Traces to: publishOffering
 **Given** I send no bearer token  
 **When** I send POST /v1/offerings with aiServiceId svc-1 and aiServiceVersion 1.0  
 **Then** I receive 401 Unauthorized
+
+**AC8 (corner)**  
+Traces to: DOME-R18, Q11, getOffering  
+**Given** the onboarding has state CONNECTED  
+**And** DOME rejects the offering for svc-1 with the reason category missing  
+**When** the Bridge has made its first attempt  
+**Then** GET /v1/offerings/svc-1 answers state FAILED with a failureReason that contains category missing and attempts 1
+
+**AC9 (corner)**  
+Traces to: DOME-R23, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** DOME accepts the offering  
+**When** I send POST /v1/offerings with aiServiceId svc-1, aiServiceVersion 1.0 and a description that satisfies the DOME publication schema  
+**Then** I receive 202 Accepted  
+**And** the structured log holds one audit entry with the service account, the time, the action publishOffering and the result accepted
