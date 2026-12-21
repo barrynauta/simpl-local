@@ -60,3 +60,17 @@ Traces to: recordOnboardingDecision
 **And** the onboarding has state REQUESTED  
 **When** I send POST /v1/onboarding/decision with decision MAYBE and its current If-Match  
 **Then** I receive 400 Bad Request with a problem body whose invalidParams names decision
+
+**AC6 (main)**  
+Traces to: DOME-R13, recordOnboardingDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state REQUESTED and version 1  
+**When** I send POST /v1/onboarding/decision with decision CLARIFICATION_REQUESTED and If-Match "1"  
+**Then** I receive 200 OK with state CLARIFICATION_REQUESTED and version 2
+
+**AC7 (main)**  
+Traces to: DOME-R13, recordOnboardingDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CLARIFICATION_REQUESTED and version 2  
+**When** I send POST /v1/onboarding/decision with decision APPROVED and If-Match "2"  
+**Then** I receive 200 OK with state APPROVED and version 3

@@ -14,7 +14,7 @@ Traces to: DOME-R06, DOME-R08, DOME-R09, DOME-R10, DOME-R11, DOME-R22, DOME-R25,
 
 ### How
 
-POST /v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema. DOME limits from Q6: 3 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row.
+POST /v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema. DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row.
 
 ### Notes
 
@@ -52,9 +52,9 @@ Traces to: DOME-R08, searchDome
 **AC4 (main)**  
 Traces to: DOME-R10, DOME-R25, AD-05, searchDome  
 **Given** discovery is enabled  
-**And** DOME does not answer within 3 seconds  
+**And** DOME does not answer within 5 seconds  
 **When** the Query Mapper Adapter sends POST /v1/searches with text translation  
-**Then** it receives 503 Service Unavailable with problem type urn:problem-type:dome-bridge:domeUnavailable within 7 seconds
+**Then** it receives 503 Service Unavailable with problem type urn:problem-type:dome-bridge:domeUnavailable within 12 seconds
 
 **AC5 (main)**  
 Traces to: DOME-R11, searchDome  

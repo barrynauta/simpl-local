@@ -23,3 +23,5 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 ## 21 Dec 2026
 
 - Business owner answers: Q0 yes (fourteen requirements dictated, Class column updated), Q1 mapping in the Bridge, Q2 Governance Authority only. Publication path unblocked; questions Q3 to Q12 and the step approvals still open.
+- Business owner answers Q3 to Q12: all as proposed; Q6 and Q11 provisional for the architect. Q6 changed to 5 seconds per call: stack timeoutMs 5000, DOME-6 AC4 now 5 seconds and 12 seconds for the degraded answer, C2 text follows. Q5 checked against the published BP02F: mapping holds, issue keys corrected from SIMPL3- to SIMPL-, step ids cited, clarification loop of BP02F.02 raised as Q13.
+- Q13 answered as proposed: clarification requested carried through steps 1 to 3 (D2); Q1 logged as D1. Step 1 has no open questions left.
