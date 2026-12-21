@@ -14,7 +14,7 @@ Traces to: DOME-R12, DOME-R23, BP-DOME.06, I5, requestOnboarding, getOnboarding
 
 ### How
 
-POST /v1/onboarding with the onboarding profile, which carries the information DOME requires for onboarding (DOME-R12; the fields are fixed when Q14 is answered). Allowed when there is no onboarding, or after a rejection, a withdrawal or a deactivation.
+POST /v1/onboarding with the onboarding profile, which carries the information DOME requires for onboarding (DOME-R12; the Bridge prepares the request and the Federation Manager sends it to DOME through the channel DOME gives, Q14). Allowed when there is no onboarding, or after a rejection, a withdrawal or a deactivation.
 
 ### Notes
 

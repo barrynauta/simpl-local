@@ -19,7 +19,7 @@ POST /v1/onboarding/withdrawal with If-Match. Allowed in states REQUESTED and CL
 ### Notes
 
 - *Step 1, V9:* the business owner decided on 21 Dec 2026 that the Federation Manager can withdraw a pending request.
-- *Step 1, Q14:* how DOME learns of the withdrawal is open.
+- *Step 1, Q14:* the Federation Manager tells DOME of the withdrawal through the channel DOME gives.
 
 Priority: P2
 

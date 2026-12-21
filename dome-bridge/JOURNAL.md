@@ -39,3 +39,15 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 - Steps 4 to 7 not started: no factory component to refresh.
 - Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors; no earlier errors.
 - Counts after carrying: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 16 operations, 18 stories (P1 9, P2 6, P3 3), 119 criteria (60 main, 59 corner); step 1 questions 14 answered, 1 open (Q14); step 2 questions 9 open; step 3 questions 7 open.
+
+## Q14 carried (21 Dec 2026)
+
+- Answer carried: step 1 Q14, "yes, as proposed" (business owner, 21 Dec 2026). Until DOME names an interface, the Bridge prepares the onboarding request and each correction with the information DOME requires, the Federation Manager sends them through the channel DOME gives, and the Federation Manager enters the answer (A5).
+- Step 1: DOME-R12 and DOME-R13 reworded; BP-DOME.06 and BP-DOME.07 reworded; new O4 (open with the DOME initiative: an interface for requests, corrections and withdrawals); section 8.
+- Step 2: ARCHITECTURE.md (3.2 note, known limits, I5 now lists prepareOnboardingCorrection); OpenAPI: new operation prepareOnboardingCorrection (POST /v1/onboarding/correction, allowed in CLARIFICATION_REQUESTED, does not call DOME) with schemas CorrectionInput and CorrectionPackage.
+- Step 3: new story DOME-19 (2 main, 2 corner); notes of DOME-10, DOME-11 and DOME-18 no longer say the channel is open; README and QUESTIONS.md (S1, S3).
+- DECISIONS.md: D2 rewritten (now Q13, V1, V9, Q14), carried column lists DOME-19. README: counts, and the step "answer Q14" removed.
+- New questions: none. Detail for the architect: the correction operation takes a message and document references and returns the prepared package without a state change.
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors.
+- Counts after carrying: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 17 operations, 19 stories (P1 9, P2 7, P3 3), 123 criteria (62 main, 61 corner); step 1 questions 15 answered, 0 open; step 2 questions 9 open; step 3 questions 7 open.

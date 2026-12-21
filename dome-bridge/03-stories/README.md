@@ -6,7 +6,7 @@ Status: draft for approval. Approver: product owner.
 
 Priorities follow the D1.3.1 roadmap: P1 is the search path (JELGAVA) and is the smallest useful build; P2 the onboarding path (KOPRIVNICA, LYON); P3 the publication path (MARIBOR, NITRA). The publication path depends on the onboarding path.
 
-Stories DOME-7, DOME-8 and DOME-9 change neighbour components (Query Mapper Adapter, Catalogue Client Application, Schema Manager). For a factory run of the Bridge alone, take DOME-1 to DOME-6 and DOME-10 to DOME-18, and use DOME-7 to DOME-9 as the neighbour contracts and stub behaviour (S3).
+Stories DOME-7, DOME-8 and DOME-9 change neighbour components (Query Mapper Adapter, Catalogue Client Application, Schema Manager). For a factory run of the Bridge alone, take DOME-1 to DOME-6 and DOME-10 to DOME-19, and use DOME-7 to DOME-9 as the neighbour contracts and stub behaviour (S3).
 
 | Story | Title | Kind | Priority | Release (D131 roadmap) | Criteria (main / corner) |
 |---|---|---|---|---|---|
@@ -28,6 +28,7 @@ Stories DOME-7, DOME-8 and DOME-9 change neighbour components (Query Mapper Adap
 | [DOME-16](DOME-16.md) | Governance Authority AI services align a DOME offering with a new version | API | P3 | MARIBOR, NITRA | 3 / 1 |
 | [DOME-17](DOME-17.md) | Governance Authority AI services withdraw a DOME offering | API | P3 | MARIBOR, NITRA | 2 / 3 |
 | [DOME-18](DOME-18.md) | Federation Manager withdraws a pending onboarding request | API | P2 | KOPRIVNICA, LYON | 3 / 4 |
+| [DOME-19](DOME-19.md) | Federation Manager prepares the answer to a clarification request of DOME | API | P2 | KOPRIVNICA, LYON | 2 / 2 |
 
 Total: 18 stories, 119 criteria.
 

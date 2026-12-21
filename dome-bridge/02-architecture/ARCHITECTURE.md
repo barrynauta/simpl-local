@@ -81,7 +81,7 @@ stateDiagram-v2
   Deactivated --> Requested: request again
 ```
 
-State names are proposed (A3). Only Connected allows publication and a profile update. A request in Requested or Clarification requested can be withdrawn. How the request and a correction reach DOME is open (Q14).
+State names are proposed (A3). Only Connected allows publication and a profile update. A request in Requested or Clarification requested can be withdrawn. The Bridge prepares the request and each correction; the Federation Manager sends them through the channel DOME gives (Q14, O4).
 
 ### 3.3 DOME offering of an AI service (BP-DOME.11, BP-DOME.12)
 
@@ -181,7 +181,7 @@ Alignment (PUT) and withdrawal (DELETE) follow the same shape. A withdrawal sets
 | I2 | GA UI | Bridge | getDiscoveryConfiguration, putDiscoveryConfiguration, deleteDiscoveryConfiguration | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
 | I3 | Query Mapper Adapter | Bridge | searchDome | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
 | I4 | Catalogue Client Application | Query Mapper Adapter | getSearchScopes; search with scope parameter; results with origin attribute | Query Mapper Adapter contract (catalogue team) | catalogue team | existing, modified |
-| I5 | GA UI | Bridge | getOnboarding, requestOnboarding, withdrawOnboardingRequest, recordOnboardingDecision, putPublicationConnection, patchOnboardingProfile, deactivateOnboarding | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
+| I5 | GA UI | Bridge | getOnboarding, requestOnboarding, prepareOnboardingCorrection, withdrawOnboardingRequest, recordOnboardingDecision, putPublicationConnection, patchOnboardingProfile, deactivateOnboarding | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
 | I6 | GA AI services | Bridge | publishOffering, alignOffering, withdrawOffering, getOffering | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
 | I7 | Bridge | Schema Manager | get schema by type (DOME_SEARCH, DOME_PUBLICATION); load schema | Schema Manager contract (schema team) | schema team | existing, modified |
 | I8 | Bridge | DOME | TMF620 v4 productOffering list, create, patch | TM Forum TMF620 v4 | DOME initiative | external |
@@ -219,7 +219,7 @@ Alignment (PUT) and withdrawal (DELETE) follow the same shape. A withdrawal sets
 
 - The Bridge does not filter DOME offerings by Simpl-Open policies (DOME-R08, accepted in step 1).
 - No caching of DOME search results: every DOME-scoped search goes to DOME (DOME-R08).
-- The onboarding decision cannot be read from DOME by API in this draft; the Federation Manager records it (A5). How the onboarding request and a correction reach DOME is open (Q14).
+- The onboarding decision cannot be read from DOME by API in this draft; the Federation Manager records it (A5). The Bridge only prepares the onboarding request and each correction; the Federation Manager sends them through the channel DOME gives until DOME names an interface (Q14, O4).
 
 ## 9. Coverage
 
