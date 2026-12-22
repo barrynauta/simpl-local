@@ -1,0 +1,88 @@
+openapi: 3.0.3
+info:
+  title: Schema Manager, additions for the DOME schema types (delta of I7)
+  version: 1.0.0-draft
+  description: >
+    Only what the two DOME schema types add to the existing Schema Manager API, so that the DOME search and publication
+    schemas are kept apart from the schemas of the data space. Compatible addition of two schema types.
+    Proposal until the schema team gives the operations (S2).
+  contact:
+    name: Simpl Programme
+    email: cnect-simpl@ec.europa.eu
+    url: https://simpl-programme.ec.europa.eu/
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+x-compatibility: compatible
+security:
+  - bearerAuth: []
+paths:
+  /schemas:
+    get:
+      operationId: getSchemaByType
+      summary: Read the schema of a DOME type and its version
+      parameters:
+        - name: type
+          in: query
+          required: true
+          description: DOME schema type
+          schema: {$ref: '#/components/schemas/DomeSchemaType'}
+      responses:
+        '200':
+          description: The schema and its version
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DomeSchema'}
+              examples:
+                example:
+                  value: {type: DOME_SEARCH, version: '1.0', fields: [{name: name, type: string}, {name: description, type: string}, {name: category, type: string}]}
+    post:
+      operationId: loadSchema
+      summary: Load a schema of a DOME type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DomeSchema'}
+            examples:
+              example:
+                value: {type: DOME_SEARCH, version: '1.0', fields: [{name: name, type: string}, {name: description, type: string}, {name: category, type: string}]}
+      responses:
+        '200':
+          description: Loaded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DomeSchema'}
+              examples:
+                example:
+                  value: {type: DOME_SEARCH, version: '1.0', fields: [{name: name, type: string}, {name: description, type: string}, {name: category, type: string}]}
+        '400':
+          description: The schema has a field DOME cannot take; the former schema stays
+          content:
+            application/problem+json:
+              schema: {type: object, additionalProperties: true}
+              examples:
+                example:
+                  value: {type: 'urn:problem-type:simpl:schemaManager:badRequest', title: Field not allowed, status: 400}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    DomeSchemaType:
+      type: string
+      enum: [DOME_SEARCH, DOME_PUBLICATION]
+    DomeSchema:
+      type: object
+      required: [type, version, fields]
+      properties:
+        type: {$ref: '#/components/schemas/DomeSchemaType'}
+        version: {type: string}
+        fields:
+          type: array
+          description: The fields of the schema; the DOME search fields come from the DOME search schema shipped with each Bridge release
+          items:
+            type: object
+            required: [name, type]
+            properties:
+              name: {type: string}
+              type: {type: string}
