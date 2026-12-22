@@ -20,12 +20,26 @@ An **operator-approved factory input** (Barry Nauta, 22 Dec 2026). It is **not**
 ## Stub only, not from the official file
 
 - The query filters `name`, `description`, `category.name`, `productSpecification.name` (names from DOME-R09).
+- The query parameter and property `simplExternalReference` (D15, O6).
+- The property `providerContacts`, an array of open objects (A18, D8). The seed record Translation AI has one.
 - `/oauth2/token` and both security schemes.
+
+## Matching rule of the search (D6)
+
+Stub assumption, confirmed by the operator on 22 Dec 2026, until DOME states its own rule.
+
+- The text parameters (`name`, `description`, `category.name`, `productSpecification.name`) are any-of: a record matches when at least one of those sent matches.
+- A text parameter matches case-insensitive, contains.
+- Equality filters are combined with AND, with each other and with the text group.
+
+## External reference (D15)
+
+The look-up is `GET /productOffering?simplExternalReference=<dataSpaceId>:<aiServiceId>`. The attribute name is a deployment value (`dome.externalReference.attribute`); `simplExternalReference` is its default and exists in the stub only. The non-retired seed records use the dataSpaceId `energy-ds`.
 
 ## Open
 
 - **O5:** DOME token interface and endpoint. The stub offers `/oauth2/token` (client credentials) so tests can run.
-- **O6:** the attribute that holds the external reference (data space and aiServiceId). Only the placeholder `TO-BE-NAMED-BY-DOME` is given. The lookup before a retried create cannot be stubbed on a real attribute until the operator or DOME names one.
-- How DOME combines the quick-search filters (any of them or all of them, exact or partial match).
-- Where DOME gives the provider contact points (DOME-R07, A18): the official ProductOffering has no such property.
+- **O6:** the attribute that holds the external reference (data space and aiServiceId) is not named by DOME. The stub uses `simplExternalReference` (D15).
+- How DOME really combines the quick-search filters (the rule above is a stub assumption).
+- Where DOME gives the provider contact points (DOME-R07, A18): the official ProductOffering has no such property, so the stub uses `providerContacts` (D8).
 - Which lifecycleStatus a new offering gets. The official property is a free string; only `retired` comes from the spec (A6). `Active` in the seed data is made up.

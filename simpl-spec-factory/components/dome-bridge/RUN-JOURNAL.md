@@ -50,3 +50,8 @@ Barry, 22 Dec 2026: "1 all 2 add a stub contract 3 ok 4 move it up 5 go".
 - Role names FEDERATION_MANAGER and QUERY_MAPPER_ADAPTER accepted.
 - Engine pin in project.yaml moved from 849fd2a to 65ac08a.
 - Reviews 10a, 10b, 12b, 20b to 23b, 29 and 30 to run, then the gate.
+
+## 22 Dec 2026: D6, D8, D15 carried into the stub contract, confirmed by Barry
+
+- D6: matching rule written in the stub README and on the four quick-search parameters. D8: stub-only `providerContacts`. D15: stub-only `simplExternalReference` (property and query parameter, O6 still open), values in the non-retired seed records.
+- Changed: `specs/stubs/dome/` (contract, seed, README); sha256 in `specs/SOURCES.json` recomputed.

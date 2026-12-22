@@ -1,6 +1,8 @@
 # Decisions (step 30a): dome-bridge
 
-Written 22 Dec 2026 by a fresh agent with the 30a brief. **Every decision here is a proposal for the operator (Barry) and is not yet confirmed.** The `status` field uses the brief's values (`follows the specs`, `provisional`, `accepted risk`); each decision also carries `kind` and `route` in `decisions.json` (who must answer, or which approved step it goes back to). No decision changes the meaning of an approved step: where a better rule would, the build default follows the approved step and the change is proposed back to that step's QUESTIONS.md.
+> Confirmed by Barry, 22 Dec 2026: "yes" to all 18 gate questions; all 51 decisions (D1 to D40, E1 to E6, Q1 to Q5) hold as written. D17, D30, D11, D36, D37 and D40 items 2 and 8 go to step 02 QUESTIONS.md as A20 to A22.
+
+Written 22 Dec 2026 by a fresh agent with the 30a brief. **Every decision here was a proposal for the operator (Barry); he confirmed all of them on 22 Dec 2026.** The `status` field uses the brief's values (`follows the specs`, `provisional`, `accepted risk`); each decision also carries `kind` and `route` in `decisions.json` (who must answer, or which approved step it goes back to). No decision changes the meaning of an approved step: where a better rule would, the build default follows the approved step and the change is proposed back to that step's QUESTIONS.md.
 
 Inputs read: the specs, inventory and validation files of this component, the stub contract, the project and engine rules, the reuse catalogue, RUN-JOURNAL.md, and (as the coordinator asked) the approved process files of steps 1 to 4: ARCHITECTURE.md, DECISIONS.md and the QUESTIONS.md answers. Nothing of earlier runs.
 
