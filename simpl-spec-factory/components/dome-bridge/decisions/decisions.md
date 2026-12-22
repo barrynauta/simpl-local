@@ -39,7 +39,7 @@ One error format for the whole component: RFC 9457 problem details, `application
 
 | Id | Topic | Decision | Status | Closes |
 |---|---|---|---|---|
-| D6 | DOME query | One GET per attempt; text in one parameter per quick-search attribute (stub: any-of, case-insensitive, contains); filters as equality, reference fields as <field>.name; AND with the text; offset and limit; total from X-Total-Count. | accepted risk (DOME matching rule) | F-001, D-009 |
+| D6 | DOME query | One GET per attempt; text in one parameter per quick-search attribute (stub: any-of, case-insensitive, contains); filters as equality, reference fields as <field>.name; AND with the text; offset and limit; total from X-Total-Count. Amended 22 Dec 2026 (Barry: yes): text in one stub-only parameter q; attribute names are equality filters only. | accepted risk (DOME matching rule) | F-001, D-009 |
 | D7 | Retired offerings | Returned as DOME returns them; no filtering. | provisional | F-003 |
 | D8 | Contact points | Stub-only providerContacts array, copied unchanged (A18 holds). | accepted risk (A18) | F-002 |
 | D9 | Search retries | Retry once on timeout, connection error, 408, 429, 5xx; then 503 for no answer or open circuit, 502 for an HTTP error. | provisional | F-013 |

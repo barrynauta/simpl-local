@@ -11,7 +11,7 @@ Feature: DOME-1 [API] Federation Manager lists the declared DOME environments
     And the deployment declares the DOME environment sandbox
     When I send GET /domeBridge/v1/domeEnvironments
     Then I receive 200 OK
-    And the list contains sandbox with its base URL
+    And items contains sandbox with its base URL
 
   @AC_DOME-1_AC2 @main @DOME-R23 @listDomeEnvironments
   Scenario: DOME-1 AC2 (main)
@@ -30,4 +30,4 @@ Feature: DOME-1 [API] Federation Manager lists the declared DOME environments
     Given I am authenticated with the Federation Manager role
     And the deployment declares no DOME environment
     When I send GET /domeBridge/v1/domeEnvironments
-    Then I receive 200 OK with an empty list
+    Then I receive 200 OK with an empty items list

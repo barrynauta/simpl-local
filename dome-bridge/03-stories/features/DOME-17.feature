@@ -120,3 +120,12 @@ Feature: DOME-17 [API] Governance Authority AI services withdraw a DOME offering
     Then I receive 202 Accepted with state WITHDRAWING
     And GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason and no domeOfferingId
     And the record is never WITHDRAWN and no withdrawal reaches DOME
+
+  @AC_DOME-17_AC16 @corner @DOME-R20 @A20 @withdrawOffering @getOffering
+  Scenario: DOME-17 AC16 (corner)
+    Given svc-1 has state PUBLISHED
+    And DOME answers 404 to the withdrawal
+    When I send DELETE /domeBridge/v1/offerings/svc-1
+    Then I receive 202 Accepted with state WITHDRAWING
+    And GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN
+    And DOME received 1 withdrawal

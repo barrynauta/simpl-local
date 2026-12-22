@@ -82,3 +82,24 @@ Feature: DOME-2 [API] Federation Manager enables DOME discovery for the data spa
     When each operation is called with a request that fails
     Then the structured log holds for each synchronous call one audit entry with the user or service account, the time, the operation as action and the result failure
     And for each asynchronous call whose work fails one entry with the result accepted at the request and a second entry with the result failure when the work ends
+
+  @AC_DOME-2_AC11 @corner @A22 @putDiscoveryConfiguration @searchDome @requestOnboarding @prepareOnboardingCorrection @recordOnboardingDecision @putPublicationConnection @patchOnboardingProfile @recordProfileDecision @publishOffering @alignOffering
+  Scenario: DOME-2 AC11 (corner)
+    Given the operations with a request body are putDiscoveryConfiguration, searchDome, requestOnboarding, prepareOnboardingCorrection, recordOnboardingDecision, putPublicationConnection, patchOnboardingProfile, recordProfileDecision, publishOffering and alignOffering
+    And each caller has the role the operation needs
+    When each operation is called with a request body larger than 1 MB
+    Then each answers 413 with problem type urn:problem-type:simpl:domeBridge:payloadTooLarge
+
+  @AC_DOME-2_AC12 @corner @A22 @putDiscoveryConfiguration @searchDome @requestOnboarding @prepareOnboardingCorrection @recordOnboardingDecision @putPublicationConnection @patchOnboardingProfile @recordProfileDecision @publishOffering @alignOffering
+  Scenario: DOME-2 AC12 (corner)
+    Given the operations with a request body are putDiscoveryConfiguration, searchDome, requestOnboarding, prepareOnboardingCorrection, recordOnboardingDecision, putPublicationConnection, patchOnboardingProfile, recordProfileDecision, publishOffering and alignOffering
+    And each caller has the role the operation needs
+    When each operation is called with a request body of media type text/plain
+    Then each answers 415 with problem type urn:problem-type:simpl:domeBridge:unsupportedMediaType
+
+  @AC_DOME-2_AC13 @corner @A22 @listDomeEnvironments @getDiscoveryConfiguration @putDiscoveryConfiguration @deleteDiscoveryConfiguration @searchDome @getSearchScopeStatus @getOnboarding @requestOnboarding @prepareOnboardingCorrection @withdrawOnboardingRequest @recordOnboardingDecision @putPublicationConnection @patchOnboardingProfile @recordProfileDecision @deactivateOnboarding @publishOffering @getOffering @alignOffering @withdrawOffering
+  Scenario: DOME-2 AC13 (corner)
+    Given the operations of the Bridge are listDomeEnvironments, getDiscoveryConfiguration, putDiscoveryConfiguration, deleteDiscoveryConfiguration, searchDome, getSearchScopeStatus, getOnboarding, requestOnboarding, prepareOnboardingCorrection, withdrawOnboardingRequest, recordOnboardingDecision, putPublicationConnection, patchOnboardingProfile, recordProfileDecision, deactivateOnboarding, publishOffering, getOffering, alignOffering and withdrawOffering
+    And each caller has the role the operation needs
+    When each operation is called with an Accept header of image/png
+    Then each answers 406 with problem type urn:problem-type:simpl:domeBridge:notAcceptable

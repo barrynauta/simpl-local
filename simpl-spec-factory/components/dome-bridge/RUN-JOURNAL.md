@@ -55,3 +55,7 @@ Barry, 22 Dec 2026: "1 all 2 add a stub contract 3 ok 4 move it up 5 go".
 
 - D6: matching rule written in the stub README and on the four quick-search parameters. D8: stub-only `providerContacts`. D15: stub-only `simplExternalReference` (property and query parameter, O6 still open), values in the non-retired seed records.
 - Changed: `specs/stubs/dome/` (contract, seed, README); sha256 in `specs/SOURCES.json` recomputed.
+
+## 22 Dec 2026: D6 amended in the stub contract, confirmed by Barry
+
+- D6: the text goes in one stub-only parameter `q`; the attribute names are equality filters only. Changed: `specs/stubs/dome/` (contract, README); sha256 in `specs/SOURCES.json` recomputed.

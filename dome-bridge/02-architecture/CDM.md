@@ -7,6 +7,7 @@ Traces to: DOME-R01 to DOME-R27, I1 to I7
 ```mermaid
 classDiagram
   class DomeEnvironment {
+    <<external>>
     name
     baseUrl
     tokenUrl
@@ -18,8 +19,11 @@ classDiagram
   class Onboarding {
     state: REQUESTED, CLARIFICATION_REQUESTED, WITHDRAWN, APPROVED, REJECTED, CONNECTED, DEACTIVATING, DEACTIVATED
     domeReference
-    publicationSchemaVersion
     secretRemovalRequired
+  }
+  class PublicationConnection {
+    credentialSecretName
+    publicationSchemaVersion
   }
   class OnboardingProfile {
     displayName
@@ -35,15 +39,16 @@ classDiagram
     decision: APPROVED, REJECTED, CLARIFICATION_REQUESTED
     note
   }
-  class Correction {
+  class OnboardingCorrection {
     message
     documentRefs
     preparedAt
   }
-  class Withdrawal {
+  class OnboardingWithdrawal {
     preparedAt
   }
   class AiService {
+    <<external>>
     aiServiceVersion
     description
   }
@@ -53,6 +58,7 @@ classDiagram
     failureReason
   }
   class DomeOffering {
+    <<external>>
     origin: DOME
     name
     description
@@ -61,6 +67,7 @@ classDiagram
     properties
   }
   class DomeSchema {
+    <<external>>
     type: DOME_SEARCH, DOME_PUBLICATION
     version
     fields: name, type
@@ -71,10 +78,13 @@ classDiagram
   Onboarding "1" --> "1" OnboardingProfile : presents
   Onboarding "1" --> "0..1" ProfileChange : has
   Onboarding "1" --> "0..*" OnboardingDecision : receives
-  Onboarding "1" --> "0..*" Correction : is clarified by
-  Onboarding "1" --> "0..1" Withdrawal : is ended by
+  Onboarding "1" --> "0..*" OnboardingCorrection : is clarified by
+  Onboarding "1" --> "0..1" OnboardingWithdrawal : is ended by
+  Onboarding "1" --> "0..1" PublicationConnection : publishes through
   Onboarding "1" --> "0..*" Offering : allows
   AiService "1" --> "0..1" Offering : is published as
   Offering "0..1" --> "0..1" DomeOffering : appears in DOME as
   DomeEnvironment "1" --> "0..*" DomeOffering : holds
 ```
+
+PublicationConnection is a value object owned by Onboarding. The classes marked external are owned outside the Bridge, which never stores them: AiService (GA AI services), DomeOffering (DOME), DomeSchema (Schema Manager) and DomeEnvironment (deployment values). The Bridge owns the other classes (A21).
