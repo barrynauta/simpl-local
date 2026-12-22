@@ -105,3 +105,7 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 - Steps 4 to 7 not started: no factory component to refresh.
 - Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, patchOnboardingProfile 400); check_criteria 0 errors; check_files 0 errors. gherkin.py not run.
 - Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 19 stories (P1 9, P2 7, P3 3), 183 criteria (67 main, 116 corner); step 1 questions 15 answered, 0 open; step 2 questions 16 answered, 0 open; step 3 questions 7 open.
+
+## 22 Dec 2026: step 2 approved
+
+Barry approved step 2 (architecture) on 22 Dec 2026 ("yes"), including the two points the A12 to A16 carry noted: a retired offering does not count as found in the DOME lookup before a retried create, and a record published again after Withdrawn holds only the id of the new DOME offering. Step 1 was re-approved the same day after he confirmed the step 1 rows changed by V7, V10 and V15. Recorded with health.py --approve 01 and 02. Next: step 3.
