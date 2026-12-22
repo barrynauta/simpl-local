@@ -14,11 +14,11 @@ Traces to: DOME-R19, BP-DOME.12, AD-07, I6, I8, alignOffering
 
 ### How
 
-PUT /v1/offerings/{aiServiceId} with the new version and description. Asynchronous: 202 and state ALIGNING. Simpl-Open is the authoritative source. The existing DOME offering is updated in place, so DOME is never without an offering for the AI service (DOME-R19).
+PUT /domeBridge/v1/offerings/{aiServiceId} with the new version and description. Asynchronous: 202 and state ALIGNING. Simpl-Open is the authoritative source. The existing DOME offering is updated in place, so DOME is never without an offering for the AI service (DOME-R19).
 
 Priority: P3
 
-Independent test: with svc-1 PUBLISHED at version 1.0, PUT /v1/offerings/svc-1 with version 1.1 answers 202 and GET then answers PUBLISHED with version 1.1.
+Independent test: with svc-1 PUBLISHED at version 1.0, PUT /domeBridge/v1/offerings/svc-1 with version 1.1 answers 202 and GET then answers PUBLISHED with version 1.1.
 
 Acceptance Criteria:
 
@@ -26,27 +26,27 @@ Acceptance Criteria:
 Traces to: DOME-R19, alignOffering  
 **Given** svc-1 has state PUBLISHED with aiServiceVersion 1.0  
 **And** DOME accepts the change  
-**When** I send PUT /v1/offerings/svc-1 with aiServiceVersion 1.1 and its description  
+**When** I send PUT /domeBridge/v1/offerings/svc-1 with aiServiceVersion 1.1 and its description  
 **Then** I receive 202 Accepted with state ALIGNING  
-**And** GET /v1/offerings/svc-1 later answers state PUBLISHED with aiServiceVersion 1.1  
+**And** GET /domeBridge/v1/offerings/svc-1 later answers state PUBLISHED with aiServiceVersion 1.1  
 **And** the DOME offering carries the description of version 1.1  
 **And** DOME held an offering for svc-1 at every moment of the change
 
 **AC2 (main)**  
 Traces to: alignOffering  
 **Given** no offering exists for svc-9  
-**When** I send PUT /v1/offerings/svc-9 with aiServiceVersion 1.1  
+**When** I send PUT /domeBridge/v1/offerings/svc-9 with aiServiceVersion 1.1  
 **Then** I receive 404 Not Found
 
 **AC3 (main)**  
 Traces to: DOME-R19, alignOffering  
 **Given** svc-1 has state WITHDRAWN  
-**When** I send PUT /v1/offerings/svc-1 with aiServiceVersion 1.1  
-**Then** I receive 409 Conflict with problem type urn:problem-type:dome-bridge:invalidState
+**When** I send PUT /domeBridge/v1/offerings/svc-1 with aiServiceVersion 1.1  
+**Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
 
 **AC4 (corner)**  
 Traces to: DOME-R19, Q11, alignOffering  
 **Given** svc-1 has state PUBLISHED with aiServiceVersion 1.0  
 **And** DOME fails the first attempt and accepts the first retry  
-**When** I send PUT /v1/offerings/svc-1 with aiServiceVersion 1.1  
-**Then** GET /v1/offerings/svc-1 later answers state PUBLISHED with aiServiceVersion 1.1 and attempts 2
+**When** I send PUT /domeBridge/v1/offerings/svc-1 with aiServiceVersion 1.1  
+**Then** GET /domeBridge/v1/offerings/svc-1 later answers state PUBLISHED with aiServiceVersion 1.1 and attempts 2

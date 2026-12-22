@@ -5,14 +5,14 @@ Prepared for a SAIL run with the `spec-lifecycle` skill. One folder per step; pe
 | Folder | Step | Who writes | Approver | Status | Counts |
 |---|---|---|---|---|---|
 | [01-requirements](01-requirements/REQUIREMENTS.md) | 1 Requirements | drafted from public sources; fourteen requirements taken over as dictation on 21 Dec 2026 | business owner | approved 21 Dec 2026 (Barry, business owner) | 27 requirements, 12 process steps, 15 questions (all answered), 3 with other owners |
-| [02-architecture](02-architecture/ARCHITECTURE.md) | 2 Architecture | AI drafts against patterns and API rules | architect | draft | 8 components, 3 state models, 9 interfaces, 12 decisions, 17 operations, 10 questions (9 answered, 1 open: A10) |
+| [02-architecture](02-architecture/ARCHITECTURE.md) | 2 Architecture | AI drafts against patterns and API rules | architect | draft | 8 components, 3 state models, 9 interfaces, 12 decisions, 17 operations, 10 questions (all answered) |
 | [03-stories](03-stories/README.md) | 3 User stories and acceptance criteria | drafted, to be confirmed by the product owner; corner criteria by AI | product owner | draft | 19 stories, 123 criteria, 7 questions |
 | 04-ux-ui | 4 UX and UI | AI and the designer together | designer | not started | DOME scope control, origin label, unavailable notice (DOME-8); GA screens for discovery and onboarding |
 | 05-code | 5 Code | AI (factory step 50) | gates (operator) | not started | |
 | 06-testing | 6 Testing | AI (factory steps 40, 45, 60, 70) | gates (operator) | not started | |
 | 07-documentation | 7 Documentation | AI (factory step 80) | document owner | not started | |
 
-Counts were made by script on 21 Dec 2026; run `scripts/counts.py` of the skill to refresh them.
+Counts were made by script on 22 Dec 2026; run `scripts/counts.py` of the skill to refresh them.
 
 ## Before the factory run
 
@@ -22,7 +22,7 @@ Counts were made by script on 21 Dec 2026; run `scripts/counts.py` of the skill 
 4. **Freeze the stack** (A8): take the versions and the migration tool from the upstream Bridge repository into `guidelines/technology-stack-dome-bridge.yaml` of the factory project.
 5. **Neighbour contracts** for the run (S3): the published contracts of the Query Mapper Adapter and the Schema Manager, and a TMF620 v4 stub of DOME with seed offerings, in `specs/reference/published/` and `specs/reference/seed/`.
 6. **Hand over** with `agents/handover-05-06.md`: component `dome-bridge`, P1 stories first, then `./factory all-checks dome-bridge`, the gate, and `./factory run dome-bridge run1 --dry-run`.
-7. **Compare with upstream:** run the same sealed suite against the sprint 6 build of the Bridge (S4).
+7. **Compare with upstream:** run the same sealed suite against the sprint 6 build of the Bridge (S4). Where its API contract departs from the Belgif guidelines (API-06, API-24, API-46), that is a bug to record, not to copy (A10).
 
 ## Sources
 

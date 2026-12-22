@@ -14,11 +14,11 @@ Traces to: DOME-R02, DOME-R09, BP-DOME.02, I2, getDiscoveryConfiguration
 
 ### How
 
-GET /v1/discovery-configuration. The version is in the ETag header. The quick-search attributes are read only and come from the deployment values (DOME-R09).
+GET /domeBridge/v1/discoveryConfiguration. The version is in the ETag header. The quick-search attributes are read only and come from the deployment values (DOME-R09).
 
 Priority: P1
 
-Independent test: after enabling discovery once, GET /v1/discovery-configuration answers 200 with ETag "1".
+Independent test: after enabling discovery once, GET /domeBridge/v1/discoveryConfiguration answers 200 with ETag "1".
 
 Acceptance Criteria:
 
@@ -27,7 +27,7 @@ Traces to: DOME-R02, DOME-R09, getDiscoveryConfiguration
 **Given** I am authenticated with the Federation Manager role  
 **And** the discovery configuration for sandbox has version 3  
 **And** the deployment sets no quick-search attributes  
-**When** I send GET /v1/discovery-configuration  
+**When** I send GET /domeBridge/v1/discoveryConfiguration  
 **Then** I receive 200 OK with environment sandbox and version 3  
 **And** the ETag header is "3"  
 **And** quickSearchAttributes is name, description, category.name and productSpecification.name
@@ -36,18 +36,18 @@ Traces to: DOME-R02, DOME-R09, getDiscoveryConfiguration
 Traces to: DOME-R02, getDiscoveryConfiguration  
 **Given** I am authenticated with the Federation Manager role  
 **And** no discovery configuration exists  
-**When** I send GET /v1/discovery-configuration  
+**When** I send GET /domeBridge/v1/discoveryConfiguration  
 **Then** I receive 404 Not Found
 
 **AC3 (corner)**  
 Traces to: DOME-R23, getDiscoveryConfiguration  
 **Given** I send no bearer token  
-**When** I send GET /v1/discovery-configuration  
+**When** I send GET /domeBridge/v1/discoveryConfiguration  
 **Then** I receive 401 Unauthorized
 
 **AC4 (corner)**  
 Traces to: DOME-R23, getDiscoveryConfiguration  
 **Given** discovery is enabled with environment sandbox  
 **And** I am authenticated without the Federation Manager role  
-**When** I send GET /v1/discovery-configuration  
+**When** I send GET /domeBridge/v1/discoveryConfiguration  
 **Then** I receive 403 Forbidden with a problem body

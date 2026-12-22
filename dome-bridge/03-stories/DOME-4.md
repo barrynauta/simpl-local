@@ -14,7 +14,7 @@ Traces to: DOME-R02, DOME-R23, BP-DOME.02, AD-03, I2, putDiscoveryConfiguration
 
 ### How
 
-PUT /v1/discovery-configuration with If-Match set to the version read before (ETag). A stale version gives 412, a missing If-Match gives 428.
+PUT /domeBridge/v1/discoveryConfiguration with If-Match set to the version read before (ETag). A stale version gives 412, a missing If-Match gives 428.
 
 ### Notes
 
@@ -31,7 +31,7 @@ Traces to: DOME-R02, putDiscoveryConfiguration
 **Given** I am authenticated with the Federation Manager role  
 **And** the discovery configuration for sandbox has version 2  
 **And** the deployment declares the DOME environment production  
-**When** I send PUT /v1/discovery-configuration with environment production and If-Match "2"  
+**When** I send PUT /domeBridge/v1/discoveryConfiguration with environment production and If-Match "2"  
 **Then** I receive 200 OK with environment production and version 3  
 **And** the ETag header is "3"
 
@@ -39,19 +39,19 @@ Traces to: DOME-R02, putDiscoveryConfiguration
 Traces to: DOME-R02, putDiscoveryConfiguration  
 **Given** I am authenticated with the Federation Manager role  
 **And** the discovery configuration has version 2  
-**When** I send PUT /v1/discovery-configuration with environment production and If-Match "1"  
-**Then** I receive 412 Precondition Failed with problem type urn:problem-type:dome-bridge:versionMismatch  
+**When** I send PUT /domeBridge/v1/discoveryConfiguration with environment production and If-Match "1"  
+**Then** I receive 412 Precondition Failed with problem type urn:problem-type:simpl:domeBridge:versionMismatch  
 **And** the configuration still has version 2 and its former environment
 
 **AC3 (corner)**  
 Traces to: DOME-R02, A2, putDiscoveryConfiguration  
 **Given** I am authenticated with the Federation Manager role  
 **And** a discovery configuration exists  
-**When** I send PUT /v1/discovery-configuration without If-Match  
-**Then** I receive 428 Precondition Required with problem type urn:problem-type:dome-bridge:versionRequired
+**When** I send PUT /domeBridge/v1/discoveryConfiguration without If-Match  
+**Then** I receive 428 Precondition Required with problem type urn:problem-type:simpl:domeBridge:versionRequired
 
 **AC4 (corner)**  
 Traces to: DOME-R02, putDiscoveryConfiguration  
 **Given** two Federation Managers both read the configuration at version 2  
-**When** both send PUT /v1/discovery-configuration with If-Match "2" at the same moment  
-**Then** exactly one receives 200 OK and the other receives 412 Precondition Failed with problem type urn:problem-type:dome-bridge:versionMismatch
+**When** both send PUT /domeBridge/v1/discoveryConfiguration with If-Match "2" at the same moment  
+**Then** exactly one receives 200 OK and the other receives 412 Precondition Failed with problem type urn:problem-type:simpl:domeBridge:versionMismatch

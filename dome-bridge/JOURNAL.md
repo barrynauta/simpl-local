@@ -65,3 +65,16 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 - Steps 5 to 7 not started: no factory component to refresh.
 - Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors; no earlier errors.
 - Counts: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 17 operations, 19 stories (P1 9, P2 7, P3 3), 123 criteria (62 main, 61 corner); step 1 questions 15 answered, 0 open; step 2 questions 9 answered, 1 open (A10); step 3 questions 7 open.
+
+## Step 2 question A10 carried (22 Dec 2026)
+
+- Answer carried: step 2 A10 (architect, Barry, 22 Dec 2026): "They should follow the belgif guidelines. this is authoritive. If their api spec is not following that one, it is a bug". The numbered rules API-06, API-24 and API-46 implement those guidelines. No deviation entry.
+- Step 2: ARCHITECTURE.md (section 4 sequences, section 6 errors, AD-03, AD-10, AD-11 with rules API-06 and API-26 added, section 8: a departure of the SC-3 sprint 6 contract from these rules is a bug, not copied); openapi/dome-bridge-v1.yaml (server URL `/domeBridge/v1`, paths `/domeEnvironments`, `/discoveryConfiguration`, `/onboarding/publicationConnection`, Location description, problem types `urn:problem-type:simpl:domeBridge:<type>`). QUESTIONS.md: a stray table separator in row A10 removed so that the Approver cell reads; no word changed.
+- Step 3: DOME-1 to DOME-6 and DOME-10 to DOME-19 (paths with `/domeBridge/v1`, problem types); DOME-7 (the two proposed Query Mapper Adapter problem types now start with `urn:problem-type:simpl:catalogue:`; C1 stays open).
+- Other files: DECISIONS.md D6 added; STANDARDS.md STD-04; README.md (compare with upstream, status table, count date).
+- Step 1 files not changed (approved).
+- The SC-3 sprint 6 contract was not compared in this pass: no departure is listed yet.
+- New questions: none.
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors; no earlier errors.
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 17 operations, 19 stories (P1 9, P2 7, P3 3), 123 criteria (62 main, 61 corner); step 1 questions 15 answered, 0 open; step 2 questions 10 answered, 0 open; step 3 questions 7 open.

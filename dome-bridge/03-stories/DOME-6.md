@@ -14,7 +14,7 @@ Traces to: DOME-R04, DOME-R05, DOME-R06, DOME-R07, DOME-R08, DOME-R09, DOME-R10,
 
 ### How
 
-POST /v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema (advanced search, DOME-R27). DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row.
+POST /domeBridge/v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema (advanced search, DOME-R27). DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row.
 
 ### Notes
 
@@ -23,7 +23,7 @@ POST /v1/searches with the Query Mapper Adapter service account. The Bridge quer
 
 Priority: P1
 
-Independent test: with discovery enabled and a DOME stub holding the offering Translation AI, POST /v1/searches with text translation answers 200 with that offering and origin DOME.
+Independent test: with discovery enabled and a DOME stub holding the offering Translation AI, POST /domeBridge/v1/searches with text translation answers 200 with that offering and origin DOME.
 
 Acceptance Criteria:
 
@@ -32,7 +32,7 @@ Traces to: DOME-R06, DOME-R07, searchDome
 **Given** discovery is enabled for sandbox  
 **And** DOME holds the offering Translation AI with the provider contact point support@translation-ai.example  
 **And** I call with the Query Mapper Adapter service account  
-**When** I send POST /v1/searches with text translation  
+**When** I send POST /domeBridge/v1/searches with text translation  
 **Then** I receive 200 OK  
 **And** the offerings contain Translation AI with origin DOME, its description and an href to the offering in DOME  
 **And** that offering carries the provider contact point support@translation-ai.example
@@ -40,7 +40,7 @@ Traces to: DOME-R06, DOME-R07, searchDome
 **AC2 (main)**  
 Traces to: DOME-R09, searchDome  
 **Given** discovery is enabled with the default quick-search attributes  
-**When** the Query Mapper Adapter sends POST /v1/searches with text translation  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with text translation  
 **Then** the query the Bridge sends to DOME matches translation on name, description, category name and product specification name
 
 **AC3 (main)**  
@@ -54,15 +54,15 @@ Traces to: DOME-R08, searchDome
 Traces to: DOME-R10, DOME-R25, AD-05, searchDome  
 **Given** discovery is enabled  
 **And** DOME does not answer within 5 seconds  
-**When** the Query Mapper Adapter sends POST /v1/searches with text translation  
-**Then** it receives 503 Service Unavailable with problem type urn:problem-type:dome-bridge:domeUnavailable within 12 seconds
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with text translation  
+**Then** it receives 503 Service Unavailable with problem type urn:problem-type:simpl:domeBridge:domeUnavailable within 12 seconds
 
 **AC5 (main)**  
 Traces to: DOME-R11, searchDome  
 **Given** discovery is enabled  
 **And** DOME answers 500 with a body that contains the text internal-detail  
-**When** the Query Mapper Adapter sends POST /v1/searches with text translation  
-**Then** it receives 502 Bad Gateway with problem type urn:problem-type:dome-bridge:domeError  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with text translation  
+**Then** it receives 502 Bad Gateway with problem type urn:problem-type:simpl:domeBridge:domeError  
 **And** the answer does not contain internal-detail  
 **And** the technical log holds the DOME status with the correlation id of the request
 
@@ -70,35 +70,35 @@ Traces to: DOME-R11, searchDome
 Traces to: DOME-R25, AD-05, searchDome  
 **Given** discovery is enabled  
 **And** the last 5 calls to DOME failed  
-**When** the Query Mapper Adapter sends POST /v1/searches with text translation  
-**Then** it receives 503 Service Unavailable with problem type urn:problem-type:dome-bridge:domeUnavailable  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with text translation  
+**Then** it receives 503 Service Unavailable with problem type urn:problem-type:simpl:domeBridge:domeUnavailable  
 **And** no call reaches DOME
 
 **AC7 (corner)**  
 Traces to: DOME-R05, searchDome  
 **Given** no discovery configuration exists  
-**When** the Query Mapper Adapter sends POST /v1/searches with text translation  
-**Then** it receives 409 Conflict with problem type urn:problem-type:dome-bridge:discoveryNotEnabled  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with text translation  
+**Then** it receives 409 Conflict with problem type urn:problem-type:simpl:domeBridge:discoveryNotEnabled  
 **And** no call reaches DOME
 
 **AC8 (corner)**  
 Traces to: DOME-R22, searchDome  
 **Given** discovery is enabled  
 **And** I call with a user token of a Federation Manager  
-**When** I send POST /v1/searches with text translation  
+**When** I send POST /domeBridge/v1/searches with text translation  
 **Then** I receive 403 Forbidden
 
 **AC9 (corner)**  
 Traces to: searchDome  
 **Given** discovery is enabled  
-**When** the Query Mapper Adapter sends POST /v1/searches with size 101  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with size 101  
 **Then** it receives 400 Bad Request with a problem body whose invalidParams names size
 
 **AC10 (corner)**  
 Traces to: DOME-R04, DOME-R27, searchDome  
 **Given** discovery is enabled  
 **And** the DOME search schema has no field colour  
-**When** the Query Mapper Adapter sends POST /v1/searches with a filter on colour  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with a filter on colour  
 **Then** it receives 400 Bad Request with a problem body whose invalidParams names colour  
 **And** no call reaches DOME
 
@@ -106,7 +106,7 @@ Traces to: DOME-R04, DOME-R27, searchDome
 Traces to: DOME-R22, searchDome  
 **Given** discovery is enabled  
 **And** I send no bearer token  
-**When** I send POST /v1/searches with text translation  
+**When** I send POST /domeBridge/v1/searches with text translation  
 **Then** I receive 401 Unauthorized  
 **And** no request reaches DOME
 
@@ -115,7 +115,7 @@ Traces to: DOME-R27, searchDome
 **Given** discovery is enabled  
 **And** the DOME search schema has the field category  
 **And** DOME holds the offering Translation AI in category AI and the offering Weather Feed in category Data  
-**When** the Query Mapper Adapter sends POST /v1/searches with a filter category equal to AI  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with a filter category equal to AI  
 **Then** I receive 200 OK  
 **And** the offerings contain Translation AI  
 **And** the offerings do not contain Weather Feed
