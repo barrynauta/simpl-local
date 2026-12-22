@@ -53,8 +53,8 @@ Feature: DOME-12 [API] Federation Manager configures the publication connection 
     When I send PUT /domeBridge/v1/onboarding/publicationConnection with credentialsSecretRef dome-credentials and the current If-Match
     Then I receive 403 Forbidden
 
-  @AC_DOME-12_AC7 @corner @DOME-R14 @putPublicationConnection
-  Scenario: DOME-12 AC7 (corner)
+  @AC_DOME-12_AC7 @main @DOME-R14 @putPublicationConnection
+  Scenario: DOME-12 AC7 (main)
     Given I am authenticated with the Federation Manager role
     And the onboarding has state CONNECTED
     And the secret dome-credentials-2 holds a credential that DOME accepts
@@ -116,3 +116,36 @@ Feature: DOME-12 [API] Federation Manager configures the publication connection 
     And the data space has no onboarding
     When I send PUT /domeBridge/v1/onboarding/publicationConnection with credentialsSecretRef dome-credentials and If-Match "1"
     Then I receive 404 Not Found
+
+  @AC_DOME-12_AC14 @corner @DOME-R14 @putPublicationConnection
+  Scenario: DOME-12 AC14 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state CONNECTED with the secret dome-credentials
+    And the environment of the onboarding declares a token endpoint
+    And the secret dome-credentials-2 holds a credential that DOME refuses
+    When I send PUT /domeBridge/v1/onboarding/publicationConnection with credentialsSecretRef dome-credentials-2 and the current If-Match
+    Then I receive 422 Unprocessable Entity with problem type urn:problem-type:simpl:domeBridge:credentialsRefused
+    And a later publication request uses the credential of dome-credentials
+
+  @AC_DOME-12_AC15 @corner @putPublicationConnection
+  Scenario: DOME-12 AC15 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state APPROVED
+    When I send PUT /domeBridge/v1/onboarding/publicationConnection with an empty body and the current If-Match
+    Then I receive 400 Bad Request with a problem body whose invalidParams names credentialsSecretRef
+
+  @AC_DOME-12_AC16 @corner @putPublicationConnection
+  Scenario: DOME-12 AC16 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state APPROVED and version 2
+    When I send PUT /domeBridge/v1/onboarding/publicationConnection with credentialsSecretRef dome-credentials and If-Match "1"
+    Then I receive 412 Precondition Failed with problem type urn:problem-type:simpl:domeBridge:versionMismatch
+    And the onboarding still has state APPROVED
+
+  @AC_DOME-12_AC17 @corner @putPublicationConnection
+  Scenario: DOME-12 AC17 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state APPROVED
+    When I send PUT /domeBridge/v1/onboarding/publicationConnection with credentialsSecretRef dome-credentials without If-Match
+    Then I receive 428 Precondition Required with problem type urn:problem-type:simpl:domeBridge:versionRequired
+    And the onboarding still has state APPROVED

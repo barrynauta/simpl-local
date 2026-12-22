@@ -74,3 +74,37 @@ Feature: DOME-10 [API] Federation Manager requests the onboarding of the data sp
     When I send POST /domeBridge/v1/onboarding with environment unknown-env, a display name and a contact email
     Then I receive 422 Unprocessable Entity with problem type urn:problem-type:simpl:domeBridge:unknownEnvironment
     And no onboarding is stored
+
+  @AC_DOME-10_AC11 @corner @DOME-R12 @requestOnboarding
+  Scenario: DOME-10 AC11 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state DEACTIVATED
+    When I send POST /domeBridge/v1/onboarding with environment sandbox, displayName Energy Data Space and contactEmail support@energy-space.example
+    Then I receive 201 Created with state REQUESTED
+
+  @AC_DOME-10_AC12 @corner @DOME-R12 @requestOnboarding
+  Scenario: DOME-10 AC12 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state APPROVED
+    When I send POST /domeBridge/v1/onboarding with environment sandbox, displayName Energy Data Space and contactEmail support@energy-space.example
+    Then I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
+
+  @AC_DOME-10_AC13 @corner @DOME-R12 @requestOnboarding
+  Scenario: DOME-10 AC13 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state DEACTIVATING
+    When I send POST /domeBridge/v1/onboarding with environment sandbox, displayName Energy Data Space and contactEmail support@energy-space.example
+    Then I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
+
+  @AC_DOME-10_AC14 @corner @requestOnboarding
+  Scenario: DOME-10 AC14 (corner)
+    Given I am authenticated with the Federation Manager role
+    When I send POST /domeBridge/v1/onboarding with environment sandbox, a displayName of 201 characters and contactEmail support@energy-space.example
+    Then I receive 400 Bad Request with a problem body whose invalidParams names displayName
+
+  @AC_DOME-10_AC15 @corner @DOME-R12 @getOnboarding
+  Scenario: DOME-10 AC15 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the data space has no onboarding
+    When I send GET /domeBridge/v1/onboarding
+    Then I receive 404 Not Found

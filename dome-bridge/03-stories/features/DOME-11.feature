@@ -74,3 +74,26 @@ Feature: DOME-11 [API] Federation Manager records the onboarding decision of DOM
     And the data space has no onboarding
     When I send POST /domeBridge/v1/onboarding/decision with decision APPROVED and If-Match "1"
     Then I receive 404 Not Found
+
+  @AC_DOME-11_AC11 @corner @DOME-R23 @recordOnboardingDecision
+  Scenario: DOME-11 AC11 (corner)
+    Given I am authenticated without the Federation Manager role
+    And the onboarding has state REQUESTED
+    When I send POST /domeBridge/v1/onboarding/decision with decision APPROVED and the current If-Match
+    Then I receive 403 Forbidden
+    And the onboarding still has state REQUESTED
+
+  @AC_DOME-11_AC12 @corner @recordOnboardingDecision
+  Scenario: DOME-11 AC12 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state REQUESTED
+    When I send POST /domeBridge/v1/onboarding/decision with decision APPROVED without If-Match
+    Then I receive 428 Precondition Required with problem type urn:problem-type:simpl:domeBridge:versionRequired
+
+  @AC_DOME-11_AC13 @corner @DOME-R23 @getOnboarding
+  Scenario: DOME-11 AC13 (corner)
+    Given I am authenticated without the Federation Manager role
+    And the onboarding has state REQUESTED
+    When I send GET /domeBridge/v1/onboarding
+    Then I receive 403 Forbidden
+    And the onboarding still has state REQUESTED

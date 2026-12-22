@@ -14,7 +14,7 @@ Traces to: DOME-R18, DOME-R20, BP-DOME.12, AD-07, I6, I8, withdrawOffering
 
 ### How
 
-DELETE /domeBridge/v1/offerings/{aiServiceId}. Asynchronous: 202 and state WITHDRAWING; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN, or FAILED with the reason when DOME rejects it or the retries are spent. A record with a domeOfferingId is live, also in FAILED: DELETE retires it in DOME. A record without one was never created: DELETE only records it as WITHDRAWN, without a call to DOME (DOME-R18). Offerings have no If-Match (ADR 0001).
+DELETE /domeBridge/v1/offerings/{aiServiceId}. Asynchronous: 202 and state WITHDRAWING; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN, or FAILED with the reason when DOME rejects it or the retries are spent. A record with a domeOfferingId is live, also in FAILED: DELETE retires it in DOME. A record without one may still have been created when the answer of the last create timed out: DELETE looks it up once in DOME before it records WITHDRAWN, and retires it when found (step 2, V22; DOME-R18). Technical errors, rejections, retry delays and lease are as in DOME-15 (V21); 250 seconds is the sum of the delays plus one lease. Refused credentials, or a missing or unreadable secret, give FAILED with attempts 1 and no retry (V2). Offerings have no If-Match (ADR 0001).
 
 ### Notes
 
@@ -32,7 +32,7 @@ Traces to: DOME-R20, A6, withdrawOffering
 **And** DOME accepts the change  
 **When** I send DELETE /domeBridge/v1/offerings/svc-1  
 **Then** I receive 202 Accepted with state WITHDRAWING  
-**And** GET /domeBridge/v1/offerings/svc-1 later answers state WITHDRAWN  
+**And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN  
 **And** the DOME offering has lifecycleStatus retired
 
 **AC2 (main)**  
@@ -56,10 +56,11 @@ Traces to: DOME-R20, withdrawOffering
 **AC5 (corner)**  
 Traces to: DOME-R18, withdrawOffering  
 **Given** svc-1 has state FAILED with no domeOfferingId  
+**And** DOME holds no offering for svc-1  
 **When** I send DELETE /domeBridge/v1/offerings/svc-1  
 **Then** I receive 202 Accepted  
-**And** GET /domeBridge/v1/offerings/svc-1 later answers state WITHDRAWN  
-**And** no call reaches DOME
+**And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN  
+**And** the Bridge looks svc-1 up once in DOME and sends no withdrawal
 
 **AC6 (corner)**  
 Traces to: DOME-R20, withdrawOffering  
@@ -75,7 +76,8 @@ Traces to: DOME-R18, DOME-R20, withdrawOffering
 **And** DOME rejects the withdrawal with the reason not allowed  
 **When** I send DELETE /domeBridge/v1/offerings/svc-1  
 **Then** I receive 202 Accepted  
-**And** GET /domeBridge/v1/offerings/svc-1 later answers state FAILED with a failureReason that contains not allowed
+**And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason that contains not allowed and attempts 1  
+**And** the record keeps its domeOfferingId
 
 **AC8 (corner)**  
 Traces to: DOME-R20, withdrawOffering  
@@ -89,3 +91,44 @@ Traces to: DOME-R24, AD-07, withdrawOffering
 **And** the replica that worked on it stopped  
 **When** its lease expires  
 **Then** another replica finishes the withdrawal
+
+**AC10 (corner)**  
+Traces to: DOME-R20, withdrawOffering, getOffering  
+**Given** svc-1 has state PUBLISHED  
+**And** DOME answers 503 to every attempt to withdraw the offering  
+**When** I send DELETE /domeBridge/v1/offerings/svc-1  
+**Then** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason and attempts 4  
+**And** the record keeps its domeOfferingId
+
+**AC11 (corner)**  
+Traces to: DOME-R17, DOME-R20, withdrawOffering, getOffering  
+**Given** svc-1 has state FAILED with no domeOfferingId  
+**And** DOME holds a live offering for svc-1, created by an attempt whose answer timed out  
+**And** DOME accepts the withdrawal  
+**When** I send DELETE /domeBridge/v1/offerings/svc-1  
+**Then** I receive 202 Accepted  
+**And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN  
+**And** the DOME offering has lifecycleStatus retired
+
+**AC12 (corner)**  
+Traces to: DOME-R20, withdrawOffering, getOffering  
+**Given** svc-1 has state PUBLISHED  
+**And** DOME refuses the credentials of the data space  
+**When** I send DELETE /domeBridge/v1/offerings/svc-1  
+**Then** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason that names the credentials and attempts 1
+
+**AC13 (corner)**  
+Traces to: DOME-R20, withdrawOffering, getOffering  
+**Given** svc-1 has state PUBLISHED  
+**And** the DOME credential secret is missing or cannot be read  
+**When** I send DELETE /domeBridge/v1/offerings/svc-1  
+**Then** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason that names the credentials and attempts 1  
+**And** no call reaches DOME
+
+**AC14 (corner)**  
+Traces to: DOME-R23, withdrawOffering  
+**Given** I am authenticated with the Federation Manager role only  
+**And** svc-1 has state PUBLISHED  
+**When** I send DELETE /domeBridge/v1/offerings/svc-1  
+**Then** I receive 403 Forbidden  
+**And** svc-1 still has state PUBLISHED

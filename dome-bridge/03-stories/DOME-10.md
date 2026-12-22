@@ -18,7 +18,7 @@ POST /domeBridge/v1/onboarding with the DOME environment and the onboarding prof
 
 ### Notes
 
-- *Step 2, A3:* state names are proposals.
+- *Step 2, A3:* the state names are confirmed by the step 2 approval (step 2, V31).
 
 Priority: P2
 
@@ -95,3 +95,37 @@ Traces to: AD-09, requestOnboarding
 **When** I send POST /domeBridge/v1/onboarding with environment unknown-env, a display name and a contact email  
 **Then** I receive 422 Unprocessable Entity with problem type urn:problem-type:simpl:domeBridge:unknownEnvironment  
 **And** no onboarding is stored
+
+**AC11 (corner)**  
+Traces to: DOME-R12, requestOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state DEACTIVATED  
+**When** I send POST /domeBridge/v1/onboarding with environment sandbox, displayName Energy Data Space and contactEmail support@energy-space.example  
+**Then** I receive 201 Created with state REQUESTED
+
+**AC12 (corner)**  
+Traces to: DOME-R12, requestOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state APPROVED  
+**When** I send POST /domeBridge/v1/onboarding with environment sandbox, displayName Energy Data Space and contactEmail support@energy-space.example  
+**Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
+
+**AC13 (corner)**  
+Traces to: DOME-R12, requestOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state DEACTIVATING  
+**When** I send POST /domeBridge/v1/onboarding with environment sandbox, displayName Energy Data Space and contactEmail support@energy-space.example  
+**Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
+
+**AC14 (corner)**  
+Traces to: requestOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**When** I send POST /domeBridge/v1/onboarding with environment sandbox, a displayName of 201 characters and contactEmail support@energy-space.example  
+**Then** I receive 400 Bad Request with a problem body whose invalidParams names displayName
+
+**AC15 (corner)**  
+Traces to: DOME-R12, getOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the data space has no onboarding  
+**When** I send GET /domeBridge/v1/onboarding  
+**Then** I receive 404 Not Found

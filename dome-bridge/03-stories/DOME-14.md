@@ -14,7 +14,7 @@ Traces to: DOME-R14, DOME-R17, DOME-R20, DOME-R23, BP-DOME.10, AD-07, AD-08, I5,
 
 ### How
 
-POST /domeBridge/v1/onboarding/deactivation with If-Match. The answer is 202 with state DEACTIVATING; the result is read with GET /domeBridge/v1/onboarding. The Bridge first withdraws every live offering (one with a domeOfferingId that is not WITHDRAWN); if one withdrawal fails, the onboarding goes back to CONNECTED and deactivationFailure names the remaining offerings (Q3). Publish and align are refused while DEACTIVATING. After the withdrawals the Bridge deletes the secret in OpenBao and removes the reference (DOME-R14); if it may not delete, the Federation Manager removes the secret by hand (BP-DOME.10). An offering that is PUBLISHING, ALIGNING or WITHDRAWING when deactivation starts first ends that work; then the Bridge withdraws it if it is live (A14).
+POST /domeBridge/v1/onboarding/deactivation with If-Match. The answer is 202 with state DEACTIVATING; the result is read with GET /domeBridge/v1/onboarding. The Bridge first withdraws every live offering (one with a domeOfferingId that is not WITHDRAWN); if one withdrawal fails, the onboarding goes back to CONNECTED and deactivationFailure names the remaining offerings (Q3). A FAILED record without a domeOfferingId is looked up once in DOME before it is recorded as WITHDRAWN (step 2, V22). When the Bridge may not delete the secret, the onboarding holds secretRemovalRequired true (V27). Publish and align are refused while DEACTIVATING. After the withdrawals the Bridge deletes the secret in OpenBao and removes the reference (DOME-R14); if it may not delete, the Federation Manager removes the secret by hand (BP-DOME.10). An offering that is PUBLISHING, ALIGNING or WITHDRAWING when deactivation starts first ends that work; then the Bridge withdraws it if it is live (A14).
 
 ### Notes
 
@@ -30,7 +30,7 @@ Acceptance Criteria:
 Traces to: DOME-R17, deactivateOnboarding  
 **Given** I am authenticated with the Federation Manager role  
 **And** the onboarding has state CONNECTED  
-**And** no offering is published  
+**And** no offering is live and none is in work  
 **When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
 **Then** I receive 202 Accepted with state DEACTIVATING  
 **And** GET /domeBridge/v1/onboarding later answers state DEACTIVATED
@@ -54,7 +54,10 @@ Traces to: DOME-R17, Q3, deactivateOnboarding
 **And** DOME refuses the withdrawal of svc-2  
 **When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
 **Then** I receive 202 Accepted  
-**And** GET /domeBridge/v1/onboarding later answers state CONNECTED with a deactivationFailure of type urn:problem-type:simpl:domeBridge:offeringsStillPublished whose remainingOfferings holds svc-2
+**And** GET /domeBridge/v1/onboarding later answers state CONNECTED with a deactivationFailure of type urn:problem-type:simpl:domeBridge:offeringsStillPublished whose remainingOfferings holds svc-2  
+**And** svc-1 has state WITHDRAWN  
+**And** svc-2 has state FAILED with its domeOfferingId  
+**And** the DOME credential secret still exists in OpenBao
 
 **AC4 (corner)**  
 Traces to: deactivateOnboarding  
@@ -75,7 +78,7 @@ Traces to: DOME-R23, deactivateOnboarding
 Traces to: DOME-R14, deactivateOnboarding  
 **Given** I am authenticated with the Federation Manager role  
 **And** the onboarding has state CONNECTED  
-**And** no offering is published  
+**And** no offering is live and none is in work  
 **When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
 **Then** I receive 202 Accepted  
 **And** GET /domeBridge/v1/onboarding later answers state DEACTIVATED  
@@ -112,12 +115,13 @@ Traces to: DOME-R17, DOME-R20, deactivateOnboarding
 Traces to: DOME-R14, AD-08, deactivateOnboarding  
 **Given** I am authenticated with the Federation Manager role  
 **And** the onboarding has state CONNECTED  
-**And** no offering is published  
+**And** no offering is live and none is in work  
 **And** the Bridge is not allowed to delete the secret  
 **When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
 **Then** I receive 202 Accepted  
 **And** the onboarding later has state DEACTIVATED  
-**And** the technical log says that the secret must be removed by hand
+**And** the technical log says that the secret must be removed by hand  
+**And** GET /domeBridge/v1/onboarding answers secretRemovalRequired true
 
 **AC11 (corner)**  
 Traces to: deactivateOnboarding  
@@ -171,6 +175,33 @@ Traces to: DOME-R17, A14, deactivateOnboarding
 **And** DOME rejects the offering  
 **When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
 **Then** I receive 202 Accepted with state DEACTIVATING  
-**And** svc-1 later has state FAILED with no domeOfferingId  
+**And** svc-1 later has state WITHDRAWN with no domeOfferingId  
 **And** no withdrawal for svc-1 reaches DOME  
 **And** the onboarding later has state DEACTIVATED
+
+**AC16 (corner)**  
+Traces to: DOME-R17, deactivateOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED with a deactivationFailure that names svc-2  
+**And** svc-2 has state FAILED with a domeOfferingId  
+**And** DOME now accepts the withdrawal  
+**When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
+**Then** I receive 202 Accepted with state DEACTIVATING  
+**And** GET /domeBridge/v1/onboarding later answers state DEACTIVATED  
+**And** svc-2 has state WITHDRAWN
+
+**AC17 (corner)**  
+Traces to: deactivateOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED and version 3  
+**When** I send POST /domeBridge/v1/onboarding/deactivation with If-Match "2"  
+**Then** I receive 412 Precondition Failed with problem type urn:problem-type:simpl:domeBridge:versionMismatch  
+**And** the onboarding still has state CONNECTED
+
+**AC18 (corner)**  
+Traces to: deactivateOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**When** I send POST /domeBridge/v1/onboarding/deactivation without If-Match  
+**Then** I receive 428 Precondition Required with problem type urn:problem-type:simpl:domeBridge:versionRequired  
+**And** the onboarding still has state CONNECTED

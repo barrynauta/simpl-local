@@ -13,6 +13,7 @@ Feature: DOME-4 [API] Federation Manager changes the DOME environment of the dis
     When I send PUT /domeBridge/v1/discoveryConfiguration with environment production and If-Match "2"
     Then I receive 200 OK with environment production and version 3
     And the ETag header is "3"
+    And a later search goes to the base URL declared for production
 
   @AC_DOME-4_AC2 @main @DOME-R02 @putDiscoveryConfiguration
   Scenario: DOME-4 AC2 (main)

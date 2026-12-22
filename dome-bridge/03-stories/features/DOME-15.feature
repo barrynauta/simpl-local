@@ -12,13 +12,13 @@ Feature: DOME-15 [API] Governance Authority AI services publish an AI service as
     And DOME accepts the offering
     When I send POST /domeBridge/v1/offerings with aiServiceId svc-1, aiServiceVersion 1.0 and a description that satisfies the DOME publication schema
     Then I receive 202 Accepted with state PUBLISHING
-    And GET /domeBridge/v1/offerings/svc-1 later answers state PUBLISHED with a domeOfferingId and an href to DOME
+    And GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state PUBLISHED with a domeOfferingId and an href to DOME
 
   @AC_DOME-15_AC2 @main @DOME-R18 @publishOffering
   Scenario: DOME-15 AC2 (main)
     Given the onboarding has state APPROVED
     And I call with the service account of the GA AI services
-    When I send POST /domeBridge/v1/offerings with aiServiceId svc-1 and aiServiceVersion 1.0
+    When I send POST /domeBridge/v1/offerings with aiServiceId svc-1 and aiServiceVersion 1.0 and a valid description
     Then I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:notOnboarded
     And no call reaches DOME
 
@@ -33,9 +33,9 @@ Feature: DOME-15 [API] Governance Authority AI services publish an AI service as
   @AC_DOME-15_AC4 @main @DOME-R18 @Q11 @getOffering
   Scenario: DOME-15 AC4 (main)
     Given the onboarding has state CONNECTED
-    And DOME is unavailable for every attempt to create the offering for svc-1
+    And DOME answers 503 to every attempt to create the offering for svc-1
     When the Bridge has made its first attempt and 3 retries
-    Then GET /domeBridge/v1/offerings/svc-1 answers state FAILED with a failureReason and attempts 4
+    Then GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason and attempts 4
 
   @AC_DOME-15_AC5 @corner @DOME-R18 @publishOffering
   Scenario: DOME-15 AC5 (corner)
@@ -57,12 +57,12 @@ Feature: DOME-15 [API] Governance Authority AI services publish an AI service as
     When I send POST /domeBridge/v1/offerings with aiServiceId svc-1 and aiServiceVersion 1.0
     Then I receive 401 Unauthorized
 
-  @AC_DOME-15_AC8 @corner @DOME-R18 @Q11 @getOffering
-  Scenario: DOME-15 AC8 (corner)
+  @AC_DOME-15_AC8 @main @DOME-R18 @Q11 @getOffering
+  Scenario: DOME-15 AC8 (main)
     Given the onboarding has state CONNECTED
-    And DOME rejects the offering for svc-1 with the reason category missing
+    And DOME answers 400 to the create for svc-1 with the reason category missing
     When the Bridge has made its first attempt
-    Then GET /domeBridge/v1/offerings/svc-1 answers state FAILED with a failureReason that contains category missing and attempts 1
+    Then GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason that contains category missing and attempts 1
 
   @AC_DOME-15_AC9 @corner @DOME-R23 @publishOffering
   Scenario: DOME-15 AC9 (corner)
@@ -71,7 +71,8 @@ Feature: DOME-15 [API] Governance Authority AI services publish an AI service as
     And DOME accepts the offering
     When I send POST /domeBridge/v1/offerings with aiServiceId svc-1, aiServiceVersion 1.0 and a description that satisfies the DOME publication schema
     Then I receive 202 Accepted
-    And the structured log holds one audit entry with the service account, the time, the action publishOffering and the result accepted
+    And the structured log holds one audit entry for the request with the service account, the time, the action publishOffering and the result accepted
+    And after the publication ends a second entry with the result success
 
   @AC_DOME-15_AC10 @corner @DOME-R18 @publishOffering
   Scenario: DOME-15 AC10 (corner)
@@ -173,3 +174,104 @@ Feature: DOME-15 [API] Governance Authority AI services publish an AI service as
     When the Bridge retries
     Then the look up by the external reference takes the new offering, not the retired one
     And DOME holds one offering for svc-1 that is not retired
+
+  @AC_DOME-15_AC21 @corner @DOME-R18 @publishOffering
+  Scenario: DOME-15 AC21 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And svc-1 version 1.0 has state PUBLISHING
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with its description again
+    Then I receive 200 OK with the existing record
+    And there is one record and DOME holds one offering for svc-1
+
+  @AC_DOME-15_AC22 @corner @DOME-R18 @publishOffering
+  Scenario: DOME-15 AC22 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And no record exists for svc-1
+    When two identical POST /domeBridge/v1/offerings requests for svc-1 version 1.0 with a valid description arrive at the same moment
+    Then one answer is 202 Accepted and the other is 200 OK with the same record
+    And there is one record and DOME holds one offering for svc-1
+
+  @AC_DOME-15_AC23 @corner @DOME-R19 @publishOffering
+  Scenario: DOME-15 AC23 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And svc-1 version 1.0 has state PUBLISHING
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.1 with a valid description
+    Then I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
+
+  @AC_DOME-15_AC24 @corner @DOME-R18 @publishOffering @getOffering
+  Scenario: DOME-15 AC24 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And DOME answers 429 to the first attempt to create the offering for svc-1 and accepts the first retry
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description
+    Then GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state PUBLISHED with attempts 2
+
+  @AC_DOME-15_AC25 @corner @DOME-R18 @publishOffering @getOffering
+  Scenario: DOME-15 AC25 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And DOME answers 422 to the create for svc-1 with a reason
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description
+    Then GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with that failureReason and attempts 1
+    And the create is not retried
+
+  @AC_DOME-15_AC26 @corner @DOME-R17 @DOME-R18 @AD-07 @publishOffering @getOffering
+  Scenario: DOME-15 AC26 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And DOME creates the offering for svc-1 on the last attempt and the answer times out, after 3 failed attempts
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description
+    Then the Bridge looks the offering up in DOME before it records the result
+    And GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a domeOfferingId
+
+  @AC_DOME-15_AC27 @corner @DOME-R18 @publishOffering @getOffering
+  Scenario: DOME-15 AC27 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And DOME refuses the credentials of the data space
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description
+    Then GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason that names the credentials and attempts 1
+    And the create is not retried
+
+  @AC_DOME-15_AC28 @corner @DOME-R18 @publishOffering @getOffering
+  Scenario: DOME-15 AC28 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And the DOME credential secret is missing or cannot be read
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description
+    Then GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason that names the credentials and attempts 1
+    And no call reaches DOME
+
+  @AC_DOME-15_AC29 @corner @DOME-R17 @publishOffering
+  Scenario: DOME-15 AC29 (corner)
+    Given the data space was deactivated
+    And I call with the service account of the GA AI services
+    And svc-1 has state WITHDRAWN
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description
+    Then I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:notOnboarded
+    And no call reaches DOME
+
+  @AC_DOME-15_AC30 @corner @publishOffering
+  Scenario: DOME-15 AC30 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    When I send POST /domeBridge/v1/offerings with aiServiceVersion 1.0 and a description and no aiServiceId
+    Then I receive 400 Bad Request with a problem body whose invalidParams names aiServiceId
+
+  @AC_DOME-15_AC31 @corner @publishOffering
+  Scenario: DOME-15 AC31 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    When I send POST /domeBridge/v1/offerings with an aiServiceId of 201 characters, aiServiceVersion 1.0 and a description
+    Then I receive 400 Bad Request with a problem body whose invalidParams names aiServiceId
+
+  @AC_DOME-15_AC32 @corner @getOffering
+  Scenario: DOME-15 AC32 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And no offering exists for svc-9
+    When I send GET /domeBridge/v1/offerings/svc-9
+    Then I receive 404 Not Found

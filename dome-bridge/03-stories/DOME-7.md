@@ -14,7 +14,7 @@ Traces to: DOME-R05, DOME-R06, DOME-R07, DOME-R08, DOME-R10, DOME-R27, BP-DOME.0
 
 ### How
 
-Query Mapper Adapter contract (catalogue team, I4): its search scopes operation lists DOME only when the Bridge says discovery is enabled (read from the Bridge, kept at most 60 seconds; not offered while the Bridge is down); search takes a scope parameter; the answer has the data space results and a DOME block with offerings, total, unsupportedCriteria and status OK, DEGRADED (DOME failed) or ERROR (AD-04). The adapter waits at most 11 seconds for the Bridge; on a timeout or a Bridge fault the status is ERROR. Additions to the contract: openapi/query-mapper-adapter-delta-v1.yaml. DOME offerings skip the Policy Filter (DOME-R08). The quality filter and the quality rating apply to data space results only (DOME-R27).
+Query Mapper Adapter contract (catalogue team, I4): its search scopes operation lists DOME only when the Bridge says discovery is enabled (read from the Bridge, kept at most 60 seconds; not offered while the Bridge is down); search takes a scope parameter; the answer has the data space results and a DOME block with offerings, total, unsupportedCriteria page and size, and status OK, DEGRADED (DOME failed, or the Bridge says discovery is not enabled) or ERROR (AD-04). The optional parameters domePage and domeSize page the DOME list and are passed to searchDome (step 2, V24). On 409 discoveryNotEnabled the adapter returns the data space results with status DEGRADED and drops the scope status it keeps (V25). In advanced search only equality criteria become filters; a criterion with another operator is dropped and named in unsupportedCriteria (V26). The adapter waits at most 11 seconds for the Bridge; on a timeout or a Bridge fault the status is ERROR. Additions to the contract: openapi/query-mapper-adapter-delta-v1.yaml. DOME offerings skip the Policy Filter (DOME-R08). The quality filter and the quality rating apply to data space results only (DOME-R27).
 
 ### Notes
 
@@ -28,7 +28,7 @@ Independent test: with discovery enabled and stubs for the catalogue and the Bri
 Acceptance Criteria:
 
 **AC1 (main)**  
-Traces to: DOME-R05, I4 (search scopes of the Query Mapper Adapter)  
+Traces to: DOME-R05, I4, getSearchScopes  
 **Given** discovery is enabled for the data space  
 **And** I am an authenticated Consumer  
 **When** I request the search scopes  
@@ -36,7 +36,7 @@ Traces to: DOME-R05, I4 (search scopes of the Query Mapper Adapter)
 **And** the scopes contain DOME
 
 **AC2 (main)**  
-Traces to: DOME-R05, I4 (search scopes of the Query Mapper Adapter)  
+Traces to: DOME-R05, I4, getSearchScopes  
 **Given** no discovery configuration exists  
 **And** I am an authenticated Consumer  
 **When** I request the search scopes  
@@ -79,7 +79,7 @@ Traces to: DOME-R05
 **Given** no discovery configuration exists  
 **When** I search with scopes DATA_SPACE and DOME  
 **Then** I receive 400 Bad Request with problem type urn:problem-type:simpl:catalogue:scopeNotAvailable  
-**And** no call reaches the Bridge
+**And** no search call reaches the Bridge
 
 **AC8 (corner)**  
 Traces to: DOME-R08  
@@ -126,11 +126,11 @@ Traces to: DOME-R10, DOME-R11, DOME-R25, quickSearch
 **AC13 (corner)**  
 Traces to: DOME-R11, quickSearch  
 **Given** discovery is enabled  
-**And** the Bridge answers 500  
+**And** the Bridge answers 500 with a body that contains the text internal-detail  
 **When** I search with scopes DATA_SPACE and DOME  
 **Then** I receive 200 OK with the data space results  
 **And** an empty DOME offerings list with DOME status ERROR  
-**And** no detail of the fault
+**And** the answer does not contain internal-detail
 
 **AC14 (main)**  
 Traces to: DOME-R27, advancedSearch  
@@ -139,3 +139,48 @@ Traces to: DOME-R27, advancedSearch
 **When** I use advanced search with a criterion on colour and scopes DATA_SPACE and DOME  
 **Then** I receive 200 OK  
 **And** the DOME block names colour in unsupportedCriteria
+
+**AC15 (corner)**  
+Traces to: DOME-R10, DOME-R11, AD-04, quickSearch  
+**Given** discovery is enabled  
+**And** the Bridge answers 502 with problem type urn:problem-type:simpl:domeBridge:domeError  
+**When** I search with scopes DATA_SPACE and DOME  
+**Then** I receive 200 OK with the data space results  
+**And** an empty DOME offerings list with DOME status DEGRADED
+
+**AC16 (corner)**  
+Traces to: DOME-R05, DOME-R10, quickSearch, getSearchScopes  
+**Given** the adapter read that discovery is enabled  
+**And** discovery was removed 10 seconds ago  
+**And** the Bridge answers the search with 409 and problem type urn:problem-type:simpl:domeBridge:discoveryNotEnabled  
+**When** I search with scopes DATA_SPACE and DOME  
+**Then** I receive 200 OK with the data space results  
+**And** an empty DOME offerings list with DOME status DEGRADED  
+**And** a following request for the search scopes does not list DOME
+
+**AC17 (main)**  
+Traces to: DOME-R06, AD-04, quickSearch  
+**Given** discovery is enabled  
+**When** I search for translation with scopes DATA_SPACE and DOME  
+**Then** the Bridge receives a search with text translation
+
+**AC18 (main)**  
+Traces to: DOME-R27, advancedSearch  
+**Given** discovery is enabled  
+**When** I use advanced search with the criterion category equals AI with scopes DATA_SPACE and DOME  
+**Then** the Bridge receives a search with the filter category AI
+
+**AC19 (corner)**  
+Traces to: DOME-R27, advancedSearch  
+**Given** discovery is enabled  
+**When** I use advanced search with a criterion on category with an operator other than equality with scopes DATA_SPACE and DOME  
+**Then** the Bridge receives a search without a filter on category  
+**And** the DOME block names category in unsupportedCriteria
+
+**AC20 (corner)**  
+Traces to: DOME-R07, AD-04, quickSearch  
+**Given** discovery is enabled  
+**And** the Bridge holds 25 matching offerings  
+**When** I search with scopes DATA_SPACE and DOME, domePage 1 and domeSize 20  
+**Then** the Bridge receives a search with page 1 and size 20  
+**And** the DOME block holds 5 offerings with page 1, size 20 and total 25

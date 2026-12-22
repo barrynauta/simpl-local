@@ -33,7 +33,8 @@ Traces to: DOME-R02, putDiscoveryConfiguration
 **And** the deployment declares the DOME environment production  
 **When** I send PUT /domeBridge/v1/discoveryConfiguration with environment production and If-Match "2"  
 **Then** I receive 200 OK with environment production and version 3  
-**And** the ETag header is "3"
+**And** the ETag header is "3"  
+**And** a later search goes to the base URL declared for production
 
 **AC2 (main)**  
 Traces to: DOME-R02, putDiscoveryConfiguration  

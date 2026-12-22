@@ -1,6 +1,6 @@
 # DOME Marketplace Bridge: architecture (step 2)
 
-Status: draft for approval. Approver: architect. Drafted from the step 1 draft against the Simpl-Open baseline in [STANDARDS.md](../STANDARDS.md): the technology stack of the integration domain, the API guidelines, and the SAIL engine rules. Rule ids are the numbered rules of factory step 11 for the Simpl-Open factory project (277 rules; A9). The engine families DDD, MACH, MSV, REUSE and NFR have no numbered rule in that set, so a decision that rests only on them says none. Open points are in [QUESTIONS.md](QUESTIONS.md).
+Status: approved 22 Dec 2026; validation/approvals.json holds the approved version. Approver: architect. Drafted from the step 1 draft against the Simpl-Open baseline in [STANDARDS.md](../STANDARDS.md): the technology stack of the integration domain, the API guidelines, and the SAIL engine rules. Rule ids are the numbered rules of factory step 11 for the Simpl-Open factory project (277 rules; A9). The engine families DDD, MACH, MSV, REUSE and NFR have no numbered rule in that set, so a decision that rests only on them says none. Open points are in [QUESTIONS.md](QUESTIONS.md).
 
 Traces to: DOME-R01 to DOME-R27, BP-DOME.01 to BP-DOME.12
 
@@ -90,7 +90,7 @@ stateDiagram-v2
   Deactivated --> Requested: request again
 ```
 
-State names are proposed (A3). Only Connected allows publication and a profile update; in Deactivating, publish and align are refused. A request in Requested or Clarification requested can be withdrawn. The Bridge prepares the request, each correction, the withdrawal and each profile change; the Federation Manager sends them through the channel DOME gives (Q14, O4). A profile change stays pending until the Federation Manager records that DOME confirmed or refused it. The DOME environment is chosen with the request, stays with the onboarding and each offering record, and cannot change while Connected.
+The state names are those of A3, confirmed by the step 2 approval (V31). Only Connected allows publication and a profile update; in Deactivating, publish and align are refused. A request in Requested or Clarification requested can be withdrawn. The Bridge prepares the request, each correction, the withdrawal and each profile change; the Federation Manager sends them through the channel DOME gives (Q14, O4). A profile change stays pending until the Federation Manager records that DOME confirmed or refused it. The DOME environment is chosen with the request, stays with the onboarding and each offering record, and cannot change while Connected.
 
 Deactivation that starts while an offering is Publishing, Aligning or Withdrawing waits until that work ends, then withdraws the offering if it is live (A14). While a profile change is pending, a second one is refused with 409 invalidState until the answer of DOME to the first is recorded (A15).
 
@@ -108,12 +108,12 @@ stateDiagram-v2
   Withdrawing --> Withdrawn: DOME offering retired
   Withdrawing --> Failed: DOME rejected or retries spent (Q11)
   Failed --> Publishing: publish request again, same or new version (a live offering is patched)
-  Failed --> Withdrawing: withdraw, the offering is live in DOME
-  Failed --> Withdrawn: withdraw, never created in DOME, no call to DOME (DOME-R18)
+  Failed --> Withdrawing: withdraw, the offering is live in DOME (or found by one lookup)
+  Failed --> Withdrawn: withdraw, no domeOfferingId and not found by one lookup (DOME-R18)
   Withdrawn --> Publishing: publish request again, same or new version (a new DOME offering)
 ```
 
-An offering with a domeOfferingId that is not Withdrawn is live in DOME. Withdrawal and deactivation retire every live offering. A record without a domeOfferingId was never created and is only recorded as Withdrawn. A publish request on a Withdrawn record creates a new DOME offering; the retired one stays retired, and the record holds the id of the new one only (A13).
+An offering with a domeOfferingId that is not Withdrawn is live in DOME. Withdrawal and deactivation retire every live offering. A create whose answer timed out may still have reached DOME. So when the last create attempt times out, the Bridge looks the offering up by the external reference (A16) before it records Failed, and keeps the id when it is found. A delete or a deactivation of a Failed record without a domeOfferingId looks it up once before it records Withdrawn; a found offering is retired (V22). A publish request on a Withdrawn record creates a new DOME offering; the retired one stays retired, and the record holds the id of the new one only (A13).
 
 | State of the record | POST, same version | POST, other version | PUT | DELETE | GET |
 |---|---|---|---|---|---|
@@ -122,8 +122,8 @@ An offering with a domeOfferingId that is not Withdrawn is live in DOME. Withdra
 | Published | 200, the record | 409 invalidState | 202 Aligning | 202 Withdrawing | 200 |
 | Aligning | 200, the record | 409 invalidState | 409 invalidState | 409 invalidState | 200 |
 | Withdrawing | 200, the record | 409 invalidState | 409 invalidState | 409 invalidState | 200 |
-| Failed | 202 Publishing | 202 Publishing, the new version (A12) | 409 invalidState | 202: Withdrawing when live, else Withdrawn | 200 |
-| Withdrawn | 202 Publishing, a new DOME offering (A13) | 202 Publishing, the new version, a new DOME offering (A12, A13) | 409 invalidState | 409 invalidState | 200 |
+| Failed | 202 Publishing (409 notOnboarded unless Connected) | 202 Publishing, the new version (A12; 409 notOnboarded unless Connected) | 409 invalidState | 202: Withdrawing when live, else Withdrawn after one lookup (V22) | 200 |
+| Withdrawn | 202 Publishing, a new DOME offering (A13; 409 notOnboarded unless Connected) | 202 Publishing, the new version, a new DOME offering (A12, A13; 409 notOnboarded unless Connected) | 409 invalidState | 409 invalidState | 200 |
 
 ## 4. Sequences
 
@@ -154,19 +154,21 @@ sequenceDiagram
   CCA-->>C: one result view, DOME origin shown
 ```
 
-Advanced search criteria are mapped with the DOME search schema: a criterion that is a field of that schema goes to DOME as a TMF620 filter. The Bridge drops any other criterion, searches with the rest and names it in unsupportedCriteria; the Query Mapper Adapter passes that on to the client (DOME-R27). A 400 is for malformed requests only.
+Advanced search criteria are mapped with the DOME search schema: a criterion that is a field of that schema goes to DOME as a TMF620 filter. Only an equality criterion becomes a filter: the Query Mapper Adapter drops a criterion with another operator and names it in unsupportedCriteria (V26). The Bridge drops any other criterion it cannot take, searches with the rest and names it in unsupportedCriteria; the Query Mapper Adapter passes that on to the client (DOME-R27). A 400 is for malformed requests only.
 
-The Query Mapper Adapter offers the DOME scope only when the Bridge says discovery is enabled. When the Bridge is down the scope is not offered.
+The Query Mapper Adapter offers the DOME scope only when the Bridge says discovery is enabled. When the Bridge is down the scope is not offered. The adapter passes domePage and domeSize of the client to searchDome as page and size, and returns them in the DOME block (V24).
 
 ### 4.2 Failure exit: DOME slow or down (BP-DOME.04, DOME-R10)
 
-The Bridge call to DOME times out or the circuit is open. The Bridge answers 503 with the problem type `domeUnavailable`; the whole search answers within 12 seconds (5 seconds per call, 1 retry, Q6 and DOME-R25). The Query Mapper Adapter returns the data space results with `dome.status = DEGRADED` and an empty DOME list. The Consumer sees the data space results and a notice that DOME results are not available.
+The Bridge call to DOME times out or the circuit is open. The Bridge answers 503 with the problem type `domeUnavailable`; the whole search answers within 12 seconds (5 seconds per call, 1 retry, Q6 and DOME-R25), and the Bridge itself answers within 10.5 seconds (step 3, V8). The Query Mapper Adapter returns the data space results with `dome.status = DEGRADED` and an empty DOME list. The Consumer sees the data space results and a notice that DOME results are not available.
 
 The Query Mapper Adapter waits at most 11 seconds for the Bridge. On a timeout or a fault of the Bridge itself it returns the data space results with `dome.status = ERROR` and an empty DOME list, and the Consumer sees a generic DOME error notice.
 
 ### 4.3 Failure exit: DOME returns an error (BP-DOME.04, DOME-R11)
 
 The Bridge logs the DOME status and body in the technical log with a correlation id, and answers 502 with the problem type `domeError` and no DOME detail. The Query Mapper Adapter treats it as degraded, as in 4.2: the Consumer sees the DOME part as degraded. Only a fault of the Bridge itself (a 500, no answer within 11 seconds) gives the DOME part in error with a generic notice (DOME-R11); the search as a whole does not fail.
+
+When discovery was removed and the adapter still offers the DOME scope from the status it keeps, the Bridge answers 409 discoveryNotEnabled. The adapter then returns the data space results with `dome.status = DEGRADED` and an empty DOME list, and drops the status it keeps (V25).
 
 ### 4.4 Federation Manager removes the discovery configuration with a stale version (BP-DOME.02)
 
@@ -208,7 +210,7 @@ sequenceDiagram
   BR-->>AIS: 200, state Published, DOME link
 ```
 
-Alignment (PUT) and withdrawal (DELETE) follow the same shape. A withdrawal sets the DOME offering lifecycle status to retired (TMF620) rather than deleting it (A6). A work item whose lease expired, for example after a restart, is picked up again by any replica. Before a create is retried, the Bridge looks the offering up in DOME by a stable external reference: the data space and aiServiceId, in the TMF620 attribute the DOME initiative names (A16; the attribute name is open, O6). A retired offering does not count as found (A13).
+Alignment (PUT) and withdrawal (DELETE) follow the same shape. A withdrawal sets the DOME offering lifecycle status to retired (TMF620) rather than deleting it (A6). A work item whose lease expired, for example after a restart, is picked up again by any replica. Before a create is retried, the Bridge looks the offering up in DOME by a stable external reference: the data space and aiServiceId, in the TMF620 attribute the DOME initiative names (A16; the attribute name is open, O6). A retired offering does not count as found (A13). The same lookup runs when the last create attempt times out, before Failed is recorded (V22).
 
 ### 4.6 Deactivation of the onboarding (BP-DOME.10)
 
@@ -221,11 +223,14 @@ sequenceDiagram
   FM->>BR: POST /domeBridge/v1/onboarding/deactivation, If-Match
   BR-->>FM: 202 Accepted, state Deactivating
   BR->>BR: wait until offerings that are Publishing, Aligning or Withdrawing end that work
+  loop every Failed offering without a domeOfferingId
+    BR->>D: look the offering up once (A16, V22)
+  end
   loop every live offering
     BR->>D: retire the offering (TMF620)
   end
   alt every withdrawal succeeded
-    BR->>SEC: delete the DOME credential secret
+    BR->>SEC: delete the DOME credential secret (if refused, secretRemovalRequired = true)
     BR->>BR: state Deactivated, secret reference removed
   else a withdrawal failed
     BR->>BR: state Connected, remaining offerings recorded
@@ -241,7 +246,7 @@ sequenceDiagram
 | I1 | GA UI (Federation Manager) | Bridge | listDomeEnvironments | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
 | I2 | GA UI | Bridge | getDiscoveryConfiguration, putDiscoveryConfiguration, deleteDiscoveryConfiguration | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
 | I3 | Query Mapper Adapter | Bridge | searchDome, getSearchScopeStatus | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
-| I4 | Catalogue Client Application | Query Mapper Adapter | getSearchScopes; quickSearch and advancedSearch with the scope parameter; DOME block with status, origin and unsupportedCriteria | openapi/query-mapper-adapter-delta-v1.yaml (compatible additions) | catalogue team | existing, modified |
+| I4 | Catalogue Client Application | Query Mapper Adapter | getSearchScopes; quickSearch and advancedSearch with the scope parameter; DOME block with status, origin, unsupportedCriteria, page and size; domePage and domeSize parameters | openapi/query-mapper-adapter-delta-v1.yaml (compatible additions) | catalogue team | existing, modified |
 | I5 | GA UI | Bridge | getOnboarding, requestOnboarding, prepareOnboardingCorrection, withdrawOnboardingRequest, recordOnboardingDecision, putPublicationConnection, patchOnboardingProfile, recordProfileDecision, deactivateOnboarding | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
 | I6 | GA AI services | Bridge | publishOffering, alignOffering, withdrawOffering, getOffering | openapi/dome-bridge-v1.yaml | SC3 DOME team | new |
 | I7 | Bridge | Schema Manager | getSchemaByType (DOME_SEARCH, DOME_PUBLICATION), loadSchema. The Bridge reads on start, when a schema is not in memory, and checks the version every 5 minutes | openapi/schema-manager-delta-v1.yaml (compatible addition, S2) | schema team | existing, modified |
@@ -252,13 +257,13 @@ sequenceDiagram
 ## 6. Mechanisms
 
 - **Security.** Bearer tokens from the Identity Provider of the Governance Authority. Configuration operations (I1, I2, I5) need the Federation Manager role, checked by Tier 1 Authorisation and again in the Bridge (DOME-R23). I3 (search and search scope status) needs the Query Mapper Adapter service account (ADR-02 of RI-DOME-01); the discovery configuration itself stays with the Federation Manager. I6 needs the AI services client role (A4): only the GA AI services account orders publish, align or withdraw. The Federation Manager role views the configuration and the onboarding status (DOME-R23). 401 without a valid token, 403 without the role. The Bridge has no ingress outside the agent (DOME-R22). DOME credentials sit in OpenBao (Q4); never logged, never returned. Clients reach the Bridge over HTTPS only (A11, API-25). Rules: OWASP-02, OWASP-03, OWASP-08, OWASP-10, ARCH-30, ARCH-32, SEC-05, SEC-07, CODE-31.
-- **Errors.** One problem format, RFC 9457, `application/problem+json`, problem types `urn:problem-type:simpl:domeBridge:<name>`, also for badRequest, unauthorized, forbidden and notFound; every operation can answer 500 internalError. DOME errors never pass through (DOME-R11). Rules: API-44, API-45, API-46.
+- **Errors.** One problem format, RFC 9457, `application/problem+json`, problem types `urn:problem-type:simpl:domeBridge:<name>`, also for badRequest, unauthorized, forbidden and notFound, and for offeringsStillPublished (in deactivationFailure of the onboarding, V28); every operation can answer 500 internalError. DOME errors never pass through (DOME-R11). Rules: API-44, API-45, API-46.
 - **Concurrency.** Optimistic: every configuration carries a version, returned as ETag; update and delete need If-Match; a mismatch is 412 `versionMismatch`; a missing If-Match is 428 (A2). Offerings are exempt ([ADR 0001](../adr/0001-offering-concurrency.md)): a change during Publishing or Aligning answers 409 and the AI services retry.
-- **Resilience.** Camel Resilience4j circuit breaker and timeout on every DOME call (Q6 numbers); retries with increasing delay for publication only, for technical errors only, never after a DOME rejection (Q11). Search is never retried more than once (DOME-R25). Rules: ARCH-33, ARCH-34, CODE-46.
-- **Audit record.** Every configuration change and every publication action writes one entry to the structured log with the user or service account, the time, the action and the result (DOME-R23).
+- **Resilience.** Camel Resilience4j circuit breaker and timeout on every DOME call (Q6 numbers); retries with increasing delay for publication only, for technical errors only, never after a DOME rejection (Q11, 3 retries). A technical error is: no answer within 5 seconds, a connection error, 408, 429 or 5xx. Every other 4xx, 401 and 403 included, is a rejection. The retry delays are 10, 30 and 90 seconds and the lease of a work item is 2 minutes; both are deployment values, so tests can shorten them (V21). Search is never retried more than once (DOME-R25). For the circuit breaker, one failure is one DOME call attempt that times out, cannot connect or gets a 5xx; a 4xx is not a failure (V23). Rules: ARCH-33, ARCH-34, CODE-46.
+- **Audit record.** Every configuration change and every publication action writes one entry to the structured log with the user or service account, the time, the action and the result (DOME-R23). An asynchronous action writes an entry with the result accepted at the request and a second entry with the final result when the work ends (step 3, V3).
 - **Idempotency.** One offering record per AI service. A repeated POST for the same AI service id and version returns the record only while it is Publishing, Published, Aligning or Withdrawing; in Failed or Withdrawn it starts a new attempt and answers 202, for the same or a new version. While the record is Publishing, Published, Aligning or Withdrawing, a POST with another version answers 409 invalidState (use PUT when Published). Rules: none.
-- **Work items.** Publication, alignment, withdrawal and deactivation are persisted work items in PostgreSQL with a lease and a next attempt time; expired leases are picked up again. Rules: ARCH-33.
-- **Schemas.** Loaded on start and when not in memory, so every replica has them; the version is checked every 5 minutes. Rules: none.
+- **Work items.** Publication, alignment, withdrawal and deactivation are persisted work items in PostgreSQL with a lease (2 minutes, deployment value) and a next attempt time; expired leases are picked up again. Rules: ARCH-33.
+- **Schemas.** The Bridge loads a schema into the Schema Manager (loadSchema) when discovery is enabled and when the publication connection is configured. It reads it (getSchemaByType) on start and when it is not in memory, so every replica has it, and checks the version every 5 minutes (V30). A schema lists its fields with name and type; the DOME fields come from the DOME search schema shipped with each Bridge release (Q10, O2; V20). Rules: none.
 - **Configuration over customisation.** DOME environments and quick-search attributes come from Helm values of the sub-chart (DOME-R09, AD-09). Rules: CODE-49, OPS-29.
 - **Logging and metrics.** Structured logs with a correlation id taken from the incoming request; metrics for DOME latency, errors and circuit state. Rules: CODE-20, CODE-26, CODE-30, CODE-52.
 
@@ -269,14 +274,14 @@ sequenceDiagram
 | AD-01 | The Bridge is a Spring Boot 4 service on Java 25 using Apache Camel 4 as integration framework, built as ports and adapters: a domain core, inbound REST adapters, outbound adapters for DOME (Camel routes, with simpl-http-client for the outgoing calls underneath them), the Schema Manager and PostgreSQL (JDBC, Liquibase migrations). | Plain Spring WebClient without Camel; integration logic inside the Query Mapper Adapter | design | CODE-11, CODE-12, CODE-47, CODE-48; ADR-01 of RI-DOME-01 (Camel) | DOME-R22, R24 |
 | AD-02 | TMF620 is translated only in the Bridge's DOME adapter (anti-corruption layer). No TMF620 type crosses the Bridge's northbound API. | Expose TMF620 to the Query Mapper Adapter | design | ARCH-05 | DOME-R06, R07, R22 |
 | AD-03 | One discovery configuration per data space, a singleton resource `/domeBridge/v1/discoveryConfiguration` | A collection of configurations per environment | contract | API-28 | DOME-R01, R02, Q9 |
-| AD-04 | Search results come back in two lists, data space results and DOME offerings, each with its own total and paging; the DOME block carries a status OK, DEGRADED (DOME failed) or ERROR (the Bridge failed or took more than 11 seconds). | Interleaved, re-ranked list | contract | ARCH-35 | DOME-R07, R10, Q7 |
-| AD-05 | DOME search calls: timeout 5 seconds, one retry, circuit open for 30 seconds after 5 failures in a row (Q6, provisional), so the search answers within 12 seconds (DOME-R25); on failure the Bridge answers 503 quickly and the Query Mapper Adapter degrades. The adapter waits at most 11 seconds for the Bridge. | Fail the whole search; cache DOME results | nfr | ARCH-06, ARCH-33, ARCH-34, ARCH-35, CODE-46 | DOME-R10, R25 |
+| AD-04 | Search results come back in two lists, data space results and DOME offerings, each with its own total and paging; the DOME block carries a status OK, DEGRADED (DOME failed, or discovery is not enabled any more) or ERROR (the Bridge failed or took more than 11 seconds). | Interleaved, re-ranked list | contract | ARCH-35 | DOME-R07, R10, Q7 |
+| AD-05 | DOME search calls: timeout 5 seconds, one retry, circuit open for 30 seconds after 5 failures in a row (Q6, confirmed with step 2, V31; a failure is one call attempt that times out, cannot connect or gets a 5xx, V23), so the Bridge answers within 10.5 seconds and the search within 12 seconds (DOME-R25); on failure the Bridge answers 503 quickly and the Query Mapper Adapter degrades. The adapter waits at most 11 seconds for the Bridge. | Fail the whole search; cache DOME results | nfr | ARCH-06, ARCH-33, ARCH-34, ARCH-35, CODE-46 | DOME-R10, R25 |
 | AD-06 | The Bridge maps AI service metadata to a TMF620 productOffering with the DOME publication schema read from the Schema Manager. | Providers describe AI services in the DOME format at the source (RI2 reply) | bp-detailed | none | DOME-R15, R18, Q1 |
-| AD-07 | Publication, alignment and withdrawal are asynchronous: 202 with a state record in PostgreSQL, worked by a Camel route with retries for technical errors only; a DOME rejection is recorded with its reason and not retried; a new version is aligned in place; the requester reads the state. Work is a persisted item with a lease and next attempt time, expired leases are picked up again, and DOME is looked up by a stable external reference (the data space and aiServiceId, in the TMF620 attribute the DOME initiative names) before a create is retried. Deactivation works the same way, and waits for offerings still in work before it withdraws them. | Synchronous call to DOME inside the request | design | ARCH-28, ARCH-33 | DOME-R18 to R20, Q11 |
-| AD-08 | DOME credentials are referenced, not stored: the Bridge holds a secret name; the secret lives in OpenBao, written by the Federation Manager. On deactivation the Bridge deletes the secret and removes the reference; if it may not delete, the Federation Manager removes the secret by hand (BP-DOME.10). The reference can be replaced. | Encrypted column in PostgreSQL | nfr | OPS-11, OWASP-03, CODE-31 | DOME-R14, Q4 |
+| AD-07 | Publication, alignment and withdrawal are asynchronous: 202 with a state record in PostgreSQL, worked by a Camel route with retries for technical errors only (delays 10, 30 and 90 seconds, lease 2 minutes, deployment values); a DOME rejection is recorded with its reason and not retried; a new version is aligned in place; the requester reads the state. Work is a persisted item with a lease and next attempt time, expired leases are picked up again, and DOME is looked up by a stable external reference (the data space and aiServiceId, in the TMF620 attribute the DOME initiative names) before a create is retried, and before Failed or Withdrawn is recorded for a create whose answer timed out (V22). Deactivation works the same way, and waits for offerings still in work before it withdraws them. | Synchronous call to DOME inside the request | design | ARCH-28, ARCH-33 | DOME-R18 to R20, Q11 |
+| AD-08 | DOME credentials are referenced, not stored: the Bridge holds a secret name; the secret lives in OpenBao, written by the Federation Manager. On deactivation the Bridge deletes the secret and removes the reference; if it may not delete, the onboarding holds secretRemovalRequired true and the Federation Manager removes the secret by hand (BP-DOME.10). The reference can be replaced. | Encrypted column in PostgreSQL | nfr | OPS-11, OWASP-03, CODE-31 | DOME-R14, Q4 |
 | AD-09 | Declared DOME environments (name, base URL, token endpoint when DOME has published one) and quick-search attributes are deployment values of the Bridge sub-chart; the API lists environments but cannot add them. The onboarding keeps the environment chosen at request, and each offering record keeps it too. | Environments created through the API | l1 | CODE-49, OPS-28, OPS-29 | DOME-R01, R09 |
 | AD-10 | Errors use RFC 9457 problem details with problem types `urn:problem-type:simpl:domeBridge:*`. | Per-endpoint error bodies | contract | API-44, API-45, API-46 | all |
-| AD-11 | The API is versioned in the path, `/domeBridge/v1` (apiName, then major version), with lowerCamelCase path segments, and is specified in OpenAPI 3 before it is built. | Header versioning | contract | API-03, API-06, API-24, API-26, API-27, API-32 | DOME-R24 |
+| AD-11 | The API is versioned in the path, `/domeBridge/v1` (apiName, then major version), with lowerCamelCase path segments, and is specified in OpenAPI 3 before it is built. | Header versioning | contract | API-03, API-06, API-24, API-26, API-27, API-32 | none (STD-04 and the rules) |
 | AD-12 | Schema migrations of the Bridge tables use the tool fixed in RI-DOME-01 (A8), with the Bridge's own schema in the GA PostgreSQL. | Shared tables with other components | design | ARCH-26 | DOME-R24 |
 
 ## 8. Known limits
@@ -316,7 +321,7 @@ sequenceDiagram
 | DOME-R21 | scope boundary; DOME-15 |
 | DOME-R22 | AD-01, AD-02, 1, 6 (security) |
 | DOME-R23 | 6 (security), 4.4 |
-| DOME-R24 | AD-01, AD-11, AD-12, I9 |
+| DOME-R24 | AD-01, AD-12, I9 |
 | DOME-R25 | AD-05, 4.2 |
 | DOME-R26 | I9; coverage exception for stories (lifecycle.yaml) |
 | DOME-R27 | AD-02, AD-04, I3, I4, 4.1 (unsupportedCriteria) |

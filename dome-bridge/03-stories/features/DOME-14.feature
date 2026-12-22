@@ -9,7 +9,7 @@ Feature: DOME-14 [API] Federation Manager deactivates the onboarding of the data
   Scenario: DOME-14 AC1 (main)
     Given I am authenticated with the Federation Manager role
     And the onboarding has state CONNECTED
-    And no offering is published
+    And no offering is live and none is in work
     When I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match
     Then I receive 202 Accepted with state DEACTIVATING
     And GET /domeBridge/v1/onboarding later answers state DEACTIVATED
@@ -34,6 +34,9 @@ Feature: DOME-14 [API] Federation Manager deactivates the onboarding of the data
     When I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match
     Then I receive 202 Accepted
     And GET /domeBridge/v1/onboarding later answers state CONNECTED with a deactivationFailure of type urn:problem-type:simpl:domeBridge:offeringsStillPublished whose remainingOfferings holds svc-2
+    And svc-1 has state WITHDRAWN
+    And svc-2 has state FAILED with its domeOfferingId
+    And the DOME credential secret still exists in OpenBao
 
   @AC_DOME-14_AC4 @corner @deactivateOnboarding
   Scenario: DOME-14 AC4 (corner)
@@ -54,7 +57,7 @@ Feature: DOME-14 [API] Federation Manager deactivates the onboarding of the data
   Scenario: DOME-14 AC6 (corner)
     Given I am authenticated with the Federation Manager role
     And the onboarding has state CONNECTED
-    And no offering is published
+    And no offering is live and none is in work
     When I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match
     Then I receive 202 Accepted
     And GET /domeBridge/v1/onboarding later answers state DEACTIVATED
@@ -91,12 +94,13 @@ Feature: DOME-14 [API] Federation Manager deactivates the onboarding of the data
   Scenario: DOME-14 AC10 (corner)
     Given I am authenticated with the Federation Manager role
     And the onboarding has state CONNECTED
-    And no offering is published
+    And no offering is live and none is in work
     And the Bridge is not allowed to delete the secret
     When I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match
     Then I receive 202 Accepted
     And the onboarding later has state DEACTIVATED
     And the technical log says that the secret must be removed by hand
+    And GET /domeBridge/v1/onboarding answers secretRemovalRequired true
 
   @AC_DOME-14_AC11 @corner @deactivateOnboarding
   Scenario: DOME-14 AC11 (corner)
@@ -150,6 +154,33 @@ Feature: DOME-14 [API] Federation Manager deactivates the onboarding of the data
     And DOME rejects the offering
     When I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match
     Then I receive 202 Accepted with state DEACTIVATING
-    And svc-1 later has state FAILED with no domeOfferingId
+    And svc-1 later has state WITHDRAWN with no domeOfferingId
     And no withdrawal for svc-1 reaches DOME
     And the onboarding later has state DEACTIVATED
+
+  @AC_DOME-14_AC16 @corner @DOME-R17 @deactivateOnboarding
+  Scenario: DOME-14 AC16 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state CONNECTED with a deactivationFailure that names svc-2
+    And svc-2 has state FAILED with a domeOfferingId
+    And DOME now accepts the withdrawal
+    When I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match
+    Then I receive 202 Accepted with state DEACTIVATING
+    And GET /domeBridge/v1/onboarding later answers state DEACTIVATED
+    And svc-2 has state WITHDRAWN
+
+  @AC_DOME-14_AC17 @corner @deactivateOnboarding
+  Scenario: DOME-14 AC17 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state CONNECTED and version 3
+    When I send POST /domeBridge/v1/onboarding/deactivation with If-Match "2"
+    Then I receive 412 Precondition Failed with problem type urn:problem-type:simpl:domeBridge:versionMismatch
+    And the onboarding still has state CONNECTED
+
+  @AC_DOME-14_AC18 @corner @deactivateOnboarding
+  Scenario: DOME-14 AC18 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state CONNECTED
+    When I send POST /domeBridge/v1/onboarding/deactivation without If-Match
+    Then I receive 428 Precondition Required with problem type urn:problem-type:simpl:domeBridge:versionRequired
+    And the onboarding still has state CONNECTED

@@ -34,3 +34,12 @@ Feature: DOME-3 [API] Federation Manager views the DOME discovery configuration
     And I am authenticated without the Federation Manager role
     When I send GET /domeBridge/v1/discoveryConfiguration
     Then I receive 403 Forbidden with a problem body
+
+  @AC_DOME-3_AC5 @corner @DOME-R09 @getDiscoveryConfiguration
+  Scenario: DOME-3 AC5 (corner)
+    Given I am authenticated with the Federation Manager role
+    And discovery is enabled with environment sandbox
+    And the deployment sets the quick-search attributes name and productSpecification.name
+    When I send GET /domeBridge/v1/discoveryConfiguration
+    Then I receive 200 OK
+    And quickSearchAttributes is name and productSpecification.name and nothing else

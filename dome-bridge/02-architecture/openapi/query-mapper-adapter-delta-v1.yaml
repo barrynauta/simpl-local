@@ -38,6 +38,8 @@ paths:
       summary: Existing quick search, with the scope parameter and the DOME block
       parameters:
         - $ref: '#/components/parameters/Scope'
+        - $ref: '#/components/parameters/DomePage'
+        - $ref: '#/components/parameters/DomeSize'
       responses:
         '200':
           description: Existing answer; with scope DOME it also carries the DOME block
@@ -46,7 +48,7 @@ paths:
               schema: {$ref: '#/components/schemas/SearchResultAddition'}
               examples:
                 example:
-                  value: {dome: {status: OK, offerings: [], total: 0, unsupportedCriteria: []}}
+                  value: {dome: {status: OK, offerings: [], total: 0, page: 0, size: 20, unsupportedCriteria: []}}
         '400': {$ref: '#/components/responses/ScopeRefused'}
   /selfDescriptions/advancedSearch:
     post:
@@ -54,6 +56,8 @@ paths:
       summary: Existing advanced search, with the scope parameter and the DOME block
       parameters:
         - $ref: '#/components/parameters/Scope'
+        - $ref: '#/components/parameters/DomePage'
+        - $ref: '#/components/parameters/DomeSize'
       responses:
         '200':
           description: Existing answer; with scope DOME it also carries the DOME block
@@ -62,7 +66,7 @@ paths:
               schema: {$ref: '#/components/schemas/SearchResultAddition'}
               examples:
                 example:
-                  value: {dome: {status: OK, offerings: [], total: 0, unsupportedCriteria: [colour]}}
+                  value: {dome: {status: OK, offerings: [], total: 0, page: 0, size: 20, unsupportedCriteria: [colour]}}
         '400': {$ref: '#/components/responses/ScopeRefused'}
 components:
   securitySchemes:
@@ -76,6 +80,18 @@ components:
       schema:
         type: array
         items: {$ref: '#/components/schemas/Scope'}
+    DomePage:
+      name: domePage
+      in: query
+      required: false
+      description: Page of the DOME list, passed to searchDome as page
+      schema: {type: integer, minimum: 0, default: 0}
+    DomeSize:
+      name: domeSize
+      in: query
+      required: false
+      description: Page size of the DOME list, passed to searchDome as size
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
   schemas:
     Scope:
       type: string
@@ -90,15 +106,17 @@ components:
             status:
               type: string
               enum: [OK, DEGRADED, ERROR]
-              description: DEGRADED when DOME fails; ERROR when the Bridge times out after 11 seconds or has a fault
+              description: DEGRADED when DOME fails or the Bridge answers 409 discoveryNotEnabled; ERROR when the Bridge times out after 11 seconds or has a fault
             offerings:
               type: array
               description: DomeOfferingSummary items of dome-bridge-v1.yaml
               items: {type: object, additionalProperties: true}
             total: {type: integer}
+            page: {type: integer}
+            size: {type: integer}
             unsupportedCriteria:
               type: array
-              description: Passed on from the Bridge (DOME-R27)
+              description: Passed on from the Bridge, plus the criteria the adapter dropped because their operator is not equality (DOME-R27)
               items: {type: string}
   responses:
     ScopeRefused:

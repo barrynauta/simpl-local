@@ -1,6 +1,6 @@
 # DOME Marketplace Bridge: Common Data Model
 
-Status: draft for approval with step 2. Approver: architect. Conceptual model of the business entities of the API definitions in [openapi](openapi) (rule API-01). It is taken from their schemas only. Technical identifiers, versions and audit fields are left out.
+Status: approved 22 Dec 2026; validation/approvals.json holds the approved version. Approver: architect. Conceptual model of the business entities of the API definitions in [openapi](openapi) (rule API-01). It is taken from their schemas only. Technical identifiers, versions and audit fields are left out.
 
 Traces to: DOME-R01 to DOME-R27, I1 to I7
 
@@ -19,6 +19,7 @@ classDiagram
     state: REQUESTED, CLARIFICATION_REQUESTED, WITHDRAWN, APPROVED, REJECTED, CONNECTED, DEACTIVATING, DEACTIVATED
     domeReference
     publicationSchemaVersion
+    secretRemovalRequired
   }
   class OnboardingProfile {
     displayName
@@ -62,6 +63,7 @@ classDiagram
   class DomeSchema {
     type: DOME_SEARCH, DOME_PUBLICATION
     version
+    fields: name, type
   }
   DiscoveryConfiguration "0..1" --> "1" DomeEnvironment : searches
   DiscoveryConfiguration "0..1" --> "1" DomeSchema : uses

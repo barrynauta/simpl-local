@@ -109,3 +109,21 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 ## 22 Dec 2026: step 2 approved
 
 Barry approved step 2 (architecture) on 22 Dec 2026 ("yes"), including the two points the A12 to A16 carry noted: a retired offering does not count as found in the DOME lookup before a retried create, and a record published again after Withdrawn holds only the id of the new DOME offering. Step 1 was re-approved the same day after he confirmed the step 1 rows changed by V7, V10 and V15. Recorded with health.py --approve 01 and 02. Next: step 3.
+
+## Step 3: S1 to S4, C1 to C3 and validation round 1 carried (22 Dec 2026)
+
+- Answers carried, all by the approver (Barry), 22 Dec 2026: step 3 S1 to S4 and C1 to C3 ("yes to all"); step 1 V13 to V15, step 2 V20 to V33 and step 3 V2 to V8 ("yes", each proposed answer as written); the plain corrections K1, K4, K9, K12, K16, K17, K20, K21, K22, K23, K24, K27, K31, K33, K36, K38, K39 of validation/03-r1/VERIFIED.md, approved as a group.
+- Step 1: REQUIREMENTS.md (status line V15; "Thirteen" V13; DOME-R10, DOME-R18 and section 6 intro no longer provisional, V31). QUESTIONS.md: Updated notes on Q6, Q11, Q12, Q13 and V7 (V14, V31, V8).
+- Step 2: ARCHITECTURE.md (status line; 3.2, 3.3 and its state by operation table; 4.1, 4.2, 4.3, 4.5, 4.6; I4; section 6; AD-04, AD-05, AD-07, AD-08, AD-11; section 9); CDM.md (status line, DomeSchema fields, secretRemovalRequired); openapi/dome-bridge-v1.yaml (filters equality only, deactivationFailure with offeringsStillPublished, secretRemovalRequired, lookup in the withdraw and deactivate descriptions); query-mapper-adapter-delta-v1.yaml (domePage, domeSize, page, size, DEGRADED, unsupportedCriteria); schema-manager-delta-v1.yaml (DomeSchema fields); QUESTIONS.md (A7 and V12 say read, V30; new A17).
+- Step 3: DOME-2 (AC9, AC10: audit outline over every changing operation, V3), DOME-3, DOME-4, DOME-6, DOME-7, DOME-9 to DOME-17, DOME-19; new DOME-20 to DOME-23 (Governance Authority UI, P2, V6); README.md; QUESTIONS.md (C2 rewritten to what holds now, V8); features generated again.
+- DOME-9: the former AC3 (field DOME cannot take) is removed (V20); the former AC4, AC5 and AC6 are now AC3, AC4 and AC5.
+- Changed criteria that are more than a mark or a wording: DOME-14/AC15 now ends with svc-1 WITHDRAWN (V22); DOME-17/AC5 now has one lookup in DOME instead of no call (V22).
+- Other files: DECISIONS.md (D3, D4, D8 rewritten to what holds now; D9 added, K36; blank line removed); lifecycle.yaml (the 12 "to add" exceptions removed, V5; DOME-R24 reworded, K38; DOME-R22 added, V7; loadSchema 400 added because of V20); technology-stack-dome-bridge.yaml (publication retry delays and lease, V21); README.md.
+- Choices made while carrying, to confirm: V2 has two criteria per operation (credentials refused, secret missing); V3 is two criteria in DOME-2 that list the operations, because the story format has no scenario outline; the getOnboarding 403 criterion is in DOME-11; the screen stories cover the decision record and the publication connection too (BP-DOME.07, .08).
+- New question raised: step 2 A17 (the V22 lookup itself fails; the state DELETE answers while it runs). Open.
+- V4: 401 and 403 stay in api.generic_codes, because not every story names them yet (for example getOffering has neither).
+- Not changed: DOME-7/AC4 still says "no call reaches the Bridge" (K27 named AC7 only); DOME-8 got no paging criterion (V24 named DOME-6 and DOME-7).
+- Step 1 and step 2 files changed after their approval: both need a new approval (validation/approvals.json not touched).
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, 2 warnings (coverage exceptions DOME-R24 and DOME-R22 show as not needed; kept on purpose, V7 and K38); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 269 scenarios).
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 269 criteria (87 main, 182 corner); step 1 questions 15 answered, 0 open; step 2 questions 16 answered, 1 open (A17); step 3 questions 7 answered, 0 open.

@@ -40,3 +40,18 @@ Feature: DOME-19 [API] Federation Manager prepares the answer to a clarification
     And the data space has no onboarding
     When I send POST /domeBridge/v1/onboarding/correction with message Our contact point is support@energy-space.example
     Then I receive 404 Not Found
+
+  @AC_DOME-19_AC6 @corner @DOME-R13 @prepareOnboardingCorrection
+  Scenario: DOME-19 AC6 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state CLARIFICATION_REQUESTED
+    When I send POST /domeBridge/v1/onboarding/correction with a message and the document reference doc-1
+    Then I receive 200 OK
+    And the prepared correction holds the document reference doc-1
+
+  @AC_DOME-19_AC7 @corner @prepareOnboardingCorrection
+  Scenario: DOME-19 AC7 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state CLARIFICATION_REQUESTED
+    When I send POST /domeBridge/v1/onboarding/correction with a message of 4001 characters
+    Then I receive 400 Bad Request with a problem body whose invalidParams names message

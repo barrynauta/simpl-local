@@ -5,7 +5,7 @@ Feature: DOME-7 [API] Consumer search includes the DOME Marketplace as a search 
   I want to add the DOME Marketplace to the scopes of my search,
   so that I find DOME offerings together with the resources of my data space.
 
-  @AC_DOME-7_AC1 @main @DOME-R05 @I4 @search @scopes @of @the @Query @Mapper @Adapter
+  @AC_DOME-7_AC1 @main @DOME-R05 @I4 @getSearchScopes
   Scenario: DOME-7 AC1 (main)
     Given discovery is enabled for the data space
     And I am an authenticated Consumer
@@ -13,7 +13,7 @@ Feature: DOME-7 [API] Consumer search includes the DOME Marketplace as a search 
     Then I receive 200 OK
     And the scopes contain DOME
 
-  @AC_DOME-7_AC2 @main @DOME-R05 @I4 @search @scopes @of @the @Query @Mapper @Adapter
+  @AC_DOME-7_AC2 @main @DOME-R05 @I4 @getSearchScopes
   Scenario: DOME-7 AC2 (main)
     Given no discovery configuration exists
     And I am an authenticated Consumer
@@ -57,7 +57,7 @@ Feature: DOME-7 [API] Consumer search includes the DOME Marketplace as a search 
     Given no discovery configuration exists
     When I search with scopes DATA_SPACE and DOME
     Then I receive 400 Bad Request with problem type urn:problem-type:simpl:catalogue:scopeNotAvailable
-    And no call reaches the Bridge
+    And no search call reaches the Bridge
 
   @AC_DOME-7_AC8 @corner @DOME-R08
   Scenario: DOME-7 AC8 (corner)
@@ -104,11 +104,11 @@ Feature: DOME-7 [API] Consumer search includes the DOME Marketplace as a search 
   @AC_DOME-7_AC13 @corner @DOME-R11 @quickSearch
   Scenario: DOME-7 AC13 (corner)
     Given discovery is enabled
-    And the Bridge answers 500
+    And the Bridge answers 500 with a body that contains the text internal-detail
     When I search with scopes DATA_SPACE and DOME
     Then I receive 200 OK with the data space results
     And an empty DOME offerings list with DOME status ERROR
-    And no detail of the fault
+    And the answer does not contain internal-detail
 
   @AC_DOME-7_AC14 @main @DOME-R27 @advancedSearch
   Scenario: DOME-7 AC14 (main)
@@ -117,3 +117,48 @@ Feature: DOME-7 [API] Consumer search includes the DOME Marketplace as a search 
     When I use advanced search with a criterion on colour and scopes DATA_SPACE and DOME
     Then I receive 200 OK
     And the DOME block names colour in unsupportedCriteria
+
+  @AC_DOME-7_AC15 @corner @DOME-R10 @DOME-R11 @AD-04 @quickSearch
+  Scenario: DOME-7 AC15 (corner)
+    Given discovery is enabled
+    And the Bridge answers 502 with problem type urn:problem-type:simpl:domeBridge:domeError
+    When I search with scopes DATA_SPACE and DOME
+    Then I receive 200 OK with the data space results
+    And an empty DOME offerings list with DOME status DEGRADED
+
+  @AC_DOME-7_AC16 @corner @DOME-R05 @DOME-R10 @quickSearch @getSearchScopes
+  Scenario: DOME-7 AC16 (corner)
+    Given the adapter read that discovery is enabled
+    And discovery was removed 10 seconds ago
+    And the Bridge answers the search with 409 and problem type urn:problem-type:simpl:domeBridge:discoveryNotEnabled
+    When I search with scopes DATA_SPACE and DOME
+    Then I receive 200 OK with the data space results
+    And an empty DOME offerings list with DOME status DEGRADED
+    And a following request for the search scopes does not list DOME
+
+  @AC_DOME-7_AC17 @main @DOME-R06 @AD-04 @quickSearch
+  Scenario: DOME-7 AC17 (main)
+    Given discovery is enabled
+    When I search for translation with scopes DATA_SPACE and DOME
+    Then the Bridge receives a search with text translation
+
+  @AC_DOME-7_AC18 @main @DOME-R27 @advancedSearch
+  Scenario: DOME-7 AC18 (main)
+    Given discovery is enabled
+    When I use advanced search with the criterion category equals AI with scopes DATA_SPACE and DOME
+    Then the Bridge receives a search with the filter category AI
+
+  @AC_DOME-7_AC19 @corner @DOME-R27 @advancedSearch
+  Scenario: DOME-7 AC19 (corner)
+    Given discovery is enabled
+    When I use advanced search with a criterion on category with an operator other than equality with scopes DATA_SPACE and DOME
+    Then the Bridge receives a search without a filter on category
+    And the DOME block names category in unsupportedCriteria
+
+  @AC_DOME-7_AC20 @corner @DOME-R07 @AD-04 @quickSearch
+  Scenario: DOME-7 AC20 (corner)
+    Given discovery is enabled
+    And the Bridge holds 25 matching offerings
+    When I search with scopes DATA_SPACE and DOME, domePage 1 and domeSize 20
+    Then the Bridge receives a search with page 1 and size 20
+    And the DOME block holds 5 offerings with page 1, size 20 and total 25

@@ -59,7 +59,7 @@ Traces to: DOME-R16, patchOnboardingProfile
 **When** I send PATCH /domeBridge/v1/onboarding/profile with displayName Energy Data Space EU and its current If-Match  
 **Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
 
-**AC6 (corner)**  
+**AC6 (main)**  
 Traces to: DOME-R16, recordProfileDecision  
 **Given** I am authenticated with the Federation Manager role  
 **And** the onboarding has state CONNECTED and version 5  
@@ -129,3 +129,27 @@ Traces to: DOME-R16, A15, patchOnboardingProfile
 **When** I send PATCH /domeBridge/v1/onboarding/profile with displayName Energy Data Space Europe and If-Match "5"  
 **Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState  
 **And** the pending change still holds displayName Energy Data Space EU
+
+**AC15 (corner)**  
+Traces to: DOME-R23, patchOnboardingProfile  
+**Given** I am authenticated without the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**When** I send PATCH /domeBridge/v1/onboarding/profile with displayName Energy Data Space EU and its current If-Match  
+**Then** I receive 403 Forbidden  
+**And** the profile is unchanged and no change is pending
+
+**AC16 (corner)**  
+Traces to: DOME-R23, recordProfileDecision  
+**Given** I am authenticated without the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**And** a change of displayName to Energy Data Space EU is pending  
+**When** I send POST /domeBridge/v1/onboarding/profileDecision with decision CONFIRMED and the current If-Match  
+**Then** I receive 403 Forbidden  
+**And** the profile is unchanged and the change is still pending
+
+**AC17 (corner)**  
+Traces to: patchOnboardingProfile  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**When** I send PATCH /domeBridge/v1/onboarding/profile with contactEmail not-an-address and its current If-Match  
+**Then** I receive 400 Bad Request with a problem body whose invalidParams names contactEmail

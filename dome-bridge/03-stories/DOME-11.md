@@ -96,3 +96,26 @@ Traces to: recordOnboardingDecision
 **And** the data space has no onboarding  
 **When** I send POST /domeBridge/v1/onboarding/decision with decision APPROVED and If-Match "1"  
 **Then** I receive 404 Not Found
+
+**AC11 (corner)**  
+Traces to: DOME-R23, recordOnboardingDecision  
+**Given** I am authenticated without the Federation Manager role  
+**And** the onboarding has state REQUESTED  
+**When** I send POST /domeBridge/v1/onboarding/decision with decision APPROVED and the current If-Match  
+**Then** I receive 403 Forbidden  
+**And** the onboarding still has state REQUESTED
+
+**AC12 (corner)**  
+Traces to: recordOnboardingDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state REQUESTED  
+**When** I send POST /domeBridge/v1/onboarding/decision with decision APPROVED without If-Match  
+**Then** I receive 428 Precondition Required with problem type urn:problem-type:simpl:domeBridge:versionRequired
+
+**AC13 (corner)**  
+Traces to: DOME-R23, getOnboarding  
+**Given** I am authenticated without the Federation Manager role  
+**And** the onboarding has state REQUESTED  
+**When** I send GET /domeBridge/v1/onboarding  
+**Then** I receive 403 Forbidden  
+**And** the onboarding still has state REQUESTED

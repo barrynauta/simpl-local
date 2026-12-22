@@ -66,3 +66,19 @@ Feature: DOME-2 [API] Federation Manager enables DOME discovery for the data spa
     When I send PUT /domeBridge/v1/discoveryConfiguration with environment sandbox
     Then I receive 201 Created
     And the structured log holds one audit entry with my user, the time, the action putDiscoveryConfiguration and the result success
+
+  @AC_DOME-2_AC9 @corner @DOME-R23 @putDiscoveryConfiguration @deleteDiscoveryConfiguration @requestOnboarding @prepareOnboardingCorrection @withdrawOnboardingRequest @recordOnboardingDecision @putPublicationConnection @patchOnboardingProfile @recordProfileDecision @deactivateOnboarding @publishOffering @alignOffering @withdrawOffering
+  Scenario: DOME-2 AC9 (corner)
+    Given the changing operations are putDiscoveryConfiguration, deleteDiscoveryConfiguration, requestOnboarding, prepareOnboardingCorrection, withdrawOnboardingRequest, recordOnboardingDecision, putPublicationConnection, patchOnboardingProfile, recordProfileDecision, deactivateOnboarding, publishOffering, alignOffering and withdrawOffering
+    And each caller has the role the operation needs
+    When each operation is called with a request that succeeds
+    Then the structured log holds for each synchronous call one audit entry with the user or service account, the time, the operation as action and the result success
+    And for each asynchronous call (deactivateOnboarding, publishOffering, alignOffering, withdrawOffering) one entry with the result accepted at the request and a second entry with the result success when the work ends
+
+  @AC_DOME-2_AC10 @corner @DOME-R23 @putDiscoveryConfiguration @deleteDiscoveryConfiguration @requestOnboarding @prepareOnboardingCorrection @withdrawOnboardingRequest @recordOnboardingDecision @putPublicationConnection @patchOnboardingProfile @recordProfileDecision @deactivateOnboarding @publishOffering @alignOffering @withdrawOffering
+  Scenario: DOME-2 AC10 (corner)
+    Given the changing operations are those of the previous criterion
+    And each caller has the role the operation needs
+    When each operation is called with a request that fails
+    Then the structured log holds for each synchronous call one audit entry with the user or service account, the time, the operation as action and the result failure
+    And for each asynchronous call whose work fails one entry with the result accepted at the request and a second entry with the result failure when the work ends

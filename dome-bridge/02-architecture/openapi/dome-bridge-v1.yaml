@@ -699,7 +699,7 @@ paths:
           $ref: '#/components/responses/InternalError'
       description: 'Asynchronous. The onboarding is DEACTIVATING while the offerings are withdrawn; publish and align are refused. Read the result
         with getOnboarding: DEACTIVATED, or CONNECTED with deactivationFailure. Offerings that are PUBLISHING, ALIGNING or WITHDRAWING first end
-        that work; then each live one is withdrawn.'
+        that work; then each live one is withdrawn. A FAILED record without a domeOfferingId is looked up once in DOME first.'
   /offerings:
     post:
       tags:
@@ -861,7 +861,7 @@ paths:
       summary: Withdraw the DOME offering (DOME-R20)
       responses:
         '202':
-          description: Accepted; a live offering is WITHDRAWING, one never created in DOME is WITHDRAWN
+          description: 'Accepted; a live offering is WITHDRAWING, one never created in DOME is WITHDRAWN. A record without a domeOfferingId is looked up once in DOME before it is recorded as WITHDRAWN; a found offering is retired'
           content:
             application/json:
               schema:
@@ -1008,7 +1008,7 @@ components:
           description: Matched against the quick-search attributes
         filters:
           type: object
-          description: Field names of the DOME search schema and their values
+          description: Field names of the DOME search schema and their values; equality only
           additionalProperties:
             type: string
         page:
@@ -1167,7 +1167,19 @@ components:
           type: string
           maxLength: 2000
         deactivationFailure:
-          $ref: '#/components/schemas/Problem'
+          description: 'urn:problem-type:simpl:domeBridge:offeringsStillPublished when a withdrawal failed during deactivation; remainingOfferings
+            names the AI services'
+          allOf:
+          - $ref: '#/components/schemas/Problem'
+          example:
+            type: urn:problem-type:simpl:domeBridge:offeringsStillPublished
+            title: Offerings are still published
+            status: 409
+            remainingOfferings:
+            - svc-2
+        secretRemovalRequired:
+          type: boolean
+          description: True when the Bridge could not delete the DOME credential secret; the Federation Manager removes it by hand
     OfferingRequest:
       type: object
       required:
