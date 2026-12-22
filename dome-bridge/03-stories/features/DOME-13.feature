@@ -136,3 +136,20 @@ Feature: DOME-13 [API] Federation Manager updates the onboarding profile
     And the onboarding has state CONNECTED
     When I send PATCH /domeBridge/v1/onboarding/profile with contactEmail not-an-address and its current If-Match
     Then I receive 400 Bad Request with a problem body whose invalidParams names contactEmail
+
+  @AC_DOME-13_AC18 @corner @DOME-R16 @A19 @recordProfileDecision
+  Scenario: DOME-13 AC18 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state DEACTIVATED
+    And a change of displayName to Energy Data Space EU is pending
+    When I send POST /domeBridge/v1/onboarding/profileDecision with decision CONFIRMED and the current If-Match
+    Then I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
+    And the profile is unchanged and the change is still pending
+
+  @AC_DOME-13_AC19 @corner @A19 @requestOnboarding
+  Scenario: DOME-13 AC19 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state DEACTIVATED
+    And a change of displayName to Energy Data Space EU is pending
+    When I send POST /domeBridge/v1/onboarding with environment sandbox, displayName Energy Data Space and contactEmail support@energy-space.example
+    Then I receive 201 Created with state REQUESTED and no profileChange

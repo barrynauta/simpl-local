@@ -166,3 +166,23 @@ Barry approved step 3 (stories and acceptance criteria) on 22 Dec 2026 ("yes"), 
 - Steps 5 to 7 not started: no factory component to refresh.
 - Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, DOME-R22); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 275 scenarios).
 - Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 275 criteria (89 main, 186 corner), 163 texts; step 1 questions 15 answered, 0 open; step 2 questions 17 answered, 2 open (A18, A19); step 3 questions 7 answered, 0 open; step 4 questions 17 answered, 0 open.
+
+## Step 2 questions A18 and A19 carried (22 Dec 2026)
+
+- Approved by the approver (Barry), 22 Dec 2026 ("yes to all"): A18 and A19 as proposed.
+- A18: the provider contact point stays an open object until the DOME contract or a sample of a DOME answer names the fields.
+- A19: recordProfileDecision answers 409 invalidState outside Connected; a pending change stays pending and read only and is removed when a new onboarding is requested.
+- Step 2: ARCHITECTURE.md (3.2); openapi/dome-bridge-v1.yaml (descriptions of recordProfileDecision and providerContacts; no path, schema or response code changed).
+- Step 3: DOME-13 (How, traces, new AC18 and AC19); README.md (criteria counts); DOME-13 feature generated again.
+- Step 4: SCREENS.md (SC4, state "Change pending, not Connected"). Other files: README.md (step 2 questions, criteria count).
+- Barry also confirmed the choices of the previous carry: the owner of STD-16 is the designer; DOME-21 AC8 and DOME-23 AC6 are main criteria. Nothing changed for them.
+- Open point, record only (no change, no question): how a cleared description or website (null) shows in the pending change on SC4 is not yet stated; it is left to the designer at build time.
+- No new questions.
+- Steps 2 and 3 files changed after their approval: both need a new approval (validation/approvals.json not touched). Step 4 is not approved yet.
+- Steps 5 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, DOME-R22); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 277 scenarios).
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 277 criteria (89 main, 188 corner), 163 texts; step 1 questions 15 answered, 0 open; step 2 questions 19 answered, 0 open; step 3 questions 7 answered, 0 open; step 4 questions 17 answered, 0 open.
+
+## 22 Dec 2026: step 4 approved, steps 2 and 3 approved again
+
+Barry approved step 4 (UX and UI) on 22 Dec 2026 ("yes to all"), after round 1 of step 4 and the carries of U1 to U17, V1 to V5, V9 of step 3, A18 and A19. Steps 2 and 3 changed in those carries and were approved again the same day. Recorded with health.py --approve 02, 03 and 04. Steps 1 to 4 are approved; next is the handover of P1 to the factory (steps 5 to 7).

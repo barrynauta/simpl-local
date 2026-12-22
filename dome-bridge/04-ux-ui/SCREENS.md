@@ -244,7 +244,7 @@ Pattern P1. Text keys: `onboarding.deactivate.confirm.title`, `onboarding.deacti
 | Connected, nothing pending | current profile and change form | |
 | Change prepared | pending change, current profile still the earlier one | `profile.saved.done`, `profile.pending.title` |
 | Change pending, Connected | change form disabled with reason; answer buttons | `profile.pending.disabled` |
-| Change pending, not Connected (Deactivating, Deactivated) | the pending change read only, without answer buttons; change form disabled with reason | `profile.pending.title`, `profile.notConnected` |
+| Change pending, not Connected (Deactivating, Deactivated) | the pending change read only, without answer buttons, until a new onboarding is requested (A19); change form disabled with reason | `profile.pending.title`, `profile.notConnected` |
 | Confirmed | new values as current | `profile.confirmed.done` |
 | Refused (`profileChange` REFUSED) | earlier values as current, the refusal and its note | `profile.refused`, `profile.refused.note` |
 | Not connected (for example Approved) | current profile; change form disabled with reason | `profile.notConnected` |

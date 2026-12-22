@@ -22,7 +22,7 @@ Stories DOME-7, DOME-8 and DOME-9 change neighbour components (Query Mapper Adap
 | [DOME-10](DOME-10.md) | Federation Manager requests the onboarding of the data space into DOME | API | P2 | KOPRIVNICA, LYON | 3 / 12 |
 | [DOME-11](DOME-11.md) | Federation Manager records the onboarding decision of DOME | API | P2 | KOPRIVNICA, LYON | 6 / 7 |
 | [DOME-12](DOME-12.md) | Federation Manager configures the publication connection with DOME | API | P2 | KOPRIVNICA, LYON | 4 / 13 |
-| [DOME-13](DOME-13.md) | Federation Manager updates the onboarding profile | API | P2 | KOPRIVNICA, LYON | 4 / 13 |
+| [DOME-13](DOME-13.md) | Federation Manager updates the onboarding profile | API | P2 | KOPRIVNICA, LYON | 4 / 15 |
 | [DOME-14](DOME-14.md) | Federation Manager deactivates the onboarding of the data space | API | P2 | KOPRIVNICA, LYON | 3 / 16 |
 | [DOME-15](DOME-15.md) | Governance Authority AI services publish an AI service as a DOME offering | API | P3 | MARIBOR, NITRA | 5 / 28 |
 | [DOME-16](DOME-16.md) | Governance Authority AI services align a DOME offering with a new version | API | P3 | MARIBOR, NITRA | 3 / 12 |
@@ -34,6 +34,6 @@ Stories DOME-7, DOME-8 and DOME-9 change neighbour components (Query Mapper Adap
 | [DOME-22](DOME-22.md) | Federation Manager changes the DOME profile of the data space on screen | UI | P2 | KOPRIVNICA, LYON | 3 / 2 |
 | [DOME-23](DOME-23.md) | Federation Manager deactivates the DOME onboarding on screen | UI | P2 | KOPRIVNICA, LYON | 4 / 2 |
 
-Total: 23 stories, 275 criteria.
+Total: 23 stories, 277 criteria.
 
 Open questions: [QUESTIONS.md](QUESTIONS.md).
