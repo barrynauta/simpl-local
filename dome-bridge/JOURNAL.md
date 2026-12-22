@@ -186,3 +186,21 @@ Barry approved step 3 (stories and acceptance criteria) on 22 Dec 2026 ("yes"), 
 ## 22 Dec 2026: step 4 approved, steps 2 and 3 approved again
 
 Barry approved step 4 (UX and UI) on 22 Dec 2026 ("yes to all"), after round 1 of step 4 and the carries of U1 to U17, V1 to V5, V9 of step 3, A18 and A19. Steps 2 and 3 changed in those carries and were approved again the same day. Recorded with health.py --approve 02, 03 and 04. Steps 1 to 4 are approved; next is the handover of P1 to the factory (steps 5 to 7).
+
+## Factory gate questions A20 to A22 carried (22 Dec 2026)
+
+- Approved by the approver (Barry), 22 Dec 2026 ("yes"): A20, A21 and A22 as proposed.
+- A20: a 404 from DOME on a retire records WITHDRAWN, not FAILED; a 404 on a patch stays FAILED. Step 2: ARCHITECTURE.md (3.3, section 6 Resilience); QUESTIONS.md (V21 text); DECISIONS.md (D4). Step 3: DOME-17 (How, traces, new AC16). DOME-14 unchanged: a retire answered 404 counts as withdrawn there.
+- A21: CDM.md: value object PublicationConnection (credentialSecretName, publicationSchemaVersion) owned by Onboarding, publicationSchemaVersion moved to it from Onboarding; AiService, DomeOffering, DomeSchema and DomeEnvironment marked external; Correction and Withdrawal renamed to OnboardingCorrection and OnboardingWithdrawal.
+- A22: openapi/dome-bridge-v1.yaml: listDomeEnvironments answers an object with items (new schema DomeEnvironmentList); searchDome 502 also answers schemaNotLoaded; the items of factory decision D40 that change this file: 413, 406 and 415 as problem bodies, the traceparent header, the limits and patterns, minProperties on the profile change, and the descriptions of putDiscoveryConfiguration, patchOnboardingProfile and unknown properties. ARCHITECTURE.md (4.1). Step 3: DOME-1 (How, AC1, AC4), DOME-6 (How, new AC27), DOME-2 (new AC11 to AC13 for 413, 415 and 406, needed so every response code has a criterion).
+- Step 3: README.md (criteria counts); features of DOME-1, DOME-2, DOME-6 and DOME-17 generated again. Other files: README.md (criteria count).
+- No new questions.
+- Steps 2 and 3 files changed after their approval: both need a new approval (validation/approvals.json not touched).
+- Steps 5 to 7 have started in the factory: the dome-bridge component holds a frozen copy of steps 1 to 4, so it must be refreshed from the changed steps (a new input set and a new run).
+- Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, DOME-R22); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 282 scenarios).
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 282 criteria (89 main, 193 corner), 163 texts; step 1 questions 15 answered, 0 open; step 2 questions 22 answered, 0 open; step 3 questions 7 answered, 0 open; step 4 questions 17 answered, 0 open.
+
+## 22 Dec 2026, afternoon: steps 2 and 3 re-approved
+
+A20 to A22 (factory gate round) carried into steps 2 and 3. Barry accepted the carrier choices (AC11 to AC13 on DOME-2, D40 read widely, 406 on all operations, 415 on operations with a body, PublicationConnection in the CDM, deactivation counts a 404 retire as withdrawn) and re-approved steps 2 and 3 ("yes"). Step 4 shows stale because an earlier step changed; it waits for Barry.
+Step 4 re-approved by Barry ("yes"), unchanged: A20 to A22 touch no screen or text.

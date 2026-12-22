@@ -1,0 +1,77 @@
+# Build profile of the DOME Marketplace Bridge for steps 40 to 70 (run 1). DRAFT, 22 Dec 2026: a proposal
+# for the operator, not yet approved (05-code/HANDOVER.md of the process). Model: offboarding and schema-manager.
+component: dome-bridge
+compose_project: dome-factory-run1
+start: bash stack.sh up
+agents:
+  models:               # step label -> model; read by run.py over project.yaml agents
+    write_code: opus    # the code writer; 'fable' is the stronger and costlier choice
+    write_tests: sonnet # also fix_45b and ui_60
+    review_45a: sonnet
+    design_70c: sonnet
+    report_70b: sonnet
+  max_budget_usd: 40    # per agent call, as Off-boarding
+technology_stack: components/dome-bridge/specs/architecture/technology-stack-dome-bridge.yaml   # STD-08, status proposed: the architect freezes the versions
+stack:
+  backend: the DOME Marketplace Bridge only, as the technology stack (Java 25, Spring Boot 4.1.3, Camel 4.22.3, JDBC with Liquibase, simpl-http-client); base path /domeBridge/v1
+  store: PostgreSQL 16, compose service 'postgres', database and user 'domebridge'
+  identity_provider: "Keycloak, realm 'simpl', imported at startup; password grant for the public test client 'dome-tests'; 'dome-tests-short' with access tokens of 5 seconds; role names proposed here, the specs name the roles in words only: FEDERATION_MANAGER, QUERY_MAPPER_ADAPTER (service account), dome-publisher (A4); roles in realm_access.roles"
+  secret_store: OpenBao in dev mode, compose service 'openbao'; the tests write the DOME credential secret as the Federation Manager does; the Bridge may read and delete it, and one path it may not delete (secretRemovalRequired, V27)
+  stubs: "WireMock 'dome' for DOME (TMF620 v4 productOffering list, create, read, patch, and a token endpoint, following specs/stubs/dome/tmf620-productOffering-stub.yaml, seeded from specs/stubs/dome/seed-offerings.json; O5 and O6 open); WireMock 'schemas' for the Schema Manager, following specs/api/schema-manager; no Schema Manager service"
+  neighbours_not_built: the Query Mapper Adapter is not in the stack; the tests call the Bridge with its service account
+  deployment_values:    # of the Bridge sub-chart; shortened so tests can wait for them (V21)
+    dome.environments: "sandbox (base URL and token endpoint on the 'dome' stub), and 'notoken' without a token endpoint (O5)"
+    dome.search.timeoutMs: 5000
+    dome.search.retries: 1
+    dome.circuit.failureThreshold: 5
+    dome.circuit.openSeconds: 30
+    dome.publication.retryDelaysSeconds: [2, 4, 8]
+    dome.publication.leaseSeconds: 15
+  ui: none (the screens belong to the Governance Authority UI and the Catalogue Client Application)
+quality:
+  line_coverage_min: 80
+ports:            # host ports; only these may be exposed
+  api: 8696              # API base http://localhost:8696/domeBridge/v1
+  management: 8697       # health and metrics (I9)
+  keycloak: 8693         # token endpoint http://localhost:8693/realms/simpl/protocol/openid-connect/token
+  dome_stub: 8690
+  schema_stub: 8691
+  openbao: 8692
+  api_store_down: 8699   # second backend with an unreachable store (stack.sh store-down-up)
+tests:
+  harness: Python 3, behave, requests; no browser steps (no UI in this build)
+  environment:
+    API_URL: http://localhost:8696/domeBridge/v1
+    MANAGEMENT_URL: http://localhost:8697
+    TOKEN_URL: http://localhost:8693/realms/simpl/protocol/openid-connect/token
+    TOKEN_CLIENT: dome-tests
+    SHORT_TOKEN_CLIENT: dome-tests-short
+    DOME_STUB_URL: http://localhost:8690
+    SCHEMA_STUB_URL: http://localhost:8691
+    OPENBAO_URL: http://localhost:8692
+    STORE_DOWN_API_URL: http://localhost:8699/domeBridge/v1
+  users: "fm1 (FEDERATION_MANAGER), qma1 (QUERY_MAPPER_ADAPTER), publisher1 (dome-publisher), norole1 (no role); password = user name + '-pw'"
+  scope: "scenarios for DOME-1 to DOME-6 (P1) and DOME-10 to DOME-19 (P2 and P3). No scenarios for DOME-7 to DOME-9 (neighbour components, S3) or DOME-20 to DOME-23 (GA UI, V6)"
+  reset: tests may not reset the store; the Bridge holds one configuration and one onboarding per data space, so scenarios set up their own state through the API and run one at a time
+finish_line:
+  - the start command succeeds from a clean state
+  - "smoke.sh: token for fm1; enable DOME discovery for sandbox; a search with the qma1 token returns the offering the DOME stub holds; norole1 gets 403; no token gets 401"
+  - mvn verify green, with a JaCoCo report
+  - Trivy scan of the dependencies and every image of the stack; HIGH and CRITICAL fixed or listed with a reason in SECURITY-SCAN.md
+  - leave the stack running
+compare_with:
+  run: "no earlier factory run. S4: run the same sealed suite against the SC-3 sprint 6 build for DOME-1 to DOME-5; where its contract departs from the API guidelines, record a bug, do not copy it (A10)"
+fuzz:
+  openapi: specs/api/dome-bridge/dome-bridge-v1.yaml
+  base_url: http://localhost:8696/domeBridge/v1
+  user: fm1
+  password: fm1-pw
+  max_examples: 30
+  seed: 1
+  max_time: 300
+acceptance:
+  cycle: "2026-12-22"
+  block: [regressions, server_errors, criteria]
+  criteria_min: 90
+  regression_block_severity: [blocker, major]
+  max_fix_rounds: 2

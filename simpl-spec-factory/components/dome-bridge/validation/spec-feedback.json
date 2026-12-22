@@ -1,0 +1,1359 @@
+{
+ "component": "dome-bridge",
+ "counts": {
+  "blocker": 8,
+  "major": 40,
+  "minor": 26
+ },
+ "findings": [
+  {
+   "id": "F-001",
+   "target": "DOME-6",
+   "check": "AC-C02",
+   "severity": "blocker",
+   "finding": "The query the Bridge sends to DOME is not defined: parameters, any-of or all-of across the four quick-search attributes, exact or partial and case-sensitive match, how filters combine with text, how a search field such as category maps to a DOME property, and how total and paging are computed. The number of calls per search also changes the call counts in AC4, AC6, AC16 and AC17.",
+   "evidence": "DOME-6/AC2 'the query the Bridge sends to DOME matches translation on name, description, category name and product specification name'; DOME-6/AC1 'text translation' returns 'Translation AI'; DOME-6/AC4 'DOME receives 2 requests'; stub README 'How DOME combines the quick-search filters (any of them or all of them, exact or partial match)' is open.",
+   "question": "Which DOME requests does one search send, with which query parameters and matching rule, and how are total, page and size derived from the answers?",
+   "options": [
+    "One request per quick-search attribute, results merged and paged in the Bridge (retry and circuit counts are then per request)",
+    "One request with all attributes and a defined any-of syntax, paged by DOME (X-Total-Count)"
+   ],
+   "code": "AC-C02",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-002",
+   "target": "DOME-6/AC1",
+   "check": "AC-C05",
+   "severity": "blocker",
+   "finding": "The criterion needs a provider contact point in the answer, but no DOME contract in the input says where DOME gives it, and the contact object has no fields. A tester cannot seed it and a builder cannot read it.",
+   "evidence": "DOME-6/AC1 'DOME holds the offering Translation AI with the provider contact point support@translation-ai.example'; OpenAPI providerContacts 'The object stays open until the DOME contract or a sample of a DOME answer names the fields (A18)'; stub README 'the official ProductOffering has no such property'.",
+   "question": "In which DOME property, and with which field names, does a contact point arrive and leave the Bridge?",
+   "options": [
+    "Operator adds a stub-only property and field names (for example email) to the stub contract",
+    "The contact point is left out of run 1 and the last clause of AC1 is an accepted gap"
+   ],
+   "code": "AC-C05",
+   "step": "20b",
+   "theme": "Behaviour and interactions"
+  },
+  {
+   "id": "F-003",
+   "target": "DOME-6",
+   "check": "AC-C03",
+   "severity": "blocker",
+   "finding": "Nothing says whether a search returns offerings that DOME holds with lifecycleStatus retired. The Bridge itself retires offerings, and the seed data holds a retired one.",
+   "evidence": "DOME-6/AC12 'DOME holds ... Translation AI in category AI'; DOME-17/AC1 'the DOME offering has lifecycleStatus retired'; seed-offerings.json po-004 'Parcel Route Planner', 'retired'; DOME-R20 'Retirement must reach DOME'.",
+   "question": "Does the Bridge leave retired offerings out of search results and totals?",
+   "options": [
+    "The Bridge excludes retired offerings",
+    "The Bridge returns whatever DOME returns"
+   ],
+   "code": "AC-C03",
+   "step": "20b",
+   "theme": "Behaviour and interactions"
+  },
+  {
+   "id": "F-004",
+   "target": "DOME-15/AC3",
+   "check": "AC-C05",
+   "severity": "blocker",
+   "finding": "The DOME publication schema cannot say that a field is required, and no input lists its fields or how they map to the DOME productOffering. A builder cannot write the mapping and a tester cannot know which description is valid or what DOME should receive.",
+   "evidence": "DOME-15/AC3 'the DOME publication schema requires the field provider'; schema-manager delta DomeSchema fields hold 'name, type' only; DOME-15/AC1 'a description that satisfies the DOME publication schema'; DOME-16/AC1 'the DOME offering carries the description of version 1.1'; stub ProductOffering_Create has no provider property.",
+   "question": "What are the fields of the publication schema, how is required expressed, and which TMF620 property does each field fill?",
+   "options": [
+    "Add a required flag to DomeSchema and a field-to-property table (name, description, version, category, productSpecification)",
+    "Every field listed in the schema is required, and fields map to TMF620 properties of the same name"
+   ],
+   "code": "AC-C05",
+   "step": "20b",
+   "theme": "Behaviour and interactions"
+  },
+  {
+   "id": "F-005",
+   "target": "DOME-15",
+   "check": "AC-C02",
+   "severity": "blocker",
+   "finding": "The look-up by external reference needs a DOME attribute that is not named. The stub has no parameter for it, so no test can tell a found offering from a missing one.",
+   "evidence": "DOME-15/AC16 'looks the offering up in DOME by the data space and aiServiceId in the external reference attribute'; O6 open; stub 'placeholder: TO-BE-NAMED-BY-DOME', 'Not declared'. The same look-up is used by DOME-14/AC19 and DOME-17/AC5, AC11, AC15. No input says what value identifies the data space.",
+   "question": "Which attribute and query parameter does this build use, and in what value format (data space id and aiServiceId)?",
+   "options": [
+    "The operator names a stub-only attribute and filter, held as a deployment value",
+    "The look-up criteria are an accepted gap for run 1"
+   ],
+   "code": "AC-C02",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-006",
+   "target": "DOME-12",
+   "check": "AC-C02",
+   "severity": "blocker",
+   "finding": "The content of the DOME credential secret is not defined (path in OpenBao, keys), and neither is how offering writes are authenticated when the environment has no token endpoint.",
+   "evidence": "DOME-12/AC1 'the secret dome-credentials holds a credential that DOME accepts'; DOME-12/AC12 'no token endpoint ... 200 OK with state CONNECTED'; OpenAPI credentialsSecretRef 'Name of the secret'; stub security for create and patch is a bearer token (O5); ARCHITECTURE section 8 'a refusal shows at the first publication'.",
+   "question": "Which path and keys does the secret have, and what does the Bridge send to DOME on create and patch when no token endpoint is declared?",
+   "options": [
+    "Keys clientId and clientSecret; without a token endpoint the secret also holds a ready bearer token",
+    "Keys clientId and clientSecret sent as HTTP Basic when there is no token endpoint"
+   ],
+   "code": "AC-C02",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-007",
+   "target": "DOME-14",
+   "check": "AC-C01",
+   "severity": "major",
+   "finding": "Deactivation from APPROVED is allowed by the state model, and from REJECTED, WITHDRAWN, REQUESTED and CLARIFICATION_REQUESTED it is not listed, but no criterion covers any of these.",
+   "evidence": "REQUIREMENTS state table 'Approved ... to Deactivating (DOME-R17)'; DOME-14 criteria start from CONNECTED, DEACTIVATING, DEACTIVATED or no onboarding only; step 4 U11 'the deactivate button is also shown in Approved'.",
+   "question": "Does deactivation answer 202 from APPROVED and 409 invalidState from the other four states?",
+   "options": [
+    "202 from APPROVED (and CONNECTED); 409 otherwise",
+    "202 from CONNECTED only"
+   ],
+   "code": "AC-C01",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-008",
+   "target": "DOME-17",
+   "check": "AC-C01",
+   "severity": "major",
+   "finding": "No criterion says whether the AI services may withdraw an offering while the onboarding is DEACTIVATING or not connected. A delete can then race with the withdrawals of the deactivation.",
+   "evidence": "DOME-14 How 'Publish and align are refused while DEACTIVATING' (delete is not named); DOME-17 criteria give no onboarding state.",
+   "question": "What does DELETE /offerings/{aiServiceId} answer while the onboarding is DEACTIVATING?",
+   "options": [
+    "409 invalidState",
+    "202, or 200-like reuse of the withdrawal the deactivation runs"
+   ],
+   "code": "AC-C01",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-009",
+   "target": "DOME-15",
+   "check": "AC-C01",
+   "severity": "major",
+   "finding": "The roles that may read an offering are not stated, and there is no criterion for 401 or 403 on getOffering, or 401 on align and withdraw.",
+   "evidence": "OpenAPI getOffering has 401 and 403; DOME-15/AC32 reads with the service account of the GA AI services; DOME-R23 'the Federation Manager role can view the configuration and the onboarding status' (offerings not named).",
+   "question": "May the Federation Manager read an offering record, or only the dome-publisher account?",
+   "options": [
+    "dome-publisher only",
+    "dome-publisher and Federation Manager"
+   ],
+   "code": "AC-C01",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-010",
+   "target": "DOME-15",
+   "check": "AC-C03",
+   "severity": "major",
+   "finding": "The state after a successful look-up before a retry is not stated, nor whether the found offering is patched with the current description. After the last attempt a found offering gives FAILED, so two readings are natural.",
+   "evidence": "DOME-15/AC16 'it first looks the offering up ... DOME holds one offering'; AC20 the same; AC26 'answers state FAILED with a domeOfferingId'.",
+   "question": "When the look-up before a retry finds the offering, is the record PUBLISHED at once, or patched first and then PUBLISHED?",
+   "options": [
+    "PUBLISHED with the found id, no further write",
+    "Patch the found offering with the mapped description, then PUBLISHED"
+   ],
+   "code": "AC-C03",
+   "step": "20b",
+   "theme": "Behaviour and interactions"
+  },
+  {
+   "id": "F-011",
+   "target": "DOME-16",
+   "check": "AC-C01",
+   "severity": "major",
+   "finding": "A patch or withdrawal for an offering that DOME no longer knows (404) has no criterion. By the technical error rules it is a rejection, so a withdrawal would end FAILED for good and a deactivation could never succeed.",
+   "evidence": "REQUIREMENTS BP-DOME.12 failure exit 'offering unknown in DOME'; ARCHITECTURE 6 'Every other 4xx ... is a rejection'; DOME-14/AC3 keeps the onboarding CONNECTED when a withdrawal fails.",
+   "question": "What does the Bridge do when DOME answers 404 to a patch or a retire?",
+   "options": [
+    "Alignment: FAILED. Withdrawal: record WITHDRAWN, because nothing is live",
+    "FAILED in both cases; a person resolves it in DOME"
+   ],
+   "code": "AC-C01",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-012",
+   "target": "DOME-14",
+   "check": "AC-C02",
+   "severity": "major",
+   "finding": "Several asynchronous outcomes say 'later' without a bound, so a test has no point at which it fails.",
+   "evidence": "DOME-14/AC1, AC2, AC3, AC6, AC9, AC10, AC12 to AC16 'later answers' or 'later has state'; only AC19 gives 250 seconds. DOME-15/AC15, DOME-16/AC8 and DOME-17/AC9 give no bound after lease expiry.",
+   "question": "Which time bound applies to these outcomes?",
+   "options": [
+    "The sum of the delays plus one lease per offering still to be withdrawn",
+    "One fixed bound of 250 seconds with the default values"
+   ],
+   "code": "AC-C02",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-013",
+   "target": "DOME-6/AC5",
+   "check": "AC-C01",
+   "severity": "major",
+   "finding": "It is not stated whether a search call that gets a 5xx, 408 or 429, or cannot connect, is retried, or which of 502 and 503 a connection error or a DOME 4xx gives. The circuit criteria depend on the number of attempts.",
+   "evidence": "DOME-R10 'Each DOME call waits at most 5 seconds and is retried once'; DOME-6/AC4 asserts 2 requests for a timeout only; AC5 DOME answers 500 with no count; AC16 'the last 4 call attempts'; OpenAPI 503 'did not answer in time or the circuit is open'.",
+   "question": "Which DOME outcomes are retried in a search, and which status and problem type does each give?",
+   "options": [
+    "Retry timeouts, connection errors and 5xx; connection error gives 503, any HTTP error gives 502",
+    "Retry timeouts and connection errors only"
+   ],
+   "code": "AC-C01",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-014",
+   "target": "DOME-4",
+   "check": "AC-C01",
+   "severity": "major",
+   "finding": "The answer to a PUT with If-Match while no configuration exists is not defined, and an update to an undeclared environment has no criterion.",
+   "evidence": "DOME-2 How 'without If-Match while no configuration exists'; DOME-4 How 'A stale version gives 412'; OpenAPI PUT lists 201, 200, 412, 422, 428.",
+   "question": "What does PUT with If-Match answer when nothing is stored, and does an update check the environment like the create?",
+   "options": [
+    "412 versionMismatch; 422 unknownEnvironment also on update",
+    "201, If-Match ignored; 422 also on update"
+   ],
+   "code": "AC-C01",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-015",
+   "target": "cross",
+   "check": "AC-C04",
+   "severity": "major",
+   "finding": "It is not stated whether versions restart at 1 when an onboarding or a discovery configuration is created again, or which old fields are cleared on a new onboarding request.",
+   "evidence": "DOME-10/AC1 'state REQUESTED and version 1'; DOME-10/AC3, AC8, AC11 and DOME-18/AC7 request again with no version; DOME-5/AC1 then DOME-2/AC1 'version 1'; DOME-13/AC19 clears profileChange only (decisionNote, domeReference, deactivationFailure, secretRemovalRequired are not named).",
+   "question": "Does the version continue or restart, and which fields does a new request clear?",
+   "options": [
+    "Version continues (an old If-Match can never match); all decision and failure fields are cleared",
+    "Version restarts at 1"
+   ],
+   "code": "AC-C04",
+   "step": "20b",
+   "theme": "Behaviour and interactions"
+  },
+  {
+   "id": "F-016",
+   "target": "DOME-2",
+   "check": "AC-C02",
+   "severity": "major",
+   "finding": "The audit entry has no field names or result values as a format, and no entry is defined for an asynchronous operation refused at the request (for example publish with 409), for a repeated POST answered 200, or for calls refused with 401 or 403.",
+   "evidence": "DOME-2/AC9 'one audit entry with the user or service account, the time, the operation as action and the result success'; AC10 'for each synchronous call one audit entry ... failure' and 'for each asynchronous call whose work fails' two entries; DOME-R23 'recorded with user, time and result'. Rules: OWT-A09.",
+   "question": "What are the log field names and values, and are refused and denied calls audited?",
+   "options": [
+    "JSON fields user, time, action (operationId), result (accepted, success, failure); every refused call gets one failure entry, denied ones included",
+    "Audit only calls that pass authorisation"
+   ],
+   "code": "AC-C02",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-017",
+   "target": "cross",
+   "check": "AC-C07",
+   "severity": "major",
+   "finding": "The order of checks when several errors combine is not stated: token, role, media type, body, resource exists, If-Match present, version, state, environment or schema, and, for publish, onboarding state against mapping and existing record.",
+   "evidence": "DOME-11/AC3 and DOME-14/AC4 give 409 with a current If-Match only; DOME-14/AC8 refuses publish while DEACTIVATING for a new service, ARCHITECTURE 3.3 answers 200 for an existing PUBLISHING or PUBLISHED record; DOME-15/AC2, AC3, AC13. Rules: OWT-A10.",
+   "question": "In which order are the checks made?",
+   "options": [
+    "401, 403, 415, 400, 404, 428, 412, 409, 422, 502",
+    "401, 403, 404, 409 before body checks"
+   ],
+   "code": "AC-C07",
+   "step": "20b",
+   "theme": "Other"
+  },
+  {
+   "id": "F-018",
+   "target": "cross",
+   "check": "AC-C07",
+   "severity": "major",
+   "finding": "Behaviour is not defined when PostgreSQL, OpenBao (in the connect request and at deactivation) or the identity provider keys are down or slow, and no timeout is given for the Schema Manager or the token endpoint.",
+   "evidence": "DOME-12/AC9 covers a missing secret, not an unreachable store; DOME-12/AC10 'does not answer' with no time; DOME-2/AC4 'cannot provide' with no time; DOME-14/AC10 covers 'not allowed to delete' only. Rules: MSV-06, OWT-A10.",
+   "question": "For each of these, what is the timeout, is there a retry, and what does the caller see?",
+   "options": [
+    "5 seconds, no retry, 500 internalError (502 schemaNotLoaded for the Schema Manager); a failed delete sets secretRemovalRequired",
+    "503 with a problem type per dependency"
+   ],
+   "code": "AC-C07",
+   "step": "20b",
+   "theme": "Other"
+  },
+  {
+   "id": "F-019",
+   "target": "cross",
+   "check": "AC-C07",
+   "severity": "major",
+   "finding": "Nothing says how data from DOME is checked and made safe: offering text, links and contact points returned to the Consumer, DOME rejection reasons stored in failureReason, and a DOME answer that is invalid or very large.",
+   "evidence": "DOME-R07 returns 'offering information and the provider contact points that DOME provides'; DOME-15/AC8 'a failureReason that contains category missing'; no criterion for a 200 with an invalid body. Rules: OWT-A05, OWA-API10.",
+   "question": "Which checks apply (link scheme, markup, length, invalid records), and what does a search answer when DOME sends an unreadable body?",
+   "options": [
+    "Keep https links only, pass text as plain text, cut failureReason at a set length, skip invalid records, 502 domeError for an unreadable body",
+    "Pass through unchanged; the clients encode on display"
+   ],
+   "code": "AC-C07",
+   "step": "20b",
+   "theme": "Other"
+  },
+  {
+   "id": "F-020",
+   "target": "cross",
+   "check": "AC-C07",
+   "severity": "major",
+   "finding": "Some limits are missing: request body size, description object size, number and length of documentRefs, filters, DOME response size, page number, aiServiceVersion length behaviour, allowed characters of aiServiceId (it is a path segment) and request rate.",
+   "evidence": "OpenAPI OfferingRequest description 'type: object, additionalProperties: true'; documentRefs array without maxItems; aiServiceId maxLength 200 only; DOME-6/AC25 and DOME-19/AC7 cover two text limits. Rules: OWA-API4, OWA-API6.",
+   "question": "Which limits apply and what is answered when one is hit?",
+   "options": [
+    "1 MB body (413), 20 documentRefs, aiServiceId limited to URL-safe characters (400), no rate limit in the Bridge",
+    "Only the limits in the OpenAPI"
+   ],
+   "code": "AC-C07",
+   "step": "20b",
+   "theme": "Other"
+  },
+  {
+   "id": "F-021",
+   "target": "cross",
+   "check": "AC-C07",
+   "severity": "major",
+   "finding": "The secret reference is a name given by the client that the Bridge then reads and later deletes, and no rule limits which secrets it may name.",
+   "evidence": "DOME-12/AC1 'credentialsSecretRef dome-credentials'; DOME-14/AC6 'the DOME credential secret no longer exists in OpenBao'. Rules: OWT-A01, OWT-A05.",
+   "question": "Which names and which OpenBao path are allowed, and what answers a name outside them?",
+   "options": [
+    "A fixed path prefix and a name pattern without separators; otherwise 422 unknownSecretReference",
+    "Any name the Bridge policy can read"
+   ],
+   "code": "AC-C07",
+   "step": "20b",
+   "theme": "Other"
+  },
+  {
+   "id": "F-022",
+   "target": "cross",
+   "check": "AC-C07",
+   "severity": "major",
+   "finding": "Token checks are stated as 'authenticated with a role' only: issuer, audience, expiry, the claim that carries the role and the claim used as user in the audit entry are open.",
+   "evidence": "DOME-2/AC7 'I send no bearer token' is the only 401 case; no criterion for an expired or wrong-audience token; DOME-R23 'checked by Tier 1 Authorisation and again by the Bridge'. Rules: OWT-A07, OWA-API2.",
+   "question": "Which token claims does the Bridge check and read, and do invalid and expired tokens answer 401 unauthorized?",
+   "options": [
+    "Signature, issuer and expiry; roles in realm_access.roles; preferred_username as user",
+    "The same plus a fixed audience"
+   ],
+   "code": "AC-C07",
+   "step": "20b",
+   "theme": "Other"
+  },
+  {
+   "id": "F-023",
+   "target": "cross",
+   "check": "AC-C07",
+   "severity": "minor",
+   "finding": "Content negotiation is not stated: wrong request media type, an Accept header the Bridge cannot serve, application/json on the merge-patch operation, and unknown body properties.",
+   "evidence": "OpenAPI PATCH /onboarding/profile takes 'application/merge-patch+json' only; no 406 or 415 response anywhere. Rules: OWA-API3.",
+   "question": "Are 415 and 406 answered, and are unknown properties refused or ignored?",
+   "options": [
+    "415 and 406 as framework defaults in problem format; unknown properties ignored",
+    "Unknown properties give 400"
+   ],
+   "code": "AC-C07",
+   "step": "20b",
+   "theme": "Other"
+  },
+  {
+   "id": "F-024",
+   "target": "cross",
+   "check": "AC-C07",
+   "severity": "minor",
+   "finding": "The health and metrics endpoints have no stated paths, ports or access rule, and the correlation id of a request has no header name.",
+   "evidence": "DOME-R24 'exposes health endpoints'; I9 'Spring Boot Actuator'; DOME-6/AC5 'the technical log holds the DOME status with the correlation id of the request'. Rules: OWA-API2, OWA-API9.",
+   "question": "Which endpoints are open without a token, and which header carries the correlation id?",
+   "options": [
+    "Health open on a management port; X-Correlation-Id",
+    "Health behind the agent network only; traceparent"
+   ],
+   "code": "AC-C07",
+   "step": "20b",
+   "theme": "Other"
+  },
+  {
+   "id": "F-025",
+   "target": "DOME-13",
+   "check": "AC-C01",
+   "severity": "minor",
+   "finding": "A patch with no properties or with the current values has no criterion, so it is open whether it creates a pending change.",
+   "evidence": "DOME-13/AC1 to AC17 all send a changed value or an invalid one; OpenAPI OnboardingProfilePatch has no required property.",
+   "question": "Does an empty or unchanged patch answer 400, or 200 with no pending change?",
+   "options": [
+    "400 badRequest",
+    "200, a pending change as sent"
+   ],
+   "code": "AC-C01",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "F-026",
+   "target": "DOME-16",
+   "check": "AC-C03",
+   "severity": "minor",
+   "finding": "A PUT with the same or an older aiServiceVersion is not covered, while the story speaks of a change or a new version.",
+   "evidence": "DOME-16 'a change or a new version'; all criteria send 1.1 over 1.0.",
+   "question": "Is a PUT with the same or a lower version accepted as a change?",
+   "options": [
+    "Accepted: versions are not ordered",
+    "409 invalidState for a lower version"
+   ],
+   "code": "AC-C03",
+   "step": "20b",
+   "theme": "Behaviour and interactions"
+  },
+  {
+   "id": "F-027",
+   "target": "DOME-11",
+   "check": "AC-C01",
+   "severity": "minor",
+   "finding": "The decision body accepts domeReference, and no criterion says it is stored or returned; a rejection after a clarification has no criterion.",
+   "evidence": "OpenAPI OnboardingDecision.domeReference and Onboarding.domeReference; DOME-11/AC1 to AC13 do not name it.",
+   "question": "Is domeReference stored and returned by getOnboarding and by the withdrawal?",
+   "options": [
+    "Yes, stored and returned",
+    "Not used in this build"
+   ],
+   "code": "AC-C01",
+   "step": "20b",
+   "theme": "Error cases and testability"
+  },
+  {
+   "id": "D-001",
+   "target": "Offering: the word 'published' (DOME-14, DOME-R17, UI texts)",
+   "rule": "DDD-02",
+   "severity": "major",
+   "finding": "'Published' means the state PUBLISHED in some places and 'live in DOME' in others. A live offering has a domeOfferingId and is not WITHDRAWN, so it can be FAILED. The deactivation texts and the problem type use 'published' for the live set, and also for records whose presence in DOME is unknown.",
+   "evidence": [
+    "DOME-R17: 'Deactivation first withdraws every published offering of the data space'",
+    "DOME-14 How: 'The Bridge first withdraws every live offering (one with a domeOfferingId that is not WITHDRAWN)'",
+    "DOME-14/AC3: offeringsStillPublished lists svc-2, and svc-2 has state FAILED",
+    "DOME-14/AC19: svc-2 is FAILED with no domeOfferingId and is still listed",
+    "onboarding.deactivate.confirm.body: 'Every published offering of the data space is withdrawn from DOME first.'",
+    "Offering enum holds PUBLISHED as one state"
+   ],
+   "question": "Which word names an offering that may exist in DOME, apart from the state PUBLISHED?",
+   "options": [
+    "Use 'live offering' in requirements, stories and schema descriptions, and define it in the CDM; keep the problem type name and explain it (proposed)",
+    "Keep 'published' and define it as the live set, and rename nothing"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-02",
+   "step": "23b",
+   "theme": "One language for the domain"
+  },
+  {
+   "id": "D-002",
+   "target": "Offering, offering record, DOME offering",
+   "rule": "DDD-02",
+   "severity": "major",
+   "finding": "'Offering' names both the record the Bridge keeps (CDM Offering, API Offering) and the object in DOME (CDM DomeOffering). Stories switch between 'offering', 'record' and 'DOME offering'. 'No offering exists' means no record, and 'DOME holds no offering' means no DOME object.",
+   "evidence": [
+    "DOME-16/AC2 (main) and DOME-17/AC2 (main): 'no offering exists for svc-9' (the record)",
+    "DOME-17/AC5: 'svc-1 has state FAILED with no domeOfferingId' and 'DOME holds no offering for svc-1'",
+    "DOME-15/AC5: 'its record has state PUBLISHED' and 'DOME holds one offering for svc-1'",
+    "getOffering summary: 'Read the publication state of an AI service'; 200: 'The offering record'",
+    "12b review word pair: offering / offering record"
+   ],
+   "question": "Do the spec owners accept 'offering record' for the Simpl-Open side and 'DOME offering' for the object in DOME?",
+   "options": [
+    "Use 'offering record' and 'DOME offering', never 'offering' alone in a criterion (proposed)",
+    "Keep API name Offering and add the two definitions to the CDM only"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-02",
+   "step": "23b",
+   "theme": "One language for the domain"
+  },
+  {
+   "id": "D-003",
+   "target": "Publication connection (CDM, putPublicationConnection)",
+   "rule": "DDD-06",
+   "severity": "major",
+   "finding": "The publication connection is a business object in the requirements, stories, UI and API path. The CDM has no class or attribute for it, and no attribute for the reference to the DOME credentials. Only secretRemovalRequired is there.",
+   "evidence": [
+    "DOME-R14: 'the Federation Manager configures the publication connection with the DOME credentials'",
+    "PUT /onboarding/publicationConnection, schema PublicationConnectionInput.credentialsSecretRef",
+    "DOME-12/AC7: in CONNECTED a new secret reference replaces the old one",
+    "CDM.md class Onboarding: state, domeReference, publicationSchemaVersion, secretRemovalRequired"
+   ],
+   "question": "Is the publication connection its own CDM value object, or attributes of Onboarding?",
+   "options": [
+    "Add a value object PublicationConnection (credential secret name, publication schema version) owned by Onboarding (proposed)",
+    "Add credentialSecretName to Onboarding"
+   ],
+   "from_23a": [],
+   "see": [
+    "F-006",
+    "F-021"
+   ],
+   "code": "DDD-06",
+   "step": "23b",
+   "theme": "Entities, identities and states"
+  },
+  {
+   "id": "D-004",
+   "target": "CDM.md: owned and external classes",
+   "rule": "DDD-13",
+   "severity": "major",
+   "finding": "The CDM marks no class as owned or external. AiService, DomeOffering and DomeSchema are owned elsewhere (AI services or catalogue, DOME, Schema Manager) and are drawn like the Bridge's own classes. sources.yaml names no context CDM, so their shape cannot be compared.",
+   "evidence": [
+    "CDM.md classDiagram: no stereotype or note",
+    "DOME-R08: 'DOME stays authoritative for them'",
+    "DOME-R19: 'Simpl-Open is the authoritative source of a published AI service'",
+    "ARCHITECTURE section 5, I7: the Schema Manager holds the DOME schemas",
+    "sources.yaml has no cdm: or context: key"
+   ],
+   "question": "Which classes are external, and who owns each?",
+   "options": [
+    "Mark AiService, DomeOffering, DomeSchema and DomeEnvironment with an owner stereotype, and add context CDMs to sources.yaml (proposed)",
+    "Add an ownership table under the diagram only"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-13",
+   "step": "23b",
+   "theme": "Boundaries with other components"
+  },
+  {
+   "id": "D-005",
+   "target": "Class and schema names: DomeOfferingSummary, Correction, Withdrawal",
+   "rule": "DDD-06",
+   "severity": "minor",
+   "finding": "Some exposed objects have another name in the CDM. 'Withdrawal' and 'Correction' in the CDM are unqualified, while 'withdraw' also applies to offerings.",
+   "evidence": [
+    "API DomeOfferingSummary; CDM DomeOffering",
+    "API CorrectionInput and CorrectionPackage; CDM Correction",
+    "API WithdrawalPackage; CDM Withdrawal (onboarding only); API operations withdrawOnboardingRequest and withdrawOffering",
+    "Both Onboarding and Offering have a state WITHDRAWN"
+   ],
+   "question": "Should the names be aligned?",
+   "options": [
+    "CDM: OnboardingWithdrawal and OnboardingCorrection; document DomeOfferingSummary as the API form of DomeOffering (proposed)",
+    "Rename the API schema to DomeOffering"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-06",
+   "step": "23b",
+   "theme": "Entities, identities and states"
+  },
+  {
+   "id": "D-006",
+   "target": "CDM attributes missing for API properties",
+   "rule": "DDD-08",
+   "severity": "minor",
+   "finding": "Several properties with business meaning have no CDM attribute. ProfileChange in the CDM has no proposed profile values, which are its main content.",
+   "evidence": [
+    "Offering.attempts (asserted in DOME-15/AC4, DOME-16/AC4)",
+    "Onboarding.deactivationFailure with Problem.remainingOfferings (DOME-14/AC3)",
+    "Onboarding.decisionNote (CDM has OnboardingDecision.note only)",
+    "ProfileChange.profile (CDM ProfileChange: state, note)",
+    "SearchResult.unsupportedCriteria (DOME-6/AC10)"
+   ],
+   "question": "Which of these belong in the CDM?",
+   "options": [
+    "Add attempts, the proposed profile and a deactivation failure with its remaining offerings; map decisionNote to OnboardingDecision.note (proposed)",
+    "State in the CDM that these are delivery details"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-08",
+   "step": "23b",
+   "theme": "Entities, identities and states"
+  },
+  {
+   "id": "D-007",
+   "target": "Search scope and DOME part status (adapter delta)",
+   "rule": "API-01",
+   "severity": "minor",
+   "finding": "The value sets Scope (DATA_SPACE, DOME) and the DOME part status (OK, DEGRADED, ERROR) are in the adapter contract and in no CDM. No in-scope criterion names them.",
+   "evidence": [
+    "query-mapper-adapter-delta-v1.yaml: Scope enum, SearchResultAddition.dome.status enum",
+    "CDM.md has neither",
+    "DOME-7/AC3 and AC5 use them, DOME-7 is out of scope"
+   ],
+   "question": "Where are these two value sets modelled?",
+   "options": [
+    "Add them to the CDM, marked as owned by the Catalogue Service (proposed)",
+    "Leave them to the catalogue team's CDM and add it as context CDM"
+   ],
+   "from_23a": [
+    "query-mapper-adapter"
+   ],
+   "see": [],
+   "code": "API-01",
+   "step": "23b",
+   "theme": "Data model governance"
+  },
+  {
+   "id": "D-008",
+   "target": "Identity of the DOME offering and of remaining offerings",
+   "rule": "DDD-09",
+   "severity": "minor",
+   "finding": "The identity of a DOME offering is 'id' in search results and 'domeOfferingId' in the offering record. 'remainingOfferings' holds AI service ids, not offering ids.",
+   "evidence": [
+    "DomeOfferingSummary.id",
+    "Offering.domeOfferingId",
+    "DOME-16/AC1: 'a patch on the same offering id'",
+    "Problem.remainingOfferings: 'AI services whose offering is still published'"
+   ],
+   "question": "Is domeOfferingId the one name?",
+   "options": [
+    "Keep id inside the DomeOffering object, say it is the domeOfferingId; describe remainingOfferings items as aiServiceId (proposed)",
+    "Rename to domeOfferingId and remainingAiServiceIds"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-09",
+   "step": "23b",
+   "theme": "Entities, identities and states"
+  },
+  {
+   "id": "D-009",
+   "target": "DiscoveryConfiguration.quickSearchAttributes",
+   "rule": "DDD-14",
+   "severity": "minor",
+   "finding": "The northbound API shows TMF620 property paths, while AD-02 keeps TMF620 inside the DOME adapter.",
+   "evidence": [
+    "DOME-R09 and DOME-3/AC1: 'name, description, category.name and productSpecification.name'",
+    "AD-02: 'No TMF620 type crosses the Bridge's northbound API.'"
+   ],
+   "question": "Are these names the Bridge's own search field names?",
+   "options": [
+    "Accept and record them as configuration values that follow DOME paths (proposed)",
+    "Use own names and map them in the adapter"
+   ],
+   "from_23a": [],
+   "see": [
+    "F-001"
+   ],
+   "code": "DDD-14",
+   "step": "23b",
+   "theme": "Boundaries with other components"
+  },
+  {
+   "id": "D-010",
+   "target": "'rejects' and 'refuses' for a DOME no",
+   "rule": "DDD-01",
+   "severity": "minor",
+   "finding": "Criteria use both words for the same event on offerings. Stored values also differ: REJECTED for onboarding, REFUSED for a profile change.",
+   "evidence": [
+    "DOME-14/AC3: 'DOME refuses the withdrawal of svc-2'",
+    "DOME-17/AC7: 'DOME rejects the withdrawal'",
+    "DOME-15/AC15 to AC27: 'DOME refuses the credentials' and 'a rejection'",
+    "OnboardingDecision REJECTED; ProfileDecision REFUSED"
+   ],
+   "question": "Which verb for an offering?",
+   "options": [
+    "'rejects' for offerings and onboarding requests, 'refuses' for credentials and profile changes (proposed)",
+    "One verb everywhere"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-01",
+   "step": "23b",
+   "theme": "One language for the domain"
+  },
+  {
+   "id": "D-011",
+   "target": "'change', 'patch', 'align' of an offering",
+   "rule": "DDD-01",
+   "severity": "minor",
+   "finding": "'DOME accepts the change' is used for an alignment and for a withdrawal. 'Change' also names the profile change.",
+   "evidence": [
+    "DOME-16/AC1: 'DOME accepts the change' (alignment)",
+    "DOME-17/AC1 and AC6: 'DOME accepts the change' (withdrawal)",
+    "alignOffering and state ALIGNING; DOME operation patchProductOffering is used for both"
+   ],
+   "question": "Can criteria say 'alignment' and 'withdrawal'?",
+   "options": [
+    "Yes: 'align' for the business action, 'patch' only for the DOME call (proposed)"
+   ],
+   "from_23a": [],
+   "see": [
+    "F-011"
+   ],
+   "code": "DDD-01",
+   "step": "23b",
+   "theme": "One language for the domain"
+  },
+  {
+   "id": "D-012",
+   "target": "'pending' and 'active'",
+   "rule": "DDD-02",
+   "severity": "minor",
+   "finding": "'Pending' names an undecided onboarding request, an open clarification and the profile change state PENDING. 'Active' is used for onboarding but is not a state.",
+   "evidence": [
+    "DOME-R12: 'withdraw ... a pending request'",
+    "DOME-R13: 'shows clarification requested as pending'",
+    "ProfileChange state PENDING",
+    "BP-DOME.06 failure exit: 'onboarding already requested or active'",
+    "DOME-10/AC2, AC6, AC7, AC12, AC13 give 409 in five states"
+   ],
+   "question": "Should the process step name the states?",
+   "options": [
+    "Keep 'pending' for the profile change; write 'requested or waiting for clarification' and list the states in BP-DOME.06 (proposed)"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-02",
+   "step": "23b",
+   "theme": "One language for the domain"
+  },
+  {
+   "id": "D-013",
+   "target": "'AI service' and 'AI services' (caller)",
+   "rule": "DDD-02",
+   "severity": "minor",
+   "finding": "'AI service' is the resource that is published. 'Governance Authority AI services' is the caller that orders publication. The caller also appears as a service account, a client role and 'dome-publisher'.",
+   "evidence": [
+    "DOME-15 title: 'Governance Authority AI services publish an AI service'",
+    "DOME-15 How: 'role dome-publisher'",
+    "ARCHITECTURE section 6: 'the AI services client role (A4)'"
+   ],
+   "question": "Is there a distinct name for the caller?",
+   "options": [
+    "Call the caller 'GA AI services' and its role dome-publisher everywhere (proposed)",
+    "Call the caller 'publisher'"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-02",
+   "step": "23b",
+   "theme": "One language for the domain"
+  },
+  {
+   "id": "D-014",
+   "target": "CDM.md: no definitions",
+   "rule": "DDD-03",
+   "severity": "minor",
+   "finding": "The component has no glossary with one-line definitions. CDM.md is a diagram only. glossary.md is a first draft.",
+   "evidence": [
+    "CDM.md: class diagram without definitions"
+   ],
+   "question": "Do the spec owners adopt the draft glossary?",
+   "options": [
+    "Adopt it into the CDM document (proposed)",
+    "Keep it as a separate approved file"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DDD-03",
+   "step": "23b",
+   "theme": "One language for the domain"
+  },
+  {
+   "id": "D-015",
+   "target": "State changes to other components",
+   "rule": "MSV-03",
+   "severity": "minor",
+   "finding": "No events are published. Other components learn of changes by polling.",
+   "evidence": [
+    "getSearchScopeStatus, kept at most 60 seconds",
+    "getOffering: 'the requester reads the state' (AD-07)"
+   ],
+   "question": "Is polling the accepted design?",
+   "options": [
+    "Yes: record it as a decision (proposed)",
+    "Add an AsyncAPI contract for offering and discovery changes"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "MSV-03",
+   "step": "23b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "D-016",
+   "target": "Logical and physical data model",
+   "rule": "DATA-02",
+   "severity": "minor",
+   "finding": "The Bridge keeps state in PostgreSQL. The specs hold no logical or physical data model (DATA-02, DATA-03).",
+   "evidence": [
+    "DOME-R24: 'keeps its state only in the PostgreSQL database'",
+    "specs/architecture holds CDM.md only"
+   ],
+   "question": "Are the LDM and PDM delivered with the build?",
+   "options": [
+    "Yes, the build delivers them (proposed)",
+    "Add them to step 2"
+   ],
+   "from_23a": [],
+   "see": [],
+   "code": "DATA-02",
+   "step": "23b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-001",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "OWT-A01, OWA-API5",
+   "severity": "blocker",
+   "finding": "The API does not say who may call each operation. It names a caller for listDomeEnvironments, searchDome, getSearchScopeStatus and publishOffering only, and it names no role or claim for the Governance Authority AI services. For getOffering no criterion says whether a Federation Manager may read, or only the AI services account. A builder has to invent the role check.",
+   "evidence": "Root security bearerAuth: [] has no roles. getOffering has no description. DOME-15/AC32 lets the GA AI services call GET /offerings/svc-9. No criterion covers a Federation Manager on GET /offerings/{aiServiceId}. DOME-15/AC6, DOME-16/AC13 and DOME-17/AC14 refuse a Federation Manager on POST, PUT and DELETE. DOME-2/AC9 asks that each caller has 'the role the operation needs'. The operator accepted the role names FEDERATION_MANAGER and QUERY_MAPPER_ADAPTER (RUN-JOURNAL.md, 22 Dec 2026); no third name is recorded there. The architecture files were not read for this step: if they name the role, only the contract text needs it.",
+   "question": "Which role or claim marks the Governance Authority AI services account, and may a Federation Manager call getOffering?",
+   "options": [
+    "AI services role only for all four offering operations",
+    "AI services role for POST, PUT and DELETE; AI services and FEDERATION_MANAGER for GET (suggested)"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-2/AC9",
+    "DOME-15/AC32"
+   ],
+   "code": "OWT-A01, OWA-API5",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-002",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "OWT-A05, OWA-API1",
+   "severity": "major",
+   "finding": "credentialsSecretRef is a free string that picks which secret the Bridge reads from OpenBao and sends to the DOME token endpoint. No pattern, length limit or allowed prefix is stated. A caller could name another secret of the same store. A name with path characters could also reach another path.",
+   "evidence": "components.schemas.PublicationConnectionInput.credentialsSecretRef: type string only. putPublicationConnection description: 'The secret reference points to the DOME credentials in OpenBao'. DOME-12 covers a missing secret (AC9) and a refused credential (AC2), not a name outside the DOME secrets.",
+   "question": "Which secret names may a caller give?",
+   "options": [
+    "A fixed prefix and pattern, others answer 422 unknownSecretReference (suggested)",
+    "One secret name from deployment values, the request only confirms it",
+    "Any name the Bridge's store policy allows, with the policy stated in the contract"
+   ],
+   "from_21a": [],
+   "see": [],
+   "code": "OWT-A05, OWA-API1",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-003",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml); query-mapper-adapter delta",
+   "rule": "BLG-evo-object, BLG-col-repres",
+   "severity": "major",
+   "finding": "Two operations return a bare JSON array, which the Belgif guide (authoritative for this API) forbids. The Bridge collections also do not use the items and href shape of the guide: listDomeEnvironments has no items, searchDome returns offerings. A later change of shape would break clients.",
+   "evidence": "GET /domeEnvironments 200: schema type array. Query mapper delta GET /searchScopes 200: type array. SearchResult.offerings. DOME-1/AC1 and AC4 speak of 'the list' and an 'empty list', so an object with items still fits the criteria.",
+   "question": "Change the two responses to an object with items before the build?",
+   "options": [
+    "Yes: {items: [...]} for the environments, each item with href where a resource exists (suggested)",
+    "Keep the arrays and record a deviation from the Belgif guide"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-1/AC1",
+    "DOME-1/AC4"
+   ],
+   "code": "BLG-evo-object, BLG-col-repres",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-004",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "OWA-API4",
+   "severity": "major",
+   "finding": "Only some inputs have limits, and no answer is defined when a size or rate limit is hit. Builders will choose different limits.",
+   "evidence": "No maxItems or maxProperties on SearchRequest.filters, CorrectionInput.documentRefs, OfferingRequest.description and OfferingChange.description. No maxLength on filter values, documentRefs items, domeReference, contactEmail, website, credentialsSecretRef. SearchRequest.page has no maximum. No operation declares 413 or 429. Limits that are set: size 1 to 100, text 500, message 4000, note 2000, aiServiceId 200.",
+   "question": "What are the maximum request size and the limits on filters, documentRefs and description, and what is answered above them?",
+   "options": [
+    "Limits in the schemas with 400 and invalidParams, a body size limit with 413 (suggested)",
+    "Leave limits to the platform gateway and say so in the contract"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-6/AC9",
+    "DOME-6/AC25"
+   ],
+   "code": "OWA-API4",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-005",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "BLG-id-design",
+   "severity": "major",
+   "finding": "aiServiceId is a path segment with only a maximum length. An identifier with a slash, such as a URL or some URN forms, can be published by POST but not read, aligned or withdrawn on most servers. An empty string is also allowed by the schema.",
+   "evidence": "Path parameter aiServiceId and OfferingRequest.aiServiceId: type string, maxLength 200, no pattern, no minLength. aiServiceVersion also has no minLength. DOME-15/AC30 and AC31 test a missing and a too long id only. Criteria use ids of the form svc-1.",
+   "question": "Which characters may an AI service identifier hold?",
+   "options": [
+    "A pattern without slash and at least one character, refused with 400 (suggested)",
+    "Any string, clients percent-encode it and the Bridge accepts encoded slashes"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-15/AC30",
+    "DOME-15/AC31"
+   ],
+   "code": "BLG-id-design",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-006",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "OWT-A10, BLG-stat-codes",
+   "severity": "major",
+   "finding": "searchDome needs the DOME search schema to build the query and unsupportedCriteria, but the contract defines no answer when that schema is not in memory and the Schema Manager cannot give it. Publish and align define 502 schemaNotLoaded for the same case.",
+   "evidence": "searchDome 502 refers to DomeError only; no SchemaNotLoaded. DOME-6/AC10 depends on the schema fields. DOME-15/AC14 and DOME-16/AC6 cover the publication schema only.",
+   "question": "What does searchDome answer when the search schema cannot be loaded?",
+   "options": [
+    "502 schemaNotLoaded, added to searchDome (suggested)",
+    "Run the search without filters and list them all in unsupportedCriteria"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-6/AC10",
+    "DOME-15/AC14"
+   ],
+   "code": "OWT-A10, BLG-stat-codes",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-007",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "OWA-API10, OWT-A05",
+   "severity": "major",
+   "finding": "The contract makes name and href required on a search result and passes on description, providerContacts and properties as DOME gives them. It does not say what happens when a DOME offering lacks a required value, or has a link that is not https, or very large text. One builder will drop the item, another will answer 502. failureReason also carries DOME text with no length limit or cleaning rule.",
+   "evidence": "components.schemas.DomeOfferingSummary: required id, origin, name, href; providerContacts and properties additionalProperties: true. Offering.failureReason: type string. DOME-15/AC8 and DOME-17/AC7 require the DOME reason in failureReason.",
+   "question": "What does the Bridge do with a DOME offering that does not fit DomeOfferingSummary?",
+   "options": [
+    "Leave the item out, log it, and state the length limit and https rule (suggested)",
+    "Answer 502 domeError for the whole search"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-6/AC1",
+    "DOME-15/AC8"
+   ],
+   "code": "OWA-API10, OWT-A05",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-008",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml); query-mapper-adapter delta; schema-manager delta",
+   "rule": "MSV-09",
+   "severity": "major",
+   "finding": "Errors carry correlationId and the logs are expected to hold it, but no API names the request header that brings it in or passes it to the Schema Manager and the adapter. Builders will pick different headers.",
+   "evidence": "components.schemas.Problem.correlationId. DOME-6/AC5: 'the correlation id of the request'. No header parameter or general documentation in any of the three files.",
+   "question": "Which header carries the correlation id?",
+   "options": [
+    "traceparent (W3C, BLG-trace-w3c) (suggested inside the agent)",
+    "The header the Simpl platform already uses, named in info.description"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-6/AC5"
+   ],
+   "code": "MSV-09",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-009",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "MACH-08, BLG-hlth-res",
+   "severity": "major",
+   "finding": "No health operation is described. Builders will choose between a platform actuator path and GET /health under the API base, and deployment probes depend on it.",
+   "evidence": "No path with health in dome-bridge-v1.yaml. Root security applies bearerAuth to every operation.",
+   "question": "Where are liveness and readiness served?",
+   "options": [
+    "GET /health in the contract without authentication, plus liveness and readiness in deployment (suggested)",
+    "Platform actuator endpoints only, stated in info.description"
+   ],
+   "from_21a": [],
+   "see": [],
+   "code": "MACH-08, BLG-hlth-res",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-010",
+   "target": "query-mapper-adapter delta; schema-manager delta",
+   "rule": "API-24, BLG-uri-format",
+   "severity": "major",
+   "finding": "The two neighbour files declare no servers, so the base path and version of the adapter and of the Schema Manager are unknown. The Bridge client and the stubs are built from these files and may not match the real services.",
+   "evidence": "query-mapper-adapter-delta-v1.yaml and schema-manager-delta-v1.yaml: no servers element. Both are marked as proposals (C1, S2).",
+   "question": "What base path do the two neighbour APIs have?",
+   "options": [
+    "Add servers with the path of the existing service (suggested)",
+    "Base URL wholly from deployment values, stubs serve the paths at the root, said in the file"
+   ],
+   "from_21a": [
+    "A-005",
+    "A-008"
+   ],
+   "see": [],
+   "code": "API-24, BLG-uri-format",
+   "step": "21b",
+   "theme": "API guidelines and coverage"
+  },
+  {
+   "id": "P-011",
+   "target": "schema-manager delta; query-mapper-adapter delta",
+   "rule": "OWA-API2, OWT-A10",
+   "severity": "major",
+   "finding": "The neighbour files do not describe the failure answers the Bridge and the stubs need. No 401 or 403 anywhere. The Schema Manager read has no answer for a type that was never loaded. The load does not say what a repeat of the same type and version returns.",
+   "evidence": "schema-manager delta: GET /schemas has 200 only; POST /schemas has 200 and 400. query-mapper-adapter delta: 200 and 400 only. Both set bearerAuth at root. DOME-2/AC1 and DOME-12/AC1 need the load to succeed; the schema is loaded again after a removed or changed configuration.",
+   "question": "What do the Schema Manager operations answer for no token, unknown schema and a repeated load?",
+   "options": [
+    "401, 403, 404 on read, and 200 on a repeated load of the same type and version (suggested)",
+    "Leave to the schema team and treat every other status as schemaNotLoaded"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-2/AC1"
+   ],
+   "code": "OWA-API2, OWT-A10",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-012",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "OWT-A10",
+   "severity": "major",
+   "finding": "Some state and header cases have no defined answer. Withdraw of an offering while the onboarding is DEACTIVATING is not stated. PUT discoveryConfiguration with If-Match when nothing is stored is not stated. The order of checks is not stated when a request has two faults, for example a stale If-Match in a wrong state.",
+   "evidence": "deactivateOnboarding description: 'publish and align are refused', nothing on withdrawOffering; DOME-17 has no DEACTIVATING case. IfMatchOptional: 'Required when a configuration already exists'. No criterion combines 409 with 412 or 428; DOME-11/AC3 and DOME-13/AC2 use the current If-Match.",
+   "question": "Which answer for these three cases?",
+   "options": [
+    "Withdraw during DEACTIVATING answers 409 invalidState; If-Match with nothing stored answers 412; order: authentication, role, input, existence, If-Match, state (suggested)",
+    "Withdraw during DEACTIVATING is accepted; If-Match is ignored when nothing is stored"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-16/AC7",
+    "DOME-14/AC14"
+   ],
+   "code": "OWT-A10",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-013",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "OWT-A10",
+   "severity": "major",
+   "finding": "A new onboarding request after WITHDRAWN, REJECTED or DEACTIVATED does not say whether version starts again at 1 or goes on. If it starts again, an If-Match read from the old onboarding can match the new one and change it.",
+   "evidence": "Onboarding.version minimum 1; requestOnboarding answers 201 with an ETag. DOME-10/AC1 gives version 1 for a first request; AC3, AC8 and AC11 give no version.",
+   "question": "Does the version continue across a new request?",
+   "options": [
+    "Yes, it only goes up (suggested)",
+    "No, it restarts at 1"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-10/AC3",
+    "DOME-10/AC8",
+    "DOME-10/AC11"
+   ],
+   "code": "OWT-A10",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-014",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "OWT-A05",
+   "severity": "major",
+   "finding": "An empty merge patch is valid by the schema. One builder refuses it, another stores an empty pending change, which then blocks further changes until a profile decision is recorded.",
+   "evidence": "OnboardingProfilePatch: no required, no minProperties. patchOnboardingProfile: 'While a change is pending, a second one answers 409'. No DOME-13 criterion sends an empty or unchanged patch.",
+   "question": "What does PATCH with no changed value answer?",
+   "options": [
+    "400 badRequest, minProperties 1 (suggested)",
+    "200 with no pending change and the version unchanged"
+   ],
+   "from_21a": [],
+   "see": [
+    "DOME-13/AC14"
+   ],
+   "code": "OWT-A05",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-015",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "BLG-req-valid, OWA-API3, BLG-addi-prop",
+   "severity": "minor",
+   "finding": "The schemas do not say whether unknown properties are refused. The input schemas are separate from the output schemas, so read-only values cannot be set through them.",
+   "evidence": "DiscoveryConfigurationInput, OnboardingRequest, PublicationConnectionInput and others: no statement. additionalProperties: true on description, providerContacts items and properties, which are not plain maps.",
+   "question": "Refuse unknown input with 400?",
+   "options": [
+    "Yes, stated in info.description",
+    "No, ignore it, stated in info.description"
+   ],
+   "from_21a": [],
+   "see": [],
+   "code": "BLG-req-valid, OWA-API3, BLG-addi-prop",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-016",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml); query-mapper-adapter delta; schema-manager delta",
+   "rule": "BLG-prb-defaul, BLG-err-problem, BLG-oas-comdef",
+   "severity": "minor",
+   "finding": "Common problems are listed on every operation instead of one default response, so 405, 406 and 415 have no shape. Problem is a local schema with invalidParams instead of the Belgif common problem types. The neighbour files use an open object for problems.",
+   "evidence": "components.responses of the Bridge; no default response. Delta files: schema {type: object, additionalProperties: true}; ScopeRefused names two types and shows one example. invalidParams is fixed by the criteria, so keep it unless the guideline owners decide otherwise.",
+   "from_21a": [],
+   "see": [],
+   "code": "BLG-prb-defaul, BLG-err-problem, BLG-oas-comdef",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-017",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "BLG-id-name, API-50, API-51, BLG-cod-design",
+   "severity": "minor",
+   "finding": "Identifier and code naming differs from the guides. The offering is identified by aiServiceId, not id; references end in Id; code values are upper case with underscores. The criteria fix these names and values, so change them only with the stories.",
+   "evidence": "Offering.aiServiceId, Offering.domeOfferingId; state enums such as CLARIFICATION_REQUESTED; Scope enum DATA_SPACE.",
+   "from_21a": [],
+   "see": [],
+   "code": "BLG-id-name, API-50, API-51, BLG-cod-design",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-018",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "SEC-07, OWT-A07",
+   "severity": "minor",
+   "finding": "The security scheme is a plain bearer JWT. It does not say that tokens come from the Tier 1 provider for the Federation Manager, how service account tokens are obtained, or which issuer and audience are checked.",
+   "evidence": "components.securitySchemes.bearerAuth: type http, scheme bearer, bearerFormat JWT; no description, in all three files.",
+   "from_21a": [],
+   "see": [],
+   "code": "SEC-07, OWT-A07",
+   "step": "21b",
+   "theme": "API guidelines and coverage"
+  },
+  {
+   "id": "P-019",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml)",
+   "rule": "BLG-stat-codes, BLG-lng-task, BLG-doc-patch, BLG-prf-cach",
+   "severity": "minor",
+   "finding": "Small HTTP points: 201 answers have no Location; alignOffering and withdrawOffering answer 202 without Location; PATCH takes merge-patch only, not also application/json; the Location header texts sit in description instead of an example; no cache headers or If-None-Match although ETags exist and searchScope is cached by its caller.",
+   "evidence": "POST /onboarding 201, PUT /discoveryConfiguration 201; PUT and DELETE /offerings/{aiServiceId} 202; patchOnboardingProfile requestBody; publishOffering 202 header Location.",
+   "from_21a": [],
+   "see": [],
+   "code": "BLG-stat-codes, BLG-lng-task, BLG-doc-patch, BLG-prf-cach",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "P-020",
+   "target": "dome-bridge (specs/api/dome-bridge/dome-bridge-v1.yaml); query-mapper-adapter delta",
+   "rule": "BLG-oas-doc, API-49, BLG-oas-reuse, MACH-05, BLG-col-get",
+   "severity": "minor",
+   "finding": "Documentation and reuse: info.description speaks of the draft more than the business purpose; no deprecation period is stated; the adapter describes DOME items in text instead of a $ref; offerings have no list operation.",
+   "evidence": "info.description: 'Draft of step 2 of the dome-bridge process'. SearchResultAddition.dome.offerings: items {type: object}. /offerings has POST only. No criterion asks for a list.",
+   "from_21a": [],
+   "see": [],
+   "code": "BLG-oas-doc, API-49, BLG-oas-reuse, MACH-05, BLG-col-get",
+   "step": "21b",
+   "theme": "Other"
+  },
+  {
+   "id": "B-001",
+   "target": "cross",
+   "rule": "FLOW",
+   "severity": "blocker",
+   "finding": "The hand-over between the Bridge and the Schema Manager for the two DOME schemas (BP-DOME.01 and BP-DOME.08) does not say who puts a schema into the Schema Manager. A builder cannot tell whether the Bridge registers its own schema there or only reads a schema that someone else loaded, nor where that schema comes from.",
+   "evidence": "DOME-R04 'the DOME search schema is available in the Schema Manager'; BP-DOME.08 'the DOME publication schema is loaded'; DOME-2/AC1 'Then the Schema Manager holds a schema of type DOME_SEARCH whose version equals searchSchemaVersion'; DOME-2/AC4 and DOME-12/AC3 'the Schema Manager cannot provide' the schema; putDiscoveryConfiguration 'loads the DOME search schema'.",
+   "question": "When discovery is enabled or the publication connection is configured, does the Bridge register the schema in the Schema Manager or read one that is already there, and who supplies and updates its content?",
+   "options": [
+    "The Bridge ships the schema and registers it in the Schema Manager",
+    "The Governance Authority loads the schema into the Schema Manager beforehand and the Bridge only reads it"
+   ],
+   "from_22a": [],
+   "see": [],
+   "code": "FLOW",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-002",
+   "target": "BP-DOME.12",
+   "rule": "BP-01",
+   "severity": "major",
+   "finding": "The process names the failure exit 'offering unknown in DOME', but no criterion says what happens when DOME no longer holds an offering that the Bridge records, on a change, a withdrawal or a deactivation.",
+   "evidence": "BP-DOME.12 'Failure exits: offering unknown in DOME; DOME unavailable (Q11)'. DOME-16 and DOME-17 cover 400, 503, refused credentials and a missing secret, not an unknown offering. DOME-17/AC5 covers only a FAILED record with no domeOfferingId.",
+   "question": "When DOME answers that it does not know the offering, what state does the record get, and does a change create the offering again?",
+   "options": [
+    "A withdrawal ends WITHDRAWN and a change creates a new offering",
+    "The record becomes FAILED with a reason and the GA AI services decide"
+   ],
+   "from_22a": [],
+   "see": [],
+   "code": "BP-01",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-003",
+   "target": "BP-DOME.10",
+   "rule": "MSV-08",
+   "severity": "major",
+   "finding": "A deactivation cannot finish while any withdrawal keeps failing: the onboarding returns to CONNECTED every time. No exit is given for the case where DOME has ended the membership, refuses the credentials for good or refuses the withdrawal for good.",
+   "evidence": "DOME-14/AC3 and AC19: state CONNECTED with deactivationFailure offeringsStillPublished; DOME-17/AC12: refused credentials give FAILED; DOME-R17 'if a withdrawal fails, the deactivation stops'. The state table has no other way to Deactivated. The process has no step for DOME ending or suspending a membership.",
+   "question": "How can the Federation Manager close an onboarding when DOME will not accept the withdrawals, and what happens to the offering records and the credential secret then?",
+   "options": [
+    "The Federation Manager can confirm a forced deactivation after removing the offerings in the DOME portal",
+    "No forced path: the onboarding stays CONNECTED until DOME accepts"
+   ],
+   "from_22a": [],
+   "see": [],
+   "code": "MSV-08",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-004",
+   "target": "BP-DOME.10",
+   "rule": "OWT-A10",
+   "severity": "major",
+   "finding": "Takeover after a stopped replica is defined for publish, align and withdraw, but not for the deactivation itself. If the replica that runs a deactivation stops, the onboarding could stay DEACTIVATING with no way to restart it.",
+   "evidence": "DOME-15/AC15, DOME-16/AC8 and DOME-17/AC9 give lease takeover for offerings. DOME-14 has no such criterion, and DOME-14/AC7 refuses a second deactivation in state DEACTIVATING with 409 invalidState. DOME-R24 'can run with several replicas'.",
+   "question": "Who finishes a deactivation whose replica stopped, and by when?",
+   "options": [
+    "Another replica takes over when the lease expires",
+    "The Federation Manager may send the deactivation again after a timeout"
+   ],
+   "from_22a": [],
+   "see": [],
+   "code": "OWT-A10",
+   "step": "22b",
+   "theme": "Other"
+  },
+  {
+   "id": "B-005",
+   "target": "BP-DOME.10",
+   "rule": "BP-01",
+   "severity": "major",
+   "finding": "The state table allows a deactivation from Approved, but no criterion covers it, and no criterion says what a deactivation answers in the other not-connected states. This is also the only way out of an approval entered by mistake.",
+   "evidence": "State table: 'Approved ... to Deactivating (DOME-R17)'. DOME-14 covers CONNECTED, DEACTIVATED (AC4), DEACTIVATING (AC7) and no onboarding (AC11) only. BP-DOME.10 has no failure exit for the state.",
+   "question": "Is a deactivation accepted in state APPROVED, and is it refused with invalidState in REQUESTED, CLARIFICATION_REQUESTED, REJECTED and WITHDRAWN?",
+   "from_22a": [],
+   "see": [],
+   "code": "BP-01",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-006",
+   "target": "BP-DOME.08",
+   "rule": "FLOW",
+   "severity": "major",
+   "finding": "The configuration step takes a reference to a secret, but the process does not say which party creates that secret in the secret store, or how the Federation Manager does so. Replaced secrets have the same open point.",
+   "evidence": "BP-DOME.08 'Federation Manager configures the publication connection'; DOME-R14 'with the DOME credentials of the data space'; DOME-12/AC1 'the secret dome-credentials holds a credential that DOME accepts'; DOME-12/AC7 replaces the reference. BP-DOME.10 names manual removal only.",
+   "question": "Who puts the DOME credentials into the secret store, with what name rule, and is a replaced secret removed?",
+   "options": [
+    "A platform operator creates the secret by hand before the step",
+    "The Federation Manager creates it through a Simpl-Open function outside this component"
+   ],
+   "from_22a": [],
+   "see": [],
+   "code": "FLOW",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-007",
+   "target": "BP-DOME.06",
+   "rule": "FLOW",
+   "severity": "major",
+   "finding": "The hand-over of the onboarding request to DOME is by hand, but no criterion says what Simpl-Open gives the Federation Manager to send. The withdrawal and the correction have a prepared content, the request itself does not.",
+   "evidence": "DOME-R12 'Simpl-Open prepares the request with the information DOME requires'; DOME-10/AC1 returns state and version and GET /onboarding the displayName; DOME-18/AC1 'the prepared withdrawal holds the profile'; DOME-19/AC6 'the prepared correction holds the document reference'.",
+   "question": "What exactly does the prepared onboarding request contain, in which form, and can it be read again later?",
+   "options": [
+    "The stored profile (environment, display name, contact email) read from GET /onboarding is the request",
+    "A prepared document with every field DOME asks for is returned"
+   ],
+   "from_22a": [],
+   "see": [],
+   "code": "FLOW",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-008",
+   "target": "cross",
+   "rule": "FLOW",
+   "severity": "major",
+   "finding": "Some offering orders have no defined answer for the state they meet: a withdrawal ordered while the onboarding is DEACTIVATING (the deactivation is withdrawing the same offerings), and a change ordered on a FAILED, PUBLISHING or WITHDRAWING record.",
+   "evidence": "BP-DOME.10 and BP-DOME.12. DOME-14/AC8 and DOME-16/AC7 refuse publish and align during DEACTIVATING; DOME-17 says nothing about it. DOME-16 refuses a change in WITHDRAWN (AC3) and ALIGNING (AC5) only.",
+   "question": "Is a withdrawal accepted during a deactivation, and does a change on FAILED, PUBLISHING or WITHDRAWING answer 409 invalidState?",
+   "from_22a": [],
+   "see": [],
+   "code": "FLOW",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-009",
+   "target": "BP-DOME.11",
+   "rule": "MSV-03",
+   "severity": "minor",
+   "finding": "The GA AI services learn a result only by reading one offering. They are not told when a deactivation withdraws their offerings, and no step orders publication again after a new onboarding or an order refused as not onboarded.",
+   "evidence": "DOME-15/AC1 and DOME-14/AC2: results seen through GET; DOME-14/AC3 leaves svc-1 WITHDRAWN while the onboarding returns to CONNECTED; DOME-15/AC2 and AC29 refuse with notOnboarded and store nothing.",
+   "question": "Do the GA AI services have to poll and order again by themselves, or does the Bridge tell them?",
+   "from_22a": [],
+   "see": [],
+   "code": "MSV-03",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-010",
+   "target": "BP-DOME.04",
+   "rule": "OWA-API6",
+   "severity": "minor",
+   "finding": "Each Consumer search with the DOME scope becomes a call to an external marketplace, and no rate limit is stated. Size limits and the circuit breaker limit the load of one call and of failures only.",
+   "evidence": "BP-DOME.04; DOME-6/AC9, AC25 (size and text limits); DOME-R10 (circuit breaker); DOME answers searches without credentials.",
+   "question": "Is a limit on searches sent to DOME needed, and if so in the Bridge or in front of the Query Mapper Adapter?",
+   "from_22a": [],
+   "see": [],
+   "code": "OWA-API6",
+   "step": "22b",
+   "theme": "Business process flow"
+  },
+  {
+   "id": "B-011",
+   "target": "cross",
+   "rule": "FLOW",
+   "severity": "minor",
+   "finding": "The process gives a state table for the onboarding only. The offering states and their moves, and the profile change states, exist only spread over the stories.",
+   "evidence": "Functional README 'Onboarding states'; PUBLISHING, PUBLISHED, ALIGNING, WITHDRAWING, WITHDRAWN and FAILED appear in DOME-14 to DOME-17; PENDING, CONFIRMED and REFUSED in DOME-13.",
+   "question": "Should the process get a state table for offerings and for profile changes?",
+   "from_22a": [],
+   "see": [],
+   "code": "FLOW",
+   "step": "22b",
+   "theme": "Business process flow"
+  }
+ ]
+}

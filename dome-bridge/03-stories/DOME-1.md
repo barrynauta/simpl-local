@@ -14,7 +14,7 @@ Traces to: DOME-R01, DOME-R23, BP-DOME.01, AD-09, I1, listDomeEnvironments
 
 ### How
 
-GET /domeBridge/v1/domeEnvironments. The environments come from the deployment values of the Bridge sub-chart; the API cannot add them.
+GET /domeBridge/v1/domeEnvironments. The environments come from the deployment values of the Bridge sub-chart; the API cannot add them. The answer is an object with items (step 2, A22).
 
 Priority: P1
 
@@ -28,7 +28,7 @@ Traces to: DOME-R01, AD-09, listDomeEnvironments
 **And** the deployment declares the DOME environment sandbox  
 **When** I send GET /domeBridge/v1/domeEnvironments  
 **Then** I receive 200 OK  
-**And** the list contains sandbox with its base URL
+**And** items contains sandbox with its base URL
 
 **AC2 (main)**  
 Traces to: DOME-R23, listDomeEnvironments  
@@ -47,4 +47,4 @@ Traces to: AD-09, listDomeEnvironments
 **Given** I am authenticated with the Federation Manager role  
 **And** the deployment declares no DOME environment  
 **When** I send GET /domeBridge/v1/domeEnvironments  
-**Then** I receive 200 OK with an empty list
+**Then** I receive 200 OK with an empty items list
