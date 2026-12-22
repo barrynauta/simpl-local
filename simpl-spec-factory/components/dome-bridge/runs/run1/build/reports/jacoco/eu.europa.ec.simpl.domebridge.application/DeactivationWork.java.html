@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DeactivationWork.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.application</a> &gt; <span class="el_source">DeactivationWork.java</span></div><h1>DeactivationWork.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.application;
+
+import eu.europa.ec.simpl.domebridge.application.port.AuditLog;
+import eu.europa.ec.simpl.domebridge.application.port.OfferingRepository;
+import eu.europa.ec.simpl.domebridge.application.port.OnboardingRepository;
+import eu.europa.ec.simpl.domebridge.application.port.SecretStore;
+import eu.europa.ec.simpl.domebridge.application.port.SecretStore.SecretStoreException;
+import eu.europa.ec.simpl.domebridge.application.port.WorkItemRepository;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties;
+import eu.europa.ec.simpl.domebridge.domain.Offering;
+import eu.europa.ec.simpl.domebridge.domain.Onboarding;
+import eu.europa.ec.simpl.domebridge.domain.PublicationConnection;
+import eu.europa.ec.simpl.domebridge.domain.WorkItem;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionOperations;
+
+/**
+ * Deactivates the onboarding step by step (section 4.6): waits for offerings in work, orders the withdrawal of every
+ * other live one, waits again, and then either ends the onboarding or reports what remains. Each step is stored, so
+ * another replica can go on from it (D19).
+ */
+@Component
+class DeactivationWork {
+
+<span class="fc" id="L30">    private static final Logger LOG = LoggerFactory.getLogger(DeactivationWork.class);</span>
+
+    private final OnboardingRepository onboardings;
+    private final OfferingRepository offerings;
+    private final WorkItemRepository workItems;
+    private final SecretStore secrets;
+    private final AuditLog audit;
+    private final TransactionOperations transaction;
+    private final DomeProperties properties;
+    private final Clock clock;
+
+    DeactivationWork(
+            OnboardingRepository onboardings,
+            OfferingRepository offerings,
+            WorkItemRepository workItems,
+            SecretStore secrets,
+            AuditLog audit,
+            TransactionOperations transaction,
+            DomeProperties properties,
+<span class="fc" id="L49">            Clock clock) {</span>
+<span class="fc" id="L50">        this.onboardings = onboardings;</span>
+<span class="fc" id="L51">        this.offerings = offerings;</span>
+<span class="fc" id="L52">        this.workItems = workItems;</span>
+<span class="fc" id="L53">        this.secrets = secrets;</span>
+<span class="fc" id="L54">        this.audit = audit;</span>
+<span class="fc" id="L55">        this.transaction = transaction;</span>
+<span class="fc" id="L56">        this.properties = properties;</span>
+<span class="fc" id="L57">        this.clock = clock;</span>
+<span class="fc" id="L58">    }</span>
+
+<span class="fc" id="L60">    private enum Step {</span>
+<span class="fc" id="L61">        WAIT,</span>
+<span class="fc" id="L62">        FAILED,</span>
+<span class="fc" id="L63">        ALL_WITHDRAWN</span>
+    }
+
+    /** Takes the next step. */
+    void process(WorkItem item) {
+<span class="fc" id="L68">        Step step = transaction.execute(status -&gt; nextStep(item));</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (step == Step.ALL_WITHDRAWN) {</span>
+<span class="fc" id="L70">            end(item);</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        } else if (step == Step.FAILED) {</span>
+<span class="fc" id="L72">            audit.record(item.requestedBy(), item.kind().action(), &quot;onboarding&quot;, AuditLog.Result.FAILURE);</span>
+        }
+<span class="fc" id="L74">    }</span>
+
+    private Step nextStep(WorkItem item) {
+<span class="fc" id="L77">        List&lt;Offering&gt; notWithdrawn = offerings.findNotWithdrawnForUpdate();</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (notWithdrawn.stream().anyMatch(offering -&gt; offering.state().isInWork())) {</span>
+<span class="fc" id="L79">            requireLease(workItems.release(</span>
+<span class="fc" id="L80">                    item, Duration.ofMillis(properties.publication().pollMs())));</span>
+<span class="fc" id="L81">            return Step.WAIT;</span>
+        }
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (notWithdrawn.isEmpty()) {</span>
+<span class="fc" id="L84">            requireLease(workItems.saveProgress(item, properties.publication().lease()));</span>
+<span class="fc" id="L85">            return Step.ALL_WITHDRAWN;</span>
+        }
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (item.sweepStarted()) {</span>
+<span class="fc" id="L88">            fail(item, notWithdrawn);</span>
+<span class="fc" id="L89">            return Step.FAILED;</span>
+        }
+<span class="fc" id="L91">        orderWithdrawals(item, notWithdrawn);</span>
+<span class="fc" id="L92">        return Step.WAIT;</span>
+    }
+
+    private void orderWithdrawals(WorkItem item, List&lt;Offering&gt; live) {
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        for (Offering offering : live) {</span>
+<span class="fc" id="L97">            offerings.update(offering.withdraw(clock.instant()));</span>
+<span class="fc" id="L98">            workItems.add(</span>
+                    WorkItem.Kind.WITHDRAW,
+<span class="fc" id="L100">                    offering.aiServiceId(),</span>
+                    null,
+                    false,
+<span class="fc" id="L103">                    item.requestedBy(),</span>
+<span class="fc" id="L104">                    item.correlationId());</span>
+<span class="fc" id="L105">        }</span>
+<span class="fc" id="L106">        requireLease(workItems.release(</span>
+<span class="fc" id="L107">                sweepStarted(item), Duration.ofMillis(properties.publication().pollMs())));</span>
+<span class="fc" id="L108">    }</span>
+
+    private void fail(WorkItem item, List&lt;Offering&gt; remaining) {
+<span class="fc" id="L111">        List&lt;String&gt; names = remaining.stream().map(Offering::aiServiceId).toList();</span>
+<span class="fc" id="L112">        requireLease(workItems.remove(item));</span>
+<span class="fc" id="L113">        update(currentOnboarding().failDeactivation(names, clock.instant()));</span>
+<span class="fc" id="L114">        LOG.warn(&quot;The deactivation stopped: {} live offerings remain&quot;, names.size());</span>
+<span class="fc" id="L115">    }</span>
+
+    private void end(WorkItem item) {
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        boolean removeByHand = !deleteSecret(currentOnboarding().connection());</span>
+<span class="fc" id="L119">        transaction.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L120">            requireLease(workItems.remove(item));</span>
+<span class="fc" id="L121">            update(currentOnboarding().endDeactivation(removeByHand, clock.instant()));</span>
+<span class="fc" id="L122">        });</span>
+<span class="fc" id="L123">        audit.record(item.requestedBy(), item.kind().action(), &quot;onboarding&quot;, AuditLog.Result.SUCCESS);</span>
+<span class="fc" id="L124">    }</span>
+
+    private boolean deleteSecret(PublicationConnection connection) {
+<span class="fc bfc" id="L127" title="All 2 branches covered.">        if (connection == null) {</span>
+<span class="fc" id="L128">            return true;</span>
+        }
+        try {
+<span class="fc" id="L131">            secrets.delete(connection.credentialSecretName());</span>
+<span class="fc" id="L132">            return true;</span>
+<span class="fc" id="L133">        } catch (SecretStoreException e) {</span>
+<span class="fc" id="L134">            LOG.warn(</span>
+                    &quot;The DOME credential secret {} could not be deleted and must be removed by hand&quot;,
+<span class="fc" id="L136">                    connection.credentialSecretName(),</span>
+                    e);
+<span class="fc" id="L138">            return false;</span>
+        }
+    }
+
+    private Onboarding currentOnboarding() {
+<span class="fc" id="L143">        return onboardings.find().orElseThrow();</span>
+    }
+
+    private void update(Onboarding onboarding) {
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        if (!onboardings.update(onboarding)) {</span>
+<span class="nc" id="L148">            throw new IllegalStateException(&quot;The onboarding changed while it was DEACTIVATING&quot;);</span>
+        }
+<span class="fc" id="L150">    }</span>
+
+    private static void requireLease(boolean held) {
+<span class="pc bpc" id="L153" title="1 of 2 branches missed.">        if (!held) {</span>
+<span class="nc" id="L154">            throw new LeaseLostException();</span>
+        }
+<span class="fc" id="L156">    }</span>
+
+    private static WorkItem sweepStarted(WorkItem item) {
+<span class="fc" id="L159">        return new WorkItem(</span>
+<span class="fc" id="L160">                item.id(),</span>
+<span class="fc" id="L161">                item.kind(),</span>
+<span class="fc" id="L162">                item.aiServiceId(),</span>
+<span class="fc" id="L163">                item.payload(),</span>
+<span class="fc" id="L164">                item.attempts(),</span>
+<span class="fc" id="L165">                item.lookupAttempts(),</span>
+<span class="fc" id="L166">                item.createSent(),</span>
+<span class="fc" id="L167">                item.lastError(),</span>
+                true,
+<span class="fc" id="L169">                item.audited(),</span>
+<span class="fc" id="L170">                item.requestedBy(),</span>
+<span class="fc" id="L171">                item.correlationId(),</span>
+<span class="fc" id="L172">                item.leaseOwner());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

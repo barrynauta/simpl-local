@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TraceContext.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.support</a> &gt; <span class="el_source">TraceContext.java</span></div><h1>TraceContext.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.support;
+
+import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.slf4j.MDC;
+
+/** The W3C trace of the current work: its trace id is the correlationId in logs and problem bodies (D31). */
+public final class TraceContext {
+
+    public static final String HEADER = &quot;traceparent&quot;;
+    private static final String MDC_KEY = &quot;correlationId&quot;;
+<span class="fc" id="L14">    private static final Pattern TRACEPARENT =</span>
+<span class="fc" id="L15">            Pattern.compile(&quot;(?!ff)[0-9a-f]{2}-(?!0{32})([0-9a-f]{32})-(?!0{16})[0-9a-f]{16}-[0-9a-f]{2}(-.*)?&quot;);</span>
+
+    private TraceContext() {}
+
+    /** Continues the trace of the caller, or starts a new one when the header is missing or not valid. */
+    public static String open(String traceparent) {
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        Matcher matcher = TRACEPARENT.matcher(traceparent == null ? &quot;&quot; : traceparent.trim());</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        String correlationId = matcher.matches() ? matcher.group(1) : newTraceId();</span>
+<span class="fc" id="L23">        MDC.put(MDC_KEY, correlationId);</span>
+<span class="fc" id="L24">        return correlationId;</span>
+    }
+
+    /** Continues the trace a stored work item belongs to. */
+    public static void resume(String correlationId) {
+<span class="fc" id="L29">        MDC.put(MDC_KEY, correlationId);</span>
+<span class="fc" id="L30">    }</span>
+
+    public static void close() {
+<span class="fc" id="L33">        MDC.remove(MDC_KEY);</span>
+<span class="fc" id="L34">    }</span>
+
+    /** The current correlation id; work without one gets a new trace. */
+    public static String correlationId() {
+<span class="fc" id="L38">        String current = MDC.get(MDC_KEY);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">        return current == null ? open(null) : current;</span>
+    }
+
+    /** The header for an outgoing call: the same trace, a new parent id. */
+    public static String outgoing() {
+<span class="fc" id="L44">        return &quot;00-&quot; + correlationId() + &quot;-&quot; + hex(randomId()) + &quot;-01&quot;;</span>
+    }
+
+    private static String newTraceId() {
+<span class="fc" id="L48">        return hex(randomId()) + hex(randomId());</span>
+    }
+
+    private static long randomId() {
+<span class="fc" id="L52">        return ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);</span>
+    }
+
+    private static String hex(long value) {
+<span class="fc" id="L56">        return String.format(Locale.ROOT, &quot;%016x&quot;, value);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

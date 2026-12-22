@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequestCheckFilter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.in.rest</a> &gt; <span class="el_source">RequestCheckFilter.java</span></div><h1>RequestCheckFilter.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.in.rest;
+
+import eu.europa.ec.simpl.domebridge.domain.ProblemType;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Checks what does not depend on the content, after the security checks and before any work: path 404, method 405, size
+ * 413, media type 415, Accept 406 (D23, D42).
+ */
+@Component
+@Order(Ordered.LOWEST_PRECEDENCE)
+class RequestCheckFilter extends OncePerRequestFilter {
+
+    /** The largest request body: 1 MB (D27). */
+    static final int MAX_BODY_BYTES = 1024 * 1024;
+
+    private final ProblemWriter problems;
+
+<span class="fc" id="L34">    RequestCheckFilter(ProblemWriter problems) {</span>
+<span class="fc" id="L35">        this.problems = problems;</span>
+<span class="fc" id="L36">    }</span>
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        return ContractRoute.PATH.equals(request.getRequestURI()) &amp;&amp; &quot;GET&quot;.equals(request.getMethod());</span>
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+<span class="fc" id="L46">        Optional&lt;ProblemType&gt; refusal = check(request, response);</span>
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (refusal.isPresent()) {</span>
+<span class="fc" id="L48">            problems.write(response, refusal.get());</span>
+        } else {
+<span class="fc" id="L50">            chain.doFilter(request, response);</span>
+        }
+<span class="fc" id="L52">    }</span>
+
+    private Optional&lt;ProblemType&gt; check(HttpServletRequest request, HttpServletResponse response) throws IOException {
+<span class="fc" id="L55">        List&lt;ApiOperation&gt; atPath = ApiOperation.at(request.getRequestURI());</span>
+<span class="fc" id="L56">        Optional&lt;ApiOperation&gt; operation = ApiOperation.of(request.getMethod(), request.getRequestURI());</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (operation.isEmpty()) {</span>
+<span class="fc" id="L58">            return Optional.of(unknown(request, response, atPath));</span>
+        }
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (request.getRequestURI().indexOf(';') &gt;= 0) {</span>
+<span class="fc" id="L61">            return Optional.of(ProblemType.BAD_REQUEST);</span>
+        }
+<span class="fc" id="L63">        MediaType expected = operation.get().body();</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        if (expected != null) {</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (request.getContentLengthLong() &gt; MAX_BODY_BYTES) {</span>
+<span class="fc" id="L66">                return Optional.of(ProblemType.PAYLOAD_TOO_LARGE);</span>
+            }
+<span class="fc" id="L68">            byte[] body = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (body.length &gt; MAX_BODY_BYTES) {</span>
+<span class="fc" id="L70">                return Optional.of(ProblemType.PAYLOAD_TOO_LARGE);</span>
+            }
+<span class="fc bfc" id="L72" title="All 4 branches covered.">            if (!isMediaType(request.getContentType(), expected, body.length == 0)) {</span>
+<span class="fc" id="L73">                return Optional.of(ProblemType.UNSUPPORTED_MEDIA_TYPE);</span>
+            }
+<span class="fc" id="L75">            RequestFacts.body(request, body);</span>
+        }
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        return acceptsJson(request) ? Optional.empty() : Optional.of(ProblemType.NOT_ACCEPTABLE);</span>
+    }
+
+    private static ProblemType unknown(
+            HttpServletRequest request, HttpServletResponse response, List&lt;ApiOperation&gt; atPath) {
+<span class="fc" id="L82">        boolean isContract = ContractRoute.PATH.equals(request.getRequestURI());</span>
+<span class="fc bfc" id="L83" title="All 4 branches covered.">        if (atPath.isEmpty() &amp;&amp; !isContract) {</span>
+<span class="fc" id="L84">            return ProblemType.NOT_FOUND;</span>
+        }
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        String allowed = isContract</span>
+<span class="fc" id="L87">                ? &quot;GET&quot;</span>
+<span class="fc" id="L88">                : atPath.stream().map(o -&gt; o.method().name()).distinct().collect(Collectors.joining(&quot;, &quot;));</span>
+<span class="fc" id="L89">        response.setHeader(HttpHeaders.ALLOW, allowed);</span>
+<span class="fc" id="L90">        return ProblemType.METHOD_NOT_ALLOWED;</span>
+    }
+
+    /** An empty body without a media type goes on to validation, which names the missing fields. */
+    private static boolean isMediaType(String contentType, MediaType expected, boolean emptyBody) {
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        if (contentType == null) {</span>
+<span class="fc" id="L96">            return emptyBody;</span>
+        }
+        try {
+<span class="fc" id="L99">            return MediaType.parseMediaType(contentType).equalsTypeAndSubtype(expected);</span>
+<span class="nc" id="L100">        } catch (InvalidMediaTypeException _) {</span>
+<span class="nc" id="L101">            return false;</span>
+        }
+    }
+
+    private static boolean acceptsJson(HttpServletRequest request) {
+<span class="fc" id="L106">        String accept = String.join(&quot;,&quot;, Collections.list(request.getHeaders(HttpHeaders.ACCEPT)));</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (accept.isBlank()) {</span>
+<span class="fc" id="L108">            return true;</span>
+        }
+        try {
+<span class="fc" id="L111">            return MediaType.parseMediaTypes(accept).stream()</span>
+<span class="fc bfc" id="L112" title="All 4 branches covered.">                    .anyMatch(type -&gt; type.getQualityValue() &gt; 0 &amp;&amp; type.includes(MediaType.APPLICATION_JSON));</span>
+<span class="fc" id="L113">        } catch (InvalidMediaTypeException _) {</span>
+<span class="fc" id="L114">            return false;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

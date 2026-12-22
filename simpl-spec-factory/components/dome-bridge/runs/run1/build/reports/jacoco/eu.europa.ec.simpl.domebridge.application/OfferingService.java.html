@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OfferingService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.application</a> &gt; <span class="el_source">OfferingService.java</span></div><h1>OfferingService.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.application;
+
+import eu.europa.ec.simpl.domebridge.application.port.DomeCatalogue;
+import eu.europa.ec.simpl.domebridge.application.port.OfferingRepository;
+import eu.europa.ec.simpl.domebridge.application.port.OnboardingRepository;
+import eu.europa.ec.simpl.domebridge.application.port.WorkItemRepository;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties;
+import eu.europa.ec.simpl.domebridge.domain.DomeSchema;
+import eu.europa.ec.simpl.domebridge.domain.DomeSchemaType;
+import eu.europa.ec.simpl.domebridge.domain.Offering;
+import eu.europa.ec.simpl.domebridge.domain.Onboarding;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingState;
+import eu.europa.ec.simpl.domebridge.domain.ProblemException;
+import eu.europa.ec.simpl.domebridge.domain.ProblemType;
+import eu.europa.ec.simpl.domebridge.domain.WorkItem;
+import eu.europa.ec.simpl.domebridge.support.TraceContext;
+import java.time.Clock;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
+import tools.jackson.databind.node.ObjectNode;
+
+/** Takes the orders of the GA AI services: publish, align, withdraw (BP-DOME.11, BP-DOME.12, table 3.3). */
+@Service
+public class OfferingService {
+
+    /** The offering record, and whether the call started new work on it. */
+<span class="fc" id="L28">    public record Order(Offering offering, boolean accepted) {}</span>
+
+    private final OfferingRepository offerings;
+    private final OnboardingRepository onboardings;
+    private final WorkItemRepository workItems;
+    private final SchemaService schemas;
+    private final PublicationMapper mapper;
+    private final DomeCatalogue dome;
+    private final DomeProperties properties;
+    private final TransactionOperations transaction;
+    private final Clock clock;
+
+    OfferingService(
+            OfferingRepository offerings,
+            OnboardingRepository onboardings,
+            WorkItemRepository workItems,
+            SchemaService schemas,
+            PublicationMapper mapper,
+            DomeCatalogue dome,
+            DomeProperties properties,
+            TransactionOperations transaction,
+<span class="fc" id="L49">            Clock clock) {</span>
+<span class="fc" id="L50">        this.offerings = offerings;</span>
+<span class="fc" id="L51">        this.onboardings = onboardings;</span>
+<span class="fc" id="L52">        this.workItems = workItems;</span>
+<span class="fc" id="L53">        this.schemas = schemas;</span>
+<span class="fc" id="L54">        this.mapper = mapper;</span>
+<span class="fc" id="L55">        this.dome = dome;</span>
+<span class="fc" id="L56">        this.properties = properties;</span>
+<span class="fc" id="L57">        this.transaction = transaction;</span>
+<span class="fc" id="L58">        this.clock = clock;</span>
+<span class="fc" id="L59">    }</span>
+
+    /**
+     * The offering record of an AI service.
+     *
+     * @throws ProblemException notFound without a record
+     */
+    public Offering get(String aiServiceId) {
+<span class="fc" id="L67">        return offerings.find(aiServiceId).orElseThrow(() -&gt; new ProblemException(ProblemType.NOT_FOUND));</span>
+    }
+
+    /** The link to the DOME offering of a record, when DOME has one and its environment is still declared. */
+    public Optional&lt;String&gt; linkToDome(Offering offering) {
+<span class="fc" id="L72">        return properties</span>
+<span class="fc" id="L73">                .environment(offering.environment())</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                .filter(environment -&gt; offering.domeOfferingId() != null)</span>
+<span class="fc" id="L75">                .map(environment -&gt; dome.linkTo(environment, offering.domeOfferingId()));</span>
+    }
+
+    /**
+     * Starts the publication of an AI service, or returns the record when this request was already taken.
+     *
+     * @throws ProblemException invalidState, notOnboarded, mappingFailed or schemaNotLoaded
+     */
+    public Order publish(String aiServiceId, String version, ObjectNode description, String user) {
+<span class="fc" id="L84">        Optional&lt;Offering&gt; known = offerings.find(aiServiceId);</span>
+<span class="fc bfc" id="L85" title="All 4 branches covered.">        if (known.isPresent() &amp;&amp; known.get().answersPublishOf(version)) {</span>
+<span class="fc" id="L86">            return new Order(known.get(), false);</span>
+        }
+<span class="fc" id="L88">        requireConnected(onboardings.find());</span>
+<span class="fc" id="L89">        DomeSchema schema = schemas.require(DomeSchemaType.DOME_PUBLICATION);</span>
+<span class="fc" id="L90">        String payload = mapper.map(schema, version, description);</span>
+<span class="fc" id="L91">        return transaction.execute(status -&gt; storePublication(aiServiceId, version, payload, user));</span>
+    }
+
+    /**
+     * Starts the alignment of a published AI service with a change or a new version.
+     *
+     * @throws ProblemException notFound, invalidState, mappingFailed or schemaNotLoaded
+     */
+    public Offering align(String aiServiceId, String version, ObjectNode description, String user) {
+<span class="fc" id="L100">        Offering known = get(aiServiceId);</span>
+<span class="fc" id="L101">        requireOpenForChange(onboardings.find());</span>
+<span class="fc" id="L102">        known.requireAlignable();</span>
+<span class="fc" id="L103">        DomeSchema schema = schemas.require(DomeSchemaType.DOME_PUBLICATION);</span>
+<span class="fc" id="L104">        String payload = mapper.map(schema, version, description);</span>
+<span class="fc" id="L105">        return transaction.execute(status -&gt; {</span>
+<span class="fc" id="L106">            requireOpenForChange(onboardings.findAndHold());</span>
+<span class="fc" id="L107">            Offering aligning = lock(aiServiceId).align(version, clock.instant());</span>
+<span class="fc" id="L108">            offerings.update(aligning);</span>
+<span class="fc" id="L109">            addWork(WorkItem.Kind.ALIGN, aiServiceId, payload, user);</span>
+<span class="fc" id="L110">            return aligning;</span>
+        });
+    }
+
+    /**
+     * Starts the withdrawal of a DOME offering.
+     *
+     * @throws ProblemException notFound or invalidState
+     */
+    public Offering withdraw(String aiServiceId, String user) {
+<span class="fc" id="L120">        return transaction.execute(status -&gt; {</span>
+<span class="fc" id="L121">            Offering withdrawing = lock(aiServiceId).withdraw(clock.instant());</span>
+<span class="fc" id="L122">            offerings.update(withdrawing);</span>
+<span class="fc" id="L123">            addWork(WorkItem.Kind.WITHDRAW, aiServiceId, null, user);</span>
+<span class="fc" id="L124">            return withdrawing;</span>
+        });
+    }
+
+    private Order storePublication(String aiServiceId, String version, String payload, String user) {
+<span class="fc" id="L129">        String environment = requireConnected(onboardings.findAndHold()).environment();</span>
+<span class="fc" id="L130">        Offering publishing = Offering.publish(aiServiceId, version, environment, clock.instant());</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (!offerings.insert(publishing)) {</span>
+<span class="fc" id="L132">            Offering known = lock(aiServiceId);</span>
+<span class="fc bfc" id="L133" title="All 2 branches covered.">            if (known.answersPublishOf(version)) {</span>
+<span class="fc" id="L134">                return new Order(known, false);</span>
+            }
+<span class="fc" id="L136">            publishing = known.publishAgain(version, environment, clock.instant());</span>
+<span class="fc" id="L137">            offerings.update(publishing);</span>
+        }
+<span class="fc" id="L139">        addWork(WorkItem.Kind.PUBLISH, aiServiceId, payload, user);</span>
+<span class="fc" id="L140">        return new Order(publishing, true);</span>
+    }
+
+    private Offering lock(String aiServiceId) {
+<span class="fc" id="L144">        return offerings.findForUpdate(aiServiceId).orElseThrow(() -&gt; new ProblemException(ProblemType.NOT_FOUND));</span>
+    }
+
+    private void addWork(WorkItem.Kind kind, String aiServiceId, String payload, String user) {
+<span class="fc" id="L148">        workItems.add(kind, aiServiceId, payload, true, user, TraceContext.correlationId());</span>
+<span class="fc" id="L149">    }</span>
+
+    private static Onboarding requireConnected(Optional&lt;Onboarding&gt; onboarding) {
+<span class="fc" id="L152">        return onboarding</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">                .filter(found -&gt; found.state() == OnboardingState.CONNECTED)</span>
+<span class="fc" id="L154">                .orElseThrow(() -&gt; new ProblemException(ProblemType.NOT_ONBOARDED));</span>
+    }
+
+    private static void requireOpenForChange(Optional&lt;Onboarding&gt; onboarding) {
+<span class="fc" id="L158">        if (onboarding</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">                .filter(found -&gt; found.state() == OnboardingState.CONNECTED)</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">                .isEmpty()) {</span>
+<span class="fc" id="L161">            throw new ProblemException(ProblemType.INVALID_STATE, &quot;The onboarding is not CONNECTED&quot;);</span>
+        }
+<span class="fc" id="L163">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

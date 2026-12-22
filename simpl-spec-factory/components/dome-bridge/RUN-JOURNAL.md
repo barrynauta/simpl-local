@@ -88,3 +88,20 @@ The agent reviews (10a to 23b) were not run again.
 
 - The scripts gave no new blocker or major. The changed criteria and OpenAPI gave three points: D41 (404 on a retire records WITHDRAWN, A20; `refined_by` set on D17), D42 (order of the 406 check), E7 (restart of the Bridge for "schema not in memory"). All three are proposals, not yet confirmed. No earlier decision text changed; `decisions.md` and `glossary.md` updated.
 - 30b gate after them: PASSED; 54 decisions; blockers open 0; majors without default 0; findings with several decisions 2 (F-011 and B-002, D17 and D41, expected).
+
+## 22 Dec 2026, 18:5x: stack file format for check_stack.py
+
+Step verify stopped: check_stack.py read the parent of specs/architecture/technology-stack-dome-bridge.yaml as a string. The file used the short form (parent g:a:v, java: 25, group:artifact items, frontend: none); the script reads the structured form of the other stack files. Converted the format in this copy only (content unchanged; sha256 in SOURCES.json updated). The approved original in dome-bridge/02-architecture keeps the short form until the next step 2 round. Dry check: 36 of 38 match. Engine follow-up: make check_stack.py accept the short form (not now: Quadrant run 2b uses the engine checkout).
+
+## 22 Dec 2026, 18:56 to 23:17: run 1, three suite harness bugs, GOOD ENOUGH
+
+- Run 1 first ended NOT GOOD ENOUGH: 8 of 222 criteria; 248 of 427 scenarios errored before reaching the Bridge. Cause: the suite harness, not the build.
+- Test bugs fixed by the orchestrator (Barry's go for a test-side patch round), each with `--reseal "why"`:
+  1. `environment.py`: no `before_step` hook set `context.step`; the steps folder was not on `sys.path`, so `own`, `operations` and `then` did not import inside steps.
+  2. `environment.py`, `given.py`: the scenario counter and the circuit counter were changed in scenario hooks; behave drops those after each scenario, so every scenario used the same service id and the circuit was never healed. Both now live on `context.world`.
+  3. `then.py`: "no onboarding is stored" compared two 404 bodies with different correlationIds.
+- One fix round of the code writer ran on 70 failures (before fixes 2 and 3; most were caused by bug 2).
+- Engine moved twice during the run (65ac08a to f91137b, then 49c1ab3 with PR #66); verify was rerun on 49c1ab3.
+- Final: 358 of 358 API scenarios passed in the first final run; GOOD ENOUGH, 209 of 222 criteria (94.1 %), 0 server errors, 0 runtime errors, coverage 95.8 %, stack 37 of 38. The 11 unstable scenarios need a store with no onboarding and the second final run had one (E5, environment).
+- Export: gitleaks flagged the local test realm password in build/work/tools/restore-test.sh; a `gitleaks:allow` comment was added on that line.
+- Engine follow-ups: skip the UI step for builds with no UI; reset the stack before the rerun in the fix step; let check_stack.py read the short stack form.

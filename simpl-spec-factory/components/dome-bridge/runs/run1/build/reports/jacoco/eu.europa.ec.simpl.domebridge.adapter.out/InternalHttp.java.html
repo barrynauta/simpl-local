@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InternalHttp.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.out</a> &gt; <span class="el_source">InternalHttp.java</span></div><h1>InternalHttp.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.out;
+
+import java.net.URI;
+import java.util.Map;
+import org.apache.camel.Exchange;
+import org.apache.camel.ProducerTemplate;
+import org.springframework.stereotype.Component;
+
+/** Calls the services of the agent (OpenBao, Schema Manager, Identity Provider) through a Camel route. */
+@Component
+public class InternalHttp {
+
+    /** Status and body of an answer. */
+<span class="fc" id="L14">    public record Answer(int status, String body) {}</span>
+
+    /** The service gave no answer. */
+    public static class NoAnswerException extends RuntimeException {
+        NoAnswerException(String message, Throwable cause) {
+<span class="nc" id="L19">            super(message, cause);</span>
+<span class="nc" id="L20">        }</span>
+    }
+
+    private final ProducerTemplate camel;
+
+<span class="fc" id="L25">    InternalHttp(ProducerTemplate camel) {</span>
+<span class="fc" id="L26">        this.camel = camel;</span>
+<span class="fc" id="L27">    }</span>
+
+    /**
+     * Sends a request and returns the answer, whatever its status.
+     *
+     * @throws NoAnswerException when no answer came within the time limit
+     */
+    public Answer send(String method, URI uri, Map&lt;String, String&gt; headers, String body) {
+<span class="fc" id="L35">        Exchange answer = camel.request(InternalHttpRoute.ENDPOINT, exchange -&gt; {</span>
+<span class="fc" id="L36">            exchange.getMessage().setBody(body);</span>
+<span class="fc" id="L37">            headers.forEach(exchange.getMessage()::setHeader);</span>
+<span class="fc" id="L38">            exchange.getMessage().setHeader(Exchange.HTTP_METHOD, method);</span>
+<span class="fc" id="L39">            exchange.getMessage().setHeader(Exchange.HTTP_URI, uri.toString());</span>
+<span class="fc" id="L40">        });</span>
+<span class="pc bpc" id="L41" title="1 of 2 branches missed.">        if (answer.getException() != null) {</span>
+<span class="nc" id="L42">            throw new NoAnswerException(uri.getHost() + &quot; gave no answer&quot;, answer.getException());</span>
+        }
+<span class="fc" id="L44">        return new Answer(</span>
+<span class="fc" id="L45">                answer.getMessage().getHeader(Exchange.HTTP_RESPONSE_CODE, Integer.class),</span>
+<span class="fc" id="L46">                answer.getMessage().getBody(String.class));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

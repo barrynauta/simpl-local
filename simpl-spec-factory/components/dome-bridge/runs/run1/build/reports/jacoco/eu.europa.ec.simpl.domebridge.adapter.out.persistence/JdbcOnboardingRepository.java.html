@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcOnboardingRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.out.persistence</a> &gt; <span class="el_source">JdbcOnboardingRepository.java</span></div><h1>JdbcOnboardingRepository.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.out.persistence;
+
+import eu.europa.ec.simpl.domebridge.application.port.OnboardingRepository;
+import eu.europa.ec.simpl.domebridge.domain.Onboarding;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingProfile;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingState;
+import eu.europa.ec.simpl.domebridge.domain.ProfileChange;
+import eu.europa.ec.simpl.domebridge.domain.PublicationConnection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+@Repository
+class JdbcOnboardingRepository implements OnboardingRepository {
+
+    private static final String SELECT = &quot;SELECT * FROM onboarding WHERE id = 1&quot;;
+
+    private final JdbcClient jdbc;
+    private final JsonMapper json;
+
+<span class="fc" id="L28">    JdbcOnboardingRepository(JdbcClient jdbc, JsonMapper json) {</span>
+<span class="fc" id="L29">        this.jdbc = jdbc;</span>
+<span class="fc" id="L30">        this.json = json;</span>
+<span class="fc" id="L31">    }</span>
+
+    @Override
+    public Optional&lt;Onboarding&gt; find() {
+<span class="fc" id="L35">        return jdbc.sql(SELECT).query((row, number) -&gt; map(row)).optional();</span>
+    }
+
+    @Override
+    public Optional&lt;Onboarding&gt; findAndHold() {
+<span class="fc" id="L40">        return jdbc.sql(SELECT + &quot; FOR SHARE&quot;).query((row, number) -&gt; map(row)).optional();</span>
+    }
+
+    @Override
+    public boolean insert(Onboarding onboarding) {
+<span class="fc" id="L45">        return bind(jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO onboarding (state, version, environment, display_name, description, contact_email,
+                            website, dome_reference, decision_note, credential_secret_name, publication_schema_version,
+                            profile_change_state, profile_change_patch, profile_change_note, remaining_offerings,
+                            secret_removal_required, updated_at)
+                        VALUES (:state, :version, :environment, :displayName, :description, :contactEmail,
+                            :website, :domeReference, :decisionNote, :secretName, :schemaVersion,
+                            :changeState, :changePatch, :changeNote, :remaining,
+                            :secretRemovalRequired, :updatedAt)
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">                        ON CONFLICT DO NOTHING&quot;&quot;&quot;), onboarding).update() == 1;</span>
+    }
+
+    @Override
+    public boolean update(Onboarding onboarding) {
+<span class="fc" id="L59">        return bind(jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE onboarding
+                        SET state = :state, version = :version, environment = :environment,
+                            display_name = :displayName, description = :description, contact_email = :contactEmail,
+                            website = :website, dome_reference = :domeReference, decision_note = :decisionNote,
+                            credential_secret_name = :secretName, publication_schema_version = :schemaVersion,
+                            profile_change_state = :changeState, profile_change_patch = :changePatch,
+                            profile_change_note = :changeNote, remaining_offerings = :remaining,
+                            secret_removal_required = :secretRemovalRequired, updated_at = :updatedAt
+<span class="pc bpc" id="L68" title="1 of 2 branches missed.">                        WHERE id = 1 AND version = :version - 1&quot;&quot;&quot;), onboarding).update() == 1;</span>
+    }
+
+    private JdbcClient.StatementSpec bind(JdbcClient.StatementSpec sql, Onboarding onboarding) {
+<span class="fc" id="L72">        OnboardingProfile profile = onboarding.profile();</span>
+<span class="fc" id="L73">        PublicationConnection connection = onboarding.connection();</span>
+<span class="fc" id="L74">        ProfileChange change = onboarding.profileChange();</span>
+<span class="fc" id="L75">        return sql.param(&quot;state&quot;, onboarding.state().name())</span>
+<span class="fc" id="L76">                .param(&quot;version&quot;, onboarding.version())</span>
+<span class="fc" id="L77">                .param(&quot;environment&quot;, onboarding.environment())</span>
+<span class="fc" id="L78">                .param(&quot;displayName&quot;, profile.displayName())</span>
+<span class="fc" id="L79">                .param(&quot;description&quot;, profile.description())</span>
+<span class="fc" id="L80">                .param(&quot;contactEmail&quot;, profile.contactEmail())</span>
+<span class="fc" id="L81">                .param(&quot;website&quot;, profile.website())</span>
+<span class="fc" id="L82">                .param(&quot;domeReference&quot;, onboarding.domeReference())</span>
+<span class="fc" id="L83">                .param(&quot;decisionNote&quot;, onboarding.decisionNote())</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">                .param(&quot;secretName&quot;, connection == null ? null : connection.credentialSecretName())</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                .param(&quot;schemaVersion&quot;, connection == null ? null : connection.publicationSchemaVersion())</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">                .param(&quot;changeState&quot;, change == null ? null : change.state().name())</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">                .param(&quot;changePatch&quot;, change == null ? null : write(change.profile()))</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">                .param(&quot;changeNote&quot;, change == null ? null : change.note())</span>
+<span class="fc" id="L89">                .param(&quot;remaining&quot;, write(onboarding.remainingOfferings()))</span>
+<span class="fc" id="L90">                .param(&quot;secretRemovalRequired&quot;, onboarding.secretRemovalRequired())</span>
+<span class="fc" id="L91">                .param(&quot;updatedAt&quot;, Timestamp.from(onboarding.updatedAt()));</span>
+    }
+
+    private Onboarding map(ResultSet row) throws SQLException {
+<span class="fc" id="L95">        String secretName = row.getString(&quot;credential_secret_name&quot;);</span>
+<span class="fc" id="L96">        String changeState = row.getString(&quot;profile_change_state&quot;);</span>
+<span class="fc" id="L97">        String remaining = row.getString(&quot;remaining_offerings&quot;);</span>
+<span class="fc" id="L98">        return new Onboarding(</span>
+<span class="fc" id="L99">                OnboardingState.valueOf(row.getString(&quot;state&quot;)),</span>
+<span class="fc" id="L100">                row.getInt(&quot;version&quot;),</span>
+<span class="fc" id="L101">                row.getString(&quot;environment&quot;),</span>
+                new OnboardingProfile(
+<span class="fc" id="L103">                        row.getString(&quot;display_name&quot;),</span>
+<span class="fc" id="L104">                        row.getString(&quot;description&quot;),</span>
+<span class="fc" id="L105">                        row.getString(&quot;contact_email&quot;),</span>
+<span class="fc" id="L106">                        row.getString(&quot;website&quot;)),</span>
+<span class="fc" id="L107">                row.getString(&quot;dome_reference&quot;),</span>
+<span class="fc" id="L108">                row.getString(&quot;decision_note&quot;),</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                secretName == null</span>
+<span class="fc" id="L110">                        ? null</span>
+<span class="fc" id="L111">                        : new PublicationConnection(secretName, row.getString(&quot;publication_schema_version&quot;)),</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">                changeState == null</span>
+<span class="fc" id="L113">                        ? null</span>
+<span class="fc" id="L114">                        : new ProfileChange(</span>
+<span class="fc" id="L115">                                ProfileChange.State.valueOf(changeState),</span>
+<span class="fc" id="L116">                                json.readValue(</span>
+<span class="fc" id="L117">                                        row.getString(&quot;profile_change_patch&quot;),</span>
+<span class="fc" id="L118">                                        new TypeReference&lt;Map&lt;String, String&gt;&gt;() {}),</span>
+<span class="fc" id="L119">                                row.getString(&quot;profile_change_note&quot;)),</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">                remaining == null ? null : json.readValue(remaining, new TypeReference&lt;List&lt;String&gt;&gt;() {}),</span>
+<span class="fc" id="L121">                row.getBoolean(&quot;secret_removal_required&quot;),</span>
+<span class="fc" id="L122">                row.getTimestamp(&quot;updated_at&quot;).toInstant());</span>
+    }
+
+    private String write(Object value) {
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        return value == null ? null : json.writeValueAsString(value);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

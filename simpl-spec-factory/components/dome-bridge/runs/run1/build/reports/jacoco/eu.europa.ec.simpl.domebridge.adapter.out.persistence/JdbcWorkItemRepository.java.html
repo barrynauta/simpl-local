@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcWorkItemRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.out.persistence</a> &gt; <span class="el_source">JdbcWorkItemRepository.java</span></div><h1>JdbcWorkItemRepository.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.out.persistence;
+
+import eu.europa.ec.simpl.domebridge.application.port.WorkItemRepository;
+import eu.europa.ec.simpl.domebridge.domain.WorkItem;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** Work items with a lease; the clock of the database decides, so replicas need no common clock. */
+@Repository
+class JdbcWorkItemRepository implements WorkItemRepository {
+
+    private static final double MILLIS = 1000.0;
+
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L21">    JdbcWorkItemRepository(JdbcClient jdbc) {</span>
+<span class="fc" id="L22">        this.jdbc = jdbc;</span>
+<span class="fc" id="L23">    }</span>
+
+    @Override
+    public void add(
+            WorkItem.Kind kind,
+            String aiServiceId,
+            String payload,
+            boolean audited,
+            String requestedBy,
+            String correlationId) {
+<span class="fc" id="L33">        jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO work_item
+                            (kind, ai_service_id, payload, audited, requested_by, correlation_id, next_attempt_at, created_at)
+                        VALUES (:kind, :aiServiceId, :payload, :audited, :requestedBy, :correlationId, now(), now())&quot;&quot;&quot;)
+<span class="fc" id="L37">                .param(&quot;kind&quot;, kind.name())</span>
+<span class="fc" id="L38">                .param(&quot;aiServiceId&quot;, aiServiceId)</span>
+<span class="fc" id="L39">                .param(&quot;payload&quot;, payload)</span>
+<span class="fc" id="L40">                .param(&quot;audited&quot;, audited)</span>
+<span class="fc" id="L41">                .param(&quot;requestedBy&quot;, requestedBy)</span>
+<span class="fc" id="L42">                .param(&quot;correlationId&quot;, correlationId)</span>
+<span class="fc" id="L43">                .update();</span>
+<span class="fc" id="L44">    }</span>
+
+    @Override
+    public Optional&lt;WorkItem&gt; claim(Duration lease) {
+<span class="fc" id="L48">        return jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE work_item AS item
+                        SET lease_owner = :owner,
+                            lease_until = clock_timestamp() + make_interval(secs =&gt; :lease),
+                            attempts = item.attempts
+                                + CASE WHEN due.lease_owner IS NULL AND item.lookup_attempts = 0
+                                            AND item.kind &lt;&gt; 'DEACTIVATE' THEN 1 ELSE 0 END,
+                            lookup_attempts = item.lookup_attempts
+                                + CASE WHEN due.lease_owner IS NULL AND item.lookup_attempts &gt; 0 THEN 1 ELSE 0 END
+                        FROM (SELECT id, lease_owner
+                              FROM work_item
+                              WHERE next_attempt_at &lt;= clock_timestamp()
+                                AND (lease_until IS NULL OR lease_until &lt; clock_timestamp())
+                              ORDER BY next_attempt_at, id
+                              LIMIT 1
+                              FOR UPDATE SKIP LOCKED) AS due
+                        WHERE item.id = due.id
+                        RETURNING item.*&quot;&quot;&quot;)
+<span class="fc" id="L66">                .param(&quot;owner&quot;, UUID.randomUUID().toString())</span>
+<span class="fc" id="L67">                .param(&quot;lease&quot;, seconds(lease))</span>
+<span class="fc" id="L68">                .query((row, number) -&gt; map(row))</span>
+<span class="fc" id="L69">                .optional();</span>
+    }
+
+    @Override
+    public boolean saveProgress(WorkItem item, Duration lease) {
+<span class="fc" id="L74">        return bind(jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE work_item
+                        SET attempts = :attempts, lookup_attempts = :lookupAttempts, create_sent = :createSent,
+                            last_error = :lastError, sweep_started = :sweepStarted,
+                            lease_until = clock_timestamp() + make_interval(secs =&gt; :lease)
+<span class="pc bpc" id="L79" title="1 of 2 branches missed.">                        WHERE id = :id AND lease_owner = :owner&quot;&quot;&quot;), item).param(&quot;lease&quot;, seconds(lease)).update() == 1;</span>
+    }
+
+    @Override
+    public boolean release(WorkItem item, Duration delay) {
+<span class="fc" id="L84">        return bind(jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE work_item
+                        SET attempts = :attempts, lookup_attempts = :lookupAttempts, create_sent = :createSent,
+                            last_error = :lastError, sweep_started = :sweepStarted,
+                            lease_owner = NULL, lease_until = NULL,
+                            next_attempt_at = clock_timestamp() + make_interval(secs =&gt; :delay)
+<span class="pc bpc" id="L90" title="1 of 2 branches missed.">                        WHERE id = :id AND lease_owner = :owner&quot;&quot;&quot;), item).param(&quot;delay&quot;, seconds(delay)).update() == 1;</span>
+    }
+
+    @Override
+    public boolean remove(WorkItem item) {
+<span class="fc" id="L95">        return jdbc.sql(&quot;DELETE FROM work_item WHERE id = :id AND lease_owner = :owner&quot;)</span>
+<span class="fc" id="L96">                        .param(&quot;id&quot;, item.id())</span>
+<span class="fc" id="L97">                        .param(&quot;owner&quot;, item.leaseOwner())</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">                        .update()</span>
+                == 1;
+    }
+
+    private static JdbcClient.StatementSpec bind(JdbcClient.StatementSpec sql, WorkItem item) {
+<span class="fc" id="L103">        return sql.param(&quot;id&quot;, item.id())</span>
+<span class="fc" id="L104">                .param(&quot;owner&quot;, item.leaseOwner())</span>
+<span class="fc" id="L105">                .param(&quot;attempts&quot;, item.attempts())</span>
+<span class="fc" id="L106">                .param(&quot;lookupAttempts&quot;, item.lookupAttempts())</span>
+<span class="fc" id="L107">                .param(&quot;createSent&quot;, item.createSent())</span>
+<span class="fc" id="L108">                .param(&quot;lastError&quot;, item.lastError())</span>
+<span class="fc" id="L109">                .param(&quot;sweepStarted&quot;, item.sweepStarted());</span>
+    }
+
+    private static double seconds(Duration duration) {
+<span class="fc" id="L113">        return duration.toMillis() / MILLIS;</span>
+    }
+
+    private static WorkItem map(ResultSet row) throws SQLException {
+<span class="fc" id="L117">        return new WorkItem(</span>
+<span class="fc" id="L118">                row.getLong(&quot;id&quot;),</span>
+<span class="fc" id="L119">                WorkItem.Kind.valueOf(row.getString(&quot;kind&quot;)),</span>
+<span class="fc" id="L120">                row.getString(&quot;ai_service_id&quot;),</span>
+<span class="fc" id="L121">                row.getString(&quot;payload&quot;),</span>
+<span class="fc" id="L122">                row.getInt(&quot;attempts&quot;),</span>
+<span class="fc" id="L123">                row.getInt(&quot;lookup_attempts&quot;),</span>
+<span class="fc" id="L124">                row.getBoolean(&quot;create_sent&quot;),</span>
+<span class="fc" id="L125">                row.getString(&quot;last_error&quot;),</span>
+<span class="fc" id="L126">                row.getBoolean(&quot;sweep_started&quot;),</span>
+<span class="fc" id="L127">                row.getBoolean(&quot;audited&quot;),</span>
+<span class="fc" id="L128">                row.getString(&quot;requested_by&quot;),</span>
+<span class="fc" id="L129">                row.getString(&quot;correlation_id&quot;),</span>
+<span class="fc" id="L130">                row.getString(&quot;lease_owner&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,140 @@
+# Test stack of the DOME Marketplace Bridge. Not for production: OpenBao and Keycloak run in development mode.
+name: dome-factory-run1
+
+x-bridge: &bridge
+  image: dome-factory-run1/dome-bridge:1.0.0
+  mem_limit: 512m
+  cpus: 1
+  stop_grace_period: 20s
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-bridge-environment: &bridge-environment
+  DB_HOST: postgres
+  DB_PASSWORD: ${DB_PASSWORD}
+  IDP_ISSUER: http://localhost:8693/realms/simpl
+  IDP_JWKS_URL: http://keycloak:8080/realms/simpl/protocol/openid-connect/certs
+  SCHEMA_MANAGER_URL: http://schemas:8080
+  SCHEMA_MANAGER_TOKEN_URL: http://keycloak:8080/realms/simpl/protocol/openid-connect/token
+  SCHEMA_MANAGER_CLIENT_SECRET: ${BRIDGE_CLIENT_SECRET}
+  OPENBAO_URL: http://openbao:8200
+  OPENBAO_TOKEN: ${BRIDGE_VAULT_TOKEN}
+  DATA_SPACE_ID: energy-ds
+  DOME_QUICK_SEARCH_ATTRIBUTES: ${QUICK_SEARCH:-}
+  DOME_ENVIRONMENTS_0_NAME: ${ENVIRONMENT_0-sandbox}
+  DOME_ENVIRONMENTS_0_BASEURL: http://dome:8080
+  DOME_ENVIRONMENTS_0_TOKENURL: http://dome:8080/oauth2/token
+  DOME_ENVIRONMENTS_1_NAME: ${ENVIRONMENT_1-notoken}
+  DOME_ENVIRONMENTS_1_BASEURL: http://dome:8080
+  DOME_PUBLICATION_RETRYDELAYSSECONDS: "2,4,8"
+  DOME_PUBLICATION_LEASESECONDS: "15"
+
+services:
+  postgres:
+    image: dome-factory-run1/postgres:16
+    build: images/postgres
+    mem_limit: 512m
+    cpus: 1
+    environment:
+      POSTGRES_DB: domebridge
+      POSTGRES_USER: domebridge
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U domebridge -d domebridge"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4-1@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17
+    command: [start-dev, --import-realm]
+    mem_limit: 1536m
+    cpus: 2
+    environment:
+      KC_HOSTNAME: http://localhost:8693
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      BRIDGE_CLIENT_SECRET: ${BRIDGE_CLIENT_SECRET}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    volumes: [./keycloak:/opt/keycloak/data/import:ro]
+    ports: ["127.0.0.1:8693:8080"]
+    healthcheck:
+      test: [CMD-SHELL, "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q UP <&3"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  openbao:
+    image: dome-factory-run1/openbao:2.7.4
+    build: images/openbao
+    mem_limit: 256m
+    cpus: 1
+    command: [server, -dev, -dev-root-token-id=root, "-dev-listen-address=0.0.0.0:8200", -dev-no-store-token]
+    ports: ["127.0.0.1:8692:8200"]
+    healthcheck:
+      test: [CMD, bao, status, "-address=http://127.0.0.1:8200"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  openbao-init:
+    image: dome-factory-run1/openbao:2.7.4
+    pull_policy: never
+    mem_limit: 128m
+    cpus: 1
+    entrypoint: [sh, /init/init.sh]
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BAO_TOKEN: root
+      BRIDGE_TOKEN: ${BRIDGE_VAULT_TOKEN}
+    volumes: [./openbao:/init:ro]
+    depends_on:
+      openbao: {condition: service_healthy}
+
+  dome: &stub
+    image: dome-factory-run1/stubs:1.0.0
+    build: ../stubs
+    command: [dome]
+    mem_limit: 384m
+    cpus: 1
+    ports: ["127.0.0.1:8690:8080"]
+
+  schemas:
+    <<: *stub
+    command: [schemas]
+    ports: ["127.0.0.1:8691:8080"]
+
+  bridge:
+    <<: *bridge
+    build: ../backend
+    environment: *bridge-environment
+    ports: ["127.0.0.1:8696:8080", "127.0.0.1:8697:8081"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      openbao-init: {condition: service_completed_successfully}
+      dome: {condition: service_healthy}
+      schemas: {condition: service_healthy}
+
+  # A second Bridge whose store does not answer, for the store-down checks.
+  bridge-store-down:
+    <<: *bridge
+    profiles: [store-down]
+    environment:
+      <<: *bridge-environment
+      DB_HOST: no-such-host.invalid
+      SPRING_LIQUIBASE_ENABLED: "false"
+    ports: ["127.0.0.1:8699:8080"]
+    healthcheck:
+      test: [CMD-SHELL, "wget -q -O /dev/null http://localhost:8081/actuator/health/liveness || exit 1"]
+      interval: 2s
+      timeout: 3s
+      start_period: 60s
+      retries: 10
+
+volumes:
+  postgres-data:

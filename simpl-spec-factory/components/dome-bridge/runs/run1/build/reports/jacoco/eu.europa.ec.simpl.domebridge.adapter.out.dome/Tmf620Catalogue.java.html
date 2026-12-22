@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Tmf620Catalogue.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.out.dome</a> &gt; <span class="el_source">Tmf620Catalogue.java</span></div><h1>Tmf620Catalogue.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.out.dome;
+
+import eu.europa.ec.simpl.domebridge.application.port.DomeCatalogue;
+import eu.europa.ec.simpl.domebridge.application.port.DomeCredentials;
+import eu.europa.ec.simpl.domebridge.application.port.DomeException;
+import eu.europa.ec.simpl.domebridge.config.DataSpaceProperties;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties.Environment;
+import eu.europa.ec.simpl.domebridge.domain.DomeSchema;
+import eu.europa.ec.simpl.domebridge.domain.SearchCriteria;
+import eu.europa.ec.simpl.domebridge.support.ClientCredentials;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import okhttp3.HttpUrl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/** The one place that speaks TMF620 v4 with DOME (AD-02, I8, I10). */
+@Component
+class Tmf620Catalogue implements DomeCatalogue {
+
+<span class="fc" id="L30">    private static final Logger LOG = LoggerFactory.getLogger(Tmf620Catalogue.class);</span>
+    private static final String JSON_TYPE = &quot;application/json&quot;;
+    private static final String RETIRED = &quot;retired&quot;;
+    private static final String LIFECYCLE_STATUS = &quot;lifecycleStatus&quot;;
+    private static final int UNREADABLE = 502;
+<span class="fc" id="L35">    private static final Pattern UNUSABLE = Pattern.compile(&quot;[\\p{Cntrl}\\p{Cs}]&quot;);</span>
+
+    private final DomeGateway gateway;
+    private final Tmf620Translator translator;
+    private final DomeProperties properties;
+    private final DataSpaceProperties dataSpace;
+    private final JsonMapper json;
+
+    Tmf620Catalogue(
+            DomeGateway gateway,
+            Tmf620Translator translator,
+            DomeProperties properties,
+            DataSpaceProperties dataSpace,
+<span class="fc" id="L48">            JsonMapper json) {</span>
+<span class="fc" id="L49">        this.gateway = gateway;</span>
+<span class="fc" id="L50">        this.translator = translator;</span>
+<span class="fc" id="L51">        this.properties = properties;</span>
+<span class="fc" id="L52">        this.dataSpace = dataSpace;</span>
+<span class="fc" id="L53">        this.json = json;</span>
+<span class="fc" id="L54">    }</span>
+
+    @Override
+    public String linkTo(Environment environment, String domeOfferingId) {
+<span class="fc" id="L58">        return DomeUrls.offering(environment, domeOfferingId).toString();</span>
+    }
+
+    @Override
+    public Page search(Environment environment, SearchCriteria criteria, DomeSchema searchSchema) {
+<span class="fc" id="L63">        long offset = (long) criteria.page() * criteria.size();</span>
+<span class="fc" id="L64">        HttpUrl.Builder url = DomeUrls.offerings(environment).newBuilder();</span>
+<span class="pc bpc" id="L65" title="1 of 4 branches missed.">        if (criteria.text() != null &amp;&amp; !criteria.text().isBlank()) {</span>
+<span class="fc" id="L66">            url.addQueryParameter(&quot;q&quot;, criteria.text());</span>
+<span class="fc" id="L67">            url.addQueryParameter(&quot;qFields&quot;, String.join(&quot;,&quot;, properties.quickSearchAttributes()));</span>
+        }
+<span class="fc" id="L69">        criteria.filters()</span>
+<span class="fc" id="L70">                .forEach((field, value) -&gt; url.addQueryParameter(Tmf620Translator.filterParameter(field), value));</span>
+<span class="fc" id="L71">        url.addQueryParameter(&quot;offset&quot;, Long.toString(offset));</span>
+<span class="fc" id="L72">        url.addQueryParameter(&quot;limit&quot;, Integer.toString(criteria.size()));</span>
+
+<span class="fc" id="L74">        DomeAnswer answer = gateway.send(DomeChannel.SEARCH, get(DomeRequest.Operation.SEARCH, url.build()));</span>
+<span class="fc" id="L75">        JsonNode items = readArray(answer);</span>
+<span class="fc" id="L76">        return new Page(</span>
+<span class="fc" id="L77">                translator.toOfferings(items, environment, searchSchema, criteria.size()),</span>
+<span class="fc" id="L78">                total(answer.totalCount(), offset + items.size()));</span>
+    }
+
+    @Override
+    public Optional&lt;String&gt; lookUp(Environment environment, String aiServiceId) {
+<span class="fc" id="L83">        HttpUrl url = DomeUrls.offerings(environment)</span>
+<span class="fc" id="L84">                .newBuilder()</span>
+<span class="fc" id="L85">                .addQueryParameter(properties.externalReference().attribute(), externalReference(aiServiceId))</span>
+<span class="fc" id="L86">                .build();</span>
+<span class="fc" id="L87">        JsonNode items = readArray(gateway.send(DomeChannel.LOOK_UP, get(DomeRequest.Operation.LOOK_UP, url)));</span>
+<span class="fc" id="L88">        List&lt;JsonNode&gt; live = items.valueStream()</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                .filter(item -&gt; !item.path(&quot;id&quot;).asString(&quot;&quot;).isBlank())</span>
+<span class="fc" id="L90">                .filter(item -&gt;</span>
+<span class="fc bfc" id="L91" title="All 2 branches covered.">                        !RETIRED.equalsIgnoreCase(item.path(LIFECYCLE_STATUS).asString(&quot;&quot;)))</span>
+<span class="fc" id="L92">                .sorted(Comparator.comparing(Tmf620Translator::lastUpdate).reversed())</span>
+<span class="fc" id="L93">                .toList();</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        if (live.size() &gt; 1) {</span>
+<span class="fc" id="L95">            LOG.warn(&quot;DOME holds {} live offerings for {}; the latest one is taken&quot;, live.size(), aiServiceId);</span>
+        }
+<span class="fc" id="L97">        return live.stream().findFirst().map(item -&gt; item.path(&quot;id&quot;).asString());</span>
+    }
+
+    @Override
+    public String requestToken(Environment environment, DomeCredentials credentials, Caller caller) {
+<span class="fc" id="L102">        DomeRequest request = new DomeRequest(</span>
+                DomeRequest.Operation.TOKEN,
+                &quot;POST&quot;,
+<span class="fc" id="L105">                HttpUrl.get(environment.tokenUrl()),</span>
+<span class="fc" id="L106">                Map.of(&quot;Authorization&quot;, ClientCredentials.basic(credentials.clientId(), credentials.clientSecret())),</span>
+                new DomeRequest.Body(ClientCredentials.MEDIA_TYPE, ClientCredentials.CLIENT_CREDENTIALS));
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        DomeChannel channel = caller == Caller.REQUEST ? DomeChannel.CONNECTION_CHECK : DomeChannel.WRITE;</span>
+<span class="fc" id="L109">        return requireText(gateway.send(channel, request), &quot;access_token&quot;);</span>
+    }
+
+    @Override
+    public String create(Environment environment, String accessToken, String aiServiceId, String payload) {
+<span class="fc" id="L114">        ObjectNode offering = (ObjectNode) json.readTree(payload);</span>
+<span class="fc" id="L115">        offering.put(properties.externalReference().attribute(), externalReference(aiServiceId));</span>
+<span class="fc" id="L116">        DomeRequest request = write(</span>
+                DomeRequest.Operation.CREATE,
+                &quot;POST&quot;,
+<span class="fc" id="L119">                DomeUrls.offerings(environment),</span>
+                accessToken,
+<span class="fc" id="L121">                json.writeValueAsString(offering));</span>
+<span class="fc" id="L122">        return requireText(gateway.send(DomeChannel.WRITE, request), &quot;id&quot;);</span>
+    }
+
+    @Override
+    public void patch(Environment environment, String accessToken, String domeOfferingId, String payload) {
+<span class="fc" id="L127">        HttpUrl url = DomeUrls.offering(environment, domeOfferingId);</span>
+<span class="fc" id="L128">        gateway.send(DomeChannel.WRITE, write(DomeRequest.Operation.PATCH, &quot;PATCH&quot;, url, accessToken, payload));</span>
+<span class="fc" id="L129">    }</span>
+
+    @Override
+    public void retire(Environment environment, String accessToken, String domeOfferingId) {
+<span class="fc" id="L133">        String body = json.writeValueAsString(Map.of(LIFECYCLE_STATUS, RETIRED));</span>
+<span class="fc" id="L134">        HttpUrl url = DomeUrls.offering(environment, domeOfferingId);</span>
+<span class="fc" id="L135">        gateway.send(DomeChannel.WRITE, write(DomeRequest.Operation.RETIRE, &quot;PATCH&quot;, url, accessToken, body));</span>
+<span class="fc" id="L136">    }</span>
+
+    private String externalReference(String aiServiceId) {
+<span class="fc" id="L139">        return dataSpace.id() + &quot;:&quot; + aiServiceId;</span>
+    }
+
+    private static DomeRequest get(DomeRequest.Operation operation, HttpUrl url) {
+<span class="fc" id="L143">        return new DomeRequest(operation, &quot;GET&quot;, url, Map.of(), null);</span>
+    }
+
+    private static DomeRequest write(
+            DomeRequest.Operation operation, String method, HttpUrl url, String accessToken, String body) {
+<span class="fc" id="L148">        return new DomeRequest(</span>
+                operation,
+                method,
+                url,
+<span class="fc" id="L152">                Map.of(&quot;Authorization&quot;, &quot;Bearer &quot; + accessToken),</span>
+                new DomeRequest.Body(JSON_TYPE, body));
+    }
+
+    private JsonNode readArray(DomeAnswer answer) {
+<span class="fc" id="L157">        JsonNode items = parse(answer);</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        if (!items.isArray()) {</span>
+<span class="fc" id="L159">            throw new DomeException.Technical(UNREADABLE, &quot;the answer is not a list of offerings&quot;);</span>
+        }
+<span class="fc" id="L161">        return items;</span>
+    }
+
+    private String requireText(DomeAnswer answer, String field) {
+<span class="fc" id="L165">        String value = parse(answer).path(field).asString(&quot;&quot;);</span>
+<span class="pc bpc" id="L166" title="2 of 4 branches missed.">        if (value.isBlank() || UNUSABLE.matcher(value).find()) {</span>
+<span class="nc" id="L167">            throw new DomeException.Technical(&quot;the answer of DOME has no usable &quot; + field, null);</span>
+        }
+<span class="fc" id="L169">        return value;</span>
+    }
+
+    private JsonNode parse(DomeAnswer answer) {
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        if (answer.body() == null) {</span>
+<span class="fc" id="L174">            throw new DomeException.Technical(UNREADABLE, &quot;the answer is larger than 5 MB&quot;);</span>
+        }
+        try {
+<span class="fc" id="L177">            return json.readTree(answer.body());</span>
+<span class="fc" id="L178">        } catch (JacksonException e) {</span>
+<span class="fc" id="L179">            LOG.warn(&quot;DOME gave an answer that is not JSON&quot;, e);</span>
+<span class="fc" id="L180">            throw new DomeException.Technical(UNREADABLE, &quot;the answer is not JSON&quot;);</span>
+        }
+    }
+
+    private static long total(String header, long fallback) {
+        try {
+<span class="fc bfc" id="L186" title="All 2 branches covered.">            return header == null ? fallback : Math.max(0, Long.parseLong(header.trim()));</span>
+<span class="nc" id="L187">        } catch (NumberFormatException _) {</span>
+<span class="nc" id="L188">            return fallback;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

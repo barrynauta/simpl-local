@@ -1,0 +1,129 @@
+spring:
+  application:
+    name: dome-bridge
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:domebridge}?connectTimeout=5&socketTimeout=10&options=-c%20statement_timeout=5000%20-c%20lock_timeout=5000
+    username: ${DB_USER:domebridge}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+      validation-timeout: 2000
+      initialization-fail-timeout: -1
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${IDP_ISSUER:http://localhost:8693/realms/simpl}
+          jwk-set-uri: ${IDP_JWKS_URL:http://localhost:8693/realms/simpl/protocol/openid-connect/certs}
+  mvc:
+    dispatch-options-request: false
+  servlet:
+    multipart:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 15s
+  threads:
+    virtual:
+      enabled: false
+  main:
+    banner-mode: "off"
+
+server:
+  port: 8080
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+  tomcat:
+    max-swallow-size: 20MB
+    max-http-form-post-size: 1MB
+    connection-timeout: 20s
+    threads:
+      max: 100
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+    access:
+      default: read-only
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+camel:
+  main:
+    name: dome-bridge
+    shutdown-timeout: 12
+    use-mdc-logging: false
+  component:
+    http:
+      connect-timeout: 5000
+      connection-request-timeout: 5000
+      response-timeout: 5000
+      so-timeout: 5000
+      follow-redirects: false
+
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    root: INFO
+    org.apache.camel: WARN
+    org.springframework: WARN
+    liquibase: WARN
+    com.zaxxer.hikari: WARN
+
+# Deployment values of the Bridge sub-chart. Every value has a working default; the environments are empty until declared.
+data-space:
+  id: ${DATA_SPACE_ID:data-space}
+
+dome:
+  environments: []
+  quick-search-attributes: ${DOME_QUICK_SEARCH_ATTRIBUTES:name,description,category.name,productSpecification.name}
+  external-reference:
+    attribute: simplExternalReference
+  search:
+    timeout-ms: 5000
+    retries: 1
+  circuit:
+    failure-threshold: 5
+    open-seconds: 30
+  publication:
+    timeout-ms: 5000
+    retry-delays-seconds: [10, 30, 90]
+    lease-seconds: 120
+    poll-ms: 500
+    workers: 4
+
+schema-manager:
+  base-url: ${SCHEMA_MANAGER_URL:http://localhost:8691}
+  token-url: ${SCHEMA_MANAGER_TOKEN_URL:http://localhost:8693/realms/simpl/protocol/openid-connect/token}
+  client-id: ${SCHEMA_MANAGER_CLIENT_ID:dome-bridge}
+  client-secret: ${SCHEMA_MANAGER_CLIENT_SECRET:}
+  version-check-seconds: 300
+
+openbao:
+  url: ${OPENBAO_URL:http://localhost:8692}
+  token: ${OPENBAO_TOKEN:}
+  mount: secret
+  path-prefix: dome-bridge/

@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OnboardingController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.in.rest</a> &gt; <span class="el_source">OnboardingController.java</span></div><h1>OnboardingController.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.in.rest;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import eu.europa.ec.simpl.domebridge.adapter.in.rest.ApiOperation.Paths;
+import eu.europa.ec.simpl.domebridge.application.OnboardingService;
+import eu.europa.ec.simpl.domebridge.domain.Onboarding;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingDecision;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingProfile;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingState;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** I5: the onboarding of the data space into DOME, for the Federation Manager. */
+@RestController
+@RequestMapping(Paths.BASE)
+class OnboardingController {
+
+    private static final int MAX_DISPLAY_NAME = 200;
+    private static final int MAX_DESCRIPTION = 4000;
+    private static final int MAX_EMAIL = 254;
+    private static final int MAX_URI = 2000;
+    private static final int MAX_NOTE = 2000;
+    private static final int MAX_MESSAGE = 4000;
+    private static final int MAX_DOME_REFERENCE = 200;
+    private static final int MAX_DOCUMENTS = 20;
+    private static final int MAX_DOCUMENT_REF = 2000;
+
+    private final OnboardingService onboardings;
+
+<span class="fc" id="L43">    OnboardingController(OnboardingService onboardings) {</span>
+<span class="fc" id="L44">        this.onboardings = onboardings;</span>
+<span class="fc" id="L45">    }</span>
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L48">    record CorrectionPackage(int onboardingVersion, String message, List&lt;String&gt; documentRefs, Instant preparedAt) {}</span>
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L51">    record WithdrawalPackage(</span>
+            OnboardingState state,
+            int onboardingVersion,
+            OnboardingBody.Profile profile,
+            String domeReference,
+            Instant preparedAt) {}
+
+<span class="fc" id="L58">    private enum ProfileVerdict {</span>
+<span class="fc" id="L59">        CONFIRMED,</span>
+<span class="fc" id="L60">        REFUSED</span>
+    }
+
+    @GetMapping(Paths.ONBOARDING)
+    ResponseEntity&lt;OnboardingBody&gt; getOnboarding() {
+<span class="fc" id="L65">        return answer(HttpStatus.OK, onboardings.get());</span>
+    }
+
+    @PostMapping(Paths.ONBOARDING)
+    ResponseEntity&lt;OnboardingBody&gt; requestOnboarding(HttpServletRequest request) {
+<span class="fc" id="L70">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L71">        String environment = body.requiredText(&quot;environment&quot;, Integer.MAX_VALUE);</span>
+<span class="fc" id="L72">        OnboardingProfile profile = new OnboardingProfile(</span>
+<span class="fc" id="L73">                body.requiredText(OnboardingProfile.DISPLAY_NAME, MAX_DISPLAY_NAME),</span>
+<span class="fc" id="L74">                body.optionalText(OnboardingProfile.DESCRIPTION, MAX_DESCRIPTION),</span>
+<span class="fc" id="L75">                email(body, body.requiredText(OnboardingProfile.CONTACT_EMAIL, MAX_EMAIL)),</span>
+<span class="fc" id="L76">                website(body, body.optionalText(OnboardingProfile.WEBSITE, MAX_URI)));</span>
+<span class="fc" id="L77">        body.requireValid();</span>
+<span class="fc" id="L78">        return answer(HttpStatus.CREATED, onboardings.request(environment, profile));</span>
+    }
+
+    @PostMapping(Paths.CORRECTION)
+    CorrectionPackage prepareOnboardingCorrection(HttpServletRequest request) {
+<span class="fc" id="L83">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L84">        String message = body.requiredText(&quot;message&quot;, MAX_MESSAGE);</span>
+<span class="fc" id="L85">        List&lt;String&gt; documentRefs = body.textList(&quot;documentRefs&quot;, MAX_DOCUMENTS, MAX_DOCUMENT_REF);</span>
+<span class="fc" id="L86">        body.requireValid();</span>
+<span class="fc" id="L87">        OnboardingService.Correction correction = onboardings.prepareCorrection(message, documentRefs);</span>
+<span class="fc" id="L88">        return new CorrectionPackage(</span>
+<span class="fc" id="L89">                correction.onboardingVersion(),</span>
+<span class="fc" id="L90">                correction.message(),</span>
+<span class="fc" id="L91">                correction.documentRefs(),</span>
+<span class="fc" id="L92">                correction.preparedAt());</span>
+    }
+
+    @PostMapping(Paths.WITHDRAWAL)
+    ResponseEntity&lt;WithdrawalPackage&gt; withdrawOnboardingRequest(
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+<span class="fc" id="L98">        Onboarding withdrawn = onboardings.withdraw(ifMatch);</span>
+<span class="fc" id="L99">        return ResponseEntity.ok()</span>
+<span class="fc" id="L100">                .eTag(Integer.toString(withdrawn.version()))</span>
+<span class="fc" id="L101">                .body(new WithdrawalPackage(</span>
+<span class="fc" id="L102">                        withdrawn.state(),</span>
+<span class="fc" id="L103">                        withdrawn.version(),</span>
+<span class="fc" id="L104">                        OnboardingBody.Profile.of(withdrawn.profile()),</span>
+<span class="fc" id="L105">                        withdrawn.domeReference(),</span>
+<span class="fc" id="L106">                        withdrawn.updatedAt()));</span>
+    }
+
+    @PostMapping(Paths.DECISION)
+    ResponseEntity&lt;OnboardingBody&gt; recordOnboardingDecision(
+            HttpServletRequest request, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+<span class="fc" id="L112">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L113">        OnboardingDecision decision = new OnboardingDecision(</span>
+<span class="fc" id="L114">                body.requiredEnum(&quot;decision&quot;, OnboardingDecision.Verdict.class),</span>
+<span class="fc" id="L115">                body.optionalText(&quot;domeReference&quot;, MAX_DOME_REFERENCE),</span>
+<span class="fc" id="L116">                body.optionalText(&quot;note&quot;, MAX_NOTE));</span>
+<span class="fc" id="L117">        body.requireValid();</span>
+<span class="fc" id="L118">        return answer(HttpStatus.OK, onboardings.recordDecision(ifMatch, decision));</span>
+    }
+
+    @PutMapping(Paths.CONNECTION)
+    ResponseEntity&lt;OnboardingBody&gt; putPublicationConnection(
+            HttpServletRequest request, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+<span class="fc" id="L124">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L125">        String name = &quot;credentialsSecretRef&quot;;</span>
+<span class="fc" id="L126">        String secretRef = body.checkedText(</span>
+                name,
+<span class="fc" id="L128">                body.requiredText(name, Integer.MAX_VALUE),</span>
+                TextRules::isSecretName,
+                &quot;must be 1 to 63 lower case letters, digits or hyphens, and not start with a hyphen&quot;);
+<span class="fc" id="L131">        body.requireValid();</span>
+<span class="fc" id="L132">        return answer(HttpStatus.OK, onboardings.connect(ifMatch, secretRef));</span>
+    }
+
+    @PatchMapping(Paths.PROFILE)
+    ResponseEntity&lt;OnboardingBody&gt; patchOnboardingProfile(
+            HttpServletRequest request, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+<span class="fc" id="L138">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L139">        Map&lt;String, String&gt; patch = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">        if (body.has(OnboardingProfile.DISPLAY_NAME)) {</span>
+<span class="fc" id="L141">            patch.put(</span>
+                    OnboardingProfile.DISPLAY_NAME,
+<span class="fc" id="L143">                    body.optionalText(OnboardingProfile.DISPLAY_NAME, MAX_DISPLAY_NAME));</span>
+        }
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">        if (body.has(OnboardingProfile.DESCRIPTION)) {</span>
+<span class="nc" id="L146">            patch.put(OnboardingProfile.DESCRIPTION, clearable(body, OnboardingProfile.DESCRIPTION, MAX_DESCRIPTION));</span>
+        }
+<span class="fc bfc" id="L148" title="All 2 branches covered.">        if (body.has(OnboardingProfile.CONTACT_EMAIL)) {</span>
+<span class="fc" id="L149">            patch.put(</span>
+                    OnboardingProfile.CONTACT_EMAIL,
+<span class="fc" id="L151">                    email(body, body.optionalText(OnboardingProfile.CONTACT_EMAIL, MAX_EMAIL)));</span>
+        }
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        if (body.has(OnboardingProfile.WEBSITE)) {</span>
+<span class="fc" id="L154">            patch.put(OnboardingProfile.WEBSITE, website(body, clearable(body, OnboardingProfile.WEBSITE, MAX_URI)));</span>
+        }
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        if (patch.isEmpty()) {</span>
+<span class="fc" id="L157">            body.reject(&quot;profile&quot;, &quot;must name at least one property to change&quot;);</span>
+        }
+<span class="fc" id="L159">        body.requireValid();</span>
+<span class="fc" id="L160">        return answer(HttpStatus.OK, onboardings.prepareProfileChange(ifMatch, patch));</span>
+    }
+
+    @PostMapping(Paths.PROFILE_DECISION)
+    ResponseEntity&lt;OnboardingBody&gt; recordProfileDecision(
+            HttpServletRequest request, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+<span class="fc" id="L166">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L167">        ProfileVerdict verdict = body.requiredEnum(&quot;decision&quot;, ProfileVerdict.class);</span>
+<span class="fc" id="L168">        String note = body.optionalText(&quot;note&quot;, MAX_NOTE);</span>
+<span class="fc" id="L169">        body.requireValid();</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        return answer(</span>
+<span class="fc" id="L171">                HttpStatus.OK, onboardings.recordProfileDecision(ifMatch, verdict == ProfileVerdict.CONFIRMED, note));</span>
+    }
+
+    @PostMapping(Paths.DEACTIVATION)
+    ResponseEntity&lt;OnboardingBody&gt; deactivateOnboarding(
+            HttpServletRequest request, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+<span class="fc" id="L177">        Onboarding deactivating = onboardings.deactivate(ifMatch, RequestFacts.user(request));</span>
+<span class="fc" id="L178">        return ResponseEntity.accepted()</span>
+<span class="fc" id="L179">                .eTag(Integer.toString(deactivating.version()))</span>
+<span class="fc" id="L180">                .header(HttpHeaders.LOCATION, Paths.BASE + Paths.ONBOARDING)</span>
+<span class="fc" id="L181">                .body(OnboardingBody.of(deactivating));</span>
+    }
+
+    private static String email(JsonBody body, String value) {
+<span class="fc" id="L185">        return body.checkedText(OnboardingProfile.CONTACT_EMAIL, value, TextRules::isEmail, &quot;must be an email address&quot;);</span>
+    }
+
+    private static String website(JsonBody body, String value) {
+<span class="fc" id="L189">        return body.checkedText(OnboardingProfile.WEBSITE, value, TextRules::isAbsoluteUri, &quot;must be an absolute URI&quot;);</span>
+    }
+
+    private static String clearable(JsonBody body, String name, int maxLength) {
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        return body.isNull(name) ? null : body.optionalText(name, maxLength);</span>
+    }
+
+    private static ResponseEntity&lt;OnboardingBody&gt; answer(HttpStatus status, Onboarding onboarding) {
+<span class="fc" id="L197">        return ResponseEntity.status(status)</span>
+<span class="fc" id="L198">                .eTag(Integer.toString(onboarding.version()))</span>
+<span class="fc" id="L199">                .body(OnboardingBody.of(onboarding));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
