@@ -34,3 +34,19 @@ Reading the counts:
 ## Not done
 
 10a, 10b, 12b, 20b to 23b, 29 (agent part), 30a: see HANDOVER.md. Steps 40 to 70: not started.
+
+## DOME stub contract (22 Dec 2026)
+
+- Operator decision (Barry, 22 Dec 2026): add a stub contract for DOME as a factory input. Not part of the approved steps 1 to 4.
+- Added `specs/stubs/dome/`: TMF620 v4.1.0 productOffering subset (from github.com/tmforum-apis/TMF620_ProductCatalog at 24e69f30, repository licence Apache 2.0, the swagger file states none), 4 made-up seed offerings, README, LICENSE. sha256 in `specs/SOURCES.json`; `sources.yaml` and the `dome` stub line of `build.yaml` point at them.
+- Open: O5 (token endpoint, stub-only here), O6 (external reference attribute, placeholder only), the matching rule of the search filters, the field for provider contact points, the lifecycleStatus of a new offering.
+
+## 22 Dec 2026: operator decisions (Barry)
+
+Barry, 22 Dec 2026: "1 all 2 add a stub contract 3 ok 4 move it up 5 go".
+
+- Build scope: all Bridge stories, DOME-1 to DOME-6 and DOME-10 to DOME-19, as in build.yaml. For this run this replaces the "P1 first" answer of S4.
+- DOME stub contract: added (specs/stubs/dome, TMF620 v4.1.0 subset, Apache 2.0).
+- Role names FEDERATION_MANAGER and QUERY_MAPPER_ADAPTER accepted.
+- Engine pin in project.yaml moved from 849fd2a to 65ac08a.
+- Reviews 10a, 10b, 12b, 20b to 23b, 29 and 30 to run, then the gate.

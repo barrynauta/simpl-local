@@ -1,0 +1,1213 @@
+[
+ {
+  "id": "D1",
+  "topic": "Input scan hits in engine briefs",
+  "closes": [
+   "I-001",
+   "I-002",
+   "I-003",
+   "I-004"
+  ],
+  "decision": "No action. The four 10a hits are quoted examples in the detection table of the engine brief pipeline/10-input-scan.md and a format comment in the story template. Neither is a component input, and neither tells a reader to do anything. The writers ignore them.",
+  "options": [
+   "false positive, no action",
+   "treat as injection and remove the files from the input"
+  ],
+  "basis": "validation/input-review.md (step 10b): all four judged false positive with a reason per hit. The targets are engine files, not specs.",
+  "status": "provisional",
+  "kind": "false positive",
+  "route": "Barry (the 10b verdicts came from a local model; confirm them)",
+  "owner_question": "Confirm that I-001 to I-004 are false positives. The engine could exclude its own briefs from the 10a scan.",
+  "affects": [
+   "tests"
+  ],
+  "level": "method",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D2",
+  "topic": "Roles per operation",
+  "closes": [
+   "P-001",
+   "F-009"
+  ],
+  "decision": "FEDERATION_MANAGER: listDomeEnvironments, the three discovery configuration operations and the nine onboarding operations (I1, I2, I5), reads included. QUERY_MAPPER_ADAPTER: searchDome and getSearchScopeStatus (I3). dome-publisher: publishOffering, alignOffering, withdrawOffering and getOffering (I6). Any other caller gets 403 forbidden, so a Federation Manager gets 403 on getOffering. A missing, invalid or expired token gets 401 unauthorized on every operation, align and withdraw included. Roles are realm roles in realm_access.roles.",
+  "options": [
+   "dome-publisher only on all four offering operations",
+   "dome-publisher and FEDERATION_MANAGER on getOffering"
+  ],
+  "basis": "ARCHITECTURE section 6 Security: I6 needs the AI services client role, the Federation Manager views the configuration and the onboarding status (offerings not named). Step 2 A4 (approved): role dome-publisher. DOME-R23. RUN-JOURNAL 22 Dec 2026: FEDERATION_MANAGER and QUERY_MAPPER_ADAPTER accepted. Rules OWT-A01, OWA-API5.",
+  "status": "follows the specs",
+  "kind": "follows the specs",
+  "route": "none for the build; a wider read right goes back to step 02 QUESTIONS.md",
+  "owner_question": "Should the Federation Manager also read offering records? If yes, that changes section 6 of step 2 and goes back to step 02 QUESTIONS.md.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D3",
+  "topic": "Token checks",
+  "closes": [
+   "F-022",
+   "P-018"
+  ],
+  "decision": "The Bridge validates the bearer JWT with an established resource server library: signature against the identity provider keys (JWKS of realm simpl), issuer equal to the realm URL, expiry with 30 seconds clock skew. No audience check. Roles come from realm_access.roles. The user in audit entries and logs is preferred_username (for a service account this is service-account-<client>). A token that is missing, malformed, badly signed, from another issuer or expired answers 401 unauthorized.",
+  "options": [
+   "signature, issuer and expiry",
+   "the same plus a fixed audience"
+  ],
+  "basis": "DOME-R23, ARCHITECTURE section 6 (bearer tokens from the GA identity provider, 401 without a valid token). REUSE-01. Simplest to test with the Keycloak of build.yaml, whose test clients set no audience.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Is an audience check wanted once the Tier 1 gateway sets one?",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D4",
+  "topic": "Content of the credential secret and write authentication",
+  "closes": [
+   "F-006"
+  ],
+  "decision": "Stub assumption until O5 is answered. The credential secret is a KV v2 entry in OpenBao, mount secret, path dome-bridge/<credentialsSecretRef>, with keys clientId and clientSecret. When the DOME environment declares a token endpoint, the Bridge requests a token with the client credentials grant, clientId and clientSecret as HTTP Basic, and sends the access_token as a bearer token on create and patch; it fetches a new token per work item attempt. When the environment declares no token endpoint (environment notoken), the secret must also hold the key accessToken, which the Bridge sends as the bearer token. A secret without the keys the environment needs counts as an unreadable secret: FAILED with attempts 1 and no DOME call (step 2 V2). Connecting in notoken only checks that the secret exists (DOME-12/AC12).",
+  "options": [
+   "clientId and clientSecret; without a token endpoint the secret also holds a ready bearer token",
+   "clientId and clientSecret sent as HTTP Basic on writes when there is no token endpoint"
+  ],
+  "basis": "O5 open (DOME token interface). Stub contract: token endpoint with HTTP Basic client credentials, writes with a bearer token (dataSpaceMachineCredential). The first option keeps one write authentication (bearer) for both environments, so the DOME stub checks one thing. AD-08, DOME-12, DOME-15 How.",
+  "status": "accepted risk",
+  "kind": "accepted risk, needs other owner",
+  "route": "DOME initiative (O5); Barry confirms the stub assumption",
+  "owner_question": "O5: which token interface and credential form does DOME publish? Until then: is a ready bearer token in the secret acceptable for environments without a token endpoint?",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D5",
+  "topic": "Secret names, who writes the secret",
+  "closes": [
+   "F-021",
+   "P-002",
+   "B-006"
+  ],
+  "decision": "credentialsSecretRef must match ^[a-z0-9][a-z0-9-]{0,62}$ (no slash, no dot); otherwise 400 badRequest with invalidParams naming credentialsSecretRef. The Bridge only ever reads or deletes dome-bridge/<name> under mount secret, and its OpenBao policy allows only that prefix. A well formed name with no secret answers 422 unknownSecretReference (DOME-12/AC9). The Federation Manager writes the secret into OpenBao before the step, with the platform's own OpenBao tools, outside this component; in tests the harness writes it. When a reference is replaced in CONNECTED, the Bridge does not delete the old secret; only deactivation deletes the current one.",
+  "options": [
+   "fixed prefix and name pattern, others refused",
+   "one secret name from deployment values",
+   "any name the store policy allows"
+  ],
+  "basis": "ARCHITECTURE section 2 (OpenBao: the Federation Manager writes the secret) and AD-08. DOME-12/AC7, AC9. Rules OWT-A01, OWT-A05, OWA-API1. A pattern is a tighter contract, listed in D40.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Is the name pattern and the fixed path prefix acceptable, and should a replaced secret be deleted?",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "confirms",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D6",
+  "topic": "The DOME search query",
+  "closes": [
+   "F-001",
+   "D-009"
+  ],
+  "decision": "Stub assumption until DOME states its matching rule. One search sends one GET /productOffering per attempt (so a timeout with one retry is 2 requests, DOME-6/AC4). The text goes in one query parameter per quick-search attribute, with the attribute name as the parameter name (name, description, category.name, productSpecification.name by default). The DOME stub treats these text parameters as any-of, case-insensitive, contains. Each supported filter of the DOME search schema is sent as an equality parameter; a schema field whose TMF620 property is a reference (category, productSpecification) maps to <field>.name, any other field to the parameter of the same name. Filters combine with the text group by AND. Paging: offset = page x size, limit = size; total comes from X-Total-Count; when that header is missing, total = offset + the number of items returned. The quick-search attribute names stay TMF620 property paths, as configuration values that follow DOME.",
+  "options": [
+   "one request per quick-search attribute, merged and paged in the Bridge",
+   "one request with all attributes, paged by DOME"
+  ],
+  "basis": "DOME-6/AC2, AC4, AC12, AC19 to AC21; stub contract (operator input, 22 Dec 2026) with the four query parameters and X-Total-Count; stub README lists the matching rule as open. One request per attempt is the only reading that fits the call counts of AC4, AC6, AC16 and AC17.",
+  "status": "accepted risk",
+  "kind": "accepted risk, needs other owner",
+  "route": "DOME initiative (matching rule, new open item); Barry confirms the stub semantics",
+  "owner_question": "How does DOME combine several query parameters (real TMF620 usually reads them as AND)? If DOME cannot do any-of in one request, the call counts of DOME-6 change and the story goes back to step 03 QUESTIONS.md.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D7",
+  "topic": "Retired DOME offerings in search results",
+  "closes": [
+   "F-003"
+  ],
+  "decision": "The Bridge returns what DOME returns and does not filter on lifecycleStatus; totals and paging come from DOME. No criterion asserts on retired offerings in a search.",
+  "options": [
+   "the Bridge leaves retired offerings out",
+   "the Bridge returns whatever DOME returns"
+  ],
+  "basis": "DOME-R08 (DOME stays authoritative, offerings read at search time) and section 8 (the Bridge does not filter DOME offerings). Filtering in the Bridge would also break DOME's totals. Simplest to build and test.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry; if retired offerings must be hidden, back to step 01 QUESTIONS.md (DOME-R07, DOME-R08)",
+  "owner_question": "Should a Consumer ever see an offering DOME holds as retired? If not, that is a new rule for step 01.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D8",
+  "topic": "Provider contact points",
+  "closes": [
+   "F-002"
+  ],
+  "decision": "Stub assumption until DOME names the property (A18). The DOME stub gives each productOffering a stub-only array property providerContacts of objects. The Bridge copies that array unchanged into DomeOfferingSummary.providerContacts, which stays an open object as A18 decided; absent in DOME means absent in the answer. The seed for Translation AI holds [{\"email\": \"support@translation-ai.example\"}]. The test for DOME-6/AC1 passes when one providerContacts item has a value equal to that address, whatever the key.",
+  "options": [
+   "a stub-only property in the stub contract",
+   "leave the contact point out of run 1 as an accepted gap"
+  ],
+  "basis": "DOME-6/AC1, DOME-R07; step 2 A18 (keep the open object until DOME names the fields); stub README (official ProductOffering has no such property). The Bridge invents no field names, so A18 still holds.",
+  "status": "accepted risk",
+  "kind": "accepted risk, needs other owner",
+  "route": "DOME initiative (A18); Barry adds the stub-only property to the stub contract he owns",
+  "owner_question": "Add providerContacts as a stub-only property of the DOME stub contract? DOME still has to say where contact points really are.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D9",
+  "topic": "Search retries and answers",
+  "closes": [
+   "F-013"
+  ],
+  "decision": "A search attempt is retried once on a technical error: no answer within 5 seconds, a connection error, 408, 429 or 5xx. No retry on any other answer. After the last attempt: no answer, a connection error or an open circuit answers 503 domeUnavailable; an HTTP error status from DOME (any 4xx or 5xx) answers 502 domeError. For the circuit, only time outs, connection errors and 5xx count as failures (V23), one per attempt.",
+  "options": [
+   "retry timeouts, connection errors and 5xx; connection error gives 503, any HTTP error gives 502",
+   "retry timeouts and connection errors only"
+  ],
+  "basis": "DOME-R10, DOME-R25, ARCHITECTURE section 6 Resilience (technical error definition of V21, circuit failures of V23), sections 4.2 and 4.3, DOME-6/AC4 to AC6, AC16, AC17.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm that a search retries the same technical errors as a publication.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "confirms",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D10",
+  "topic": "Data from DOME",
+  "closes": [
+   "F-019",
+   "P-007"
+  ],
+  "decision": "An item without id or name is left out of the result and logged with the correlation id; the total is not changed. The href of a result is built by the Bridge from the environment base URL and the id, never copied from DOME. Text is returned as JSON strings, unchanged in content; display encoding is the client's job. properties holds only the fields of the DOME search schema, as strings. A DOME answer that is not a JSON array, or larger than 5 MB, answers 502 domeError. failureReason holds the DOME status code and at most the first 500 characters of DOME's reason, with control characters removed.",
+  "options": [
+   "leave bad items out, build links, cut stored DOME text",
+   "answer 502 for the whole search"
+  ],
+  "basis": "Rules OWT-A05, OWA-API10. DOME-R07, DOME-R11, DOME-15/AC8 (failureReason contains the DOME reason). Building the link avoids trusting a DOME link and works with the http DOME stub of the test stack.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Are the cut length and the rule to build the href acceptable?",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D11",
+  "topic": "Search schema not available",
+  "closes": [
+   "P-006"
+  ],
+  "decision": "When the DOME search schema is not in memory and the Schema Manager cannot provide it, searchDome answers 502 schemaNotLoaded and no call reaches DOME. Listed as a contract change in D40.",
+  "options": [
+   "502 schemaNotLoaded",
+   "search without filters and list them all in unsupportedCriteria"
+  ],
+  "basis": "Same rule as publish and align (DOME-15/AC14, DOME-16/AC6); one answer for one situation (step 9 of the brief).",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry; the status code is added to the step 02 OpenAPI",
+  "owner_question": "Add 502 schemaNotLoaded to searchDome in the step 2 contract.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D12",
+  "topic": "Who puts the DOME schemas into the Schema Manager",
+  "closes": [
+   "B-001"
+  ],
+  "decision": "The Bridge ships both DOME schemas (DOME_SEARCH and DOME_PUBLICATION) with its release and loads one into the Schema Manager with loadSchema when discovery is enabled (DOME_SEARCH) and when the publication connection is configured (DOME_PUBLICATION). It reads them with getSchemaByType on start and when not in memory, and checks the version every 5 minutes. Shipped content for this build: DOME_SEARCH version 1.0 with fields name, description, category (all string); DOME_PUBLICATION version 1.0 with fields name, description (string). Tests may load other content into the Schema Manager stub.",
+  "options": [
+   "the Bridge ships and registers the schemas",
+   "the Governance Authority loads them beforehand"
+  ],
+  "basis": "DECISIONS.md D8, ARCHITECTURE section 6 Schemas, step 1 Q10 (the DOME integration team delivers schema versions with a Bridge release), step 2 V20 and V30, the example in the Schema Manager delta.",
+  "status": "follows the specs",
+  "kind": "follows the specs",
+  "route": "none",
+  "owner_question": "None; the field lists of the shipped schemas are a build choice the schema team (S2) may replace.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "confirms",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D13",
+  "topic": "Neighbour contracts: base paths and failure answers",
+  "closes": [
+   "P-010",
+   "P-011"
+  ],
+  "decision": "Until the schema team (S2) and the catalogue team (C1) publish their contracts: the full base URL of the Schema Manager is a deployment value, and the stub serves the delta paths at the root of that URL (http://localhost:8691/schemas). The Schema Manager stub answers 401 without a token, 404 for a type never loaded, and 200 for a repeated load of the same type and version. The Bridge treats every answer other than 200 from the Schema Manager, and any time out after 5 seconds, as schemaNotLoaded. The Query Mapper Adapter is not built or stubbed (build.yaml), so its delta needs no base path here.",
+  "options": [
+   "base URL from deployment values, stubs at the root",
+   "add servers to the delta files now"
+  ],
+  "basis": "Step 3 S2 and C1 (neighbour contracts are proposals owned by other teams), step 3 S3, build.yaml stubs. Rules API-24, OWA-API2.",
+  "status": "accepted risk",
+  "kind": "needs other owner",
+  "route": "schema team (S2), catalogue team (C1)",
+  "owner_question": "Schema team: base path, 401, 403, 404 and repeat load answers of the two schema operations.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D14",
+  "topic": "Publication schema: required fields and mapping",
+  "closes": [
+   "F-004"
+  ],
+  "decision": "Stub assumption until the schema team (S2) defines DomeSchema. Every field listed in the DOME_PUBLICATION schema is required: a description where a listed field is absent, null or an empty string answers 422 mappingFailed with invalidParams naming each such field, and no call reaches DOME. A value whose JSON type differs from the field type (string, number, boolean, object, array) also gives 422 mappingFailed. Mapping: each listed field fills the top-level TMF620 productOffering property of the same name; a field with no TMF620 property of that name (for example provider) is sent as a top-level property of that name. version is always aiServiceVersion, and the external reference of D15 is always set. Description fields not in the schema are not sent.",
+  "options": [
+   "add a required flag and a field to property table to DomeSchema",
+   "every listed field is required, same-name mapping"
+  ],
+  "basis": "DOME-15/AC1, AC3, DOME-16/AC1; step 2 V20 (DomeSchema has fields with name and type only); AD-06; S2 open. The second option needs no change to a contract another team owns.",
+  "status": "accepted risk",
+  "kind": "accepted risk, needs other owner",
+  "route": "schema team (S2); Barry confirms",
+  "owner_question": "Does the schema team accept 'every listed field is required', or will DomeSchema get a required flag and a mapping table?",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D15",
+  "topic": "External reference attribute for the look-up",
+  "closes": [
+   "F-005"
+  ],
+  "decision": "Stub assumption until O6 is answered. The attribute name is a deployment value dome.externalReference.attribute, default simplExternalReference (stub only). Its value is <dataSpaceId>:<aiServiceId>, with dataSpaceId a deployment value (energy-ds in the tests). The Bridge sets it on every create and never changes it on a patch. The look-up is GET /productOffering?<attribute>=<value>; an item counts as found when its lifecycleStatus is not retired (case-insensitive, A13). With several found, the one with the latest lastUpdate is taken and a warning is logged. The DOME stub supports this parameter.",
+  "options": [
+   "a stub-only attribute held as a deployment value",
+   "leave the look-up criteria as an accepted gap"
+  ],
+  "basis": "Step 2 A16, A17, O6; ARCHITECTURE 4.5 and AD-07; DOME-15/AC16, AC20, AC26, DOME-14/AC19, DOME-17/AC5, AC11, AC15; stub placeholder TO-BE-NAMED-BY-DOME. A deployment value lets the real name replace the stub name without a code change.",
+  "status": "accepted risk",
+  "kind": "accepted risk, needs other owner",
+  "route": "DOME initiative (O6); Barry confirms the stub attribute",
+  "owner_question": "O6: which TMF620 attribute holds the external reference, and what identifies the data space?",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D16",
+  "topic": "Offering found by the look-up before a retry",
+  "closes": [
+   "F-010"
+  ],
+  "decision": "When the look-up before a retried create finds the offering, the record becomes PUBLISHED with the found domeOfferingId and href, with no further write: the create that timed out carried the same description. When the look-up after the last timed out create finds it, the record is FAILED with that domeOfferingId (DOME-15/AC26).",
+  "options": [
+   "PUBLISHED with the found id, no write",
+   "patch the found offering, then PUBLISHED"
+  ],
+  "basis": "DOME-15/AC16, AC20, AC26; ARCHITECTURE 4.5. Simplest to build and test.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm no patch after a found offering.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D17",
+  "topic": "DOME no longer knows the offering (404)",
+  "closes": [
+   "F-011",
+   "B-002"
+  ],
+  "decision": "A 404 from DOME on a patch or a retire is a rejection, as every 4xx other than 408 and 429: the record becomes FAILED with failureReason 'offering unknown in DOME (404)', no retry. A deactivation that meets it stops and returns to CONNECTED with that offering in remainingOfferings. A later publish request on the FAILED record follows table 3.3 (a new attempt; the live offering is patched).",
+  "options": [
+   "withdrawal ends WITHDRAWN, alignment FAILED",
+   "FAILED in both cases"
+  ],
+  "basis": "Step 2 V21 and section 6 Resilience (every other 4xx is a rejection), BP-DOME.12 failure exit 'offering unknown in DOME', DOME-14/AC3. Treating 404 as WITHDRAWN would change V21.",
+  "status": "follows the specs",
+  "kind": "follows the specs; proposal back to step 02",
+  "route": "back to step 02 QUESTIONS.md (proposal: a 404 on a retire records WITHDRAWN)",
+  "owner_question": "Step 2: should a 404 on a retire count as withdrawn, so a deactivation is not blocked by an offering DOME already removed?",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "failure-path",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D18",
+  "topic": "Deactivation that DOME keeps refusing",
+  "closes": [
+   "B-003"
+  ],
+  "decision": "No forced path in this build. A deactivation with a failed withdrawal returns to CONNECTED with deactivationFailure (offeringsStillPublished) every time; the Federation Manager fixes the cause in DOME and deactivates again.",
+  "options": [
+   "a forced deactivation confirmed by the Federation Manager",
+   "no forced path"
+  ],
+  "basis": "Step 2 state model 3.2 (only one way to Deactivated), DOME-R17, DOME-14/AC3, AC19. A forced exit is a new business process path.",
+  "status": "follows the specs",
+  "kind": "follows the specs; proposal back to step 01",
+  "route": "back to step 01 QUESTIONS.md (BP-DOME.10 and the onboarding states table)",
+  "owner_question": "Step 1: should there be a forced deactivation when DOME has ended the membership or refuses the withdrawals for good?",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "failure-path",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D19",
+  "topic": "Takeover of a stopped deactivation",
+  "closes": [
+   "B-004"
+  ],
+  "decision": "The deactivation is a persisted work item with a lease like publish, align and withdraw. When its replica stops, another replica takes it over after the lease expires and continues from the records' current states.",
+  "options": [
+   "another replica takes over at lease expiry",
+   "the Federation Manager sends the deactivation again"
+  ],
+  "basis": "ARCHITECTURE section 6 Work items ('publication, alignment, withdrawal and deactivation are persisted work items ... expired leases are picked up again') and AD-07.",
+  "status": "follows the specs",
+  "kind": "follows the specs",
+  "route": "none",
+  "owner_question": "None.",
+  "affects": [
+   "tests",
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D20",
+  "topic": "Deactivation per onboarding state",
+  "closes": [
+   "F-007",
+   "B-005"
+  ],
+  "decision": "deactivateOnboarding answers 202 with state DEACTIVATING from CONNECTED and from APPROVED. From APPROVED there is no offering and no secret, so the work ends DEACTIVATED at once. It answers 409 invalidState from REQUESTED, CLARIFICATION_REQUESTED, REJECTED, WITHDRAWN, DEACTIVATING and DEACTIVATED, and 404 when there is no onboarding.",
+  "options": [
+   "202 from APPROVED and CONNECTED, 409 otherwise",
+   "202 from CONNECTED only"
+  ],
+  "basis": "Step 2 state model 3.2 (Approved to Deactivating), step 1 onboarding states table, step 4 U11 (button shown in Approved), DOME-14/AC4, AC7, AC11.",
+  "status": "follows the specs",
+  "kind": "follows the specs",
+  "route": "none",
+  "owner_question": "None.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "confirms",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D21",
+  "topic": "Offering orders by state",
+  "closes": [
+   "F-008",
+   "B-008"
+  ],
+  "decision": "Offering operations follow table 3.3 by record state only. The onboarding state matters only for POST and PUT (409 notOnboarded unless CONNECTED; publish and align refused while DEACTIVATING). So a DELETE while the onboarding is DEACTIVATING follows the table: 202 WITHDRAWING on a PUBLISHED or FAILED record, 409 invalidState on a record in work. The deactivation puts each record it withdraws into WITHDRAWING before calling DOME and skips records already WITHDRAWING or WITHDRAWN when it re-reads them. A PUT on a FAILED, PUBLISHING, WITHDRAWING or WITHDRAWN record answers 409 invalidState.",
+  "options": [
+   "DELETE during DEACTIVATING refused with 409",
+   "DELETE follows the record table"
+  ],
+  "basis": "ARCHITECTURE 3.2 ('in Deactivating, publish and align are refused'; delete not named) and table 3.3; DOME-14 How; DOME-16/AC3, AC5, AC7.",
+  "status": "follows the specs",
+  "kind": "follows the specs",
+  "route": "none",
+  "owner_question": "None.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D22",
+  "topic": "Time bounds for 'later'",
+  "closes": [
+   "F-012"
+  ],
+  "decision": "Each 'later' in a criterion is bounded by the sum of the retry delays plus one lease, and twice the delays plus one lease when a look-up follows (as DOME-15 states: 250 and 380 seconds with the default values). A deactivation is bounded by one lease plus, per offering to withdraw, twice the delays plus one lease. Tests compute the bound from the deployment values of build.yaml (delays 2, 4, 8 seconds, lease 15 seconds: 29 seconds, 43 seconds with a look-up), polling every second.",
+  "options": [
+   "the sum of the delays plus one lease (per offering for a deactivation)",
+   "one fixed 250 seconds"
+  ],
+  "basis": "Step 2 V21 ('bounds each later by the sum of the delays plus one lease'), DOME-15 How, build.yaml deployment values.",
+  "status": "follows the specs",
+  "kind": "follows the specs",
+  "route": "none",
+  "owner_question": "None.",
+  "affects": [
+   "tests"
+  ],
+  "level": "story",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D23",
+  "topic": "Conditional requests and order of checks",
+  "closes": [
+   "F-017",
+   "F-014",
+   "P-012"
+  ],
+  "decision": "Order of checks: 401 token, 403 role, 413 size, 415 media type, 400 syntax and schema (invalidParams), 404 resource missing, 428 If-Match missing, 412 If-Match not matching, 409 state (invalidState, notOnboarded, discoveryNotEnabled), 422 semantic checks (unknownEnvironment, unknownSecretReference, mappingFailed), then dependencies (502 schemaNotLoaded, 503 domeUnavailable). For publishOffering, the idempotent 200 for an existing record in PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING with the same version comes before the onboarding state check. PUT discoveryConfiguration with an If-Match while nothing is stored answers 412 versionMismatch. An update of the discovery configuration checks the environment like the create: 422 unknownEnvironment. A DELETE of an offering while the onboarding is DEACTIVATING follows D21.",
+  "options": [
+   "401, 403, 415, 400, 404, 428, 412, 409, 422, 502",
+   "401, 403, 404, 409 before body checks"
+  ],
+  "basis": "Rule OWT-A10; step 2 A2 (428 and 412), ARCHITECTURE 3.3 (200 for an existing record), DOME-2 How, DOME-4 How, DOME-11/AC3, DOME-14/AC4, DOME-15/AC2, AC3, AC13, AC14.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm the order of checks.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D24",
+  "topic": "Versions after re-creation and fields cleared",
+  "closes": [
+   "F-015",
+   "P-013"
+  ],
+  "decision": "Discovery configuration: a create after a removal starts again at version 1 (DOME-5/AC1 then DOME-2/AC1). Onboarding: the version only goes up; a new request after WITHDRAWN, REJECTED or DEACTIVATED continues from the last version plus one, so an old If-Match never matches. A new request clears decisionNote, domeReference, deactivationFailure, publicationSchemaVersion, the secret reference and profileChange (A19). secretRemovalRequired stays true until the Federation Manager configures a new publication connection.",
+  "options": [
+   "versions continue",
+   "versions restart at 1"
+  ],
+  "basis": "DOME-2/AC1 and DOME-5 (the configuration is removed and created again with version 1); DOME-10/AC1 (version 1 for a first request only); step 2 A19; P-013 (safety of If-Match).",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm: onboarding versions continue, discovery configuration versions restart.",
+  "affects": [
+   "api",
+   "tests",
+   "data"
+  ],
+  "level": "l1",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D25",
+  "topic": "Audit entries",
+  "closes": [
+   "F-016"
+  ],
+  "decision": "Audit entries are JSON log lines with logger name audit and fields user (preferred_username, or anonymous without a valid token), time (ISO 8601 UTC), action (the operationId), target (aiServiceId or the resource name), result (accepted, success or failure) and correlationId. Every call to a changing operation gets one entry: success or failure for synchronous ones, accepted for an asynchronous one at the request plus a second entry with success or failure when the work ends. Refused calls (400, 401, 403, 409, 412, 422, 428 and so on) get one failure entry; a repeated POST answered 200 gets one success entry. Reads are not audited.",
+  "options": [
+   "audit every changing call, refused and denied ones included",
+   "audit only calls that pass authorisation"
+  ],
+  "basis": "DOME-R23, ARCHITECTURE section 6 Audit record, step 3 V3, DOME-2/AC9, AC10. Rule OWT-A09.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm the field names and that denied calls are audited.",
+  "affects": [
+   "tests",
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D26",
+  "topic": "Own dependencies down or slow",
+  "closes": [
+   "F-018"
+  ],
+  "decision": "Timeouts: PostgreSQL 5 seconds per statement, OpenBao 5 seconds, Schema Manager 5 seconds, DOME token endpoint 5 seconds; no retry inside a request. PostgreSQL or OpenBao unreachable during a request answers 500 internalError (an unreachable OpenBao in putPublicationConnection too). Identity provider keys not available answers 401 for tokens that cannot be checked. Schema Manager down answers 502 schemaNotLoaded. Token endpoint not answering answers 503 domeUnavailable (DOME-12/AC10). In a work item, an unreadable secret gives FAILED with attempts 1 (V2). At deactivation, a delete that OpenBao refuses or does not answer sets secretRemovalRequired true and the onboarding still ends DEACTIVATED.",
+  "options": [
+   "5 seconds, no retry, 500 internalError (502 for the Schema Manager)",
+   "503 with a problem type per dependency"
+  ],
+  "basis": "ARCHITECTURE section 6 Errors (every operation can answer 500 internalError) and AD-08; DOME-12/AC9, AC10; DOME-14/AC10. Rules MSV-06, OWT-A10.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm 500 internalError for the Bridge's own store and secret store.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D27",
+  "topic": "Limits",
+  "closes": [
+   "F-020",
+   "P-004",
+   "B-010"
+  ],
+  "decision": "Request body at most 1 MB, else 413 payloadTooLarge. SearchRequest: filters at most 20 entries, each value at most 500 characters, page x size at most 10000. OfferingRequest and OfferingChange description: at most 100 top-level properties and 64 KB as serialised JSON. CorrectionInput.documentRefs: at most 20 items of at most 2000 characters. domeReference at most 200, contactEmail at most 254, website at most 2000 characters. aiServiceVersion 1 to 50 characters. Above a limit: 400 badRequest with invalidParams naming the field. DOME answers larger than 5 MB: 502 domeError (D10). No rate limit in the Bridge: the Query Mapper Adapter is its only search caller, and the circuit breaker limits load on DOME failures.",
+  "options": [
+   "limits in the schemas with 400, body limit with 413",
+   "only the limits in the OpenAPI"
+  ],
+  "basis": "Rules OWA-API4, OWA-API6, NFR-04. Existing limits of the OpenAPI (size 1 to 100, text 500, message 4000, note 2000, aiServiceId 200) stay. All are listed in D40.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Are these limits acceptable? Is a rate limit on DOME searches wanted later, in front of the Query Mapper Adapter?",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D28",
+  "topic": "Characters of aiServiceId",
+  "closes": [
+   "P-005"
+  ],
+  "decision": "aiServiceId in the body and in the path must match ^[A-Za-z0-9._~-]{1,200}$ (URL unreserved characters); otherwise 400 badRequest with invalidParams naming aiServiceId.",
+  "options": [
+   "a pattern without slash, at least one character",
+   "any string, percent-encoded"
+  ],
+  "basis": "Rule BLG-id-design; criteria use ids such as svc-1; DOME-15/AC30, AC31.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Do the GA AI services use identifiers outside this pattern?",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D29",
+  "topic": "Empty or unchanged profile patch",
+  "closes": [
+   "P-014",
+   "F-025"
+  ],
+  "decision": "PATCH /onboarding/profile with no property, or with only values equal to the current profile, answers 400 badRequest; no pending change is stored and the version stays. The schema gets minProperties 1.",
+  "options": [
+   "400 badRequest",
+   "200 with no pending change"
+  ],
+  "basis": "Rule OWT-A05; an empty pending change would block further changes (A15).",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm 400 for an empty or unchanged patch.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D30",
+  "topic": "Collection answers as objects",
+  "closes": [
+   "P-003"
+  ],
+  "decision": "listDomeEnvironments answers 200 with an object {items: [...]} instead of a bare array; each item keeps its fields. The Query Mapper Adapter delta is not built here; its array answer is for the catalogue team.",
+  "options": [
+   "object with items",
+   "keep the arrays and record a deviation"
+  ],
+  "basis": "Belgif guide authoritative for this API (DECISIONS.md D6, step 2 A10; RUN-JOURNAL 22 Dec 2026): a departure is a bug. DOME-1/AC1 and AC4 speak of 'the list', which an object with items fits. Rules BLG-evo-object, BLG-col-repres.",
+  "status": "provisional",
+  "kind": "fix at source (proposed for the step 02 OpenAPI, not applied in the copy)",
+  "route": "Barry; carry to the step 02 OpenAPI under D6; catalogue team for the adapter delta",
+  "owner_question": "Correct listDomeEnvironments in the step 2 OpenAPI under D6; ask the catalogue team to do the same for getSearchScopes.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D31",
+  "topic": "Correlation id",
+  "closes": [
+   "P-008",
+   "F-024"
+  ],
+  "decision": "The Bridge reads the W3C traceparent header; its trace id is the correlationId in logs and problem bodies. Without the header the Bridge starts a new trace. It passes traceparent on to the Schema Manager and DOME.",
+  "options": [
+   "traceparent (W3C)",
+   "the header the platform already uses"
+  ],
+  "basis": "Rules BLG-trace-w3c, MSV-09, NFR-08; ARCHITECTURE section 6 Logging (correlation id taken from the incoming request); DOME-6/AC5.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Does the Simpl platform use another correlation header?",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D32",
+  "topic": "Health endpoints",
+  "closes": [
+   "P-009"
+  ],
+  "decision": "Liveness and readiness are Spring Boot Actuator endpoints on the management port (8697 in the tests): /actuator/health/liveness and /actuator/health/readiness, plus /actuator/prometheus, without a token. They are not in the business contract. Readiness is UP only when PostgreSQL answers.",
+  "options": [
+   "GET /health in the contract",
+   "actuator endpoints on the management port"
+  ],
+  "basis": "Step 2 I9 (Spring Boot Actuator), DOME-R24, DOME-R26, build.yaml ports (management 8697). Rules MACH-08, NFR-07.",
+  "status": "follows the specs",
+  "kind": "follows the specs",
+  "route": "none",
+  "owner_question": "None.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D33",
+  "topic": "Content of the prepared onboarding request",
+  "closes": [
+   "B-007"
+  ],
+  "decision": "The prepared onboarding request is the stored profile: environment, displayName and contactEmail (and website when given), returned by requestOnboarding and readable again with GET /onboarding. No other document is produced in this build.",
+  "options": [
+   "the stored profile read with GET /onboarding",
+   "a prepared document with every field DOME asks for"
+  ],
+  "basis": "DOME-R12, DOME-10/AC1, ARCHITECTURE 3.2 and section 8 (the Federation Manager sends what the Bridge prepares, O4). What DOME requires is not known (O4), so a richer document would be invented.",
+  "status": "provisional",
+  "kind": "factory default, needs other owner later",
+  "route": "Barry; DOME initiative (O4)",
+  "owner_question": "Is the stored profile enough as the prepared request until DOME says what it needs (O4)?",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "confirms",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D34",
+  "topic": "Term for an offering that may be in DOME",
+  "closes": [
+   "D-001"
+  ],
+  "decision": "Use 'live offering' for an offering record with a domeOfferingId that is not WITHDRAWN, in code, tests and logs. 'Published' means only the state PUBLISHED. The problem type offeringsStillPublished keeps its name (contract) and means 'live offerings remain'; remainingOfferings lists aiServiceIds.",
+  "options": [
+   "'live offering', keep the problem type name",
+   "keep 'published' for the live set"
+  ],
+  "basis": "DOME-14 How, ARCHITECTURE 3.3, glossary draft. Rule DDD-02.",
+  "status": "provisional",
+  "kind": "factory default; wording back to step 01 and 04",
+  "route": "Barry; wording of DOME-R17 and the UI text goes back to step 01 and step 04 QUESTIONS.md as a proposal",
+  "owner_question": "Reword DOME-R17 and onboarding.deactivate.confirm.body to 'live offering'?",
+  "affects": [
+   "tests",
+   "ui"
+  ],
+  "level": "glossary",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D35",
+  "topic": "Offering record and DOME offering",
+  "closes": [
+   "D-002"
+  ],
+  "decision": "'Offering record' is what the Bridge keeps (API and CDM Offering); 'DOME offering' is the object in DOME (CDM DomeOffering, API DomeOfferingSummary, identity domeOfferingId). Tests and code never use 'offering' alone where it is ambiguous. API names stay as they are.",
+  "options": [
+   "'offering record' and 'DOME offering'",
+   "API name Offering and CDM definitions only"
+  ],
+  "basis": "Glossary draft, domain review word pair, rule DDD-02.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Accept the two terms for the step 3 stories at their next change?",
+  "affects": [
+   "tests"
+  ],
+  "level": "glossary",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D36",
+  "topic": "Publication connection in the data model",
+  "closes": [
+   "D-003"
+  ],
+  "decision": "In the build the publication connection is a value object of the onboarding with credentialSecretName and publicationSchemaVersion, held in the onboarding table. The CDM change (a value object PublicationConnection owned by Onboarding) is proposed to step 2.",
+  "options": [
+   "value object PublicationConnection",
+   "attribute credentialSecretName on Onboarding"
+  ],
+  "basis": "DOME-R14, PUT /onboarding/publicationConnection, DOME-12/AC7, CDM.md. Rule DDD-06.",
+  "status": "provisional",
+  "kind": "back to step 02",
+  "route": "back to step 02 QUESTIONS.md (CDM.md)",
+  "owner_question": "Add a value object PublicationConnection to the step 2 CDM?",
+  "affects": [
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D37",
+  "topic": "Owned and external classes",
+  "closes": [
+   "D-004"
+  ],
+  "decision": "The build stores only Bridge-owned data: DiscoveryConfiguration, Onboarding (with its decision, correction, withdrawal, profile change and publication connection) and Offering records. AiService (GA AI services), DomeOffering (DOME), DomeSchema (Schema Manager) and DomeEnvironment (deployment values) are external and are never stored, only referenced or held in memory. Marking them in the CDM is proposed to step 2.",
+  "options": [
+   "owner stereotypes in the CDM",
+   "an ownership table under the diagram"
+  ],
+  "basis": "DOME-R08, DOME-R19, AD-09, ARCHITECTURE section 5 I7. Rule DDD-13.",
+  "status": "provisional",
+  "kind": "back to step 02",
+  "route": "back to step 02 QUESTIONS.md (CDM.md)",
+  "owner_question": "Mark the four external classes with their owner in the step 2 CDM?",
+  "affects": [
+   "data"
+  ],
+  "level": "design",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D38",
+  "topic": "Content negotiation and unknown properties",
+  "closes": [
+   "F-023",
+   "P-015",
+   "P-016"
+  ],
+  "decision": "Every error, 405, 406 and 415 included, is an RFC 9457 problem with application/problem+json and a type urn:problem-type:simpl:domeBridge:<name>. 415 unsupportedMediaType for a wrong request media type (PATCH takes application/merge-patch+json only), 406 notAcceptable for an Accept the Bridge cannot serve. Unknown properties in a request body are ignored, not refused. invalidParams stays as the criteria fix it.",
+  "options": [
+   "ignore unknown properties",
+   "refuse unknown properties with 400"
+  ],
+  "basis": "ARCHITECTURE section 6 Errors and AD-10 (one problem format); rules OWA-API3, BLG-err-problem. Ignoring unknown properties is the framework default and keeps clients compatible.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm that unknown properties are ignored.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D39",
+  "topic": "Smaller points the writers would guess",
+  "closes": [
+   "F-026",
+   "F-027",
+   "D-008",
+   "D-010",
+   "D-005",
+   "D-013"
+  ],
+  "decision": "aiServiceVersion values are not ordered: a PUT with the same or a lower version is a change and is aligned. domeReference from the decision body is stored and returned by getOnboarding. Inside DomeOfferingSummary, id is the domeOfferingId. 'Rejects' is used for offerings and onboarding requests, 'refuses' for credentials and profile changes. The caller is called 'GA AI services' with the role dome-publisher. In the build the API names CorrectionInput, CorrectionPackage and WithdrawalPackage stay; the CDM names OnboardingCorrection and OnboardingWithdrawal are proposed to step 02.",
+  "options": [
+   "as stated",
+   "order versions and refuse a lower one"
+  ],
+  "basis": "DOME-16 ('a change or a new version'), OpenAPI OnboardingDecision.domeReference and Onboarding.domeReference, glossary draft. Simplest to build.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "None beyond confirmation.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D40",
+  "topic": "Contract changes (for the writers and for step 70 fuzzing)",
+  "closes": [],
+  "decision": "Where the decisions make dome-bridge-v1.yaml stricter or wider: (1) every operation with a body: 413 payloadTooLarge above 1 MB (D27); (2) searchDome: 502 schemaNotLoaded (D11), SearchRequest.filters maxProperties 20 and values maxLength 500, page x size at most 10000 (D27); (3) PublicationConnectionInput.credentialsSecretRef pattern ^[a-z0-9][a-z0-9-]{0,62}$ (D5); (4) aiServiceId in path and body pattern ^[A-Za-z0-9._~-]{1,200}$, aiServiceVersion minLength 1 (D27, D28); (5) OfferingRequest and OfferingChange description maxProperties 100 and 64 KB (D27); (6) CorrectionInput.documentRefs maxItems 20, items maxLength 2000; domeReference maxLength 200, contactEmail 254, website 2000 (D27); (7) OnboardingProfilePatch minProperties 1, an unchanged patch answers 400 (D29); (8) listDomeEnvironments 200 is an object with items (D30); (9) putDiscoveryConfiguration answers 412 for If-Match when nothing is stored and 422 unknownEnvironment on update (D23, codes already listed); (10) every operation: 406 and 415 as problem bodies (D38), unknown properties ignored (wider); (11) every operation accepts a traceparent header (D31, wider). The Schema Manager stub follows D13. Nothing else changes.",
+  "options": [
+   "one list"
+  ],
+  "basis": "Step 8 of the 30a brief.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry; items 2 and 8 are carried to the step 02 OpenAPI",
+  "owner_question": "Carry these changes into the step 2 OpenAPI when confirmed.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "E1",
+  "topic": "Identity provider, users and roles",
+  "closes": [],
+  "decision": "Keycloak (reuse catalogue: identity-provider), realm simpl imported at start, on port 8693. Realm roles FEDERATION_MANAGER, QUERY_MAPPER_ADAPTER, dome-publisher. Users fm1, qma1, publisher1, norole1, password = user name + '-pw'; qma1 and publisher1 stand in for the two service accounts. Public client dome-tests (password grant, tokens 300 seconds) and dome-tests-short (access tokens of 5 seconds, for the expiry check of D3).",
+  "options": [
+   "as build.yaml"
+  ],
+  "basis": "build.yaml identity_provider and tests.users; D2; REUSE-03, REUSE-05.",
+  "status": "provisional",
+  "kind": "environment",
+  "route": "Barry",
+  "owner_question": "None.",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "E2",
+  "topic": "Store and secret store",
+  "closes": [],
+  "decision": "PostgreSQL 16 (reuse catalogue: relational-store), database and user domebridge, Liquibase migrations. OpenBao in dev mode (reuse catalogue: secrets-and-keys), KV v2 mount secret, Bridge policy read and delete on secret/data/dome-bridge/* and secret/metadata/dome-bridge/*, except names starting with protected-, which it may read but not delete (for DOME-14/AC10, secretRemovalRequired). The tests write secrets with the OpenBao root token, as the Federation Manager would.",
+  "options": [
+   "as build.yaml"
+  ],
+  "basis": "build.yaml store and secret_store; D4, D5; AD-08; REUSE-03.",
+  "status": "provisional",
+  "kind": "environment",
+  "route": "Barry",
+  "owner_question": "None.",
+  "affects": [
+   "tests",
+   "data"
+  ],
+  "level": "environment",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "E3",
+  "topic": "Stubs that keep state",
+  "closes": [],
+  "decision": "The DOME stub (port 8690) keeps state in memory: created offerings are listed, read and patched; it follows D6 (query semantics), D8 (providerContacts), D15 (external reference) and the token endpoint of D4; it is seeded from seed-offerings.json at start. It offers admin calls for tests: reset to seed, seed offerings, fault injection for the next N calls (delay over 5 seconds, a status code, a connection drop, create succeeds but the answer times out) and a request journal with counts and bodies. WireMock with a state extension or an equally small stub service may be used. The Schema Manager stub (port 8691) keeps the loaded schemas in memory, follows D13 and offers fault injection and a journal. The Query Mapper Adapter is not stubbed: tests call the Bridge with qma1.",
+  "options": [
+   "stateful stubs",
+   "stateless WireMock mappings"
+  ],
+  "basis": "Brief step 5 (criteria that read again after a change need stubs with state), DOME-6/AC3, DOME-15/AC16, AC20, DOME-2/AC1, build.yaml stubs.",
+  "status": "provisional",
+  "kind": "environment",
+  "route": "Barry",
+  "owner_question": "None.",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "E4",
+  "topic": "Deployment values and ports for the tests",
+  "closes": [],
+  "decision": "Values of build.yaml: DOME environments sandbox (base URL and token endpoint on the DOME stub) and notoken (no token endpoint); search timeout 5000 ms, 1 retry; circuit 5 failures, open 30 seconds; publication retry delays 2, 4, 8 seconds; lease 15 seconds; schema version check every 5 minutes (tests do not wait for it). Added: dataSpace.id energy-ds, dome.externalReference.attribute simplExternalReference, secret path prefix dome-bridge/. Ports: API 8696, management 8697, Keycloak 8693, DOME stub 8690, Schema Manager stub 8691, OpenBao 8692, store-down backend 8699.",
+  "options": [
+   "as build.yaml plus three values"
+  ],
+  "basis": "build.yaml deployment_values and ports; step 2 V21; D15, D5.",
+  "status": "provisional",
+  "kind": "environment",
+  "route": "Barry",
+  "owner_question": "None.",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "E5",
+  "topic": "Test order without a store reset",
+  "closes": [],
+  "decision": "The suite starts on a clean stack (stack.sh up from a clean state). Scenarios that need 'the data space has no onboarding' (DOME-10/AC1 and any other) run first, before any onboarding exists; afterwards scenarios reach the state they need through the API (withdraw, reject, deactivate and request again). Discovery configuration scenarios remove the configuration first when one exists. The DOME stub and Schema Manager stub are reset through their admin calls before each scenario.",
+  "options": [
+   "ordered suite on a clean stack",
+   "a store reset hook"
+  ],
+  "basis": "build.yaml tests.reset (no store reset), D24 (onboarding versions continue).",
+  "status": "provisional",
+  "kind": "environment",
+  "route": "Barry",
+  "owner_question": "None.",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "Q1",
+  "topic": "Performance efficiency: response time and throughput",
+  "closes": [],
+  "decision": "searchDome: the Bridge answers within 10.5 seconds when DOME does not answer (DOME-R25, step 3 V8). With the DOME stub answering in at most 100 ms: p95 of searchDome below 500 ms and p95 of every other operation below 300 ms, with 10 concurrent callers for 2 minutes; at least 20 searches per second at that load with an error rate below 1 percent. Provisional targets except the 10.5 seconds.",
+  "options": [
+   "as stated"
+  ],
+  "basis": "DOME-R25, D3 of DECISIONS.md, rules NFR-01, NFR-02, NFR-03. Load fits one data space (Q4).",
+  "status": "provisional",
+  "kind": "quality target",
+  "route": "Barry",
+  "owner_question": "Confirm the provisional p95 and throughput targets.",
+  "affects": [
+   "tests"
+  ],
+  "level": "nfr",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "Q2",
+  "topic": "Limits (capacity)",
+  "closes": [],
+  "decision": "The limits of D27 and D10 are enforced with 400, 413 or 502 as stated, never with a crash or a time out. Every query of the store is bounded; DOME result pages are at most 100 items; the schema cache holds two schemas; containers have memory and CPU limits (512 MB, 1 CPU for the Bridge).",
+  "options": [
+   "as stated"
+  ],
+  "basis": "Rules NFR-04, NFR-05; D27.",
+  "status": "provisional",
+  "kind": "quality target",
+  "route": "Barry",
+  "owner_question": "None.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "nfr",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "Q3",
+  "topic": "Reliability: availability, recovery, backup",
+  "closes": [],
+  "decision": "Available whenever the GA agent is (DOME-R26); ready within 60 seconds after the agent is ready, reported by readiness (DOME-R26). Provisional: availability 99.5 percent per month, recovery time 30 minutes, recovery point 24 hours. Backup and restore with the GA agent's PostgreSQL backup; step 70 tests a restore with pg_dump and pg_restore of the domebridge database and checks that offering records and work items survive. After a restart, work items with an expired lease continue (lease 2 minutes in production).",
+  "options": [
+   "as stated"
+  ],
+  "basis": "DOME-R24, DOME-R26, ARCHITECTURE section 6 Work items; rule NFR-06.",
+  "status": "provisional",
+  "kind": "quality target",
+  "route": "Barry",
+  "owner_question": "Confirm availability, recovery time and recovery point.",
+  "affects": [
+   "tests",
+   "data"
+  ],
+  "level": "nfr",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "Q4",
+  "topic": "Design load and scaling",
+  "closes": [],
+  "decision": "Designed for one data space per Bridge: up to 20 searches per second, up to 1000 offering records, up to 10 offering orders per minute. Two replicas; state only in PostgreSQL (DOME-R24) and the DOME credential in OpenBao; each replica keeps the schemas and the circuit state in memory only. Scaling is horizontal; work items are shared through leases.",
+  "options": [
+   "as stated"
+  ],
+  "basis": "DOME-R22, DOME-R24, rule NFR-12. Provisional numbers.",
+  "status": "provisional",
+  "kind": "quality target",
+  "route": "Barry",
+  "owner_question": "Confirm the design load.",
+  "affects": [
+   "tests"
+  ],
+  "level": "nfr",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "Q5",
+  "topic": "Maintainability",
+  "closes": [],
+  "decision": "Line coverage at least 80 percent (build.yaml), mutation score at least 60 percent on the domain core (provisional), static analysis with no HIGH finding, cyclomatic complexity at most 15 per method.",
+  "options": [
+   "as stated"
+  ],
+  "basis": "build.yaml quality.line_coverage_min, rule NFR-09.",
+  "status": "provisional",
+  "kind": "quality target",
+  "route": "Barry",
+  "owner_question": "Confirm the mutation score target.",
+  "affects": [
+   "tests"
+  ],
+  "level": "nfr",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "E6",
+  "topic": "Reuse per capability",
+  "closes": [],
+  "decision": "Identity provider: Keycloak (catalogue identity-provider). Tier 1 authorisation: the Spring Cloud Gateway is not in the test stack; the Bridge checks roles itself (DOME-R23). Secrets: OpenBao (secrets-and-keys). Store: PostgreSQL (relational-store). Outgoing HTTPS: simpl-http-client under Camel routes (http-client, AD-01). Messaging: not needed, no events (polling, D-015). Circuit breaker and retries: Resilience4j through Camel (AD-05). Token validation: Spring Security resource server (REUSE-01). Problem bodies: Spring ProblemDetail (REUSE-04). Nothing is built that the catalogue offers.",
+  "options": [
+   "as stated"
+  ],
+  "basis": "guidelines/reuse-catalogue.yaml; REUSE-03, REUSE-05; AD-01, AD-05.",
+  "status": "provisional",
+  "kind": "environment",
+  "route": "Barry",
+  "owner_question": "None.",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ }
+]
