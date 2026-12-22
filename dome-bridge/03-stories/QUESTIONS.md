@@ -40,4 +40,4 @@ From `validation/04-r1/VERIFIED.md`. Each row is a kept finding that needs a cho
 
 | # | Finding | Proposed answer | Why | Level | Affects | Approver |
 |---|---|---|---|---|---|---|
-| V9 | K19 (CON-8): the header of 03-stories/README.md still says "Status: draft for approval", although step 3 was approved on 22 Dec 2026. | Set it to "Status: approved 22 Dec 2026; validation/approvals.json holds the approved version. Approver: product owner.", as in step 1, and refresh the approval record. | A builder reads the header first; steps 1 and 2 already carry their approval. | story | 03-stories/README.md, validation/approvals.json | |
+| V9 | K19 (CON-8): the header of 03-stories/README.md still says "Status: draft for approval", although step 3 was approved on 22 Dec 2026. | Set it to "Status: approved 22 Dec 2026; validation/approvals.json holds the approved version. Approver: product owner.", as in step 1, and refresh the approval record. | A builder reads the header first; steps 1 and 2 already carry their approval. | story | 03-stories/README.md, validation/approvals.json | Barry, 22 Dec 2026: accept all |

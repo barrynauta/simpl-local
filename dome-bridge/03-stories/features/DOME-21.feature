@@ -57,3 +57,11 @@ Feature: DOME-21 [UI] Federation Manager handles the DOME onboarding on screen
     And the onboarding has state APPROVED
     When I open the onboarding screen
     Then I cannot withdraw the request
+
+  @AC_DOME-21_AC8 @main @DOME-R14 @putPublicationConnection
+  Scenario: DOME-21 AC8 (main)
+    Given I am signed in with the Federation Manager role
+    And the onboarding has state CONNECTED
+    When I enter the name of the credential secret and replace the credentials
+    Then the screen shows that the credentials are replaced
+    And the screen still shows the state connected

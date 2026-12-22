@@ -2,7 +2,7 @@
 
 Status: draft. Approver: designer. Drafted from the approved steps 1 to 3. Channel: web. Every visible text of a new or changed part has a key in [texts.json](texts.json); the full catalogue is in [TEXTS.md](TEXTS.md). Navigation is in [NAVIGATION.md](NAVIGATION.md), shared patterns P1 to P6 in [PATTERNS.md](PATTERNS.md), wireframes in [wireframes/](wireframes/README.md).
 
-Traces to: DOME-7, DOME-8, DOME-20, DOME-21, DOME-22, DOME-23, DOME-R01, DOME-R02, DOME-R05, DOME-R07, DOME-R10, DOME-R11, DOME-R12, DOME-R13, DOME-R14, DOME-R16, DOME-R17, DOME-R27, BP-DOME.01, BP-DOME.02, BP-DOME.03, BP-DOME.05, BP-DOME.06, BP-DOME.07, BP-DOME.08, BP-DOME.09, BP-DOME.10
+Traces to: DOME-7, DOME-8, DOME-20, DOME-21, DOME-22, DOME-23, DOME-R01, DOME-R02, DOME-R05, DOME-R07, DOME-R09, DOME-R10, DOME-R11, DOME-R12, DOME-R13, DOME-R14, DOME-R15, DOME-R16, DOME-R17, DOME-R23, DOME-R27, BP-DOME.01, BP-DOME.02, BP-DOME.03, BP-DOME.05, BP-DOME.06, BP-DOME.07, BP-DOME.08, BP-DOME.09, BP-DOME.10
 
 | Id | Screen or dialog | Application | New or changed | Priority | Stories |
 |---|---|---|---|---|---|
@@ -21,7 +21,7 @@ Traces to: DOME-7, DOME-8, DOME-20, DOME-21, DOME-22, DOME-23, DOME-R01, DOME-R0
 - Who sees it: Consumer.
 - Reached from: the existing search entry of the Catalogue Client Application.
 - Stories: DOME-7, DOME-8.
-- Unchanged: the page frame, the quick and advanced search forms, the quality filter, and the data space results with their total and paging.
+- Unchanged: the page frame, the quick and advanced search forms, the quality filter, and the data space results with their total and paging (paging either list repeats the last sent search, see Actions).
 
 ### Elements
 
@@ -63,7 +63,8 @@ Traces to: DOME-7, DOME-8, DOME-20, DOME-21, DOME-22, DOME-23, DOME-R01, DOME-R0
 | Select or clear the scope control | none | takes effect at the next search |
 | Search (quick) | quickSearch with `scope` DATA_SPACE and DOME, `domePage` 0, `domeSize` 20 | SC1, both lists |
 | Search (advanced) | advancedSearch with the same parameters | SC1, both lists |
-| Next or previous page of the DOME list | the same search with the new `domePage`, `domeSize` 20 | only the DOME section changes (U7) |
+| Next or previous page of the DOME list | the last sent search (not the edited form), with its scope and criteria, with the new `domePage`, `domeSize` 20 | only the DOME section changes (U7) |
+| Next or previous page of the data space list | the last sent search (not the edited form), with its scope and criteria, with the new `page` | only the data space list changes; the DOME section stays as shown |
 | Open a result | none (the data is in the search answer) | D1 |
 | View in DOME | link | the offering in DOME, new tab |
 
@@ -77,8 +78,8 @@ Traces to: DOME-7, DOME-8, DOME-20, DOME-21, DOME-22, DOME-23, DOME-R01, DOME-R0
 | Title: offering name | (data from DOME) | |
 | Origin label | `search.dome.origin` | |
 | Description | `domeOffering.description` | section left out when empty |
-| Offering information | `domeOffering.properties` | `properties` as name and value pairs (U5); section left out when empty |
-| Provider contact points | `domeOffering.contacts` | `providerContacts`; an email address is a mail link (U5) |
+| Offering information | `domeOffering.properties` | `properties` as name and value pairs, under their field names from the DOME search schema; each value as text, an email address as a mail link, a web address as a link (U5); section left out when empty |
+| Provider contact points | `domeOffering.contacts` | `providerContacts`; each value as text, an email address as a mail link, a web address as a link (U5) |
 | No contact point | `domeOffering.contacts.none` | empty state |
 | Link to the offering | `domeOffering.link`, `domeOffering.link.aria` | `href`, new tab |
 | Button: close | `common.action.close` | Escape closes too; focus returns to the result |
@@ -100,7 +101,7 @@ States: success only. It has no loading or error state, because it calls no oper
 | Status line | `discovery.status.enabled` or `discovery.status.disabled` | always | |
 | Field: environment (choice list) | `discovery.field.environment`, `discovery.field.environment.choose` | always | values from listDomeEnvironments |
 | Quick-search attributes (read only) | `discovery.field.quickSearch`, `discovery.field.quickSearch.hint` | enabled | `quickSearchAttributes` |
-| Button: enable | `discovery.action.enable` | not enabled | disabled with `common.field.required` until an environment is chosen |
+| Button: enable | `discovery.action.enable` | not enabled | enabled; an environment is checked on sending (P3), with `common.field.required` at the environment field |
 | Button: save | `discovery.action.save` | enabled | disabled with `discovery.action.save.unchanged` while the environment is the stored one |
 | Button: remove | `discovery.action.remove` | enabled | opens D2 |
 
@@ -116,7 +117,7 @@ States: success only. It has no loading or error state, because it calls no oper
 | Saved | success message | `discovery.saved.done` |
 | Removed | success message, not enabled state | `discovery.removed.done` |
 | Version conflict (412) | notice, current configuration read again (P5) | `error.versionMismatch` |
-| Schema cannot be loaded (502) | notice; still not enabled | `error.schemaNotLoaded` |
+| Schema cannot be loaded (502) | notice; the configuration stays as it was (not enabled, or enabled with the earlier environment) | `error.schemaNotLoaded` |
 | Unknown environment (422) | notice; the list is read again | `error.unknownEnvironment` |
 | Other refusals (400, 401, 403, 404, 428, 500, no answer) | P3 | `error.badRequest`, `check.environment`, `error.unauthorized`, `error.forbidden`, `error.notFound`, `error.versionRequired`, `error.internalError`, `error.unavailable`, `common.action.retry` |
 
@@ -155,9 +156,9 @@ Pattern P1. Text keys: `discovery.remove.confirm.title`, `discovery.remove.confi
 | Clarification notice | `onboarding.clarification.pending` | Clarification requested |
 | Correction form | `onboarding.correction.title`, `onboarding.correction.field.message`, `onboarding.correction.field.documentRefs` (optional), button `onboarding.correction.action` | Clarification requested |
 | Prepared correction | `onboarding.prepared.correction.title`, `onboarding.prepared.hint`, the message, the references, `onboarding.prepared.preparedAt` | after preparing, while on the screen (U12) |
-| Prepared withdrawal | `onboarding.prepared.withdrawal.title`, `onboarding.prepared.hint`, profile, environment, DOME reference, `onboarding.prepared.preparedAt` | Withdrawn (U12) |
+| Prepared withdrawal | `onboarding.prepared.withdrawal.title`, `onboarding.prepared.hint`, profile, environment, DOME reference; `onboarding.prepared.preparedAt` only directly after withdrawing, while on the screen | Withdrawn (U12) |
 | Withdraw button | `onboarding.withdraw.action`; disabled with `onboarding.withdraw.disabled` outside its states (P2) | enabled: Requested, Clarification requested; disabled: Approved |
-| Publication connection | `onboarding.connect.title`, `onboarding.connect.field.secret`, `onboarding.connect.field.secret.hint`, button `onboarding.connect.action` (Approved) or `onboarding.connect.replace.action` (Connected, U10) | Approved, Connected |
+| Publication connection | `onboarding.connect.title`, `onboarding.connect.field.secret`, `onboarding.connect.field.secret.hint`, button `onboarding.connect.action` (Approved) or `onboarding.connect.replace.action` (Connected, U10). In Connected the secret field is empty, because getOnboarding returns no secret name; Replace credentials needs a name typed again | Approved, Connected |
 | Publication schema | `onboarding.field.publicationSchema` | Connected |
 | Link to the profile | `onboarding.profile.link` | Approved, Connected |
 | Deactivate button | `onboarding.deactivate.action` | Connected, Approved (U11) |
@@ -173,12 +174,13 @@ Pattern P1. Text keys: `discovery.remove.confirm.title`, `discovery.remove.confi
 | Loading | progress | `common.loading` |
 | None (getOnboarding 404) | a sentence and the request form | `onboarding.none` |
 | Requested | summary, prepared request, decision form, withdraw | `onboarding.request.done` (just after the request) |
-| Clarification requested | pending notice, correction form, decision form, withdraw | `onboarding.clarification.pending` |
+| No environment declared (empty list), where the request form is shown | a sentence; Request onboarding disabled with it as reason | `discovery.environments.none` |
+| Clarification requested | pending notice, correction form, decision form, withdraw | `onboarding.clarification.pending`, `onboarding.correction.done` (just after preparing a correction) |
 | Withdrawn | prepared withdrawal, request form | `onboarding.withdraw.done` (just after) |
 | Approved | connection form, withdraw disabled with reason, deactivate | `onboarding.withdraw.disabled` |
 | Rejected | decision note, request form | `onboarding.state.rejected` |
 | Connected | summary, schema version, profile link, replace credentials, deactivate | `onboarding.connect.done` (just after connecting), `onboarding.connect.replace.done` |
-| Connected, deactivation failed | as Connected, with the notice naming the AI services still published | `onboarding.deactivation.failed`, `error.offeringsStillPublished` (notice heading) |
+| Connected, deactivation failed | as Connected, with the notice naming the AI services that could not be withdrawn and may still be published | `onboarding.deactivation.failed`, `error.offeringsStillPublished` (notice heading) |
 | Deactivating | read only (P4) | `onboarding.deactivating.info` |
 | Deactivated | text, request form | `onboarding.deactivated.info` |
 | Deactivated, secret not deleted | also the removal notice | `onboarding.secretRemoval` |
@@ -228,10 +230,10 @@ Pattern P1. Text keys: `onboarding.deactivate.confirm.title`, `onboarding.deacti
 | Back link | `profile.back` | to SC3 |
 | Title | `profile.title` | |
 | Current profile (read only) | `profile.current.title`, `onboarding.field.displayName`, `onboarding.field.description`, `onboarding.field.contactEmail`, `onboarding.field.website` | `profile` |
-| Change form, filled with the current values | `profile.change.title`, the same four field labels | required: display name and contact email |
-| Button: save | `profile.action.save` | sends only the changed fields (U14); disabled with `profile.action.save.unchanged` |
+| Change form, filled with the current values | `profile.change.title`, the same four field labels | required: display name and contact email; description and website marked `common.field.optional` |
+| Button: save | `profile.action.save` | sends only the changed fields, and null for a cleared description or website (U14); disabled with `profile.action.save.unchanged` |
 | Pending change (read only) | `profile.pending.title`, `profile.pending.hint`, the changed fields and values | `profileChange` in state PENDING |
-| Answer of DOME | `profile.answer.title`, `profile.answer.note` (optional), buttons `profile.answer.confirmed`, `profile.answer.refused` | only while pending |
+| Answer of DOME | `profile.answer.title`, `profile.answer.note` (optional), buttons `profile.answer.confirmed`, `profile.answer.refused` | only while pending and Connected |
 
 ### States
 
@@ -241,7 +243,8 @@ Pattern P1. Text keys: `onboarding.deactivate.confirm.title`, `onboarding.deacti
 | No onboarding (404) | a sentence and the back link | `onboarding.none` |
 | Connected, nothing pending | current profile and change form | |
 | Change prepared | pending change, current profile still the earlier one | `profile.saved.done`, `profile.pending.title` |
-| Change pending | change form disabled with reason; answer buttons | `profile.pending.disabled` |
+| Change pending, Connected | change form disabled with reason; answer buttons | `profile.pending.disabled` |
+| Change pending, not Connected (Deactivating, Deactivated) | the pending change read only, without answer buttons; change form disabled with reason | `profile.pending.title`, `profile.notConnected` |
 | Confirmed | new values as current | `profile.confirmed.done` |
 | Refused (`profileChange` REFUSED) | earlier values as current, the refusal and its note | `profile.refused`, `profile.refused.note` |
 | Not connected (for example Approved) | current profile; change form disabled with reason | `profile.notConnected` |
@@ -287,6 +290,7 @@ Every UI criterion of step 3, with the screen and element that satisfies it. DOM
 | DOME-21/AC5 | SC3 | secret field, connect button, state Connected |
 | DOME-21/AC6 | SC3 | `error.credentialsRefused`, state stays Approved |
 | DOME-21/AC7 | SC3 | withdraw button disabled with reason in Approved |
+| DOME-21/AC8 | SC3 | secret field, `onboarding.connect.replace.action`, `onboarding.connect.replace.done` |
 | DOME-22/AC1 | SC4 | change form, pending change, earlier display name as current |
 | DOME-22/AC2 | SC4 | confirmed button, new display name as current |
 | DOME-22/AC3 | SC4 | refused button, `profile.refused` |
@@ -297,3 +301,4 @@ Every UI criterion of step 3, with the screen and element that satisfies it. DOM
 | DOME-23/AC3 | SC3 | state Connected with `onboarding.deactivation.failed` naming svc-2 |
 | DOME-23/AC4 | SC3 | `onboarding.secretRemoval` |
 | DOME-23/AC5 | D4 | cancel button, state stays Connected |
+| DOME-23/AC6 | SC3, D4 | deactivate button in Approved, confirmation, state Deactivating |

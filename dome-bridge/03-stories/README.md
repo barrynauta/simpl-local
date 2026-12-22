@@ -1,6 +1,6 @@
 # DOME Marketplace Bridge: user stories and acceptance criteria (step 3)
 
-Status: draft for approval. Approver: product owner.
+Status: approved 22 Dec 2026; validation/approvals.json holds the approved version. Approver: product owner.
 
 "People write" means human-dictated. The stories and their main criteria were drafted from the step 1 requirements and the step 2 architecture, not dictated; the product owner took them over on 22 Dec 2026 (S1). The corner criteria are added by AI, as the method foresees. One story per file, in the format checked by `check_criteria.py`.
 
@@ -30,10 +30,10 @@ Stories DOME-7, DOME-8 and DOME-9 change neighbour components (Query Mapper Adap
 | [DOME-18](DOME-18.md) | Federation Manager withdraws a pending onboarding request | API | P2 | KOPRIVNICA, LYON | 3 / 5 |
 | [DOME-19](DOME-19.md) | Federation Manager prepares the answer to a clarification request of DOME | API | P2 | KOPRIVNICA, LYON | 2 / 5 |
 | [DOME-20](DOME-20.md) | Federation Manager manages the DOME discovery configuration on screen | UI | P2 | KOPRIVNICA, LYON | 4 / 2 |
-| [DOME-21](DOME-21.md) | Federation Manager handles the DOME onboarding on screen | UI | P2 | KOPRIVNICA, LYON | 5 / 2 |
+| [DOME-21](DOME-21.md) | Federation Manager handles the DOME onboarding on screen | UI | P2 | KOPRIVNICA, LYON | 6 / 2 |
 | [DOME-22](DOME-22.md) | Federation Manager changes the DOME profile of the data space on screen | UI | P2 | KOPRIVNICA, LYON | 3 / 2 |
-| [DOME-23](DOME-23.md) | Federation Manager deactivates the DOME onboarding on screen | UI | P2 | KOPRIVNICA, LYON | 3 / 2 |
+| [DOME-23](DOME-23.md) | Federation Manager deactivates the DOME onboarding on screen | UI | P2 | KOPRIVNICA, LYON | 4 / 2 |
 
-Total: 23 stories, 273 criteria.
+Total: 23 stories, 275 criteria.
 
 Open questions: [QUESTIONS.md](QUESTIONS.md).

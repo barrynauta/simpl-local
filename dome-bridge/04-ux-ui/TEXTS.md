@@ -122,6 +122,7 @@ No story or requirement sends an e-mail, so the catalogue has no e-mail text. Th
 | `onboarding.correction.field.message` | Message to DOME |
 | `onboarding.correction.field.documentRefs` | Document references, one per line |
 | `onboarding.correction.action` | Prepare correction |
+| `onboarding.correction.done` | The correction is prepared. Send it to DOME. |
 | `onboarding.withdraw.action` | Withdraw request |
 | `onboarding.withdraw.disabled` | Only a request that is requested or waiting for clarification can be withdrawn. |
 | `onboarding.withdraw.confirm.title` | Withdraw the onboarding request? |
@@ -143,7 +144,7 @@ No story or requirement sends an e-mail, so the catalogue has no e-mail text. Th
 | `onboarding.deactivate.confirm.action` | Deactivate |
 | `onboarding.deactivating.info` | Offerings are being withdrawn from DOME. This screen updates by itself. |
 | `onboarding.deactivated.info` | The onboarding is deactivated. You can request onboarding again. |
-| `onboarding.deactivation.failed` | The onboarding is still connected. These offerings are still published: {services}. |
+| `onboarding.deactivation.failed` | The onboarding is still connected. These offerings could not be withdrawn and may still be published: {services}. |
 | `onboarding.secretRemoval` | The credential secret could not be deleted. Remove it by hand from the secret store. |
 
 ## DOME profile (SC4)
@@ -187,7 +188,7 @@ No story or requirement sends an e-mail, so the catalogue has no e-mail text. Th
 | `error.unknownSecretReference` | There is no secret with this name. |
 | `error.domeError` | DOME answered with an error, so nothing was changed. Try again later. |
 | `error.domeUnavailable` | DOME is not available, so nothing was changed. Try again later. |
-| `error.offeringsStillPublished` | Some offerings are still published in DOME. |
+| `error.offeringsStillPublished` | Some offerings could not be withdrawn and may still be published in DOME. |
 | `error.internalError` | Something went wrong. Try again later. Reference: {correlationId} |
 | `error.unknownScope` | This search scope is not known. Reload the page and search again. |
 | `error.scopeNotAvailable` | The DOME Marketplace can no longer be searched in this data space. Only the data space was searched. |
