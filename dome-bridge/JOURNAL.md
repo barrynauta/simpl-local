@@ -78,3 +78,70 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 - Steps 4 to 7 not started: no factory component to refresh.
 - Checks: check_ids 0 errors, check_criteria 0 errors, check_files 0 errors; no earlier errors.
 - Counts: 27 requirements, 12 process steps, 12 decisions (AD), 9 interfaces, 17 operations, 19 stories (P1 9, P2 7, P3 3), 123 criteria (62 main, 61 corner); step 1 questions 15 answered, 0 open; step 2 questions 10 answered, 0 open; step 3 questions 7 open.
+
+## Step 2: A11, validation round 1 and its plain corrections carried (22 Dec 2026)
+
+- Answers carried: A11 (HTTPS, "yes"), V1 to V19 ("accept all", each proposed answer as written) and the plain corrections K1, K20, K21, K22, K23, K25 of validation/02-r1/VERIFIED.md, all approved by the architect (Barry) on 22 Dec 2026.
+- V19: the SC-3 sprint 6 contract was not available, so both Onboarding.connected and DiscoveryConfiguration.enabled are dropped. This follows the A10 rule: if the sprint 6 contract publishes one of them, that departure is a bug, not copied.
+- Step 1 (REQUIREMENTS.md, approved): BP-DOME.10 (V7); onboarding states table, rows Clarification requested, Approved, Connected and new row Deactivating (V10, V15). The step 1 approval was given on the earlier text: the business owner confirms these rows.
+- Step 2: ARCHITECTURE.md (sections 1 to 9: GA UI and OpenBao, states 3.2 and 3.3 with a state by operation table, sequences 4.1, 4.2, 4.5 and new 4.6, interfaces I3, I4, I7 and new I10, mechanisms, AD-01, AD-04, AD-05, AD-07 to AD-09); openapi/dome-bridge-v1.yaml (HTTPS, contact, licence, examples, descriptions; new getSearchScopeStatus and recordProfileDecision; new and changed responses and schemas); new openapi/query-mapper-adapter-delta-v1.yaml, openapi/schema-manager-delta-v1.yaml and CDM.md; QUESTIONS.md (A3 and A7 rewritten to what holds now, new A12 to A16 and O5).
+- Step 3: DOME-2, DOME-6 to DOME-19 and README.md.
+- Other files: adr/0001-offering-concurrency.md (V16); STANDARDS.md STD-04; DECISIONS.md D7 and D8; technology-stack-dome-bridge.yaml (simpl-http-client, V17; tokenUrl note, V11); lifecycle.yaml (500 added to the generic codes, K21); README.md.
+- New questions: A12 (new version of a Failed or Withdrawn record: V18 with 3.3 leaves no way), A13 (new or reactivated DOME offering after a withdrawal), A14 (offerings in work when deactivation starts), A15 (second pending profile change), A16 (stable external reference, V9). New open item with another owner: O5 (DOME token interface, V11).
+- Details chosen to carry an answer, for the architect to confirm: names getSearchScopeStatus, recordProfileDecision, profileChange, deactivationFailure, remainingOfferings (AI service ids), unknownSecretReference; DOME part status ERROR for a Bridge timeout or fault (V13); publish during Deactivating answers notOnboarded and align invalidState (V10); the paths in the two delta files are taken from the Bruno collections of the neighbour repositories where they exist, the search scopes path and the schema type query are proposals (C1, S2).
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, 2 warnings (coverage exceptions DOME-R24 and patchOnboardingProfile 400 now show as not needed; kept); check_criteria 0 errors; check_files 0 errors. gherkin.py --check not run.
+- Counts after carrying: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 19 stories (P1 9, P2 7, P3 3), 174 criteria (67 main, 107 corner); step 1 questions 15 answered, 0 open; step 2 questions 11 answered, 5 open (A12 to A16); step 3 questions 7 open.
+
+## Step 2 questions A12 to A16 carried (22 Dec 2026)
+
+- Answers carried: A12 to A16, approved by the architect (Barry) on 22 Dec 2026 ("yes", each proposed answer as written).
+- Step 2: ARCHITECTURE.md (3.2 the "Open" paragraph replaced by the A14 and A15 rules; 3.3 diagram, text and state by operation table; sequences 4.5 and 4.6; idempotency mechanism; AD-07); openapi/dome-bridge-v1.yaml (descriptions of publishOffering, PublishConflict, patchOnboardingProfile and deactivateOnboarding; no path, schema or response code changed); QUESTIONS.md (new O6).
+- Step 3: DOME-13 (How, new AC14); DOME-14 (How, new AC12 to AC15); DOME-15 (How, AC11, AC13 and AC16 made exact, new AC17 to AC20); README.md (criteria counts).
+- Not changed: step 1 (no answer needs it); CDM.md (the external reference is a technical identifier, and an offering still has at most one current DOME offering); adr/0001-offering-concurrency.md; DECISIONS.md.
+- New open item with another owner: O6 (DOME initiative: the TMF620 attribute for the external reference, A16). The attribute name stays open.
+- Consequences taken from two answers together, for the architect to confirm: a retired offering does not count as found at the look up before a retried create (A13, A16); a record published again after Withdrawn holds the id of the new DOME offering only (A13).
+- No new questions.
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, patchOnboardingProfile 400); check_criteria 0 errors; check_files 0 errors. gherkin.py not run.
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 19 stories (P1 9, P2 7, P3 3), 183 criteria (67 main, 116 corner); step 1 questions 15 answered, 0 open; step 2 questions 16 answered, 0 open; step 3 questions 7 open.
+
+## 22 Dec 2026: step 2 approved
+
+Barry approved step 2 (architecture) on 22 Dec 2026 ("yes"), including the two points the A12 to A16 carry noted: a retired offering does not count as found in the DOME lookup before a retried create, and a record published again after Withdrawn holds only the id of the new DOME offering. Step 1 was re-approved the same day after he confirmed the step 1 rows changed by V7, V10 and V15. Recorded with health.py --approve 01 and 02. Next: step 3.
+
+## Step 3: S1 to S4, C1 to C3 and validation round 1 carried (22 Dec 2026)
+
+- Answers carried, all by the approver (Barry), 22 Dec 2026: step 3 S1 to S4 and C1 to C3 ("yes to all"); step 1 V13 to V15, step 2 V20 to V33 and step 3 V2 to V8 ("yes", each proposed answer as written); the plain corrections K1, K4, K9, K12, K16, K17, K20, K21, K22, K23, K24, K27, K31, K33, K36, K38, K39 of validation/03-r1/VERIFIED.md, approved as a group.
+- Step 1: REQUIREMENTS.md (status line V15; "Thirteen" V13; DOME-R10, DOME-R18 and section 6 intro no longer provisional, V31). QUESTIONS.md: Updated notes on Q6, Q11, Q12, Q13 and V7 (V14, V31, V8).
+- Step 2: ARCHITECTURE.md (status line; 3.2, 3.3 and its state by operation table; 4.1, 4.2, 4.3, 4.5, 4.6; I4; section 6; AD-04, AD-05, AD-07, AD-08, AD-11; section 9); CDM.md (status line, DomeSchema fields, secretRemovalRequired); openapi/dome-bridge-v1.yaml (filters equality only, deactivationFailure with offeringsStillPublished, secretRemovalRequired, lookup in the withdraw and deactivate descriptions); query-mapper-adapter-delta-v1.yaml (domePage, domeSize, page, size, DEGRADED, unsupportedCriteria); schema-manager-delta-v1.yaml (DomeSchema fields); QUESTIONS.md (A7 and V12 say read, V30; new A17).
+- Step 3: DOME-2 (AC9, AC10: audit outline over every changing operation, V3), DOME-3, DOME-4, DOME-6, DOME-7, DOME-9 to DOME-17, DOME-19; new DOME-20 to DOME-23 (Governance Authority UI, P2, V6); README.md; QUESTIONS.md (C2 rewritten to what holds now, V8); features generated again.
+- DOME-9: the former AC3 (field DOME cannot take) is removed (V20); the former AC4, AC5 and AC6 are now AC3, AC4 and AC5.
+- Changed criteria that are more than a mark or a wording: DOME-14/AC15 now ends with svc-1 WITHDRAWN (V22); DOME-17/AC5 now has one lookup in DOME instead of no call (V22).
+- Other files: DECISIONS.md (D3, D4, D8 rewritten to what holds now; D9 added, K36; blank line removed); lifecycle.yaml (the 12 "to add" exceptions removed, V5; DOME-R24 reworded, K38; DOME-R22 added, V7; loadSchema 400 added because of V20); technology-stack-dome-bridge.yaml (publication retry delays and lease, V21); README.md.
+- Choices made while carrying, to confirm: V2 has two criteria per operation (credentials refused, secret missing); V3 is two criteria in DOME-2 that list the operations, because the story format has no scenario outline; the getOnboarding 403 criterion is in DOME-11; the screen stories cover the decision record and the publication connection too (BP-DOME.07, .08).
+- New question raised: step 2 A17 (the V22 lookup itself fails; the state DELETE answers while it runs). Open.
+- V4: 401 and 403 stay in api.generic_codes, because not every story names them yet (for example getOffering has neither).
+- Not changed: DOME-7/AC4 still says "no call reaches the Bridge" (K27 named AC7 only); DOME-8 got no paging criterion (V24 named DOME-6 and DOME-7).
+- Step 1 and step 2 files changed after their approval: both need a new approval (validation/approvals.json not touched).
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, 2 warnings (coverage exceptions DOME-R24 and DOME-R22 show as not needed; kept on purpose, V7 and K38); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 269 scenarios).
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 269 criteria (87 main, 182 corner); step 1 questions 15 answered, 0 open; step 2 questions 16 answered, 1 open (A17); step 3 questions 7 answered, 0 open.
+
+## Step 2 question A17 and two criteria fixes carried (22 Dec 2026)
+
+- Approved by the approver (Barry), 22 Dec 2026 ("yes"): A17 as proposed; a reword of DOME-7/AC4; a paging criterion for DOME-8 (from V24 and the I4 delta).
+- Barry also confirmed the choices the previous carry made (V2 two criteria per operation, V3 two criteria in DOME-2, V4 generic codes kept, V6 DOME-21 scope, V20 renumbering and the loadSchema 400 exception, V22 lookup criteria). Nothing changed for them.
+- Step 2: ARCHITECTURE.md (3.3 diagram, text and state by operation table: DELETE of a Failed record always goes through Withdrawing; 4.5 text; 4.6 sequence; section 6 Resilience; AD-07); openapi/dome-bridge-v1.yaml (descriptions of withdrawOffering 202 and deactivateOnboarding; no path, schema or response code changed).
+- Step 3: DOME-7 (AC4 "no search call reaches the Bridge"); DOME-8 (How, new AC10); DOME-14 (How, new AC19); DOME-15 (How, new AC33); DOME-17 (How, AC5 and AC11 name state WITHDRAWING, new AC15); README.md (criteria counts); features generated again.
+- Other files: DECISIONS.md D4 (A17 added, state model and steps columns); README.md (step 2 questions, criteria count).
+- Consequences taken from the answer, for the architect to confirm: a deactivation whose lookup still fails goes back to Connected and names that AI service in remainingOfferings (with DOME-R17 and V10); DOME-15/AC33 waits 380 seconds, not 250, because the create and its last lookup each have their own retries.
+- No new questions.
+- Step 1 files not changed. Step 2 files changed after their approval: step 2 needs a new approval (validation/approvals.json not touched).
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, DOME-R22); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 273 scenarios).
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 273 criteria (87 main, 186 corner); step 1 questions 15 answered, 0 open; step 2 questions 17 answered, 0 open; step 3 questions 7 answered, 0 open.
+
+## 22 Dec 2026: steps 1, 2 and 3 approved
+
+Barry approved step 3 (stories and acceptance criteria) on 22 Dec 2026 ("yes"), after round 1 of step 3 and the carries of its answers and of A17. Steps 1 and 2 changed in those carries and were approved again the same day. The two consequences of A17 noted by the carrier (a failed lookup during deactivation returns the onboarding to Connected with the AI service in remainingOfferings; DOME-15 AC33 allows 380 seconds) are part of the approved step 2 and 3. Recorded with health.py --approve 01, 02 and 03. Next: step 4 (UX and UI), or the factory handover for P1 (steps 5 to 7).

@@ -51,3 +51,12 @@ Traces to: DOME-R23, getDiscoveryConfiguration
 **And** I am authenticated without the Federation Manager role  
 **When** I send GET /domeBridge/v1/discoveryConfiguration  
 **Then** I receive 403 Forbidden with a problem body
+
+**AC5 (corner)**  
+Traces to: DOME-R09, getDiscoveryConfiguration  
+**Given** I am authenticated with the Federation Manager role  
+**And** discovery is enabled with environment sandbox  
+**And** the deployment sets the quick-search attributes name and productSpecification.name  
+**When** I send GET /domeBridge/v1/discoveryConfiguration  
+**Then** I receive 200 OK  
+**And** quickSearchAttributes is name and productSpecification.name and nothing else

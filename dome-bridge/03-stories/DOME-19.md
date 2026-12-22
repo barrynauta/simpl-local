@@ -50,3 +50,25 @@ Traces to: prepareOnboardingCorrection
 **And** the onboarding has state CLARIFICATION_REQUESTED  
 **When** I send POST /domeBridge/v1/onboarding/correction with an empty body  
 **Then** I receive 400 Bad Request with a problem body whose invalidParams names message
+
+**AC5 (corner)**  
+Traces to: prepareOnboardingCorrection  
+**Given** I am authenticated with the Federation Manager role  
+**And** the data space has no onboarding  
+**When** I send POST /domeBridge/v1/onboarding/correction with message Our contact point is support@energy-space.example  
+**Then** I receive 404 Not Found
+
+**AC6 (corner)**  
+Traces to: DOME-R13, prepareOnboardingCorrection  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CLARIFICATION_REQUESTED  
+**When** I send POST /domeBridge/v1/onboarding/correction with a message and the document reference doc-1  
+**Then** I receive 200 OK  
+**And** the prepared correction holds the document reference doc-1
+
+**AC7 (corner)**  
+Traces to: prepareOnboardingCorrection  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CLARIFICATION_REQUESTED  
+**When** I send POST /domeBridge/v1/onboarding/correction with a message of 4001 characters  
+**Then** I receive 400 Bad Request with a problem body whose invalidParams names message

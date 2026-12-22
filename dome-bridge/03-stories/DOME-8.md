@@ -14,7 +14,7 @@ Traces to: DOME-R05, DOME-R07, DOME-R10, BP-DOME.03, BP-DOME.05, AD-04, I4
 
 ### How
 
-Catalogue Client Application search page. The DOME scope control is shown only when getSearchScopes lists DOME. Texts by role, defined in step 4.
+Catalogue Client Application search page. The DOME scope control is shown only when getSearchScopes lists DOME. The DOME list has its own paging control, which sends domePage and domeSize (default size 20; step 2, V24). Texts by role, defined in step 4.
 
 ### Notes
 
@@ -80,3 +80,29 @@ Traces to: DOME-R07
 **Then** I see the offering information  
 **And** the provider contact point support@translation-ai.example  
 **And** a link to the offering in DOME
+
+**AC8 (corner)**  
+Traces to: DOME-R11  
+**Given** discovery is enabled  
+**And** the DOME part of the answer has status ERROR  
+**And** I selected the DOME scope control  
+**When** I search for weather  
+**Then** I see the data space results  
+**And** I see the generic DOME error notice
+
+**AC9 (corner)**  
+Traces to: DOME-R27  
+**Given** discovery is enabled  
+**And** the DOME block names colour in unsupportedCriteria  
+**When** I see the results of that search  
+**Then** I see a notice that names colour as a criterion DOME did not apply
+
+**AC10 (corner)**  
+Traces to: DOME-R07, AD-04, I4, quickSearch  
+**Given** discovery is enabled  
+**And** DOME holds 25 offerings that match translation  
+**And** I searched for translation with the DOME scope selected  
+**And** I see 20 DOME results  
+**When** I use the next page control of the DOME list  
+**Then** the search is sent with domePage 1 and domeSize 20  
+**And** I see 5 DOME results
