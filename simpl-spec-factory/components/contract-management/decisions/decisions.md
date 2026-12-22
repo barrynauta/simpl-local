@@ -131,6 +131,7 @@ Steps 21b (API review, findings `P-nnn` in [api-findings.json](../validation/api
 | D65 | Counter-party credential (SEC-X01, SIMPL-S01) | Own COUNTERPARTY_API_KEY; no start when missing or equal to an inbound key; no fallback. Barry, 19 Dec 2026. | approved | R-008 | refines D22, D44, D50 |
 | D66 | What the Provider signs (SEC-X02, SIMPL-S02) | credentialSubject from its own record, only the D17 fields; a difference with the Consumer's values fails validation. Barry, 19 Dec 2026. | approved | R-009 | refines D17, D18 |
 | D67 | Participant ids with dots (SIMPL-S03) | Participant id patterns become ^[A-Za-z0-9:.%_-]{1,256}$. Barry, 19 Dec 2026. | approved | R-010 | refines D36 |
+| D68 | Offer timeout stops after a definite refusal | The scheduler retries only no answer, timeout, open breaker or 5xx; 404, or 409 again after 60 seconds (D42), ends the retries; the copy stays CREATED, with an internal reason and one ERROR line for a person. Barry, 22 Dec 2026. | approved | R-011 | refines D15 |
 
 Minors without a decision: P-014 (connector-facing path shapes kept by D4), P-015 (Belgif rules for the guideline owners), B-015 to B-019 (process text, numbering, links and stories outside BP07; owner questions only).
 
