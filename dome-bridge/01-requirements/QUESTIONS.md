@@ -49,3 +49,13 @@ From `validation/01-r1/VERIFIED.md`. Each row is a kept finding that needs a cho
 | V10 | K13 (REQ-13): DOME-R01 is marked public but the declared environments come from SR6 only. | Mark R01 "public, environment list dictated 21 Dec 2026", once the owner confirms that detail as dictation. | The class rule; Q0 did not list R01. | l1 | DOME-R01 | Barry, 21 Dec 2026: as proposed |
 | V11 | K14 (REQ-15): a profile change has no DOME confirmation rule. | The change shows as done only after DOME confirms; until then pending, or reported as refused. | BP02F.04: "DOME confirms the profile change". | l1 | DOME-R16, BP-DOME.09 | Barry, 21 Dec 2026: as proposed |
 | V12 | K15 (REQ-16): no rule for the credentials on deactivation or change, and no record of configuration and publication actions. | Credentials removed on deactivation and replaceable; configuration changes and publication actions recorded with user, time and result. | Credentials allow writes in DOME for the data space (Q4). | nfr | DOME-R14, DOME-R11, AD-08 | Barry, 21 Dec 2026: as proposed |
+
+## Validation round 1 of step 3 (V13 to V15)
+
+From `validation/03-r1/VERIFIED.md`. Each row is a kept finding that needs a choice; plain corrections are listed in VERIFIED.md and carried after approval of the round.
+
+| # | Finding | Proposed answer | Why | Level | Affects | Approver |
+|---|---|---|---|---|---|---|
+| V13 | K34 (CON-11): the introduction says twelve requirements rest on public sources and fourteen are dictated; there are 27. | Write "Thirteen requirements rest on public sources", at the next step 1 approval. | 27 minus 14 dictated is 13 (DOME-R27 was added later). | l1 | REQUIREMENTS.md introduction, README step 1 row | |
+| V14 | K35 (CON-12): Q11, Q12 and Q13 were changed by later answers but carry no Updated note. | Add "*Updated: V5*" to Q11, "*Updated: V4*" to Q12 and "*Updated: V1, Q14*" to Q13. | A reader of the row alone gets the old answer; step 2 uses this note form (A3, A7). | l1 | Q11, Q12, Q13 | |
+| V15 | K40 (CON-17), step 1 part: REQUIREMENTS.md says "Status: draft for approval." though step 1 is approved. | Write "Status: approved 21 Dec 2026, re-approved 22 Dec 2026; validation/approvals.json holds the approved version", at the next step 1 approval. | The status line contradicts README and approvals.json. | l1 | REQUIREMENTS.md header | |
