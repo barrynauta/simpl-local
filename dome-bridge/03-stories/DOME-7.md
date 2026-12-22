@@ -58,7 +58,7 @@ Traces to: DOME-R05
 **Given** discovery is enabled  
 **When** I search with scope DATA_SPACE only  
 **Then** I receive 200 OK with the data space results  
-**And** no call reaches the Bridge
+**And** no search call reaches the Bridge
 
 **AC5 (main)**  
 Traces to: DOME-R10, AD-04  

@@ -275,3 +275,13 @@ Feature: DOME-15 [API] Governance Authority AI services publish an AI service as
     And no offering exists for svc-9
     When I send GET /domeBridge/v1/offerings/svc-9
     Then I receive 404 Not Found
+
+  @AC_DOME-15_AC33 @corner @DOME-R17 @DOME-R18 @A17 @publishOffering @getOffering
+  Scenario: DOME-15 AC33 (corner)
+    Given the onboarding has state CONNECTED
+    And I call with the service account of the GA AI services
+    And every attempt to create the offering for svc-1 times out
+    And the lookup before each retried create answers that DOME holds no offering
+    And DOME answers 503 to the lookup after the last create attempt and to every retry of that lookup
+    When I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description
+    Then GET /domeBridge/v1/offerings/svc-1 later, within 380 seconds, answers state FAILED with a failureReason and no domeOfferingId

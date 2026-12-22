@@ -184,3 +184,15 @@ Feature: DOME-14 [API] Federation Manager deactivates the onboarding of the data
     When I send POST /domeBridge/v1/onboarding/deactivation without If-Match
     Then I receive 428 Precondition Required with problem type urn:problem-type:simpl:domeBridge:versionRequired
     And the onboarding still has state CONNECTED
+
+  @AC_DOME-14_AC19 @corner @DOME-R17 @A17 @deactivateOnboarding @getOffering
+  Scenario: DOME-14 AC19 (corner)
+    Given I am authenticated with the Federation Manager role
+    And the onboarding has state CONNECTED
+    And svc-2 has state FAILED with no domeOfferingId
+    And DOME answers 503 to every attempt to look the offering up
+    When I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match
+    Then I receive 202 Accepted with state DEACTIVATING
+    And GET /domeBridge/v1/onboarding later, within 250 seconds, answers state CONNECTED with a deactivationFailure of type urn:problem-type:simpl:domeBridge:offeringsStillPublished whose remainingOfferings holds svc-2
+    And svc-2 has state FAILED with a failureReason
+    And the DOME credential secret still exists in OpenBao

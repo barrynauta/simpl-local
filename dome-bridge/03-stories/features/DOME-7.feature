@@ -36,7 +36,7 @@ Feature: DOME-7 [API] Consumer search includes the DOME Marketplace as a search 
     Given discovery is enabled
     When I search with scope DATA_SPACE only
     Then I receive 200 OK with the data space results
-    And no call reaches the Bridge
+    And no search call reaches the Bridge
 
   @AC_DOME-7_AC5 @main @DOME-R10 @AD-04
   Scenario: DOME-7 AC5 (main)

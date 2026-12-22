@@ -14,7 +14,7 @@ Traces to: DOME-R14, DOME-R17, DOME-R20, DOME-R23, BP-DOME.10, AD-07, AD-08, I5,
 
 ### How
 
-POST /domeBridge/v1/onboarding/deactivation with If-Match. The answer is 202 with state DEACTIVATING; the result is read with GET /domeBridge/v1/onboarding. The Bridge first withdraws every live offering (one with a domeOfferingId that is not WITHDRAWN); if one withdrawal fails, the onboarding goes back to CONNECTED and deactivationFailure names the remaining offerings (Q3). A FAILED record without a domeOfferingId is looked up once in DOME before it is recorded as WITHDRAWN (step 2, V22). When the Bridge may not delete the secret, the onboarding holds secretRemovalRequired true (V27). Publish and align are refused while DEACTIVATING. After the withdrawals the Bridge deletes the secret in OpenBao and removes the reference (DOME-R14); if it may not delete, the Federation Manager removes the secret by hand (BP-DOME.10). An offering that is PUBLISHING, ALIGNING or WITHDRAWING when deactivation starts first ends that work; then the Bridge withdraws it if it is live (A14).
+POST /domeBridge/v1/onboarding/deactivation with If-Match. The answer is 202 with state DEACTIVATING; the result is read with GET /domeBridge/v1/onboarding. The Bridge first withdraws every live offering (one with a domeOfferingId that is not WITHDRAWN); if one withdrawal fails, the onboarding goes back to CONNECTED and deactivationFailure names the remaining offerings (Q3). A FAILED record without a domeOfferingId is looked up in DOME before it is recorded as WITHDRAWN (step 2, V22). The lookup follows the technical error rules of V21; when it still fails, the record stays FAILED, nothing is recorded as WITHDRAWN, and the onboarding goes back to CONNECTED with that offering among the remaining ones (step 2, A17). When the Bridge may not delete the secret, the onboarding holds secretRemovalRequired true (V27). Publish and align are refused while DEACTIVATING. After the withdrawals the Bridge deletes the secret in OpenBao and removes the reference (DOME-R14); if it may not delete, the Federation Manager removes the secret by hand (BP-DOME.10). An offering that is PUBLISHING, ALIGNING or WITHDRAWING when deactivation starts first ends that work; then the Bridge withdraws it if it is live (A14).
 
 ### Notes
 
@@ -205,3 +205,15 @@ Traces to: deactivateOnboarding
 **When** I send POST /domeBridge/v1/onboarding/deactivation without If-Match  
 **Then** I receive 428 Precondition Required with problem type urn:problem-type:simpl:domeBridge:versionRequired  
 **And** the onboarding still has state CONNECTED
+
+**AC19 (corner)**  
+Traces to: DOME-R17, A17, deactivateOnboarding, getOffering  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**And** svc-2 has state FAILED with no domeOfferingId  
+**And** DOME answers 503 to every attempt to look the offering up  
+**When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
+**Then** I receive 202 Accepted with state DEACTIVATING  
+**And** GET /domeBridge/v1/onboarding later, within 250 seconds, answers state CONNECTED with a deactivationFailure of type urn:problem-type:simpl:domeBridge:offeringsStillPublished whose remainingOfferings holds svc-2  
+**And** svc-2 has state FAILED with a failureReason  
+**And** the DOME credential secret still exists in OpenBao

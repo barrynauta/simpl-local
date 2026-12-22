@@ -127,3 +127,21 @@ Barry approved step 2 (architecture) on 22 Dec 2026 ("yes"), including the two p
 - Steps 4 to 7 not started: no factory component to refresh.
 - Checks: check_ids 0 errors, 2 warnings (coverage exceptions DOME-R24 and DOME-R22 show as not needed; kept on purpose, V7 and K38); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 269 scenarios).
 - Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 269 criteria (87 main, 182 corner); step 1 questions 15 answered, 0 open; step 2 questions 16 answered, 1 open (A17); step 3 questions 7 answered, 0 open.
+
+## Step 2 question A17 and two criteria fixes carried (22 Dec 2026)
+
+- Approved by the approver (Barry), 22 Dec 2026 ("yes"): A17 as proposed; a reword of DOME-7/AC4; a paging criterion for DOME-8 (from V24 and the I4 delta).
+- Barry also confirmed the choices the previous carry made (V2 two criteria per operation, V3 two criteria in DOME-2, V4 generic codes kept, V6 DOME-21 scope, V20 renumbering and the loadSchema 400 exception, V22 lookup criteria). Nothing changed for them.
+- Step 2: ARCHITECTURE.md (3.3 diagram, text and state by operation table: DELETE of a Failed record always goes through Withdrawing; 4.5 text; 4.6 sequence; section 6 Resilience; AD-07); openapi/dome-bridge-v1.yaml (descriptions of withdrawOffering 202 and deactivateOnboarding; no path, schema or response code changed).
+- Step 3: DOME-7 (AC4 "no search call reaches the Bridge"); DOME-8 (How, new AC10); DOME-14 (How, new AC19); DOME-15 (How, new AC33); DOME-17 (How, AC5 and AC11 name state WITHDRAWING, new AC15); README.md (criteria counts); features generated again.
+- Other files: DECISIONS.md D4 (A17 added, state model and steps columns); README.md (step 2 questions, criteria count).
+- Consequences taken from the answer, for the architect to confirm: a deactivation whose lookup still fails goes back to Connected and names that AI service in remainingOfferings (with DOME-R17 and V10); DOME-15/AC33 waits 380 seconds, not 250, because the create and its last lookup each have their own retries.
+- No new questions.
+- Step 1 files not changed. Step 2 files changed after their approval: step 2 needs a new approval (validation/approvals.json not touched).
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, DOME-R22); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 273 scenarios).
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 273 criteria (87 main, 186 corner); step 1 questions 15 answered, 0 open; step 2 questions 17 answered, 0 open; step 3 questions 7 answered, 0 open.
+
+## 22 Dec 2026: steps 1, 2 and 3 approved
+
+Barry approved step 3 (stories and acceptance criteria) on 22 Dec 2026 ("yes"), after round 1 of step 3 and the carries of its answers and of A17. Steps 1 and 2 changed in those carries and were approved again the same day. The two consequences of A17 noted by the carrier (a failed lookup during deactivation returns the onboarding to Connected with the AI service in remainingOfferings; DOME-15 AC33 allows 380 seconds) are part of the approved step 2 and 3. Recorded with health.py --approve 01, 02 and 03. Next: step 4 (UX and UI), or the factory handover for P1 (steps 5 to 7).

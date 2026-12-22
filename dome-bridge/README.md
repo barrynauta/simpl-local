@@ -5,8 +5,8 @@ Prepared for a SAIL run with the `spec-lifecycle` skill. One folder per step; pe
 | Folder | Step | Who writes | Approver | Status | Counts |
 |---|---|---|---|---|---|
 | [01-requirements](01-requirements/REQUIREMENTS.md) | 1 Requirements | drafted from public sources; fourteen requirements taken over as dictation on 21 Dec 2026 | business owner | approved 21 Dec 2026, re-approved 22 Dec 2026 after round 1 of step 2 (Barry, business owner) | 27 requirements, 12 process steps, 15 questions (all answered), 4 with other owners |
-| [02-architecture](02-architecture/ARCHITECTURE.md) | 2 Architecture | AI drafts against patterns and API rules | architect | approved 22 Dec 2026 (Barry, architect) | 10 components, 3 state models, 10 interfaces, 12 decisions, 24 operations in 3 OpenAPI files, a [data model](02-architecture/CDM.md), 17 questions (16 answered, 1 open: A17), 2 with other owners |
-| [03-stories](03-stories/README.md) | 3 User stories and acceptance criteria | drafted, taken over by the product owner on 22 Dec 2026; corner criteria by AI | product owner | draft | 23 stories, 269 criteria, 7 questions |
+| [02-architecture](02-architecture/ARCHITECTURE.md) | 2 Architecture | AI drafts against patterns and API rules | architect | approved 22 Dec 2026 (Barry, architect) | 10 components, 3 state models, 10 interfaces, 12 decisions, 24 operations in 3 OpenAPI files, a [data model](02-architecture/CDM.md), 17 questions (all answered), 2 with other owners |
+| [03-stories](03-stories/README.md) | 3 User stories and acceptance criteria | drafted, taken over by the product owner on 22 Dec 2026; corner criteria by AI | product owner | approved 22 Dec 2026 (Barry, product owner) | 23 stories, 273 criteria, 15 questions (all answered) |
 | 04-ux-ui | 4 UX and UI | AI and the designer together | designer | not started | DOME scope control, origin label, unavailable notice (DOME-8); GA screens for discovery and onboarding |
 | 05-code | 5 Code | AI (factory step 50) | gates (operator) | not started | |
 | 06-testing | 6 Testing | AI (factory steps 40, 45, 60, 70) | gates (operator) | not started | |

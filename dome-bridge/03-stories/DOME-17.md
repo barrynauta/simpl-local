@@ -14,7 +14,7 @@ Traces to: DOME-R18, DOME-R20, BP-DOME.12, AD-07, I6, I8, withdrawOffering
 
 ### How
 
-DELETE /domeBridge/v1/offerings/{aiServiceId}. Asynchronous: 202 and state WITHDRAWING; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN, or FAILED with the reason when DOME rejects it or the retries are spent. A record with a domeOfferingId is live, also in FAILED: DELETE retires it in DOME. A record without one may still have been created when the answer of the last create timed out: DELETE looks it up once in DOME before it records WITHDRAWN, and retires it when found (step 2, V22; DOME-R18). Technical errors, rejections, retry delays and lease are as in DOME-15 (V21); 250 seconds is the sum of the delays plus one lease. Refused credentials, or a missing or unreadable secret, give FAILED with attempts 1 and no retry (V2). Offerings have no If-Match (ADR 0001).
+DELETE /domeBridge/v1/offerings/{aiServiceId}. Asynchronous: 202 and state WITHDRAWING; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN, or FAILED with the reason when DOME rejects it or the retries are spent. A record with a domeOfferingId is live, also in FAILED: DELETE retires it in DOME. A record without one may still have been created when the answer of the last create timed out: DELETE looks it up in DOME before it records WITHDRAWN, and retires it when found (step 2, V22; DOME-R18). The lookup is part of the work item and follows the technical error rules of V21; while it runs the state is WITHDRAWING, and when it still fails the record is FAILED with the reason and is not recorded as WITHDRAWN (step 2, A17). Technical errors, rejections, retry delays and lease are as in DOME-15 (V21); 250 seconds is the sum of the delays plus one lease. Refused credentials, or a missing or unreadable secret, give FAILED with attempts 1 and no retry (V2). Offerings have no If-Match (ADR 0001).
 
 ### Notes
 
@@ -58,7 +58,7 @@ Traces to: DOME-R18, withdrawOffering
 **Given** svc-1 has state FAILED with no domeOfferingId  
 **And** DOME holds no offering for svc-1  
 **When** I send DELETE /domeBridge/v1/offerings/svc-1  
-**Then** I receive 202 Accepted  
+**Then** I receive 202 Accepted with state WITHDRAWING  
 **And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN  
 **And** the Bridge looks svc-1 up once in DOME and sends no withdrawal
 
@@ -106,7 +106,7 @@ Traces to: DOME-R17, DOME-R20, withdrawOffering, getOffering
 **And** DOME holds a live offering for svc-1, created by an attempt whose answer timed out  
 **And** DOME accepts the withdrawal  
 **When** I send DELETE /domeBridge/v1/offerings/svc-1  
-**Then** I receive 202 Accepted  
+**Then** I receive 202 Accepted with state WITHDRAWING  
 **And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN  
 **And** the DOME offering has lifecycleStatus retired
 
@@ -132,3 +132,12 @@ Traces to: DOME-R23, withdrawOffering
 **When** I send DELETE /domeBridge/v1/offerings/svc-1  
 **Then** I receive 403 Forbidden  
 **And** svc-1 still has state PUBLISHED
+
+**AC15 (corner)**  
+Traces to: DOME-R17, DOME-R18, A17, withdrawOffering, getOffering  
+**Given** svc-1 has state FAILED with no domeOfferingId  
+**And** DOME answers 503 to every attempt to look the offering up  
+**When** I send DELETE /domeBridge/v1/offerings/svc-1  
+**Then** I receive 202 Accepted with state WITHDRAWING  
+**And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason and no domeOfferingId  
+**And** the record is never WITHDRAWN and no withdrawal reaches DOME

@@ -75,3 +75,13 @@ Feature: DOME-8 [UI] Consumer selects the DOME Marketplace scope and sees where 
     And the DOME block names colour in unsupportedCriteria
     When I see the results of that search
     Then I see a notice that names colour as a criterion DOME did not apply
+
+  @AC_DOME-8_AC10 @corner @DOME-R07 @AD-04 @I4 @quickSearch
+  Scenario: DOME-8 AC10 (corner)
+    Given discovery is enabled
+    And DOME holds 25 offerings that match translation
+    And I searched for translation with the DOME scope selected
+    And I see 20 DOME results
+    When I use the next page control of the DOME list
+    Then the search is sent with domePage 1 and domeSize 20
+    And I see 5 DOME results

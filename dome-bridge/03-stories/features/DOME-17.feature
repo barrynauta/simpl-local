@@ -37,7 +37,7 @@ Feature: DOME-17 [API] Governance Authority AI services withdraw a DOME offering
     Given svc-1 has state FAILED with no domeOfferingId
     And DOME holds no offering for svc-1
     When I send DELETE /domeBridge/v1/offerings/svc-1
-    Then I receive 202 Accepted
+    Then I receive 202 Accepted with state WITHDRAWING
     And GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN
     And the Bridge looks svc-1 up once in DOME and sends no withdrawal
 
@@ -85,7 +85,7 @@ Feature: DOME-17 [API] Governance Authority AI services withdraw a DOME offering
     And DOME holds a live offering for svc-1, created by an attempt whose answer timed out
     And DOME accepts the withdrawal
     When I send DELETE /domeBridge/v1/offerings/svc-1
-    Then I receive 202 Accepted
+    Then I receive 202 Accepted with state WITHDRAWING
     And GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN
     And the DOME offering has lifecycleStatus retired
 
@@ -111,3 +111,12 @@ Feature: DOME-17 [API] Governance Authority AI services withdraw a DOME offering
     When I send DELETE /domeBridge/v1/offerings/svc-1
     Then I receive 403 Forbidden
     And svc-1 still has state PUBLISHED
+
+  @AC_DOME-17_AC15 @corner @DOME-R17 @DOME-R18 @A17 @withdrawOffering @getOffering
+  Scenario: DOME-17 AC15 (corner)
+    Given svc-1 has state FAILED with no domeOfferingId
+    And DOME answers 503 to every attempt to look the offering up
+    When I send DELETE /domeBridge/v1/offerings/svc-1
+    Then I receive 202 Accepted with state WITHDRAWING
+    And GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason and no domeOfferingId
+    And the record is never WITHDRAWN and no withdrawal reaches DOME
