@@ -72,13 +72,13 @@ Traces to: DOME-R10, AD-04
 Traces to: DOME-R05  
 **Given** I am an authenticated Consumer  
 **When** I search with scope FOO  
-**Then** I receive 400 Bad Request with problem type urn:problem-type:catalogue:unknownScope
+**Then** I receive 400 Bad Request with problem type urn:problem-type:simpl:catalogue:unknownScope
 
 **AC7 (corner)**  
 Traces to: DOME-R05  
 **Given** no discovery configuration exists  
 **When** I search with scopes DATA_SPACE and DOME  
-**Then** I receive 400 Bad Request with problem type urn:problem-type:catalogue:scopeNotAvailable  
+**Then** I receive 400 Bad Request with problem type urn:problem-type:simpl:catalogue:scopeNotAvailable  
 **And** no call reaches the Bridge
 
 **AC8 (corner)**  

@@ -14,11 +14,11 @@ Traces to: DOME-R01, DOME-R23, BP-DOME.01, AD-09, I1, listDomeEnvironments
 
 ### How
 
-GET /v1/dome-environments. The environments come from the deployment values of the Bridge sub-chart; the API cannot add them.
+GET /domeBridge/v1/domeEnvironments. The environments come from the deployment values of the Bridge sub-chart; the API cannot add them.
 
 Priority: P1
 
-Independent test: with the environment sandbox declared in the deployment values, GET /v1/dome-environments answers 200 with sandbox and its base URL.
+Independent test: with the environment sandbox declared in the deployment values, GET /domeBridge/v1/domeEnvironments answers 200 with sandbox and its base URL.
 
 Acceptance Criteria:
 
@@ -26,25 +26,25 @@ Acceptance Criteria:
 Traces to: DOME-R01, AD-09, listDomeEnvironments  
 **Given** I am authenticated with the Federation Manager role  
 **And** the deployment declares the DOME environment sandbox  
-**When** I send GET /v1/dome-environments  
+**When** I send GET /domeBridge/v1/domeEnvironments  
 **Then** I receive 200 OK  
 **And** the list contains sandbox with its base URL
 
 **AC2 (main)**  
 Traces to: DOME-R23, listDomeEnvironments  
 **Given** I am authenticated without the Federation Manager role  
-**When** I send GET /v1/dome-environments  
+**When** I send GET /domeBridge/v1/domeEnvironments  
 **Then** I receive 403 Forbidden with a problem body
 
 **AC3 (corner)**  
 Traces to: DOME-R23, listDomeEnvironments  
 **Given** I send no bearer token  
-**When** I send GET /v1/dome-environments  
+**When** I send GET /domeBridge/v1/domeEnvironments  
 **Then** I receive 401 Unauthorized
 
 **AC4 (corner)**  
 Traces to: AD-09, listDomeEnvironments  
 **Given** I am authenticated with the Federation Manager role  
 **And** the deployment declares no DOME environment  
-**When** I send GET /v1/dome-environments  
+**When** I send GET /domeBridge/v1/domeEnvironments  
 **Then** I receive 200 OK with an empty list

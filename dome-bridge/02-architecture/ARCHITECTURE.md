@@ -117,7 +117,7 @@ sequenceDiagram
     QMA->>CAT: search
     CAT-->>QMA: resource descriptions (policy filtered)
   and DOME
-    QMA->>BR: POST /v1/searches (service account)
+    QMA->>BR: POST /domeBridge/v1/searches (service account)
     BR->>D: GET productOffering?filters (TMF620)
     D-->>BR: offerings
     BR-->>QMA: offerings mapped with the DOME search schema, origin DOME
@@ -141,11 +141,11 @@ sequenceDiagram
   participant FM as Federation Manager
   participant T1 as Tier 1 Authorisation
   participant BR as DOME Bridge
-  FM->>T1: DELETE /v1/discovery-configuration, If-Match "4"
+  FM->>T1: DELETE /domeBridge/v1/discoveryConfiguration, If-Match "4"
   T1->>BR: forwarded (role checked)
   BR->>BR: role checked again; stored version is 5
   BR-->>FM: 412 Precondition Failed, problem type versionMismatch
-  FM->>BR: GET /v1/discovery-configuration
+  FM->>BR: GET /domeBridge/v1/discoveryConfiguration
   BR-->>FM: 200, ETag "5"
   FM->>BR: DELETE, If-Match "5"
   BR-->>FM: 204 No Content
@@ -159,7 +159,7 @@ sequenceDiagram
   participant BR as DOME Bridge
   participant SM as Schema Manager
   participant D as DOME
-  AIS->>BR: POST /v1/offerings (aiServiceId, version, description)
+  AIS->>BR: POST /domeBridge/v1/offerings (aiServiceId, version, description)
   BR->>BR: onboarding is Connected? else 409
   BR->>SM: get DOME publication schema (current version)
   BR->>BR: map description to TMF620 productOffering
@@ -167,7 +167,7 @@ sequenceDiagram
   BR->>D: POST productOffering (data space credentials)
   D-->>BR: 201, offering id
   BR->>BR: state Published, DOME id stored
-  AIS->>BR: GET /v1/offerings/{aiServiceId}
+  AIS->>BR: GET /domeBridge/v1/offerings/{aiServiceId}
   BR-->>AIS: 200, state Published, DOME link
 ```
 
@@ -190,7 +190,7 @@ Alignment (PUT) and withdrawal (DELETE) follow the same shape. A withdrawal sets
 ## 6. Mechanisms
 
 - **Security.** Bearer tokens from the Identity Provider of the Governance Authority. Configuration operations (I1, I2, I5) need the Federation Manager role, checked by Tier 1 Authorisation and again in the Bridge (DOME-R23). I3 needs the Query Mapper Adapter service account (ADR-02 of RI-DOME-01). I6 needs the AI services client role (A4): only the GA AI services account orders publish, align or withdraw. The Federation Manager role views the configuration and the onboarding status (DOME-R23). 401 without a valid token, 403 without the role. The Bridge has no ingress outside the agent (DOME-R22). DOME credentials sit in the secret store (Q4); never logged, never returned. Rules: OWASP-02, OWASP-03, OWASP-08, OWASP-10, ARCH-30, ARCH-32, SEC-05, SEC-07, CODE-31.
-- **Errors.** One problem format, RFC 9457, `application/problem+json`, problem types `urn:problem-type:dome-bridge:<name>`. DOME errors never pass through (DOME-R11). Rules: API-44, API-45, API-46.
+- **Errors.** One problem format, RFC 9457, `application/problem+json`, problem types `urn:problem-type:simpl:domeBridge:<name>`. DOME errors never pass through (DOME-R11). Rules: API-44, API-45, API-46.
 - **Concurrency.** Optimistic: every configuration carries a version, returned as ETag; update and delete need If-Match; a mismatch is 412 `versionMismatch`; a missing If-Match is 428 (A2).
 - **Resilience.** Camel Resilience4j circuit breaker and timeout on every DOME call (Q6 numbers); retries with increasing delay for publication only, for technical errors only, never after a DOME rejection (Q11). Search is never retried more than once (DOME-R25). Rules: ARCH-33, ARCH-34, CODE-46.
 - **Audit record.** Every configuration change and every publication action writes one entry to the structured log with the user or service account, the time, the action and the result (DOME-R23).
@@ -204,21 +204,22 @@ Alignment (PUT) and withdrawal (DELETE) follow the same shape. A withdrawal sets
 |---|---|---|---|---|---|
 | AD-01 | The Bridge is a Spring Boot 4 service on Java 25 using Apache Camel 4 as integration framework, built as ports and adapters: a domain core, inbound REST adapters, outbound adapters for DOME (Camel routes), the Schema Manager and PostgreSQL (JDBC, Liquibase migrations). | Plain Spring WebClient without Camel; integration logic inside the Query Mapper Adapter | design | CODE-11, CODE-12, CODE-47, CODE-48; ADR-01 of RI-DOME-01 (Camel) | DOME-R22, R24 |
 | AD-02 | TMF620 is translated only in the Bridge's DOME adapter (anti-corruption layer). No TMF620 type crosses the Bridge's northbound API. | Expose TMF620 to the Query Mapper Adapter | design | ARCH-05 | DOME-R06, R07, R22 |
-| AD-03 | One discovery configuration per data space, a singleton resource `/v1/discovery-configuration` | A collection of configurations per environment | contract | API-28 | DOME-R01, R02, Q9 |
+| AD-03 | One discovery configuration per data space, a singleton resource `/domeBridge/v1/discoveryConfiguration` | A collection of configurations per environment | contract | API-28 | DOME-R01, R02, Q9 |
 | AD-04 | Search results come back in two lists, data space results and DOME offerings, each with its own total and paging; the DOME block carries a status OK or DEGRADED. | Interleaved, re-ranked list | contract | ARCH-35 | DOME-R07, R10, Q7 |
 | AD-05 | DOME search calls: timeout 5 seconds, one retry, circuit open for 30 seconds after 5 failures in a row (Q6, provisional), so the search answers within 12 seconds (DOME-R25); on failure the Bridge answers 503 quickly and the Query Mapper Adapter degrades. | Fail the whole search; cache DOME results | nfr | ARCH-06, ARCH-33, ARCH-34, ARCH-35, CODE-46 | DOME-R10, R25 |
 | AD-06 | The Bridge maps AI service metadata to a TMF620 productOffering with the DOME publication schema read from the Schema Manager. | Providers describe AI services in the DOME format at the source (RI2 reply) | bp-detailed | none | DOME-R15, R18, Q1 |
 | AD-07 | Publication, alignment and withdrawal are asynchronous: 202 with a state record in PostgreSQL, worked by a Camel route with retries for technical errors only; a DOME rejection is recorded with its reason and not retried; a new version is aligned in place; the requester reads the state. | Synchronous call to DOME inside the request | design | ARCH-28, ARCH-33 | DOME-R18 to R20, Q11 |
 | AD-08 | DOME credentials are referenced, not stored: the Bridge holds a secret name; the secret lives in the agent's secret store. The reference is removed on deactivation and can be replaced. | Encrypted column in PostgreSQL | nfr | OPS-11, OWASP-03, CODE-31 | DOME-R14, Q4 |
 | AD-09 | Declared DOME environments (name, base URL) and quick-search attributes are deployment values of the Bridge sub-chart; the API lists environments but cannot add them. | Environments created through the API | l1 | CODE-49, OPS-28, OPS-29 | DOME-R01, R09 |
-| AD-10 | Errors use RFC 9457 problem details with problem types `urn:problem-type:dome-bridge:*`. | Per-endpoint error bodies | contract | API-44, API-45, API-46 | all |
-| AD-11 | The API is versioned in the path, `/v1`, specified in OpenAPI 3 before it is built. | Header versioning | contract | API-03, API-24, API-27, API-32 | DOME-R24 |
+| AD-10 | Errors use RFC 9457 problem details with problem types `urn:problem-type:simpl:domeBridge:*`. | Per-endpoint error bodies | contract | API-44, API-45, API-46 | all |
+| AD-11 | The API is versioned in the path, `/domeBridge/v1` (apiName, then major version), with lowerCamelCase path segments, and is specified in OpenAPI 3 before it is built. | Header versioning | contract | API-03, API-06, API-24, API-26, API-27, API-32 | DOME-R24 |
 | AD-12 | Schema migrations of the Bridge tables use the tool fixed in RI-DOME-01 (A8), with the Bridge's own schema in the GA PostgreSQL. | Shared tables with other components | design | ARCH-26 | DOME-R24 |
 
 ## 8. Known limits
 
 - The Bridge does not filter DOME offerings by Simpl-Open policies (DOME-R08, accepted in step 1).
 - The version header of I2 is If-Match with an ETag (A2, accepted). The check against the existing sprint 6 contract is still to do; if it differs, the difference is a finding for step 21 of the factory (A1), not a silent change.
+- The API follows the Belgif REST guide (rules API-06, API-24, API-46), which is authoritative (A10). Where SC-3's sprint 6 API contract, the reference of A1, departs from these rules, the departure is recorded as a bug (a finding for step 21 of the factory); it is not copied.
 - No caching of DOME search results: every DOME-scoped search goes to DOME (DOME-R08).
 - The onboarding decision cannot be read from DOME by API in this draft; the Federation Manager records it (A5). The Bridge only prepares the onboarding request and each correction; the Federation Manager sends them through the channel DOME gives until DOME names an interface (Q14, O4).
 
