@@ -14,7 +14,7 @@ Traces to: DOME-R14, DOME-R17, BP-DOME.10, I5, getOnboarding, deactivateOnboardi
 
 ### How
 
-Governance Authority UI, onboarding screen. The result is read with getOnboarding: deactivated, or connected with the offerings that are still published. Owner: GA UI team. Texts by role, defined in step 4.
+Governance Authority UI, onboarding screen. The result is read with getOnboarding: deactivated, or connected with the offerings that are still published. An approved, not yet connected, onboarding can be deactivated too (U11). Owner: GA UI team. Texts by role, defined in step 4.
 
 ### Notes
 
@@ -61,3 +61,10 @@ Traces to: DOME-R17, deactivateOnboarding
 **And** the onboarding has state CONNECTED  
 **When** I start a deactivation and cancel at the confirmation  
 **Then** the screen still shows the state connected
+
+**AC6 (main)**  
+Traces to: DOME-R17, deactivateOnboarding  
+**Given** I am signed in with the Federation Manager role  
+**And** the onboarding has state APPROVED  
+**When** I deactivate the onboarding and confirm  
+**Then** the screen shows the state deactivating

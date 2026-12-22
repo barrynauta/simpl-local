@@ -33,3 +33,11 @@ From `validation/03-r1/VERIFIED.md`. Each row is a kept finding that needs a cho
 | V6 | K18 (TST-18): the GA UI is a modified component, but no story covers its screens. | Add GA UI stories at P2, owner GA UI team: discovery configuration; onboarding with the prepared request, correction and withdrawal to send; profile change; deactivation. Their texts in step 4. | BP-DOME.01, .02 and .06 to .10 are done by the Federation Manager on screens; V14 of step 2 added the component for that reason. | story | README, new stories | Barry, 22 Dec 2026: yes |
 | V7 | K25 (TST-25): the part of DOME-R22 "not exposed outside the Governance Authority agent" has no criterion and no exception. | Record a coverage exception: checked in factory step 70 (the sub-chart renders no ingress for the Bridge), as for DOME-R24 and DOME-R26. | It is a deployment property, not an API behaviour. | nfr | lifecycle.yaml, DOME-R22 | Barry, 22 Dec 2026: yes |
 | V8 | K26 (CON-1): DOME-6/AC4 allows 12 seconds, but the adapter gives up after 11, so a Bridge answering in 11.5 seconds passes AC4 while the Consumer sees ERROR, not DEGRADED. | Bound DOME-6/AC4 at 10.5 seconds; the 12 seconds stays for the whole search (DOME-R25, DOME-7/AC12). This changes the answer to C2. | V13 of step 2 set the 11 second wait after C2 was written. | nfr | DOME-6/AC4, C2 | Barry, 22 Dec 2026: yes |
+
+## Validation round 1 of step 4 (V9)
+
+From `validation/04-r1/VERIFIED.md`. Each row is a kept finding that needs a choice; plain corrections are listed in VERIFIED.md and carried after approval of the round.
+
+| # | Finding | Proposed answer | Why | Level | Affects | Approver |
+|---|---|---|---|---|---|---|
+| V9 | K19 (CON-8): the header of 03-stories/README.md still says "Status: draft for approval", although step 3 was approved on 22 Dec 2026. | Set it to "Status: approved 22 Dec 2026; validation/approvals.json holds the approved version. Approver: product owner.", as in step 1, and refresh the approval record. | A builder reads the header first; steps 1 and 2 already carry their approval. | story | 03-stories/README.md, validation/approvals.json | Barry, 22 Dec 2026: accept all |

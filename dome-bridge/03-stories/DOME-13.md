@@ -10,11 +10,11 @@
 **I want** to update how my data space is presented in DOME,  
 **so that** the DOME profile of the data space stays correct.
 
-Traces to: DOME-R16, DOME-R23, BP-DOME.09, I5, patchOnboardingProfile, recordProfileDecision
+Traces to: DOME-R16, DOME-R23, BP-DOME.09, I5, A19, patchOnboardingProfile, recordProfileDecision
 
 ### How
 
-PATCH /domeBridge/v1/onboarding/profile (JSON merge patch) with If-Match. Allowed in state CONNECTED only. The Bridge prepares the change and shows it as pending (profileChange); it does not call DOME. The Federation Manager sends it to DOME and records the answer with POST /domeBridge/v1/onboarding/profileDecision (CONFIRMED or REFUSED) and If-Match. The change is applied only when confirmed (DOME-R16); a refusal leaves the profile unchanged and is shown. A second change while one is pending answers 409 invalidState until the answer to the first is recorded (A15).
+PATCH /domeBridge/v1/onboarding/profile (JSON merge patch) with If-Match. Allowed in state CONNECTED only. The Bridge prepares the change and shows it as pending (profileChange); it does not call DOME. The Federation Manager sends it to DOME and records the answer with POST /domeBridge/v1/onboarding/profileDecision (CONFIRMED or REFUSED) and If-Match. The change is applied only when confirmed (DOME-R16); a refusal leaves the profile unchanged and is shown. A second change while one is pending answers 409 invalidState until the answer to the first is recorded (A15). Outside CONNECTED, recording the answer of DOME answers 409 invalidState; a pending change stays pending and read only, and is removed when a new onboarding is requested (A19).
 
 Priority: P2
 
@@ -153,3 +153,20 @@ Traces to: patchOnboardingProfile
 **And** the onboarding has state CONNECTED  
 **When** I send PATCH /domeBridge/v1/onboarding/profile with contactEmail not-an-address and its current If-Match  
 **Then** I receive 400 Bad Request with a problem body whose invalidParams names contactEmail
+
+**AC18 (corner)**  
+Traces to: DOME-R16, A19, recordProfileDecision  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state DEACTIVATED  
+**And** a change of displayName to Energy Data Space EU is pending  
+**When** I send POST /domeBridge/v1/onboarding/profileDecision with decision CONFIRMED and the current If-Match  
+**Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState  
+**And** the profile is unchanged and the change is still pending
+
+**AC19 (corner)**  
+Traces to: A19, requestOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state DEACTIVATED  
+**And** a change of displayName to Energy Data Space EU is pending  
+**When** I send POST /domeBridge/v1/onboarding with environment sandbox, displayName Energy Data Space and contactEmail support@energy-space.example  
+**Then** I receive 201 Created with state REQUESTED and no profileChange

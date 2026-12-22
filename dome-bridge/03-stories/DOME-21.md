@@ -14,7 +14,7 @@ Traces to: DOME-R12, DOME-R13, DOME-R14, BP-DOME.06, BP-DOME.07, BP-DOME.08, I5,
 
 ### How
 
-Governance Authority UI, onboarding screen. The screen shows the prepared request, correction or withdrawal; the Federation Manager sends it to DOME through the channel DOME gives (Q14). Owner: GA UI team. Texts by role, defined in step 4.
+Governance Authority UI, onboarding screen. The screen shows the prepared request, correction or withdrawal; the Federation Manager sends it to DOME through the channel DOME gives (Q14). In Connected the credentials can be replaced (U10). Owner: GA UI team. Texts by role, defined in step 4.
 
 ### Notes
 
@@ -78,3 +78,11 @@ Traces to: DOME-R12, getOnboarding
 **And** the onboarding has state APPROVED  
 **When** I open the onboarding screen  
 **Then** I cannot withdraw the request
+
+**AC8 (main)**  
+Traces to: DOME-R14, putPublicationConnection  
+**Given** I am signed in with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**When** I enter the name of the credential secret and replace the credentials  
+**Then** the screen shows that the credentials are replaced  
+**And** the screen still shows the state connected

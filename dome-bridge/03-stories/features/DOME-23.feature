@@ -40,3 +40,10 @@ Feature: DOME-23 [UI] Federation Manager deactivates the DOME onboarding on scre
     And the onboarding has state CONNECTED
     When I start a deactivation and cancel at the confirmation
     Then the screen still shows the state connected
+
+  @AC_DOME-23_AC6 @main @DOME-R17 @deactivateOnboarding
+  Scenario: DOME-23 AC6 (main)
+    Given I am signed in with the Federation Manager role
+    And the onboarding has state APPROVED
+    When I deactivate the onboarding and confirm
+    Then the screen shows the state deactivating
