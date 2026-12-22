@@ -149,3 +149,7 @@ The changed criteria and OpenAPI (A20 to A22) were read against D1 to D40, E1 to
 12. **Barry, defaults to confirm:** check order (D23), versions (D24), audit format (D25), dependency failures (D26), limits (D27), aiServiceId pattern (D28), empty patch (D29), traceparent (D31), unknown properties ignored (D38), the prepared onboarding request (D33, DOME O4 later), wording 'live offering' in DOME-R17 and the UI text (D34, back to steps 01 and 04), quality targets Q1 to Q5.
 13. **Barry, input scan (D1):** confirm I-001 to I-004 as false positives.
 14. **Barry, proposals after the refreeze (D41, D42, E7):** D41 replaces the retire part of D17 (question 7 is answered by A20); 406 before any work; a Bridge restart as test setup.
+
+## Addendum confirmed
+
+Barry, 22 Dec 2026: "yes" to D41, D42, E7 and the new E8 (DOME-6 AC21: restart the Bridge with other quick-search values) and E9 (tests use only the four quick-search names; no refusal rule).
