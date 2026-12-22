@@ -80,3 +80,19 @@ Traces to: DOME-R07
 **Then** I see the offering information  
 **And** the provider contact point support@translation-ai.example  
 **And** a link to the offering in DOME
+
+**AC8 (corner)**  
+Traces to: DOME-R11  
+**Given** discovery is enabled  
+**And** the DOME part of the answer has status ERROR  
+**And** I selected the DOME scope control  
+**When** I search for weather  
+**Then** I see the data space results  
+**And** I see the generic DOME error notice
+
+**AC9 (corner)**  
+Traces to: DOME-R27  
+**Given** discovery is enabled  
+**And** the DOME block names colour in unsupportedCriteria  
+**When** I see the results of that search  
+**Then** I see a notice that names colour as a criterion DOME did not apply

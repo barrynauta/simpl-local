@@ -108,7 +108,7 @@ Happy path first, then the failure exits. The official step ids are given where 
 | BP-DOME.07 | DOME decides or asks for clarification; the Federation Manager answers a clarification with a correction prepared in Simpl-Open and enters the result; Simpl-Open records it | BP02F.01, BP02F.02 | DOME, Federation Manager | DOME-R13 | DOME rejects: no publication possible |
 | BP-DOME.08 | Federation Manager configures the publication connection; the DOME publication schema is loaded | BP02F.03 | Federation Manager | DOME-R14, DOME-R15 | credentials refused by DOME; schema cannot be loaded |
 | BP-DOME.09 | Federation Manager updates the onboarding profile | BP02F.04 | Federation Manager | DOME-R16 | onboarding not connected; DOME refuses the change |
-| BP-DOME.10 | Federation Manager deactivates the onboarding | BP02F.05 | Federation Manager | DOME-R17 | offerings still published (Q3) |
+| BP-DOME.10 | Federation Manager deactivates the onboarding, and removes the DOME credential secret by hand if the Bridge may not delete it | BP02F.05 | Federation Manager | DOME-R17 | offerings still published (Q3) |
 | BP-DOME.11 | AI service published as a DOME offering | SA12.01 | Governance Authority AI services, Bridge | DOME-R18, DOME-R21 | data space not onboarded; DOME refuses the offering (Q11) |
 | BP-DOME.12 | Change or new version propagated; offering withdrawn | SA12.02 | Governance Authority AI services, Bridge | DOME-R19, DOME-R20 | offering unknown in DOME; DOME unavailable (Q11) |
 
@@ -117,11 +117,12 @@ Happy path first, then the failure exits. The official step ids are given where 
 | State | Moves |
 |---|---|
 | Requested | from none, Rejected, Withdrawn or Deactivated by a request (DOME-R12); to Approved, Rejected or Clarification requested when the Federation Manager enters the DOME result (DOME-R13); to Withdrawn when the Federation Manager withdraws the request (DOME-R12) |
-| Clarification requested | to Approved or Rejected when the result is entered (DOME-R13); to Withdrawn when the Federation Manager withdraws the request (DOME-R12) |
-| Approved | to Connected when the publication connection is configured (DOME-R14, DOME-R15); to Deactivated (DOME-R17) |
+| Clarification requested | to Approved or Rejected when the result is entered (DOME-R13); stays when DOME asks again and that is entered (DOME-R13); to Withdrawn when the Federation Manager withdraws the request (DOME-R12) |
+| Approved | to Connected when the publication connection is configured (DOME-R14, DOME-R15); to Deactivating (DOME-R17) |
 | Rejected | to Requested by a new request (DOME-R12) |
 | Withdrawn | to Requested by a new request (DOME-R12) |
-| Connected | stays Connected when the profile is updated after DOME confirms (DOME-R16) or the credentials are replaced (DOME-R14); to Deactivated (DOME-R17). Only Connected allows publication and a profile update |
+| Connected | stays Connected when the profile is updated after DOME confirms (DOME-R16) or the credentials are replaced (DOME-R14); to Deactivating (DOME-R17). Only Connected allows publication and a profile update |
+| Deactivating | to Deactivated when every published offering is withdrawn (DOME-R17); back to Connected when a withdrawal fails (DOME-R17) |
 | Deactivated | to Requested by a new request (DOME-R12); the credentials are removed (DOME-R14) |
 
 Note: BP-DOME.06 to BP-DOME.10 were drafted from the D1.3.1 description of BP02F and checked against the published page on 21 Dec 2026 (Q5). The clarification loop of BP02F.02 is covered by DOME-R13 since Q13 and V1.

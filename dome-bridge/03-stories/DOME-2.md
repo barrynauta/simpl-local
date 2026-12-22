@@ -23,7 +23,7 @@ PUT /domeBridge/v1/discoveryConfiguration without If-Match while no configuratio
 
 Priority: P1
 
-Independent test: with sandbox declared and no configuration stored, PUT /domeBridge/v1/discoveryConfiguration with environment sandbox answers 201 and GET then answers 200 with enabled true.
+Independent test: with sandbox declared and no configuration stored, PUT /domeBridge/v1/discoveryConfiguration with environment sandbox answers 201 and GET then answers 200 with environment sandbox.
 
 Acceptance Criteria:
 
@@ -33,7 +33,7 @@ Traces to: DOME-R01, DOME-R04, putDiscoveryConfiguration
 **And** no discovery configuration exists  
 **And** the deployment declares the DOME environment sandbox  
 **When** I send PUT /domeBridge/v1/discoveryConfiguration with environment sandbox  
-**Then** I receive 201 Created with enabled true and version 1  
+**Then** I receive 201 Created with environment sandbox and version 1  
 **And** the ETag header is "1"  
 **And** the Schema Manager holds a schema of type DOME_SEARCH whose version equals searchSchemaVersion
 
@@ -42,7 +42,7 @@ Traces to: DOME-R03, putDiscoveryConfiguration
 **Given** I am authenticated with the Federation Manager role  
 **And** the data space has no onboarding into DOME and no DOME credentials  
 **When** I send PUT /domeBridge/v1/discoveryConfiguration with environment sandbox  
-**Then** I receive 201 Created with enabled true
+**Then** I receive 201 Created with environment sandbox
 
 **AC3 (main)**  
 Traces to: DOME-R01, AD-09, putDiscoveryConfiguration  

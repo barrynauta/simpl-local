@@ -10,11 +10,11 @@
 **I want** to send a Consumer search to the DOME Marketplace and get the matching offerings back,  
 **so that** DOME offerings can be returned with the data space results.
 
-Traces to: DOME-R04, DOME-R05, DOME-R06, DOME-R07, DOME-R08, DOME-R09, DOME-R10, DOME-R11, DOME-R22, DOME-R25, DOME-R27, BP-DOME.04, AD-02, AD-05, I3, I8, searchDome
+Traces to: DOME-R04, DOME-R05, DOME-R06, DOME-R07, DOME-R08, DOME-R09, DOME-R10, DOME-R11, DOME-R22, DOME-R25, DOME-R27, BP-DOME.03, BP-DOME.04, AD-02, AD-05, I3, I8, searchDome, getSearchScopeStatus
 
 ### How
 
-POST /domeBridge/v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema (advanced search, DOME-R27). DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row.
+POST /domeBridge/v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema (advanced search, DOME-R27). A criterion that is not a field of the DOME search schema is dropped and named in unsupportedCriteria; a 400 is for malformed requests only. GET /domeBridge/v1/searchScope tells the Query Mapper Adapter whether discovery is enabled. DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row.
 
 ### Notes
 
@@ -98,9 +98,11 @@ Traces to: searchDome
 Traces to: DOME-R04, DOME-R27, searchDome  
 **Given** discovery is enabled  
 **And** the DOME search schema has no field colour  
-**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with a filter on colour  
-**Then** it receives 400 Bad Request with a problem body whose invalidParams names colour  
-**And** no call reaches DOME
+**And** DOME holds the offering Translation AI  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with text translation and a filter on colour  
+**Then** it receives 200 OK with Translation AI  
+**And** unsupportedCriteria names colour  
+**And** the query the Bridge sends to DOME has no filter on colour
 
 **AC11 (corner)**  
 Traces to: DOME-R22, searchDome  
@@ -119,3 +121,23 @@ Traces to: DOME-R27, searchDome
 **Then** I receive 200 OK  
 **And** the offerings contain Translation AI  
 **And** the offerings do not contain Weather Feed
+
+**AC13 (main)**  
+Traces to: DOME-R05, getSearchScopeStatus  
+**Given** discovery is enabled  
+**And** I call with the Query Mapper Adapter service account  
+**When** I send GET /domeBridge/v1/searchScope  
+**Then** I receive 200 OK with discoveryEnabled true
+
+**AC14 (main)**  
+Traces to: DOME-R05, getSearchScopeStatus  
+**Given** no discovery configuration exists  
+**And** I call with the Query Mapper Adapter service account  
+**When** I send GET /domeBridge/v1/searchScope  
+**Then** I receive 200 OK with discoveryEnabled false
+
+**AC15 (corner)**  
+Traces to: DOME-R22, getSearchScopeStatus  
+**Given** I call with a user token of a Federation Manager  
+**When** I send GET /domeBridge/v1/searchScope  
+**Then** I receive 403 Forbidden

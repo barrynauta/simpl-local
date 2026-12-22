@@ -1,0 +1,111 @@
+openapi: 3.0.3
+info:
+  title: Query Mapper Adapter, additions for the DOME search scope (delta of I4)
+  version: 1.0.0-draft
+  description: >
+    Only what the DOME Marketplace scope adds to the existing Query Mapper Adapter API, so that a Consumer can search DOME
+    together with the data space. Compatible additions: the new parameter is optional and existing answers only gain a property.
+    Proposal until the catalogue team confirms it (C1).
+  contact:
+    name: Simpl Programme
+    email: cnect-simpl@ec.europa.eu
+    url: https://simpl-programme.ec.europa.eu/
+  license:
+    name: European Union Public License (EUPL) 1.2
+    url: https://interoperable-europe.ec.europa.eu/sites/default/files/custom-page/attachment/eupl_v1.2_en.pdf
+x-compatibility: compatible
+security:
+  - bearerAuth: []
+paths:
+  /searchScopes:
+    get:
+      operationId: getSearchScopes
+      summary: List the search scopes; DOME is listed only when the Bridge says discovery is enabled
+      responses:
+        '200':
+          description: Available scopes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Scope'}
+              examples:
+                example:
+                  value: [DATA_SPACE, DOME]
+  /selfDescriptions:
+    get:
+      operationId: quickSearch
+      summary: Existing quick search, with the scope parameter and the DOME block
+      parameters:
+        - $ref: '#/components/parameters/Scope'
+      responses:
+        '200':
+          description: Existing answer; with scope DOME it also carries the DOME block
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchResultAddition'}
+              examples:
+                example:
+                  value: {dome: {status: OK, offerings: [], total: 0, unsupportedCriteria: []}}
+        '400': {$ref: '#/components/responses/ScopeRefused'}
+  /selfDescriptions/advancedSearch:
+    post:
+      operationId: advancedSearch
+      summary: Existing advanced search, with the scope parameter and the DOME block
+      parameters:
+        - $ref: '#/components/parameters/Scope'
+      responses:
+        '200':
+          description: Existing answer; with scope DOME it also carries the DOME block
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchResultAddition'}
+              examples:
+                example:
+                  value: {dome: {status: OK, offerings: [], total: 0, unsupportedCriteria: [colour]}}
+        '400': {$ref: '#/components/responses/ScopeRefused'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Scope:
+      name: scope
+      in: query
+      required: false
+      description: Search scopes; without it only the data space is searched
+      schema:
+        type: array
+        items: {$ref: '#/components/schemas/Scope'}
+  schemas:
+    Scope:
+      type: string
+      enum: [DATA_SPACE, DOME]
+    SearchResultAddition:
+      type: object
+      properties:
+        dome:
+          type: object
+          required: [status, offerings]
+          properties:
+            status:
+              type: string
+              enum: [OK, DEGRADED, ERROR]
+              description: DEGRADED when DOME fails; ERROR when the Bridge times out after 11 seconds or has a fault
+            offerings:
+              type: array
+              description: DomeOfferingSummary items of dome-bridge-v1.yaml
+              items: {type: object, additionalProperties: true}
+            total: {type: integer}
+            unsupportedCriteria:
+              type: array
+              description: Passed on from the Bridge (DOME-R27)
+              items: {type: string}
+  responses:
+    ScopeRefused:
+      description: urn:problem-type:simpl:catalogue:unknownScope or urn:problem-type:simpl:catalogue:scopeNotAvailable
+      content:
+        application/problem+json:
+          schema: {type: object, additionalProperties: true}
+          examples:
+            example:
+              value: {type: 'urn:problem-type:simpl:catalogue:unknownScope', title: Unknown scope, status: 400}

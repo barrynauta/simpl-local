@@ -14,7 +14,7 @@ Traces to: DOME-R18, DOME-R21, BP-DOME.11, AD-06, AD-07, I6, I8, publishOffering
 
 ### How
 
-POST /domeBridge/v1/offerings with the service account of the GA AI services (role dome-publisher, A4). Asynchronous: 202 and state PUBLISHING; the state is read with GET /domeBridge/v1/offerings/{aiServiceId}. Idempotent on aiServiceId and aiServiceVersion. Retries from Q11: up to 3, with increasing delay, for technical errors only. A rejection by DOME is recorded with its reason and not retried (DOME-R18).
+POST /domeBridge/v1/offerings with the service account of the GA AI services (role dome-publisher, A4). Asynchronous: 202 and state PUBLISHING; the state is read with GET /domeBridge/v1/offerings/{aiServiceId}. One record per AI service. A repeated request for the same aiServiceId and aiServiceVersion returns the record while it is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING; in FAILED or WITHDRAWN it starts a new attempt (202), and a live offering is patched, not created again. Another version answers 409 invalidState (use PUT); A12 is open for FAILED and WITHDRAWN. The work is a persisted item with a lease; before a create is retried the Bridge looks the offering up in DOME (A16). Retries from Q11: up to 3, with increasing delay, for technical errors only. A rejection by DOME is recorded with its reason and not retried (DOME-R18).
 
 ### Notes
 
@@ -63,7 +63,8 @@ Traces to: DOME-R18, Q11, getOffering
 **AC5 (corner)**  
 Traces to: DOME-R18, publishOffering  
 **Given** svc-1 version 1.0 was already requested  
-**When** I send POST /domeBridge/v1/offerings with aiServiceId svc-1 and aiServiceVersion 1.0 again  
+**And** its record has state PUBLISHED  
+**When** I send POST /domeBridge/v1/offerings with aiServiceId svc-1 and aiServiceVersion 1.0 and its description again  
 **Then** I receive 200 OK with the existing record  
 **And** DOME holds one offering for svc-1
 
@@ -94,3 +95,65 @@ Traces to: DOME-R23, publishOffering
 **When** I send POST /domeBridge/v1/offerings with aiServiceId svc-1, aiServiceVersion 1.0 and a description that satisfies the DOME publication schema  
 **Then** I receive 202 Accepted  
 **And** the structured log holds one audit entry with the service account, the time, the action publishOffering and the result accepted
+
+**AC10 (corner)**  
+Traces to: DOME-R18, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 version 1.0 has state FAILED with no domeOfferingId  
+**When** I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description  
+**Then** I receive 202 Accepted with state PUBLISHING
+
+**AC11 (corner)**  
+Traces to: DOME-R18, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 version 1.0 has state WITHDRAWN  
+**When** I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description  
+**Then** I receive 202 Accepted with state PUBLISHING
+
+**AC12 (corner)**  
+Traces to: DOME-R18, DOME-R19, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 version 1.0 has state FAILED with a domeOfferingId  
+**When** I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description  
+**Then** I receive 202 Accepted  
+**And** the Bridge patches that DOME offering and creates no new one
+
+**AC13 (corner)**  
+Traces to: DOME-R19, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 has a record with version 1.0  
+**When** I send POST /domeBridge/v1/offerings for svc-1 version 1.1 with a valid description  
+**Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
+
+**AC14 (corner)**  
+Traces to: DOME-R15, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** the DOME publication schema is not in memory  
+**And** the Schema Manager cannot provide it  
+**When** I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description  
+**Then** I receive 502 Bad Gateway with problem type urn:problem-type:simpl:domeBridge:schemaNotLoaded  
+**And** no record is stored
+
+**AC15 (corner)**  
+Traces to: DOME-R24, AD-07, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 has state PUBLISHING  
+**And** the replica that worked on it stopped  
+**When** its lease expires  
+**Then** another replica finishes the work  
+**And** DOME holds one offering for svc-1
+
+**AC16 (corner)**  
+Traces to: DOME-R18, AD-07, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** DOME created the offering for svc-1 but the answer timed out  
+**When** the Bridge retries  
+**Then** it first looks the offering up in DOME by the stable external reference  
+**And** DOME holds one offering for svc-1
