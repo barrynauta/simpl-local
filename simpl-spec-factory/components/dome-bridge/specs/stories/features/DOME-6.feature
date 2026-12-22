@@ -195,3 +195,12 @@ Feature: DOME-6 [API] Query Mapper Adapter searches the DOME Marketplace through
     Given I send no bearer token
     When I send GET /domeBridge/v1/searchScope
     Then I receive 401 Unauthorized
+
+  @AC_DOME-6_AC27 @corner @DOME-R04 @A22 @searchDome
+  Scenario: DOME-6 AC27 (corner)
+    Given discovery is enabled
+    And the Bridge holds no DOME search schema in memory
+    And the Schema Manager cannot provide it
+    When the Query Mapper Adapter sends POST /domeBridge/v1/searches with text translation
+    Then it receives 502 Bad Gateway with problem type urn:problem-type:simpl:domeBridge:schemaNotLoaded
+    And no call reaches DOME

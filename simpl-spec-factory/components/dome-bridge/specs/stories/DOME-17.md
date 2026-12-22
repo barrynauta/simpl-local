@@ -10,11 +10,11 @@
 **I want** to withdraw the DOME offering of an AI service,  
 **so that** a decommissioned or no longer published AI service disappears from DOME.
 
-Traces to: DOME-R18, DOME-R20, BP-DOME.12, AD-07, I6, I8, withdrawOffering
+Traces to: DOME-R18, DOME-R20, BP-DOME.12, AD-07, I6, I8, A20, withdrawOffering
 
 ### How
 
-DELETE /domeBridge/v1/offerings/{aiServiceId}. Asynchronous: 202 and state WITHDRAWING; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN, or FAILED with the reason when DOME rejects it or the retries are spent. A record with a domeOfferingId is live, also in FAILED: DELETE retires it in DOME. A record without one may still have been created when the answer of the last create timed out: DELETE looks it up in DOME before it records WITHDRAWN, and retires it when found (step 2, V22; DOME-R18). The lookup is part of the work item and follows the technical error rules of V21; while it runs the state is WITHDRAWING, and when it still fails the record is FAILED with the reason and is not recorded as WITHDRAWN (step 2, A17). Technical errors, rejections, retry delays and lease are as in DOME-15 (V21); 250 seconds is the sum of the delays plus one lease. Refused credentials, or a missing or unreadable secret, give FAILED with attempts 1 and no retry (V2). Offerings have no If-Match (ADR 0001).
+DELETE /domeBridge/v1/offerings/{aiServiceId}. Asynchronous: 202 and state WITHDRAWING; the DOME offering gets lifecycleStatus retired (A6); the record becomes WITHDRAWN, or FAILED with the reason when DOME rejects it or the retries are spent. A 404 from DOME on the retire is not a rejection: DOME no longer knows the offering, so the record becomes WITHDRAWN, with no retry (step 2, A20). A record with a domeOfferingId is live, also in FAILED: DELETE retires it in DOME. A record without one may still have been created when the answer of the last create timed out: DELETE looks it up in DOME before it records WITHDRAWN, and retires it when found (step 2, V22; DOME-R18). The lookup is part of the work item and follows the technical error rules of V21; while it runs the state is WITHDRAWING, and when it still fails the record is FAILED with the reason and is not recorded as WITHDRAWN (step 2, A17). Technical errors, rejections, retry delays and lease are as in DOME-15 (V21); 250 seconds is the sum of the delays plus one lease. Refused credentials, or a missing or unreadable secret, give FAILED with attempts 1 and no retry (V2). Offerings have no If-Match (ADR 0001).
 
 ### Notes
 
@@ -141,3 +141,12 @@ Traces to: DOME-R17, DOME-R18, A17, withdrawOffering, getOffering
 **Then** I receive 202 Accepted with state WITHDRAWING  
 **And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state FAILED with a failureReason and no domeOfferingId  
 **And** the record is never WITHDRAWN and no withdrawal reaches DOME
+
+**AC16 (corner)**  
+Traces to: DOME-R20, A20, withdrawOffering, getOffering  
+**Given** svc-1 has state PUBLISHED  
+**And** DOME answers 404 to the withdrawal  
+**When** I send DELETE /domeBridge/v1/offerings/svc-1  
+**Then** I receive 202 Accepted with state WITHDRAWING  
+**And** GET /domeBridge/v1/offerings/svc-1 later, within 250 seconds, answers state WITHDRAWN  
+**And** DOME received 1 withdrawal

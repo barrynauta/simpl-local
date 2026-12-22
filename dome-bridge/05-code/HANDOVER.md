@@ -77,3 +77,10 @@ From `simpl-spec-factory/`, only after the gate passes:
 ```
 
 The run stops for the gate of step 45: every suite review blocker is fixed or rejected with a reason. The operator reads the report of step 70 before step 7 starts.
+
+## Update 22 Dec 2026, afternoon
+
+- Steps 2, 3 and 4 re-approved after A20 to A22; input refrozen at 3f49e717 plus the approval commit; stub has q and qFields (D6 amended).
+- Gate of step 30 passes on the decisions Barry confirmed; D41, D42 and E7 (30a addendum) wait for his confirmation.
+- Step 12b was not rerun: the 5 new criteria are not in inventory/links.json.
+- The run (steps 40 to 70) is not started; commands as above.

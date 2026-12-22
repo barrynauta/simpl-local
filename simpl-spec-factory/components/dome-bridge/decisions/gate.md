@@ -4,7 +4,7 @@
 
 | Check | Result |
 |---|---|
-| Decisions | 51 (accepted risk 6, follows the specs 9, provisional 36) |
+| Decisions | 54 (accepted risk 6, follows the specs 10, provisional 38) |
 | Blockers closed | 10 of 10 (5 only as accepted risk) |
 | Majors with a default | 42 of 42 |
 | Glossary terms decided | 9 of 9 |
@@ -37,6 +37,13 @@
 - F-005: The look-up by external reference needs a DOME attribute that is not named. The stub has no parameter for it, so no test can tell a found offering from a missin
 - F-006: The content of the DOME credential secret is not defined (path in OpenBao, keys), and neither is how offering writes are authenticated when the environment has 
 
+## Warning: findings closed by more than one decision
+
+Check that these decisions agree.
+
+- B-002: D17, D41
+- F-011: D17, D41
+
 ## Decisions by specification level
 
 Each decision lands at the lowest level that can hold it. A business process changes only when its picture would.
@@ -47,15 +54,15 @@ Each decision lands at the lowest level that can hold it. A business process cha
 | Business process, detailed: failure exits, where the flow ends and who is told | 0 |  |
 | Epic: capability and scope, what is in and out | 0 |  |
 | L0: functional description per feature, screens per role | 0 |  |
-| L1: rules, states, validations, messages | 9 | D7, D16, D17, D18, D20, D21, D24, D33, D39 |
+| L1: rules, states, validations, messages | 10 | D7, D16, D17, D18, D20, D21, D24, D33, D39, D41 |
 | Story criteria: concrete examples, labels and texts | 1 | D22 |
-| OpenAPI: fields, status codes, limits, error format | 10 | D2, D11, D13, D23, D27, D28, D29, D30, D38, D40 |
+| OpenAPI: fields, status codes, limits, error format | 11 | D2, D11, D13, D23, D27, D28, D29, D30, D38, D40, D42 |
 | Non-functional requirements: quality targets | 5 | Q1, Q2, Q3, Q4, Q5 |
 | Outer layer, project-wide: API, coding and security guidelines and the technology stack (libraries, versions, repository layout) | 0 |  |
 | Technical design: security, resilience, logging, integration mechanics | 17 | D3, D4, D5, D6, D8, D9, D10, D12, D14, D15, D19, D25, D26, D31, D32, D36, D37 |
 | Glossary: terms and names | 2 | D34, D35 |
-| Build and test environment only, not a specification | 6 | E1, E2, E3, E4, E5, E6 |
+| Build and test environment only, not a specification | 7 | E1, E2, E3, E4, E5, E6, E7 |
 | How SAIL reads the sources, not a specification | 1 | D1 |
 
-Effect on the business process: changes it 0, confirms a step 5 (D5, D9, D12, D20, D33), failure-path candidates for its owner 2 (D17, D18).
+Effect on the business process: changes it 0, confirms a step 5 (D5, D9, D12, D20, D33), failure-path candidates for its owner 3 (D17, D18, D41).
 

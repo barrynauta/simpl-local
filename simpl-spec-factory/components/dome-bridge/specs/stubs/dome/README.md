@@ -19,7 +19,7 @@ An **operator-approved factory input** (Barry Nauta, 22 Dec 2026). It is **not**
 
 ## Stub only, not from the official file
 
-- The query parameter `q` (text search, D6) and the query filters `name`, `description`, `category.name`, `productSpecification.name` (names from DOME-R09).
+- The query parameters `q` (text search, D6) and `qFields` (the attributes `q` matches, D6), and the query filters `name`, `description`, `category.name`, `productSpecification.name` (names from DOME-R09).
 - The query parameter and property `simplExternalReference` (D15, O6).
 - The property `providerContacts`, an array of open objects (A18, D8). The seed record Translation AI has one.
 - `/oauth2/token` and both security schemes.
@@ -28,11 +28,15 @@ An **operator-approved factory input** (Barry Nauta, 22 Dec 2026). It is **not**
 
 Stub assumption, confirmed by the operator on 22 Dec 2026, until DOME states its own rule.
 
-- The text goes in one parameter, `q`. It matches case-insensitive, contains, against `name`, `description`, `category.name` and `productSpecification.name`: a record matches when any of them contains the text.
+- The text goes in one parameter, `q`. It matches case-insensitive, contains: a record matches when any of the attributes in `qFields` contains the text.
+- `qFields` is a comma-separated list from `name`, `description`, `category.name` and `productSpecification.name`. Default: all four. The Bridge sends the deployment's quick-search attributes (DOME-R09, DOME-6 AC2 and AC21). Another name is outside the contract.
 - The attribute names (`category.name`, `productSpecification.name` and the other fields of the DOME search schema) are equality filters only, exact match.
 - `q` and the equality filters are combined with AND, all with each other.
+- One search attempt is one GET.
 
 Amended 22 Dec 2026 (operator): before, the text went in one parameter per quick-search attribute, so `category.name` and `productSpecification.name` served both as text and as filter.
+
+Amended 22 Dec 2026 (operator): `qFields` added, so the deployment's quick-search attributes reach the stub (DOME-R09).
 
 ## External reference (D15)
 

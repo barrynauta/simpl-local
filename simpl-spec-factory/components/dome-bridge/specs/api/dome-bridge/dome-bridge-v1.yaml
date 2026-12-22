@@ -3,7 +3,8 @@ info:
   title: Simpl-Open DOME Marketplace Bridge
   version: 1.0.0-draft
   description: 'Northbound API of the DOME Marketplace Bridge, a component of the Governance Authority agent. Draft of step 2 of the dome-bridge
-    process. Not exposed outside the agent (DOME-R22). Errors use RFC 9457 problem details (AD-10).
+    process. Not exposed outside the agent (DOME-R22). Errors use RFC 9457 problem details (AD-10), 405, 406 and 415 included.
+    Unknown properties in a request body are ignored.
 
     '
   license:
@@ -31,25 +32,28 @@ paths:
       operationId: listDomeEnvironments
       summary: List the DOME environments declared for this deployment
       description: Federation Manager role (DOME-R23). Environments come from deployment values (AD-09).
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       responses:
         '200':
           description: Declared environments
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DomeEnvironment'
+                $ref: '#/components/schemas/DomeEnvironmentList'
               examples:
                 example:
                   value:
-                  - name: sandbox
-                    baseUrl: https://dome.sandbox.example
-                    tokenUrl: https://dome.sandbox.example/token
+                    items:
+                    - name: sandbox
+                      baseUrl: https://dome.sandbox.example
+                      tokenUrl: https://dome.sandbox.example/token
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/InternalError'
   /discoveryConfiguration:
@@ -58,6 +62,8 @@ paths:
       - discovery
       operationId: getDiscoveryConfiguration
       summary: Read the DOME discovery configuration of the data space
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       responses:
         '200':
           description: The configuration; the ETag header holds its version
@@ -80,6 +86,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/InternalError'
     put:
@@ -88,10 +96,12 @@ paths:
       operationId: putDiscoveryConfiguration
       summary: Enable DOME discovery, or update the configuration
       description: 'Without a stored configuration, creates it (201) and loads the DOME search schema (DOME-R04). With a stored configuration,
-        If-Match with its current version is required (DOME-R02).
+        If-Match with its current version is required (DOME-R02). An If-Match while nothing is stored answers 412 versionMismatch. An update
+        with an environment that is not declared answers 422 unknownEnvironment.
 
         '
       parameters:
+      - $ref: '#/components/parameters/Traceparent'
       - $ref: '#/components/parameters/IfMatchOptional'
       requestBody:
         required: true
@@ -140,8 +150,14 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/UnknownEnvironment'
         '428':
@@ -156,6 +172,7 @@ paths:
       operationId: deleteDiscoveryConfiguration
       summary: Remove the DOME discovery configuration
       parameters:
+      - $ref: '#/components/parameters/Traceparent'
       - $ref: '#/components/parameters/IfMatch'
       responses:
         '204':
@@ -166,6 +183,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '412':
           $ref: '#/components/responses/VersionMismatch'
         '428':
@@ -182,6 +201,8 @@ paths:
         of DOME answers 503 or 502 within the Bridge time limit (AD-05).
 
         '
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       requestBody:
         required: true
         content:
@@ -221,12 +242,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/DiscoveryNotEnabled'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalError'
         '502':
-          $ref: '#/components/responses/DomeError'
+          $ref: '#/components/responses/SearchBadGateway'
         '503':
           $ref: '#/components/responses/DomeUnavailable'
   /searchScope:
@@ -237,6 +264,8 @@ paths:
       summary: Tell the Query Mapper Adapter whether DOME discovery is enabled
       description: Service account of the Query Mapper Adapter only. The adapter keeps the answer at most 60 seconds. When the Bridge is down
         the DOME scope is not offered.
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       responses:
         '200':
           description: Status of the DOME search scope
@@ -252,6 +281,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/InternalError'
   /onboarding:
@@ -260,6 +291,8 @@ paths:
       - onboarding
       operationId: getOnboarding
       summary: Read the onboarding of the data space into DOME
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       responses:
         '200':
           description: Current onboarding
@@ -285,6 +318,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/InternalError'
     post:
@@ -292,6 +327,8 @@ paths:
       - onboarding
       operationId: requestOnboarding
       summary: Request the onboarding of the data space into DOME
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       requestBody:
         required: true
         content:
@@ -329,8 +366,14 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/UnknownEnvironment'
         '500':
@@ -342,6 +385,8 @@ paths:
       - onboarding
       operationId: prepareOnboardingCorrection
       summary: Prepare the answer to a clarification request of DOME; the Federation Manager sends it to DOME (Q14)
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       requestBody:
         required: true
         content:
@@ -373,8 +418,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalError'
   /onboarding/withdrawal:
@@ -384,6 +435,7 @@ paths:
       operationId: withdrawOnboardingRequest
       summary: Withdraw an onboarding request that is still requested or waiting for clarification (DOME-R12)
       parameters:
+      - $ref: '#/components/parameters/Traceparent'
       - $ref: '#/components/parameters/IfMatch'
       responses:
         '200':
@@ -410,6 +462,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
         '412':
@@ -425,6 +479,7 @@ paths:
       operationId: recordOnboardingDecision
       summary: Record the decision DOME took in its portal
       parameters:
+      - $ref: '#/components/parameters/Traceparent'
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
@@ -465,10 +520,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '428':
           $ref: '#/components/responses/VersionRequired'
         '500':
@@ -483,6 +544,7 @@ paths:
         endpoint, the Bridge checks the credentials with a token request (I10); without one it connects without a check (O5). Loads the DOME publication
         schema (DOME-R15).
       parameters:
+      - $ref: '#/components/parameters/Traceparent'
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
@@ -522,10 +584,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/ConnectionRefused'
         '428':
@@ -543,6 +611,7 @@ paths:
       operationId: patchOnboardingProfile
       summary: Prepare a change of the onboarding profile; it stays pending until DOME confirms (DOME-R16)
       parameters:
+      - $ref: '#/components/parameters/Traceparent'
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
@@ -585,16 +654,23 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '428':
           $ref: '#/components/responses/VersionRequired'
         '500':
           $ref: '#/components/responses/InternalError'
       description: The Bridge does not call DOME. The Federation Manager sends the change to DOME and records the answer (recordProfileDecision).
         While a change is pending, a second one answers 409 invalidState.
+        A change with no property, or only with values equal to the current profile, answers 400 badRequest; nothing is stored and the version stays.
   /onboarding/profileDecision:
     post:
       tags:
@@ -604,6 +680,7 @@ paths:
       description: Outside state CONNECTED it answers 409 invalidState. A pending change then stays pending and read only; it
         is removed when a new onboarding is requested (A19).
       parameters:
+      - $ref: '#/components/parameters/Traceparent'
       - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
@@ -646,10 +723,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
         '412':
           $ref: '#/components/responses/VersionMismatch'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '428':
           $ref: '#/components/responses/VersionRequired'
         '500':
@@ -661,6 +744,7 @@ paths:
       operationId: deactivateOnboarding
       summary: Deactivate the onboarding; withdraws published offerings first (Q3)
       parameters:
+      - $ref: '#/components/parameters/Traceparent'
       - $ref: '#/components/parameters/IfMatch'
       responses:
         '202':
@@ -691,6 +775,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
         '412':
@@ -713,6 +799,8 @@ paths:
         and version returns the record while it is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING. In FAILED or WITHDRAWN a POST with the same
         or a new version starts a new attempt (202). A live offering is patched, not created again; after WITHDRAWN a new DOME offering is created.
         While PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING a POST with another version answers 409 invalidState (use PUT when PUBLISHED).
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       requestBody:
         required: true
         content:
@@ -765,8 +853,14 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/PublishConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/MappingFailed'
         '500':
@@ -781,12 +875,15 @@ paths:
       schema:
         type: string
         maxLength: 200
+        pattern: '^[A-Za-z0-9._~-]{1,200}$'
       description: Identifier of the AI service in Simpl-Open; the offering has no identity apart from it
     get:
       tags:
       - offerings
       operationId: getOffering
       summary: Read the publication state of an AI service
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       responses:
         '200':
           description: The offering record
@@ -807,6 +904,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '500':
           $ref: '#/components/responses/InternalError'
     put:
@@ -814,6 +913,8 @@ paths:
       - offerings
       operationId: alignOffering
       summary: Propagate a change or a new version to the DOME offering (DOME-R19)
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       requestBody:
         required: true
         content:
@@ -849,8 +950,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '422':
           $ref: '#/components/responses/MappingFailed'
         '500':
@@ -862,6 +969,8 @@ paths:
       - offerings
       operationId: withdrawOffering
       summary: Withdraw the DOME offering (DOME-R20)
+      parameters:
+      - $ref: '#/components/parameters/Traceparent'
       responses:
         '202':
           description: 'Accepted with state WITHDRAWING. A record without a domeOfferingId is looked up in DOME before it is recorded as WITHDRAWN; a found offering is retired. The lookup is retried on technical errors; when it still fails, the record is FAILED with the reason'
@@ -882,6 +991,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
         '409':
           $ref: '#/components/responses/InvalidState'
         '500':
@@ -899,6 +1010,13 @@ components:
         type: string
         example: '"5"'
   parameters:
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      description: W3C trace context. Its trace id is the correlationId in logs and problem bodies; without it the Bridge starts a new trace
+      schema:
+        type: string
     IfMatch:
       name: If-Match
       in: header
@@ -965,6 +1083,15 @@ components:
           type: string
           format: uri
           description: DOME token endpoint; absent while DOME has not published one (O5)
+    DomeEnvironmentList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomeEnvironment'
     DiscoveryConfigurationInput:
       type: object
       required:
@@ -1012,8 +1139,10 @@ components:
         filters:
           type: object
           description: Field names of the DOME search schema and their values; equality only
+          maxProperties: 20
           additionalProperties:
             type: string
+            maxLength: 500
         page:
           type: integer
           minimum: 0
@@ -1023,6 +1152,7 @@ components:
           minimum: 1
           maximum: 100
           default: 20
+          description: page times size is at most 10000; above that the answer is 400
     SearchResult:
       type: object
       required:
@@ -1089,8 +1219,10 @@ components:
           maxLength: 4000
         documentRefs:
           type: array
+          maxItems: 20
           items:
             type: string
+            maxLength: 2000
     CorrectionPackage:
       type: object
       required:
@@ -1122,6 +1254,7 @@ components:
           - CLARIFICATION_REQUESTED
         domeReference:
           type: string
+          maxLength: 200
         note:
           type: string
           maxLength: 2000
@@ -1132,6 +1265,7 @@ components:
       properties:
         credentialsSecretRef:
           type: string
+          pattern: '^[a-z0-9][a-z0-9-]{0,62}$'
           description: Name of the secret holding the DOME machine credential (AD-08); the secret itself is never sent here
     Onboarding:
       type: object
@@ -1194,12 +1328,16 @@ components:
         aiServiceId:
           type: string
           maxLength: 200
+          pattern: '^[A-Za-z0-9._~-]{1,200}$'
         aiServiceVersion:
           type: string
+          minLength: 1
           maxLength: 50
         description:
           type: object
-          description: The AI service description as published in Simpl-Open; mapped with the DOME publication schema (AD-06)
+          description: The AI service description as published in Simpl-Open; mapped with the DOME publication schema (AD-06). At most 64 KB
+            as serialised JSON
+          maxProperties: 100
           additionalProperties: true
     Offering:
       type: object
@@ -1254,9 +1392,11 @@ components:
         contactEmail:
           type: string
           format: email
+          maxLength: 254
         website:
           type: string
           format: uri
+          maxLength: 2000
     OnboardingRequest:
       allOf:
       - $ref: '#/components/schemas/OnboardingProfile'
@@ -1271,6 +1411,7 @@ components:
             description: Name of a declared DOME environment
     OnboardingProfilePatch:
       type: object
+      minProperties: 1
       properties:
         displayName:
           type: string
@@ -1283,9 +1424,11 @@ components:
         contactEmail:
           type: string
           format: email
+          maxLength: 254
         website:
           type: string
           format: uri
+          maxLength: 2000
           nullable: true
           description: null clears the value (U14)
     ProfileDecision:
@@ -1347,10 +1490,13 @@ components:
       properties:
         aiServiceVersion:
           type: string
+          minLength: 1
           maxLength: 50
         description:
           type: object
-          description: The AI service description as published in Simpl-Open; mapped with the DOME publication schema (AD-06)
+          description: The AI service description as published in Simpl-Open; mapped with the DOME publication schema (AD-06). At most 64 KB
+            as serialised JSON
+          maxProperties: 100
           additionalProperties: true
   responses:
     BadRequest:
@@ -1558,6 +1704,24 @@ components:
                 type: urn:problem-type:simpl:domeBridge:domeError
                 title: DOME answered with an error
                 status: 502
+    SearchBadGateway:
+      description: urn:problem-type:simpl:domeBridge:domeError (no DOME detail is passed on) or urn:problem-type:simpl:domeBridge:schemaNotLoaded
+        (the DOME search schema is not in memory and the Schema Manager cannot provide it; no call reaches DOME)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            domeError:
+              value:
+                type: urn:problem-type:simpl:domeBridge:domeError
+                title: DOME answered with an error
+                status: 502
+            schemaNotLoaded:
+              value:
+                type: urn:problem-type:simpl:domeBridge:schemaNotLoaded
+                title: The DOME schema could not be loaded
+                status: 502
     PublishConflict:
       description: urn:problem-type:simpl:domeBridge:notOnboarded (no connected onboarding) or urn:problem-type:simpl:domeBridge:invalidState
         (the record is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING with another version)
@@ -1576,3 +1740,39 @@ components:
                 type: urn:problem-type:simpl:domeBridge:invalidState
                 title: Not allowed in the current state
                 status: 409
+    NotAcceptable:
+      description: urn:problem-type:simpl:domeBridge:notAcceptable, the Bridge cannot serve the Accept header
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            notAcceptable:
+              value:
+                type: urn:problem-type:simpl:domeBridge:notAcceptable
+                title: The Accept header cannot be served
+                status: 406
+    PayloadTooLarge:
+      description: urn:problem-type:simpl:domeBridge:payloadTooLarge, the request body is larger than 1 MB
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            payloadTooLarge:
+              value:
+                type: urn:problem-type:simpl:domeBridge:payloadTooLarge
+                title: The request body is too large
+                status: 413
+    UnsupportedMediaType:
+      description: urn:problem-type:simpl:domeBridge:unsupportedMediaType, the request media type is not supported
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            unsupportedMediaType:
+              value:
+                type: urn:problem-type:simpl:domeBridge:unsupportedMediaType
+                title: Unsupported request media type
+                status: 415

@@ -34,7 +34,7 @@ Proposed 22 Dec 2026, not yet confirmed by the operator. Built from the step 23b
 | Credential secret | The OpenBao entry secret/dome-bridge/<name> that holds the DOME credential; the Bridge stores only its name (D4, D5). | Onboarding: credentialSecretName (D36), secretRemovalRequired | credentialsSecretRef (the name); secretRemovalRequired | 'DOME credential secret', 'secret reference' for the entry itself | **decided** (D4, D5) |
 | Deactivation | Leaving DOME: withdraw the live offerings, delete the credential secret, end the onboarding. | Onboarding.state | deactivateOnboarding; DEACTIVATING, DEACTIVATED; deactivationFailure | none | agreed |
 | Degraded (DOME part) | DOME failed or was too slow; data space results are still returned. | none (catalogue team) | dome.status DEGRADED; Bridge 502 domeError, 503 domeUnavailable | none | agreed |
-| DOME rejection | A DOME answer that is not a technical error: any 4xx other than 408 and 429, 401 and 403 included. Recorded with its reason, never retried. DOME 'rejects' offerings and onboarding requests and 'refuses' credentials and profile changes. | Offering.failureReason; OnboardingDecision | FAILED with failureReason; REJECTED; REFUSED | 'refuses' for an offering | **decided** (D17, D39) |
+| DOME rejection | A DOME answer that is not a technical error: any 4xx other than 408 and 429, 401 and 403 included. A 404 on a retire is not one: it records WITHDRAWN (D41, proposed). Recorded with its reason, never retried. DOME 'rejects' offerings and onboarding requests and 'refuses' credentials and profile changes. | Offering.failureReason; OnboardingDecision | FAILED with failureReason; REJECTED; REFUSED | 'refuses' for an offering | **decided** (D17, D39; D41 proposed) |
 
 ## States
 
@@ -70,8 +70,8 @@ Deactivation from REQUESTED, CLARIFICATION_REQUESTED, REJECTED, WITHDRAWN, DEACT
 | PUBLISHED | DOME accepted the create or the patch; or the look-up before a retry found it (D16) | |
 | ALIGNING | alignOffering | |
 | WITHDRAWING | withdrawOffering, or the deactivation | |
-| WITHDRAWN | DOME offering retired, or no domeOfferingId and none found by the look-up | |
-| FAILED | a DOME rejection (404 included, D17), or technical retries spent, or a failed look-up, or an unreadable secret | live when it has a domeOfferingId |
+| WITHDRAWN | DOME offering retired, or DOME answers 404 to the retire (D41), or no domeOfferingId and none found by the look-up | |
+| FAILED | a DOME rejection (404 on a patch included, D17; a 404 on a retire records WITHDRAWN, D41), or technical retries spent, or a failed look-up, or an unreadable secret | live when it has a domeOfferingId |
 
 DOME side: a withdrawn offering has lifecycleStatus `retired`. Search results pass on what DOME returns (D7).
 

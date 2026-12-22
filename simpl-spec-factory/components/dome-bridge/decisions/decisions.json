@@ -135,7 +135,7 @@
    "F-001",
    "D-009"
   ],
-  "decision": "Stub assumption until DOME states its matching rule. One search sends one GET /productOffering per attempt (so a timeout with one retry is 2 requests, DOME-6/AC4). The text goes in one query parameter per quick-search attribute, with the attribute name as the parameter name (name, description, category.name, productSpecification.name by default). The DOME stub treats these text parameters as any-of, case-insensitive, contains. Each supported filter of the DOME search schema is sent as an equality parameter; a schema field whose TMF620 property is a reference (category, productSpecification) maps to <field>.name, any other field to the parameter of the same name. Filters combine with the text group by AND. Paging: offset = page x size, limit = size; total comes from X-Total-Count; when that header is missing, total = offset + the number of items returned. The quick-search attribute names stay TMF620 property paths, as configuration values that follow DOME.",
+  "decision": "Stub assumption until DOME states its matching rule. One search sends one GET /productOffering per attempt (so a timeout with one retry is 2 requests, DOME-6/AC4). The text goes in the query parameter q. The attributes that q matches go in the query parameter qFields, a comma-separated list from name, description, category.name and productSpecification.name: the Bridge sends the quick-search attributes of the deployment (DOME-R09; default all four). The DOME stub matches q case-insensitive, contains: a record matches when any attribute in qFields contains the text. The attribute names as parameter names are equality filters only, exact match. Each supported filter of the DOME search schema is sent as such an equality parameter; a schema field whose TMF620 property is a reference (category, productSpecification) maps to <field>.name, any other field to the parameter of the same name. q and the equality filters combine by AND, all with each other. Paging: offset = page x size, limit = size; total comes from X-Total-Count; when that header is missing, total = offset + the number of items returned. The quick-search attribute names stay TMF620 property paths, as configuration values that follow DOME.",
   "options": [
    "one request per quick-search attribute, merged and paged in the Bridge",
    "one request with all attributes, paged by DOME"
@@ -152,7 +152,7 @@
   "level": "design",
   "bp_effect": "none",
   "proposal": "confirmed by Barry, 22 Dec 2026: \"yes\" (to questions 1 to 18 of the gate round)",
-  "amended": "22 Dec 2026, Barry: yes; text in one stub-only parameter q, attribute names are equality filters only; fixes the double use of category.name and productSpecification.name"
+  "amended": "22 Dec 2026, Barry: yes; text in one stub-only parameter q, attribute names are equality filters only; fixes the double use of category.name and productSpecification.name; 22 Dec 2026, Barry: yes; qFields added for DOME-R09"
  },
  {
   "id": "D7",
@@ -422,7 +422,9 @@
   ],
   "level": "l1",
   "bp_effect": "failure-path",
-  "proposal": "confirmed by Barry, 22 Dec 2026: \"yes\" (to questions 1 to 18 of the gate round)"
+  "proposal": "confirmed by Barry, 22 Dec 2026: \"yes\" (to questions 1 to 18 of the gate round)",
+  "refined_by": "D41",
+  "later_change": "D41 (A20): a 404 on a retire records WITHDRAWN, also in a deactivation. A 404 on a patch stays FAILED as written here."
  },
  {
   "id": "D18",
@@ -1210,5 +1212,73 @@
   "level": "environment",
   "bp_effect": "none",
   "proposal": "confirmed by Barry, 22 Dec 2026: \"yes\" (to questions 1 to 18 of the gate round)"
+ },
+ {
+  "id": "D41",
+  "topic": "DOME answers 404 to a retire",
+  "closes": [
+   "F-011",
+   "B-002"
+  ],
+  "decision": "A 404 from DOME on a retire records WITHDRAWN, with no retry and no failureReason. It applies to every retire: withdrawOffering from PUBLISHED or FAILED, the retire of an offering found by the look-up, and a deactivation, which goes on. The audit result is success, and the 404 does not count as a failure for the circuit. A 404 on a patch stays a rejection (D17): FAILED, 'offering unknown in DOME (404)'. Refines D17.",
+  "options": [
+   "WITHDRAWN (approved step 2, A20)",
+   "FAILED, as D17 had it"
+  ],
+  "basis": "Step 2 A20 (Barry: yes), section 3.3, V21, DOME-17/AC16. D17 proposed this change back to step 02 and step 2 has now taken it. More recent approved statement wins (source hierarchy 1).",
+  "status": "follows the specs",
+  "kind": "follows the specs",
+  "route": "Barry",
+  "owner_question": "Confirm that D41 replaces the retire part of D17.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "l1",
+  "bp_effect": "failure-path",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "D42",
+  "topic": "Where the Accept check (406) sits in the order of checks",
+  "closes": [],
+  "decision": "The Bridge checks Accept together with size and media type: 401, 403, 413, 415, 406, then 400 and the rest of D23. The 406 is answered before any read or change: nothing is stored, no call leaves the Bridge and no work item is created. It applies to every operation, also those that answer 204 without a body (deleteDiscoveryConfiguration), and needs no existing resource or If-Match. A request without an Accept header, or with */* or application/json, is served. The audit entry of a refused changing call has result failure (D25). Refines D23 and D38.",
+  "options": [
+   "check Accept before any work",
+   "check Accept when the answer is written (a change could happen and then answer 406; a 204 operation would not answer 406)"
+  ],
+  "basis": "DOME-2/AC13 asks 406 from all 19 operations with no other preconditions; D23 does not place 406. No finding: a changed criterion after step 30.",
+  "status": "provisional",
+  "kind": "factory default",
+  "route": "Barry",
+  "owner_question": "Confirm that 406 is checked before any work, 204 operations included.",
+  "affects": [
+   "api",
+   "tests"
+  ],
+  "level": "contract",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
+ },
+ {
+  "id": "E7",
+  "topic": "Test setup for a schema that is not in memory",
+  "closes": [],
+  "decision": "For criteria that need a Bridge without a DOME schema in memory (DOME-6/AC27, DOME-16/AC6): first set the state through the API (discovery enabled, or an offering PUBLISHED), then reset the Schema Manager stub so it holds no schema, then restart only the Bridge container with a stack.sh command (schema-forget). PostgreSQL keeps the state; the Bridge reads the schemas on start and gets 404 (D12, D13). The test waits for readiness before it sends the request. The Bridge offers no test endpoint to clear its memory.",
+  "options": [
+   "restart the Bridge with an empty Schema Manager stub",
+   "a test-only endpoint that clears the schema cache"
+  ],
+  "basis": "DOME-6/AC27, DOME-16/AC6, D12, D13, E3, E5. A black-box test cannot clear the memory of a running Bridge. No finding: environment choice.",
+  "status": "provisional",
+  "kind": "environment choice",
+  "route": "Barry",
+  "owner_question": "Confirm a Bridge restart as test setup, and no test endpoint.",
+  "affects": [
+   "tests"
+  ],
+  "level": "environment",
+  "bp_effect": "none",
+  "proposal": "proposed 22 Dec 2026, not yet confirmed"
  }
 ]

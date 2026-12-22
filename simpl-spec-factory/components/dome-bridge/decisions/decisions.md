@@ -39,7 +39,7 @@ One error format for the whole component: RFC 9457 problem details, `application
 
 | Id | Topic | Decision | Status | Closes |
 |---|---|---|---|---|
-| D6 | DOME query | One GET per attempt; text in one parameter per quick-search attribute (stub: any-of, case-insensitive, contains); filters as equality, reference fields as <field>.name; AND with the text; offset and limit; total from X-Total-Count. Amended 22 Dec 2026 (Barry: yes): text in one stub-only parameter q; attribute names are equality filters only. | accepted risk (DOME matching rule) | F-001, D-009 |
+| D6 | DOME query | One GET per attempt; text in q, the attributes it matches in qFields (the deployment's quick-search attributes, DOME-R09; default all four; stub: any-of, case-insensitive, contains); attribute names are equality filters only, reference fields as <field>.name; AND between q and the filters; offset and limit; total from X-Total-Count. Amended 22 Dec 2026 (Barry: yes); qFields added the same day for DOME-R09. | accepted risk (DOME matching rule) | F-001, D-009 |
 | D7 | Retired offerings | Returned as DOME returns them; no filtering. | provisional | F-003 |
 | D8 | Contact points | Stub-only providerContacts array, copied unchanged (A18 holds). | accepted risk (A18) | F-002 |
 | D9 | Search retries | Retry once on timeout, connection error, 408, 429, 5xx; then 503 for no answer or open circuit, 502 for an HTTP error. | provisional | F-013 |
@@ -113,6 +113,16 @@ One error format for the whole component: RFC 9457 problem details, `application
 
 Short times for black-box tests: tokens of 5 seconds (dome-tests-short), retry delays 2, 4, 8 seconds and a lease of 15 seconds, circuit open 30 seconds. Stubs that keep state: DOME and Schema Manager (E3).
 
+## Added after the input refreeze (22 Dec 2026): proposals, not yet confirmed
+
+The changed criteria and OpenAPI (A20 to A22) were read against D1 to D40, E1 to E6 and Q1 to Q5. The other changes are already settled: D11, D23, D27, D29, D30, D31, D38 and D40. The confirmation at the top of this file does not cover the rows below.
+
+| Id | Topic | Decision | Status | Closes |
+|---|---|---|---|---|
+| D41 | 404 on a retire | WITHDRAWN, no retry, also in a deactivation; 404 on a patch stays FAILED. Refines D17 (A20). | follows the specs | F-011, B-002 |
+| D42 | Order of the 406 check | 401, 403, 413, 415, 406, then 400; before any work, 204 operations included. Refines D23 and D38. | provisional | none (DOME-2/AC13) |
+| E7 | Schema not in memory in tests | Reset the Schema Manager stub, then restart only the Bridge (stack.sh schema-forget); no test endpoint. | provisional (environment) | none (DOME-6/AC27, DOME-16/AC6) |
+
 ## Quality targets
 
 | Id | Characteristic | Measure and target | Condition | Source |
@@ -138,3 +148,4 @@ Short times for black-box tests: tokens of 5 seconds (dome-tests-short), retry d
 11. **Step 02 OpenAPI carries (D30, D11, D40):** listDomeEnvironments as an object with items; 502 schemaNotLoaded on searchDome; the limits and patterns.
 12. **Barry, defaults to confirm:** check order (D23), versions (D24), audit format (D25), dependency failures (D26), limits (D27), aiServiceId pattern (D28), empty patch (D29), traceparent (D31), unknown properties ignored (D38), the prepared onboarding request (D33, DOME O4 later), wording 'live offering' in DOME-R17 and the UI text (D34, back to steps 01 and 04), quality targets Q1 to Q5.
 13. **Barry, input scan (D1):** confirm I-001 to I-004 as false positives.
+14. **Barry, proposals after the refreeze (D41, D42, E7):** D41 replaces the retire part of D17 (question 7 is answered by A20); 406 before any work; a Bridge restart as test setup.

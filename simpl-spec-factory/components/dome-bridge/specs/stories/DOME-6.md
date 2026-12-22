@@ -14,7 +14,7 @@ Traces to: DOME-R04, DOME-R05, DOME-R06, DOME-R07, DOME-R08, DOME-R09, DOME-R10,
 
 ### How
 
-POST /domeBridge/v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema (advanced search, DOME-R27). A criterion that is not a field of the DOME search schema is dropped and named in unsupportedCriteria; a 400 is for malformed requests only. GET /domeBridge/v1/searchScope tells the Query Mapper Adapter whether discovery is enabled. DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row. One failure is one DOME call attempt that times out, cannot connect or gets a 5xx; a 4xx is not a failure (step 2, V23). The Bridge answers within 10.5 seconds when DOME does not answer (V8).
+POST /domeBridge/v1/searches with the Query Mapper Adapter service account. The Bridge queries TMF620 productOffering with the quick-search attributes and the filters of the DOME search schema (advanced search, DOME-R27). A criterion that is not a field of the DOME search schema is dropped and named in unsupportedCriteria; a 400 is for malformed requests only. When the DOME search schema is not in memory and the Schema Manager cannot provide it, the answer is 502 schemaNotLoaded and no call reaches DOME (step 2, A22). GET /domeBridge/v1/searchScope tells the Query Mapper Adapter whether discovery is enabled. DOME limits from Q6: 5 seconds per call, 1 retry, circuit open for 30 seconds after 5 failures in a row. One failure is one DOME call attempt that times out, cannot connect or gets a 5xx; a 4xx is not a failure (step 2, V23). The Bridge answers within 10.5 seconds when DOME does not answer (V8).
 
 ### Notes
 
@@ -217,3 +217,12 @@ Traces to: DOME-R22, getSearchScopeStatus
 **Given** I send no bearer token  
 **When** I send GET /domeBridge/v1/searchScope  
 **Then** I receive 401 Unauthorized
+
+**AC27 (corner)**  
+Traces to: DOME-R04, A22, searchDome  
+**Given** discovery is enabled  
+**And** the Bridge holds no DOME search schema in memory  
+**And** the Schema Manager cannot provide it  
+**When** the Query Mapper Adapter sends POST /domeBridge/v1/searches with text translation  
+**Then** it receives 502 Bad Gateway with problem type urn:problem-type:simpl:domeBridge:schemaNotLoaded  
+**And** no call reaches DOME

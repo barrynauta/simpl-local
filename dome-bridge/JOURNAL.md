@@ -199,3 +199,8 @@ Barry approved step 4 (UX and UI) on 22 Dec 2026 ("yes to all"), after round 1 o
 - Steps 5 to 7 have started in the factory: the dome-bridge component holds a frozen copy of steps 1 to 4, so it must be refreshed from the changed steps (a new input set and a new run).
 - Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, DOME-R22); check_criteria 0 errors; check_files 0 errors; gherkin.py --check 0 errors (23 features, 282 scenarios).
 - Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 23 stories (P1 9, P2 11, P3 3), 282 criteria (89 main, 193 corner), 163 texts; step 1 questions 15 answered, 0 open; step 2 questions 22 answered, 0 open; step 3 questions 7 answered, 0 open; step 4 questions 17 answered, 0 open.
+
+## 22 Dec 2026, afternoon: steps 2 and 3 re-approved
+
+A20 to A22 (factory gate round) carried into steps 2 and 3. Barry accepted the carrier choices (AC11 to AC13 on DOME-2, D40 read widely, 406 on all operations, 415 on operations with a body, PublicationConnection in the CDM, deactivation counts a 404 retire as withdrawn) and re-approved steps 2 and 3 ("yes"). Step 4 shows stale because an earlier step changed; it waits for Barry.
+Step 4 re-approved by Barry ("yes"), unchanged: A20 to A22 touch no screen or text.

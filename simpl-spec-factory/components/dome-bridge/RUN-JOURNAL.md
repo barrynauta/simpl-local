@@ -59,3 +59,32 @@ Barry, 22 Dec 2026: "1 all 2 add a stub contract 3 ok 4 move it up 5 go".
 ## 22 Dec 2026: D6 amended in the stub contract, confirmed by Barry
 
 - D6: the text goes in one stub-only parameter `q`; the attribute names are equality filters only. Changed: `specs/stubs/dome/` (contract, README); sha256 in `specs/SOURCES.json` recomputed.
+
+## 22 Dec 2026: qFields added to the stub contract (D6), confirmed by Barry
+
+- D6: stub-only query parameter `qFields` names the attributes `q` matches (default all four), so the Bridge can send the deployment's quick-search attributes (DOME-R09, DOME-6 AC2 and AC21). D6 text in `decisions.json` and `decisions.md` rewritten to the current rule.
+- Changed: `specs/stubs/dome/` (contract, README). The seed records did not change. OpenAPI and the 4 seed records validated.
+
+## 22 Dec 2026: input refrozen (step 10 again, after A20 to A22)
+
+- Steps 2 and 3 changed (A20 to A22) and were approved again. 13 changed files of steps 1 to 4 copied again into `specs/`, same layout; nothing edited by hand. Steps 1 and 4 did not change. The stub files stay.
+- sha256 of all files in `specs/SOURCES.json` recomputed. `local_source` commit: 3f49e717c208b9dbe48b9749e4570545912daff3. The approval (`validation/approvals.json`) is not committed yet: the approved files are those of the next commit on the branch. The spec files themselves are unchanged in the working tree against this commit.
+
+## 22 Dec 2026: all-checks on the refrozen input
+
+| Step | Output |
+|---|---|
+| 12a inventory | 16 stories, 222 live criteria, 0 incomplete; 3 APIs, 24 operations; 12 process steps; 43 extraction issues |
+| 20a criteria | 10 pointers on 10 criteria; 222 info lines |
+| 21a API | 10 script findings in 76 places (more places: the `traceparent` header, API-23, SHOULD) |
+| 22a process | 0 findings; 12 of 12 steps covered |
+| 23a domain | 3 script findings |
+| 29 feedback | 74 findings (8 blocker, 40 major, 26 minor), same ids as before; 5 new criteria have no link yet (links.json of step 12b not rerun) |
+| 30b gate | PASSED |
+
+The agent reviews (10a to 23b) were not run again.
+
+## 22 Dec 2026: step 30a addendum (proposals)
+
+- The scripts gave no new blocker or major. The changed criteria and OpenAPI gave three points: D41 (404 on a retire records WITHDRAWN, A20; `refined_by` set on D17), D42 (order of the 406 check), E7 (restart of the Bridge for "schema not in memory"). All three are proposals, not yet confirmed. No earlier decision text changed; `decisions.md` and `glossary.md` updated.
+- 30b gate after them: PASSED; 54 decisions; blockers open 0; majors without default 0; findings with several decisions 2 (F-011 and B-002, D17 and D41, expected).
