@@ -92,3 +92,16 @@ One entry per event, newest last. Entries are never rewritten; a correction is a
 - Steps 4 to 7 not started: no factory component to refresh.
 - Checks: check_ids 0 errors, 2 warnings (coverage exceptions DOME-R24 and patchOnboardingProfile 400 now show as not needed; kept); check_criteria 0 errors; check_files 0 errors. gherkin.py --check not run.
 - Counts after carrying: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 19 stories (P1 9, P2 7, P3 3), 174 criteria (67 main, 107 corner); step 1 questions 15 answered, 0 open; step 2 questions 11 answered, 5 open (A12 to A16); step 3 questions 7 open.
+
+## Step 2 questions A12 to A16 carried (22 Dec 2026)
+
+- Answers carried: A12 to A16, approved by the architect (Barry) on 22 Dec 2026 ("yes", each proposed answer as written).
+- Step 2: ARCHITECTURE.md (3.2 the "Open" paragraph replaced by the A14 and A15 rules; 3.3 diagram, text and state by operation table; sequences 4.5 and 4.6; idempotency mechanism; AD-07); openapi/dome-bridge-v1.yaml (descriptions of publishOffering, PublishConflict, patchOnboardingProfile and deactivateOnboarding; no path, schema or response code changed); QUESTIONS.md (new O6).
+- Step 3: DOME-13 (How, new AC14); DOME-14 (How, new AC12 to AC15); DOME-15 (How, AC11, AC13 and AC16 made exact, new AC17 to AC20); README.md (criteria counts).
+- Not changed: step 1 (no answer needs it); CDM.md (the external reference is a technical identifier, and an offering still has at most one current DOME offering); adr/0001-offering-concurrency.md; DECISIONS.md.
+- New open item with another owner: O6 (DOME initiative: the TMF620 attribute for the external reference, A16). The attribute name stays open.
+- Consequences taken from two answers together, for the architect to confirm: a retired offering does not count as found at the look up before a retried create (A13, A16); a record published again after Withdrawn holds the id of the new DOME offering only (A13).
+- No new questions.
+- Steps 4 to 7 not started: no factory component to refresh.
+- Checks: check_ids 0 errors, 2 warnings (the same coverage exceptions as before: DOME-R24, patchOnboardingProfile 400); check_criteria 0 errors; check_files 0 errors. gherkin.py not run.
+- Counts: 27 requirements, 12 process steps, 12 decisions (AD), 10 interfaces, 24 operations, 19 stories (P1 9, P2 7, P3 3), 183 criteria (67 main, 116 corner); step 1 questions 15 answered, 0 open; step 2 questions 16 answered, 0 open; step 3 questions 7 open.

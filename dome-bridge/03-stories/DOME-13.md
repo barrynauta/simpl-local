@@ -14,7 +14,7 @@ Traces to: DOME-R16, DOME-R23, BP-DOME.09, I5, patchOnboardingProfile, recordPro
 
 ### How
 
-PATCH /domeBridge/v1/onboarding/profile (JSON merge patch) with If-Match. Allowed in state CONNECTED only. The Bridge prepares the change and shows it as pending (profileChange); it does not call DOME. The Federation Manager sends it to DOME and records the answer with POST /domeBridge/v1/onboarding/profileDecision (CONFIRMED or REFUSED) and If-Match. The change is applied only when confirmed (DOME-R16); a refusal leaves the profile unchanged and is shown. A second change while one is pending is open (A15).
+PATCH /domeBridge/v1/onboarding/profile (JSON merge patch) with If-Match. Allowed in state CONNECTED only. The Bridge prepares the change and shows it as pending (profileChange); it does not call DOME. The Federation Manager sends it to DOME and records the answer with POST /domeBridge/v1/onboarding/profileDecision (CONFIRMED or REFUSED) and If-Match. The change is applied only when confirmed (DOME-R16); a refusal leaves the profile unchanged and is shown. A second change while one is pending answers 409 invalidState until the answer to the first is recorded (A15).
 
 Priority: P2
 
@@ -120,3 +120,12 @@ Traces to: patchOnboardingProfile
 **And** the data space has no onboarding  
 **When** I send PATCH /domeBridge/v1/onboarding/profile with displayName Energy Data Space EU and If-Match "1"  
 **Then** I receive 404 Not Found
+
+**AC14 (corner)**  
+Traces to: DOME-R16, A15, patchOnboardingProfile  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED and version 5  
+**And** a change of displayName to Energy Data Space EU is pending  
+**When** I send PATCH /domeBridge/v1/onboarding/profile with displayName Energy Data Space Europe and If-Match "5"  
+**Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState  
+**And** the pending change still holds displayName Energy Data Space EU

@@ -14,7 +14,7 @@ Traces to: DOME-R14, DOME-R17, DOME-R20, DOME-R23, BP-DOME.10, AD-07, AD-08, I5,
 
 ### How
 
-POST /domeBridge/v1/onboarding/deactivation with If-Match. The answer is 202 with state DEACTIVATING; the result is read with GET /domeBridge/v1/onboarding. The Bridge first withdraws every live offering (one with a domeOfferingId that is not WITHDRAWN); if one withdrawal fails, the onboarding goes back to CONNECTED and deactivationFailure names the remaining offerings (Q3). Publish and align are refused while DEACTIVATING. After the withdrawals the Bridge deletes the secret in OpenBao and removes the reference (DOME-R14); if it may not delete, the Federation Manager removes the secret by hand (BP-DOME.10). Offerings that are being published, aligned or withdrawn when deactivation starts are open (A14).
+POST /domeBridge/v1/onboarding/deactivation with If-Match. The answer is 202 with state DEACTIVATING; the result is read with GET /domeBridge/v1/onboarding. The Bridge first withdraws every live offering (one with a domeOfferingId that is not WITHDRAWN); if one withdrawal fails, the onboarding goes back to CONNECTED and deactivationFailure names the remaining offerings (Q3). Publish and align are refused while DEACTIVATING. After the withdrawals the Bridge deletes the secret in OpenBao and removes the reference (DOME-R14); if it may not delete, the Federation Manager removes the secret by hand (BP-DOME.10). An offering that is PUBLISHING, ALIGNING or WITHDRAWING when deactivation starts first ends that work; then the Bridge withdraws it if it is live (A14).
 
 ### Notes
 
@@ -125,3 +125,52 @@ Traces to: deactivateOnboarding
 **And** the data space has no onboarding  
 **When** I send POST /domeBridge/v1/onboarding/deactivation with If-Match "1"  
 **Then** I receive 404 Not Found
+
+**AC12 (corner)**  
+Traces to: DOME-R17, A14, deactivateOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**And** svc-1 has state PUBLISHING  
+**And** DOME accepts the offering and later its withdrawal  
+**When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
+**Then** I receive 202 Accepted with state DEACTIVATING  
+**And** the Bridge sends no withdrawal for svc-1 before the publication has ended  
+**And** svc-1 later has state WITHDRAWN  
+**And** its DOME offering has lifecycleStatus retired  
+**And** the onboarding later has state DEACTIVATED
+
+**AC13 (corner)**  
+Traces to: DOME-R17, A14, deactivateOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**And** svc-1 has state ALIGNING  
+**And** DOME accepts the change and later the withdrawal  
+**When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
+**Then** I receive 202 Accepted with state DEACTIVATING  
+**And** the Bridge sends no withdrawal for svc-1 before the alignment has ended  
+**And** svc-1 later has state WITHDRAWN  
+**And** the onboarding later has state DEACTIVATED
+
+**AC14 (corner)**  
+Traces to: DOME-R17, A14, deactivateOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**And** svc-1 has state WITHDRAWING  
+**And** DOME accepts the withdrawal  
+**When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
+**Then** I receive 202 Accepted with state DEACTIVATING  
+**And** svc-1 later has state WITHDRAWN  
+**And** DOME receives one withdrawal for svc-1  
+**And** the onboarding later has state DEACTIVATED
+
+**AC15 (corner)**  
+Traces to: DOME-R17, A14, deactivateOnboarding  
+**Given** I am authenticated with the Federation Manager role  
+**And** the onboarding has state CONNECTED  
+**And** svc-1 has state PUBLISHING  
+**And** DOME rejects the offering  
+**When** I send POST /domeBridge/v1/onboarding/deactivation with the current If-Match  
+**Then** I receive 202 Accepted with state DEACTIVATING  
+**And** svc-1 later has state FAILED with no domeOfferingId  
+**And** no withdrawal for svc-1 reaches DOME  
+**And** the onboarding later has state DEACTIVATED

@@ -594,6 +594,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
       description: The Bridge does not call DOME. The Federation Manager sends the change to DOME and records the answer (recordProfileDecision).
+        While a change is pending, a second one answers 409 invalidState.
   /onboarding/profileDecision:
     post:
       tags:
@@ -697,7 +698,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
       description: 'Asynchronous. The onboarding is DEACTIVATING while the offerings are withdrawn; publish and align are refused. Read the result
-        with getOnboarding: DEACTIVATED, or CONNECTED with deactivationFailure.'
+        with getOnboarding: DEACTIVATED, or CONNECTED with deactivationFailure. Offerings that are PUBLISHING, ALIGNING or WITHDRAWING first end
+        that work; then each live one is withdrawn.'
   /offerings:
     post:
       tags:
@@ -705,8 +707,9 @@ paths:
       operationId: publishOffering
       summary: Publish a data space AI service as a DOME offering
       description: Service account of the GA AI services (A4). Asynchronous (AD-07). One record per AI service. A repeated POST for the same aiServiceId
-        and version returns the record while it is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING; in FAILED or WITHDRAWN it starts a new attempt.
-        A live offering is patched, not created again. A POST with another version answers 409 invalidState (use PUT).
+        and version returns the record while it is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING. In FAILED or WITHDRAWN a POST with the same
+        or a new version starts a new attempt (202). A live offering is patched, not created again; after WITHDRAWN a new DOME offering is created.
+        While PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING a POST with another version answers 409 invalidState (use PUT when PUBLISHED).
       requestBody:
         required: true
         content:
@@ -1537,7 +1540,7 @@ components:
                 status: 502
     PublishConflict:
       description: urn:problem-type:simpl:domeBridge:notOnboarded (no connected onboarding) or urn:problem-type:simpl:domeBridge:invalidState
-        (a record exists with another version; use PUT)
+        (the record is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING with another version)
       content:
         application/problem+json:
           schema:

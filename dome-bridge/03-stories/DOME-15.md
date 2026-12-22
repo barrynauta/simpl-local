@@ -14,7 +14,7 @@ Traces to: DOME-R18, DOME-R21, BP-DOME.11, AD-06, AD-07, I6, I8, publishOffering
 
 ### How
 
-POST /domeBridge/v1/offerings with the service account of the GA AI services (role dome-publisher, A4). Asynchronous: 202 and state PUBLISHING; the state is read with GET /domeBridge/v1/offerings/{aiServiceId}. One record per AI service. A repeated request for the same aiServiceId and aiServiceVersion returns the record while it is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING; in FAILED or WITHDRAWN it starts a new attempt (202), and a live offering is patched, not created again. Another version answers 409 invalidState (use PUT); A12 is open for FAILED and WITHDRAWN. The work is a persisted item with a lease; before a create is retried the Bridge looks the offering up in DOME (A16). Retries from Q11: up to 3, with increasing delay, for technical errors only. A rejection by DOME is recorded with its reason and not retried (DOME-R18).
+POST /domeBridge/v1/offerings with the service account of the GA AI services (role dome-publisher, A4). Asynchronous: 202 and state PUBLISHING; the state is read with GET /domeBridge/v1/offerings/{aiServiceId}. One record per AI service. A repeated request for the same aiServiceId and aiServiceVersion returns the record while it is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING; in FAILED or WITHDRAWN a request with the same or a new version starts a new attempt (202) (A12). A live offering is patched, not created again; after WITHDRAWN the Bridge creates a new DOME offering and the retired one stays retired (A13). While the record is PUBLISHING, PUBLISHED, ALIGNING or WITHDRAWING, another version answers 409 invalidState (use PUT when PUBLISHED). The work is a persisted item with a lease; before a create is retried the Bridge looks the offering up in DOME by the data space and aiServiceId, held in the TMF620 attribute the DOME initiative names (A16; the attribute name is open, O6). A retired offering does not count as found (A13). Retries from Q11: up to 3, with increasing delay, for technical errors only. A rejection by DOME is recorded with its reason and not retried (DOME-R18).
 
 ### Notes
 
@@ -105,12 +105,14 @@ Traces to: DOME-R18, publishOffering
 **Then** I receive 202 Accepted with state PUBLISHING
 
 **AC11 (corner)**  
-Traces to: DOME-R18, publishOffering  
+Traces to: DOME-R18, A13, publishOffering  
 **Given** the onboarding has state CONNECTED  
 **And** I call with the service account of the GA AI services  
 **And** svc-1 version 1.0 has state WITHDRAWN  
 **When** I send POST /domeBridge/v1/offerings for svc-1 version 1.0 with a valid description  
-**Then** I receive 202 Accepted with state PUBLISHING
+**Then** I receive 202 Accepted with state PUBLISHING  
+**And** the Bridge creates a new DOME offering  
+**And** the retired DOME offering stays retired
 
 **AC12 (corner)**  
 Traces to: DOME-R18, DOME-R19, publishOffering  
@@ -125,7 +127,7 @@ Traces to: DOME-R18, DOME-R19, publishOffering
 Traces to: DOME-R19, publishOffering  
 **Given** the onboarding has state CONNECTED  
 **And** I call with the service account of the GA AI services  
-**And** svc-1 has a record with version 1.0  
+**And** svc-1 has a record with version 1.0 in state PUBLISHED  
 **When** I send POST /domeBridge/v1/offerings for svc-1 version 1.1 with a valid description  
 **Then** I receive 409 Conflict with problem type urn:problem-type:simpl:domeBridge:invalidState
 
@@ -155,5 +157,42 @@ Traces to: DOME-R18, AD-07, publishOffering
 **And** I call with the service account of the GA AI services  
 **And** DOME created the offering for svc-1 but the answer timed out  
 **When** the Bridge retries  
-**Then** it first looks the offering up in DOME by the stable external reference  
+**Then** it first looks the offering up in DOME by the data space and aiServiceId in the external reference attribute  
 **And** DOME holds one offering for svc-1
+
+**AC17 (corner)**  
+Traces to: DOME-R18, A12, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 version 1.0 has state FAILED with no domeOfferingId  
+**When** I send POST /domeBridge/v1/offerings for svc-1 version 1.1 with a valid description  
+**Then** I receive 202 Accepted with state PUBLISHING and aiServiceVersion 1.1
+
+**AC18 (corner)**  
+Traces to: DOME-R19, A12, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 version 1.0 has state FAILED with a domeOfferingId  
+**When** I send POST /domeBridge/v1/offerings for svc-1 version 1.1 with a valid description  
+**Then** I receive 202 Accepted with state PUBLISHING and aiServiceVersion 1.1  
+**And** the Bridge patches that DOME offering and creates no new one
+
+**AC19 (corner)**  
+Traces to: DOME-R18, A12, A13, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 version 1.0 has state WITHDRAWN  
+**When** I send POST /domeBridge/v1/offerings for svc-1 version 1.1 with a valid description  
+**Then** I receive 202 Accepted with state PUBLISHING and aiServiceVersion 1.1  
+**And** the Bridge creates a new DOME offering  
+**And** the retired DOME offering stays retired
+
+**AC20 (corner)**  
+Traces to: A13, A16, AD-07, publishOffering  
+**Given** the onboarding has state CONNECTED  
+**And** I call with the service account of the GA AI services  
+**And** svc-1 was published and then withdrawn  
+**And** it is published again, DOME creates the new offering and the answer times out  
+**When** the Bridge retries  
+**Then** the look up by the external reference takes the new offering, not the retired one  
+**And** DOME holds one offering for svc-1 that is not retired
