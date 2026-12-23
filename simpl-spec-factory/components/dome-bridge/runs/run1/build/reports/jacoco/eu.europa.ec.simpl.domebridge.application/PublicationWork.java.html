@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PublicationWork.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.application</a> &gt; <span class="el_source">PublicationWork.java</span></div><h1>PublicationWork.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.application;
+
+import eu.europa.ec.simpl.domebridge.application.DomeAccess.CredentialsUnavailableException;
+import eu.europa.ec.simpl.domebridge.application.port.AuditLog;
+import eu.europa.ec.simpl.domebridge.application.port.DomeCatalogue;
+import eu.europa.ec.simpl.domebridge.application.port.DomeException;
+import eu.europa.ec.simpl.domebridge.application.port.OfferingRepository;
+import eu.europa.ec.simpl.domebridge.application.port.OnboardingRepository;
+import eu.europa.ec.simpl.domebridge.application.port.WorkItemRepository;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties.Environment;
+import eu.europa.ec.simpl.domebridge.domain.Offering;
+import eu.europa.ec.simpl.domebridge.domain.OfferingState;
+import eu.europa.ec.simpl.domebridge.domain.Onboarding;
+import eu.europa.ec.simpl.domebridge.domain.PublicationConnection;
+import eu.europa.ec.simpl.domebridge.domain.WorkItem;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.support.TransactionOperations;
+
+/**
+ * Does one try of a publication, alignment or withdrawal on DOME and records the result (AD-07). Technical errors are
+ * retried with increasing delay, a rejection is not. Before a create is retried, and before FAILED is recorded for a
+ * create whose answer was lost, the DOME offering is looked up by its external reference (V22, A17).
+ */
+@Component
+class PublicationWork {
+
+<span class="fc" id="L38">    private static final Logger LOG = LoggerFactory.getLogger(PublicationWork.class);</span>
+<span class="fc" id="L39">    private static final Set&lt;Integer&gt; CREDENTIAL_STATUSES = Set.of(401, 403);</span>
+    private static final int NOT_FOUND = 404;
+
+    private final OfferingRepository offerings;
+    private final OnboardingRepository onboardings;
+    private final WorkItemRepository workItems;
+    private final DomeCatalogue dome;
+    private final DomeAccess access;
+    private final AuditLog audit;
+    private final TransactionOperations transaction;
+    private final DomeProperties properties;
+    private final Clock clock;
+
+    PublicationWork(
+            OfferingRepository offerings,
+            OnboardingRepository onboardings,
+            WorkItemRepository workItems,
+            DomeCatalogue dome,
+            DomeAccess access,
+            AuditLog audit,
+            TransactionOperations transaction,
+            DomeProperties properties,
+<span class="fc" id="L61">            Clock clock) {</span>
+<span class="fc" id="L62">        this.offerings = offerings;</span>
+<span class="fc" id="L63">        this.onboardings = onboardings;</span>
+<span class="fc" id="L64">        this.workItems = workItems;</span>
+<span class="fc" id="L65">        this.dome = dome;</span>
+<span class="fc" id="L66">        this.access = access;</span>
+<span class="fc" id="L67">        this.audit = audit;</span>
+<span class="fc" id="L68">        this.transaction = transaction;</span>
+<span class="fc" id="L69">        this.properties = properties;</span>
+<span class="fc" id="L70">        this.clock = clock;</span>
+<span class="fc" id="L71">    }</span>
+
+    /** One try of the work. */
+    void process(WorkItem item) {
+<span class="fc" id="L75">        new Attempt(item).run();</span>
+<span class="fc" id="L76">    }</span>
+
+    /** The state of one try: the work item and the offering record as they are stored now. */
+    private final class Attempt {
+
+        private WorkItem item;
+        private Offering offering;
+        private Environment environment;
+<span class="fc" id="L84">        private Instant started = clock.instant();</span>
+
+<span class="fc" id="L86">        Attempt(WorkItem item) {</span>
+<span class="fc" id="L87">            this.item = item;</span>
+<span class="fc" id="L88">        }</span>
+
+        void run() {
+<span class="fc" id="L91">            offering = offerings.find(item.aiServiceId()).orElseThrow().withAttempts(item.attempts());</span>
+<span class="fc" id="L92">            Optional&lt;Environment&gt; declared = properties.environment(offering.environment());</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">            if (declared.isEmpty()) {</span>
+<span class="nc" id="L94">                fail(&quot;the DOME environment &quot; + offering.environment() + &quot; is no longer declared&quot;);</span>
+<span class="nc" id="L95">                return;</span>
+            }
+<span class="fc" id="L97">            environment = declared.get();</span>
+<span class="fc" id="L98">            save(offering);</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">            if (item.lookupAttempts() &gt; 0) {</span>
+<span class="fc" id="L100">                lookUpBeforeFailed();</span>
+<span class="fc" id="L101">                return;</span>
+            }
+            try {
+<span class="fc" id="L104">                work();</span>
+<span class="fc" id="L105">            } catch (DomeException.Rejection e) {</span>
+<span class="fc" id="L106">                fail(reasonOf(e));</span>
+<span class="fc" id="L107">            } catch (CredentialsUnavailableException e) {</span>
+<span class="fc" id="L108">                LOG.warn(&quot;No DOME credentials for {}: {}&quot;, offering.aiServiceId(), e.getMessage(), e);</span>
+<span class="fc" id="L109">                fail(e.getMessage());</span>
+<span class="nc" id="L110">            } catch (DomeException.CircuitOpen e) {</span>
+<span class="nc" id="L111">                postpone(e);</span>
+<span class="fc" id="L112">            } catch (DomeException.Technical e) {</span>
+<span class="fc" id="L113">                retryOrGiveUp(e.getMessage());</span>
+<span class="fc" id="L114">            } catch (LeaseLostException | DataAccessException | TransactionException e) {</span>
+<span class="fc" id="L115">                throw e;</span>
+<span class="nc" id="L116">            } catch (RuntimeException e) {</span>
+<span class="nc" id="L117">                LOG.error(&quot;Unexpected error in the work on {}&quot;, offering.aiServiceId(), e);</span>
+<span class="nc" id="L118">                retryOrGiveUp(&quot;internal error of the Bridge&quot;);</span>
+<span class="pc" id="L119">            }</span>
+<span class="fc" id="L120">        }</span>
+
+        private void work() {
+<span class="pc bpc" id="L123" title="1 of 4 branches missed.">            switch (item.kind()) {</span>
+<span class="fc" id="L124">                case PUBLISH -&gt; publish();</span>
+<span class="fc" id="L125">                case ALIGN -&gt; patchTo(OfferingState.PUBLISHED);</span>
+<span class="fc" id="L126">                case WITHDRAW -&gt; withdraw();</span>
+<span class="nc" id="L127">                default -&gt; throw new IllegalStateException(&quot;Not a publication action: &quot; + item.kind());</span>
+            }
+<span class="fc" id="L129">        }</span>
+
+        private void publish() {
+<span class="fc bfc" id="L132" title="All 6 branches covered.">            if (offering.domeOfferingId() == null &amp;&amp; (offering.createUncertain() || item.attempts() &gt; 1)) {</span>
+<span class="fc" id="L133">                Optional&lt;String&gt; found = dome.lookUp(environment, offering.aiServiceId());</span>
+<span class="pc bpc" id="L134" title="1 of 4 branches missed.">                if (found.isPresent() &amp;&amp; item.createSent()) {</span>
+<span class="fc" id="L135">                    succeed(OfferingState.PUBLISHED, found.get());</span>
+<span class="fc" id="L136">                    return;</span>
+                }
+<span class="fc" id="L138">                save(found.map(offering::withDomeOfferingId).orElseGet(() -&gt; offering.withCreateUncertain(false)));</span>
+            }
+<span class="fc bfc" id="L140" title="All 2 branches covered.">            if (offering.domeOfferingId() == null) {</span>
+<span class="fc" id="L141">                create();</span>
+            } else {
+<span class="fc" id="L143">                patchTo(OfferingState.PUBLISHED);</span>
+            }
+<span class="fc" id="L145">        }</span>
+
+        private void create() {
+<span class="fc" id="L148">            String token = accessToken();</span>
+<span class="fc" id="L149">            item = withCreateSent();</span>
+<span class="fc" id="L150">            save(offering.withCreateUncertain(true));</span>
+            try {
+<span class="fc" id="L152">                String id = dome.create(environment, token, offering.aiServiceId(), item.payload());</span>
+<span class="fc" id="L153">                succeed(OfferingState.PUBLISHED, id);</span>
+<span class="fc" id="L154">            } catch (DomeException.Technical e) {</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">                if (!e.isAnswerLost()) {</span>
+<span class="fc" id="L156">                    save(offering.withCreateUncertain(false));</span>
+                }
+<span class="fc" id="L158">                throw e;</span>
+<span class="fc" id="L159">            } catch (DomeException.Rejection | DomeException.CircuitOpen e) {</span>
+<span class="fc" id="L160">                save(offering.withCreateUncertain(false));</span>
+<span class="fc" id="L161">                throw e;</span>
+<span class="fc" id="L162">            }</span>
+<span class="fc" id="L163">        }</span>
+
+        private void patchTo(OfferingState end) {
+<span class="fc" id="L166">            dome.patch(environment, accessToken(), offering.domeOfferingId(), item.payload());</span>
+<span class="fc" id="L167">            succeed(end, offering.domeOfferingId());</span>
+<span class="fc" id="L168">        }</span>
+
+        private void withdraw() {
+<span class="fc bfc" id="L171" title="All 2 branches covered.">            if (offering.domeOfferingId() == null) {</span>
+<span class="fc" id="L172">                Optional&lt;String&gt; found = dome.lookUp(environment, offering.aiServiceId());</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">                if (found.isEmpty()) {</span>
+<span class="fc" id="L174">                    succeed(OfferingState.WITHDRAWN, null);</span>
+<span class="fc" id="L175">                    return;</span>
+                }
+<span class="fc" id="L177">                save(offering.withDomeOfferingId(found.get()));</span>
+            }
+<span class="fc" id="L179">            retire();</span>
+<span class="fc" id="L180">            succeed(OfferingState.WITHDRAWN, offering.domeOfferingId());</span>
+<span class="fc" id="L181">        }</span>
+
+        private void retire() {
+            try {
+<span class="fc" id="L185">                dome.retire(environment, accessToken(), offering.domeOfferingId());</span>
+<span class="fc" id="L186">            } catch (DomeException.Rejection e) {</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">                if (e.status() != NOT_FOUND) {</span>
+<span class="fc" id="L188">                    throw e;</span>
+                }
+<span class="fc" id="L190">                LOG.info(&quot;DOME no longer knows {}: the withdrawal is done&quot;, offering.domeOfferingId());</span>
+<span class="fc" id="L191">            }</span>
+<span class="fc" id="L192">        }</span>
+
+        private String accessToken() {
+<span class="fc" id="L195">            String secretName = onboardings</span>
+<span class="fc" id="L196">                    .find()</span>
+<span class="fc" id="L197">                    .map(Onboarding::connection)</span>
+<span class="fc" id="L198">                    .map(PublicationConnection::credentialSecretName)</span>
+<span class="fc" id="L199">                    .orElse(null);</span>
+            try {
+<span class="fc" id="L201">                String token = access.accessToken(environment, secretName);</span>
+<span class="fc" id="L202">                save(offering);</span>
+<span class="fc" id="L203">                return token;</span>
+<span class="fc" id="L204">            } catch (DomeException.Rejection e) {</span>
+<span class="fc" id="L205">                throw new CredentialsUnavailableException(credentialsRefused(e), e);</span>
+            }
+        }
+
+        private void retryOrGiveUp(String error) {
+<span class="fc" id="L210">            LOG.warn(</span>
+                    &quot;Try {} of {} for {} failed: {}&quot;,
+<span class="fc" id="L212">                    item.attempts(),</span>
+<span class="fc" id="L213">                    item.kind().action(),</span>
+<span class="fc" id="L214">                    offering.aiServiceId(),</span>
+                    error);
+<span class="fc" id="L216">            item = withLastError(error);</span>
+<span class="fc" id="L217">            List&lt;Integer&gt; delays = properties.publication().retryDelaysSeconds();</span>
+<span class="fc bfc" id="L218" title="All 2 branches covered.">            if (item.attempts() &lt;= delays.size()) {</span>
+<span class="fc" id="L219">                releaseAfter(delays.get(item.attempts() - 1));</span>
+<span class="fc bfc" id="L220" title="All 4 branches covered.">            } else if (item.kind() == WorkItem.Kind.PUBLISH &amp;&amp; offering.createUncertain()) {</span>
+<span class="fc" id="L221">                item = withLookupAttempts(1);</span>
+<span class="fc" id="L222">                save(offering);</span>
+<span class="fc" id="L223">                lookUpBeforeFailed();</span>
+            } else {
+<span class="fc" id="L225">                fail(error);</span>
+            }
+<span class="fc" id="L227">        }</span>
+
+        private void lookUpBeforeFailed() {
+<span class="fc" id="L230">            started = clock.instant();</span>
+            try {
+<span class="fc" id="L232">                Optional&lt;String&gt; found = dome.lookUp(environment, offering.aiServiceId());</span>
+<span class="pc" id="L233">                offering = found.map(offering::withDomeOfferingId).orElseGet(() -&gt; offering.withCreateUncertain(false));</span>
+<span class="fc" id="L234">                fail(item.lastError());</span>
+<span class="fc" id="L235">            } catch (DomeException.Technical e) {</span>
+<span class="fc" id="L236">                List&lt;Integer&gt; delays = properties.publication().retryDelaysSeconds();</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">                if (item.lookupAttempts() &lt;= delays.size()) {</span>
+<span class="fc" id="L238">                    releaseAfter(delays.get(item.lookupAttempts() - 1));</span>
+                } else {
+<span class="fc" id="L240">                    fail(item.lastError() + &quot;; the look-up in DOME failed too: &quot; + e.getMessage());</span>
+                }
+<span class="fc" id="L242">            } catch (DomeException.CircuitOpen e) {</span>
+<span class="fc" id="L243">                waitForLookUp(e);</span>
+<span class="nc" id="L244">            } catch (DomeException.Rejection e) {</span>
+<span class="nc" id="L245">                fail(item.lastError() + &quot;; the look-up in DOME failed too: &quot; + e.getMessage());</span>
+<span class="fc" id="L246">            }</span>
+<span class="fc" id="L247">        }</span>
+
+        /**
+         * The result is FAILED already; only the DOME offering id may still be found. So this waits for the circuit
+         * only when the remaining delays of the look-up allow it, and then looks up one last time: the work ends within
+         * the time bound of D22.
+         */
+        private void waitForLookUp(DomeException.CircuitOpen open) {
+<span class="fc" id="L255">            List&lt;Integer&gt; delays = properties.publication().retryDelaysSeconds();</span>
+<span class="fc" id="L256">            int remaining = delays.stream()</span>
+<span class="fc" id="L257">                    .skip(item.lookupAttempts() - 1L)</span>
+<span class="fc" id="L258">                    .mapToInt(Integer::intValue)</span>
+<span class="fc" id="L259">                    .sum();</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">            if (open.retryAfterSeconds() &gt; remaining) {</span>
+<span class="fc" id="L261">                fail(item.lastError() + &quot;; the look-up in DOME was not possible: &quot; + open.getMessage());</span>
+<span class="fc" id="L262">                return;</span>
+            }
+<span class="fc" id="L264">            item = withLookupAttempts(delays.size());</span>
+<span class="fc" id="L265">            release(Duration.ofSeconds(open.retryAfterSeconds()));</span>
+<span class="fc" id="L266">        }</span>
+
+        /** A call that never left is not a try: it moves to the moment the circuit lets calls through. */
+        private void postpone(DomeException.CircuitOpen open) {
+<span class="nc" id="L270">            item = withAttempts(item.attempts() - 1);</span>
+<span class="nc" id="L271">            release(Duration.ofSeconds(open.retryAfterSeconds()));</span>
+<span class="nc" id="L272">        }</span>
+
+        private void succeed(OfferingState end, String domeOfferingId) {
+<span class="fc" id="L275">            finish(offering.succeed(end, domeOfferingId, clock.instant()), AuditLog.Result.SUCCESS);</span>
+<span class="fc" id="L276">        }</span>
+
+        private void fail(String reason) {
+<span class="fc" id="L279">            finish(offering.fail(reason, offering.createUncertain(), clock.instant()), AuditLog.Result.FAILURE);</span>
+<span class="fc" id="L280">        }</span>
+
+        private void finish(Offering end, AuditLog.Result result) {
+<span class="fc" id="L283">            transaction.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L284">                requireLease(workItems.remove(item));</span>
+<span class="fc" id="L285">                offerings.update(end);</span>
+<span class="fc" id="L286">            });</span>
+<span class="fc" id="L287">            LOG.info(&quot;{} for {} ended: {}&quot;, item.kind().action(), end.aiServiceId(), end.state());</span>
+<span class="fc bfc" id="L288" title="All 2 branches covered.">            if (item.audited()) {</span>
+<span class="fc" id="L289">                audit.record(item.requestedBy(), item.kind().action(), end.aiServiceId(), result);</span>
+            }
+<span class="fc" id="L291">        }</span>
+
+        private void save(Offering changed) {
+<span class="fc" id="L294">            transaction.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L295">                requireLease(</span>
+<span class="fc" id="L296">                        workItems.saveProgress(item, properties.publication().lease()));</span>
+<span class="fc" id="L297">                offerings.update(changed);</span>
+<span class="fc" id="L298">            });</span>
+<span class="fc" id="L299">            offering = changed;</span>
+<span class="fc" id="L300">        }</span>
+
+        /** The delay runs from the start of the try, so that slow answers do not stretch the time bound (D22). */
+        private void releaseAfter(int delaySeconds) {
+<span class="fc" id="L304">            Duration left = Duration.ofSeconds(delaySeconds).minus(Duration.between(started, clock.instant()));</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">            release(left.isNegative() ? Duration.ZERO : left);</span>
+<span class="fc" id="L306">        }</span>
+
+        private void release(Duration delay) {
+<span class="fc" id="L309">            requireLease(workItems.release(item, delay));</span>
+<span class="fc" id="L310">        }</span>
+
+        private WorkItem withCreateSent() {
+<span class="fc" id="L313">            return copy(item.attempts(), item.lookupAttempts(), true, item.lastError());</span>
+        }
+
+        private WorkItem withLastError(String error) {
+<span class="fc" id="L317">            return copy(item.attempts(), item.lookupAttempts(), item.createSent(), error);</span>
+        }
+
+        private WorkItem withLookupAttempts(int lookupAttempts) {
+<span class="fc" id="L321">            return copy(item.attempts(), lookupAttempts, item.createSent(), item.lastError());</span>
+        }
+
+        private WorkItem withAttempts(int attempts) {
+<span class="nc" id="L325">            return copy(attempts, item.lookupAttempts(), item.createSent(), item.lastError());</span>
+        }
+
+        private WorkItem copy(int attempts, int lookupAttempts, boolean createSent, String lastError) {
+<span class="fc" id="L329">            return new WorkItem(</span>
+<span class="fc" id="L330">                    item.id(),</span>
+<span class="fc" id="L331">                    item.kind(),</span>
+<span class="fc" id="L332">                    item.aiServiceId(),</span>
+<span class="fc" id="L333">                    item.payload(),</span>
+                    attempts,
+                    lookupAttempts,
+                    createSent,
+                    lastError,
+<span class="fc" id="L338">                    item.sweepStarted(),</span>
+<span class="fc" id="L339">                    item.audited(),</span>
+<span class="fc" id="L340">                    item.requestedBy(),</span>
+<span class="fc" id="L341">                    item.correlationId(),</span>
+<span class="fc" id="L342">                    item.leaseOwner());</span>
+        }
+    }
+
+    private static void requireLease(boolean held) {
+<span class="pc bpc" id="L347" title="1 of 2 branches missed.">        if (!held) {</span>
+<span class="nc" id="L348">            throw new LeaseLostException();</span>
+        }
+<span class="fc" id="L350">    }</span>
+
+    private static String reasonOf(DomeException.Rejection rejection) {
+<span class="fc bfc" id="L353" title="All 2 branches covered.">        if (CREDENTIAL_STATUSES.contains(rejection.status())) {</span>
+<span class="fc" id="L354">            return credentialsRefused(rejection);</span>
+        }
+<span class="fc bfc" id="L356" title="All 2 branches covered.">        if (rejection.status() == NOT_FOUND) {</span>
+<span class="fc" id="L357">            return &quot;offering unknown in DOME (404)&quot;;</span>
+        }
+<span class="fc" id="L359">        return rejection.getMessage();</span>
+    }
+
+    private static String credentialsRefused(DomeException.Rejection rejection) {
+<span class="fc" id="L363">        return &quot;DOME refused the credentials of the data space (&quot; + rejection.status() + &quot;)&quot;</span>
+<span class="pc bpc" id="L364" title="1 of 2 branches missed.">                + (rejection.reason().isBlank() ? &quot;&quot; : &quot;: &quot; + rejection.reason());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

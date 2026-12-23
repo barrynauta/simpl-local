@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DomeCircuits.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.out.dome</a> &gt; <span class="el_source">DomeCircuits.java</span></div><h1>DomeCircuits.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.out.dome;
+
+import eu.europa.ec.simpl.domebridge.application.port.DomeException;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** One circuit per channel to DOME (AD-05, V23), and how long an open one still refuses calls. */
+class DomeCircuits {
+
+    private static final int ALL_CALLS = 100;
+
+<span class="fc" id="L19">    private final Map&lt;DomeChannel, CircuitBreaker&gt; circuits = new EnumMap&lt;&gt;(DomeChannel.class);</span>
+<span class="fc" id="L20">    private final Map&lt;DomeChannel, Instant&gt; openUntil = new ConcurrentHashMap&lt;&gt;();</span>
+    private final Clock clock;
+
+<span class="fc" id="L23">    DomeCircuits(DomeProperties.Circuit properties, Clock clock) {</span>
+<span class="fc" id="L24">        this.clock = clock;</span>
+<span class="fc" id="L25">        Duration open = Duration.ofSeconds(properties.openSeconds());</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        for (DomeChannel channel : DomeChannel.values()) {</span>
+<span class="fc" id="L27">            CircuitBreaker circuit = CircuitBreaker.of(channel.circuitName(), config(properties, open));</span>
+<span class="fc" id="L28">            circuit.getEventPublisher().onStateTransition(event -&gt; {</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">                if (event.getStateTransition().getToState() == CircuitBreaker.State.OPEN) {</span>
+<span class="fc" id="L30">                    openUntil.put(channel, clock.instant().plus(open));</span>
+                }
+<span class="fc" id="L32">            });</span>
+<span class="fc" id="L33">            circuits.put(channel, circuit);</span>
+        }
+<span class="fc" id="L35">    }</span>
+
+    CircuitBreaker of(DomeChannel channel) {
+<span class="fc" id="L38">        return circuits.get(channel);</span>
+    }
+
+    /** Whole seconds until the circuit lets a call through; at least 1. */
+    int retryAfterSeconds(DomeChannel channel) {
+<span class="fc" id="L43">        Instant until = openUntil.getOrDefault(channel, clock.instant());</span>
+<span class="fc" id="L44">        long millis = Duration.between(clock.instant(), until).toMillis();</span>
+<span class="fc" id="L45">        return (int) Math.max(1, Math.ceilDiv(millis, 1000L));</span>
+    }
+
+    /** Opens after the given number of failures in a row; one call decides whether it closes again. */
+    private static CircuitBreakerConfig config(DomeProperties.Circuit properties, Duration open) {
+<span class="fc" id="L50">        return CircuitBreakerConfig.custom()</span>
+<span class="fc" id="L51">                .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)</span>
+<span class="fc" id="L52">                .slidingWindowSize(properties.failureThreshold())</span>
+<span class="fc" id="L53">                .minimumNumberOfCalls(properties.failureThreshold())</span>
+<span class="fc" id="L54">                .failureRateThreshold(ALL_CALLS)</span>
+<span class="fc" id="L55">                .waitDurationInOpenState(open)</span>
+<span class="fc" id="L56">                .permittedNumberOfCallsInHalfOpenState(1)</span>
+<span class="fc" id="L57">                .recordExceptions(DomeException.Technical.class)</span>
+<span class="fc" id="L58">                .build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

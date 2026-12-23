@@ -1,0 +1,132 @@
+"""One-off: adds tags on a new line above the tag line of each specified scenario. Changes nothing else."""
+import re
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent / "features" / "specified"
+
+OUT_OF_SCOPE = {7, 8, 9, 20, 21, 22, 23}
+T = {}
+
+
+def tag(story, acs, *tags):
+    for ac in acs:
+        T.setdefault(f"DOME-{story}_AC{ac}", []).extend(tags)
+
+
+def rng(a, b):
+    return range(a, b + 1)
+
+
+tag(1, [1, 4], "@D30")
+tag(1, [2, 3], "@D2", "@negative", "@OWA-API5", "@BLG-err-problem")
+tag(1, [4], "@wip")
+tag(2, [1], "@D12", "@D13", "@D24")
+tag(2, [2], "@no_onboarding")
+tag(2, [3], "@D23", "@negative")
+tag(2, [4], "@D13", "@D26", "@negative")
+tag(2, [5, 7], "@D2", "@negative", "@OWA-API5")
+tag(2, [6], "@D23", "@negative")
+tag(2, [8, 9, 10], "@D25")
+tag(2, [10], "@negative")
+tag(2, [11], "@D27", "@D40", "@Q2", "@NFR-04", "@negative")
+tag(2, [12], "@D38", "@negative", "@BLG-err-problem")
+tag(2, [13], "@D38", "@D42", "@negative", "@BLG-cnt-negot")
+tag(3, [2, 3, 4], "@negative", "@D2")
+tag(3, [5], "@E8", "@needs_stack_hook", "@stack")
+tag(4, [1], "@E4")
+tag(4, [2, 3, 4], "@D23", "@negative")
+tag(5, [3, 4, 5, 6, 7], "@D23", "@negative")
+tag(5, [2], "@negative")
+tag(6, [1], "@D8", "@D10", "@D6")
+tag(6, [2], "@D6", "@E3")
+tag(6, [4, 5], "@D9", "@negative")
+tag(6, [4], "@Q1")
+tag(6, [5], "@D10", "@D31", "@negative", "@BLG-err-sanit")
+tag(6, [6, 16, 17, 18], "@D9")
+tag(6, [6, 7, 8, 9, 11, 22, 24, 25, 26, 27], "@negative")
+tag(6, [8, 11, 15, 26], "@D2")
+tag(6, [9, 22, 23, 24, 25], "@D27", "@NFR-04")
+tag(6, [10, 12], "@D6")
+tag(6, [19, 20], "@D6")
+tag(6, [21], "@D6", "@E8", "@needs_stack_hook", "@stack")
+tag(6, [27], "@D11", "@E7", "@stack")
+tag(10, [1], "@D24", "@D33", "@first_onboarding")
+tag(10, [10, 15], "@no_onboarding", "@negative")
+tag(10, [2, 6, 7, 12, 13], "@D23", "@negative")
+tag(10, [3, 8, 11], "@D24")
+tag(10, [4, 5, 9, 14], "@negative")
+tag(11, [10], "@no_onboarding", "@negative")
+tag(11, [3, 4, 5, 11, 12, 13], "@negative")
+tag(11, [13], "@D2")
+tag(12, [1], "@D12", "@D4")
+tag(12, [2, 9, 10, 11], "@D4", "@D26", "@negative")
+tag(12, [9], "@D5")
+tag(12, [3, 4, 6, 15, 16, 17], "@negative")
+tag(12, [5], "@D4", "@BLG-err-sanit")
+tag(12, [8], "@D25")
+tag(12, [12], "@D4")
+tag(12, [13], "@no_onboarding", "@negative")
+tag(13, [2, 3, 4, 5, 8, 9, 10, 11, 14, 15, 16, 17, 18], "@negative")
+tag(13, [12, 13], "@no_onboarding", "@negative")
+tag(13, [18, 19], "@D24")
+tag(14, [1, 6], "@D22", "@D20")
+tag(14, [2, 3, 9, 12, 13, 14, 15, 16], "@D22", "@D21")
+tag(14, [3], "@D18", "@D34")
+tag(14, [4, 7], "@D20", "@negative")
+tag(14, [5, 17, 18], "@negative")
+tag(14, [8], "@D21", "@negative")
+tag(14, [10], "@D26", "@E2")
+tag(14, [11], "@no_onboarding", "@D20", "@negative")
+tag(14, [19], "@D15", "@D22", "@negative")
+tag(15, [1], "@D14", "@D15", "@D22")
+tag(15, [2, 3, 6, 7, 13, 14, 23, 29, 30, 31, 32], "@negative")
+tag(15, [3], "@D14")
+tag(15, [4, 8, 24, 25], "@D22", "@D10")
+tag(15, [5, 21, 22], "@D23")
+tag(15, [6], "@D2")
+tag(15, [9], "@D25")
+tag(15, [14], "@E7", "@stack")
+tag(15, [15], "@D19", "@replica", "@stack")
+tag(15, [16, 20], "@D16", "@D15")
+tag(15, [26, 33], "@D16", "@D15", "@D22")
+tag(15, [27, 28], "@D4", "@D26", "@negative")
+tag(15, [31], "@D28")
+tag(16, [1], "@D39", "@D14")
+tag(16, [2, 3, 5, 13, 14, 15], "@negative")
+tag(16, [3, 5, 7], "@D21")
+tag(16, [4, 9, 10], "@D22", "@D10")
+tag(16, [6], "@E7", "@stack", "@negative")
+tag(16, [7], "@negative")
+tag(16, [8], "@D19", "@replica", "@stack")
+tag(16, [11, 12], "@D4", "@D26", "@negative")
+tag(16, [13], "@D2")
+tag(16, [14], "@D14", "@stack")
+tag(15, [3], "@stack")
+tag(17, [2, 3, 4, 8, 14], "@negative", "@D21")
+tag(17, [5, 11, 15], "@D15", "@D22")
+tag(17, [7, 10], "@D22", "@D10")
+tag(17, [9], "@D19", "@replica", "@stack")
+tag(17, [12, 13], "@D4", "@D26", "@negative")
+tag(17, [14], "@D2")
+tag(17, [16], "@D41", "@D17")
+tag(18, [1], "@D24")
+tag(18, [3, 4, 5, 6], "@negative")
+tag(18, [8], "@no_onboarding", "@negative")
+tag(19, [2, 3, 4, 7], "@negative")
+tag(19, [4, 7], "@D27")
+tag(19, [5], "@no_onboarding", "@negative")
+
+for path in sorted(root.glob("DOME-*.feature")):
+    story = int(re.search(r"DOME-(\d+)", path.name).group(1))
+    out = []
+    for line in path.read_text().splitlines(keepends=True):
+        m = re.match(r"(\s*)@AC_(DOME-\d+_AC\d+)\b", line)
+        if m:
+            tags = list(dict.fromkeys(T.get(m.group(2), [])))
+            if story in OUT_OF_SCOPE:
+                tags = ["@wip"] + (["@ui", "@manual"] if story >= 20 else [])
+            if tags and not (out and out[-1].strip() == " ".join(tags)):
+                out.append(f"{m.group(1)}{' '.join(tags)}\n")
+        out.append(line)
+    path.write_text("".join(out))

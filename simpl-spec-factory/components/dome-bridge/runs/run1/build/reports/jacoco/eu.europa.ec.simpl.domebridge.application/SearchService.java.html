@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SearchService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.application</a> &gt; <span class="el_source">SearchService.java</span></div><h1>SearchService.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.application;
+
+import eu.europa.ec.simpl.domebridge.application.port.DiscoveryConfigurationRepository;
+import eu.europa.ec.simpl.domebridge.application.port.DomeCatalogue;
+import eu.europa.ec.simpl.domebridge.application.port.DomeException;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties;
+import eu.europa.ec.simpl.domebridge.domain.DiscoveryConfiguration;
+import eu.europa.ec.simpl.domebridge.domain.DomeSchema;
+import eu.europa.ec.simpl.domebridge.domain.DomeSchemaType;
+import eu.europa.ec.simpl.domebridge.domain.ProblemException;
+import eu.europa.ec.simpl.domebridge.domain.ProblemType;
+import eu.europa.ec.simpl.domebridge.domain.SearchCriteria;
+import eu.europa.ec.simpl.domebridge.domain.SearchResult;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+
+/** Searches DOME for the Query Mapper Adapter; nothing is stored (BP-DOME.04, DOME-R08). */
+@Service
+public class SearchService {
+
+    private final DiscoveryConfigurationRepository configurations;
+    private final SchemaService schemas;
+    private final DomeCatalogue dome;
+    private final DomeProperties properties;
+
+    public SearchService(
+            DiscoveryConfigurationRepository configurations,
+            SchemaService schemas,
+            DomeCatalogue dome,
+<span class="fc" id="L32">            DomeProperties properties) {</span>
+<span class="fc" id="L33">        this.configurations = configurations;</span>
+<span class="fc" id="L34">        this.schemas = schemas;</span>
+<span class="fc" id="L35">        this.dome = dome;</span>
+<span class="fc" id="L36">        this.properties = properties;</span>
+<span class="fc" id="L37">    }</span>
+
+    /**
+     * Searches with the criteria DOME can take and names the others (DOME-R27).
+     *
+     * @throws ProblemException discoveryNotEnabled, schemaNotLoaded, domeError or domeUnavailable
+     */
+    public SearchResult search(SearchCriteria criteria) {
+<span class="fc" id="L45">        DiscoveryConfiguration configuration =</span>
+<span class="fc" id="L46">                configurations.find().orElseThrow(() -&gt; new ProblemException(ProblemType.DISCOVERY_NOT_ENABLED));</span>
+<span class="fc" id="L47">        DomeProperties.Environment environment = properties</span>
+<span class="fc" id="L48">                .environment(configuration.environment())</span>
+<span class="pc" id="L49">                .orElseThrow(() -&gt; new IllegalStateException(</span>
+<span class="nc" id="L50">                        &quot;DOME environment &quot; + configuration.environment() + &quot; is no longer declared&quot;));</span>
+<span class="fc" id="L51">        DomeSchema schema = schemas.require(DomeSchemaType.DOME_SEARCH);</span>
+
+<span class="fc" id="L53">        Map&lt;String, String&gt; supported = new LinkedHashMap&lt;&gt;(criteria.filters());</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        supported.keySet().removeIf(field -&gt; !schema.hasField(field));</span>
+<span class="fc" id="L55">        List&lt;String&gt; unsupported = criteria.filters().keySet().stream()</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">                .filter(field -&gt; !schema.hasField(field))</span>
+<span class="fc" id="L57">                .toList();</span>
+<span class="fc" id="L58">        SearchCriteria query = new SearchCriteria(criteria.text(), supported, criteria.page(), criteria.size());</span>
+        try {
+<span class="fc" id="L60">            DomeCatalogue.Page page = dome.search(environment, query, schema);</span>
+<span class="fc" id="L61">            return new SearchResult(page.offerings(), page.total(), criteria.page(), criteria.size(), unsupported);</span>
+<span class="fc" id="L62">        } catch (DomeException e) {</span>
+<span class="fc" id="L63">            throw DomeProblems.of(e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

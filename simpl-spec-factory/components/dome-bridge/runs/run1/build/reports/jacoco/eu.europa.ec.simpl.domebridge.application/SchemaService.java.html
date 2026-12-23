@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SchemaService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.application</a> &gt; <span class="el_source">SchemaService.java</span></div><h1>SchemaService.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.application;
+
+import eu.europa.ec.simpl.domebridge.application.port.SchemaManager;
+import eu.europa.ec.simpl.domebridge.application.port.SchemaManager.SchemaManagerException;
+import eu.europa.ec.simpl.domebridge.domain.DomeSchema;
+import eu.europa.ec.simpl.domebridge.domain.DomeSchemaType;
+import eu.europa.ec.simpl.domebridge.domain.ProblemException;
+import eu.europa.ec.simpl.domebridge.domain.ProblemType;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The DOME schemas in memory: loaded from the release, read from the Schema Manager (D12, V30). */
+@Service
+public class SchemaService {
+
+<span class="fc" id="L23">    private static final Logger LOG = LoggerFactory.getLogger(SchemaService.class);</span>
+<span class="fc" id="L24">    private static final Map&lt;DomeSchemaType, String&gt; SHIPPED = Map.of(</span>
+            DomeSchemaType.DOME_SEARCH, &quot;/schemas/dome-search-1.0.json&quot;,
+            DomeSchemaType.DOME_PUBLICATION, &quot;/schemas/dome-publication-1.0.json&quot;);
+
+    private final SchemaManager schemaManager;
+<span class="fc" id="L29">    private final Map&lt;DomeSchemaType, DomeSchema&gt; shipped = new EnumMap&lt;&gt;(DomeSchemaType.class);</span>
+<span class="fc" id="L30">    private final Map&lt;DomeSchemaType, DomeSchema&gt; inMemory = new ConcurrentHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L32">    public SchemaService(SchemaManager schemaManager, JsonMapper json) throws IOException {</span>
+<span class="fc" id="L33">        this.schemaManager = schemaManager;</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        for (Map.Entry&lt;DomeSchemaType, String&gt; entry : SHIPPED.entrySet()) {</span>
+<span class="fc" id="L35">            try (InputStream file = SchemaService.class.getResourceAsStream(entry.getValue())) {</span>
+<span class="fc" id="L36">                shipped.put(entry.getKey(), json.readValue(file, DomeSchema.class));</span>
+            }
+<span class="fc" id="L38">        }</span>
+<span class="fc" id="L39">    }</span>
+
+    /**
+     * Loads the schema shipped with this release into the Schema Manager.
+     *
+     * @throws ProblemException schemaNotLoaded when the Schema Manager does not take it
+     */
+    public DomeSchema load(DomeSchemaType type) {
+        try {
+<span class="fc" id="L48">            return keep(schemaManager.load(shipped.get(type)));</span>
+<span class="fc" id="L49">        } catch (SchemaManagerException e) {</span>
+<span class="fc" id="L50">            throw notLoaded(type, e);</span>
+        }
+    }
+
+    /**
+     * The schema in memory, read from the Schema Manager when it is not there.
+     *
+     * @throws ProblemException schemaNotLoaded when it is not in memory and cannot be read
+     */
+    public DomeSchema require(DomeSchemaType type) {
+<span class="fc" id="L60">        DomeSchema known = inMemory.get(type);</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (known != null) {</span>
+<span class="fc" id="L62">            return known;</span>
+        }
+        try {
+<span class="fc" id="L65">            return keep(schemaManager.read(type));</span>
+<span class="fc" id="L66">        } catch (SchemaManagerException e) {</span>
+<span class="fc" id="L67">            throw notLoaded(type, e);</span>
+        }
+    }
+
+    /** Reads both schemas and takes over a new version; what is in memory stays when the read fails. */
+    public void checkVersions() {
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for (DomeSchemaType type : DomeSchemaType.values()) {</span>
+            try {
+<span class="fc" id="L75">                DomeSchema former = inMemory.get(type);</span>
+<span class="fc" id="L76">                DomeSchema current = keep(schemaManager.read(type));</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">                if (!current.equals(former)) {</span>
+<span class="fc" id="L78">                    LOG.info(&quot;Schema {} version {} is in memory&quot;, type, current.version());</span>
+                }
+<span class="fc" id="L80">            } catch (SchemaManagerException e) {</span>
+<span class="fc" id="L81">                LOG.info(&quot;Schema {} was not read: {}&quot;, type, e.getMessage());</span>
+<span class="fc" id="L82">            }</span>
+        }
+<span class="fc" id="L84">    }</span>
+
+    private DomeSchema keep(DomeSchema schema) {
+<span class="fc" id="L87">        inMemory.put(schema.type(), schema);</span>
+<span class="fc" id="L88">        return schema;</span>
+    }
+
+    private static ProblemException notLoaded(DomeSchemaType type, SchemaManagerException cause) {
+<span class="fc" id="L92">        LOG.warn(&quot;Schema {} could not be loaded: {}&quot;, type, cause.getMessage(), cause);</span>
+<span class="fc" id="L93">        return new ProblemException(ProblemType.SCHEMA_NOT_LOADED);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

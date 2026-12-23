@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PublicationMapper.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.application</a> &gt; <span class="el_source">PublicationMapper.java</span></div><h1>PublicationMapper.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.application;
+
+import eu.europa.ec.simpl.domebridge.domain.DomeSchema;
+import eu.europa.ec.simpl.domebridge.domain.InvalidParam;
+import eu.europa.ec.simpl.domebridge.domain.ProblemException;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/** Maps the description of an AI service to a TMF620 productOffering with the DOME publication schema (AD-06, D14). */
+@Component
+class PublicationMapper {
+
+    private static final String VERSION = &quot;version&quot;;
+
+    private final JsonMapper json;
+
+<span class="fc" id="L21">    PublicationMapper(JsonMapper json) {</span>
+<span class="fc" id="L22">        this.json = json;</span>
+<span class="fc" id="L23">    }</span>
+
+    /**
+     * Maps the fields the schema lists; every one of them is required.
+     *
+     * @throws ProblemException mappingFailed, naming each field that is missing, empty or of another type
+     */
+    String map(DomeSchema schema, String aiServiceVersion, ObjectNode description) {
+<span class="fc" id="L31">        List&lt;InvalidParam&gt; problems = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L32">        ObjectNode offering = json.createObjectNode();</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        for (DomeSchema.Field field : schema.fields()) {</span>
+<span class="fc" id="L34">            JsonNode value = description.get(field.name());</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            if (value == null</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">                    || value.isNull()</span>
+<span class="pc bpc" id="L37" title="2 of 4 branches missed.">                    || value.isString() &amp;&amp; value.stringValue().isEmpty()) {</span>
+<span class="fc" id="L38">                problems.add(new InvalidParam(field.name(), &quot;required by the DOME publication schema&quot;));</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">            } else if (!hasType(value, field.type())) {</span>
+<span class="nc" id="L40">                problems.add(new InvalidParam(field.name(), &quot;must be of type &quot; + field.type()));</span>
+            } else {
+<span class="fc" id="L42">                offering.set(field.name(), value);</span>
+            }
+<span class="fc" id="L44">        }</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (!problems.isEmpty()) {</span>
+<span class="fc" id="L46">            throw ProblemException.mappingFailed(problems);</span>
+        }
+<span class="fc" id="L48">        offering.put(VERSION, aiServiceVersion);</span>
+<span class="fc" id="L49">        return json.writeValueAsString(offering);</span>
+    }
+
+    private static boolean hasType(JsonNode value, String type) {
+<span class="pc bpc" id="L53" title="6 of 7 branches missed.">        return switch (type) {</span>
+<span class="fc" id="L54">            case &quot;string&quot; -&gt; value.isString();</span>
+<span class="nc" id="L55">            case &quot;number&quot; -&gt; value.isNumber();</span>
+<span class="nc" id="L56">            case &quot;integer&quot; -&gt; value.isIntegralNumber();</span>
+<span class="nc" id="L57">            case &quot;boolean&quot; -&gt; value.isBoolean();</span>
+<span class="nc" id="L58">            case &quot;object&quot; -&gt; value.isObject();</span>
+<span class="nc" id="L59">            case &quot;array&quot; -&gt; value.isArray();</span>
+<span class="nc" id="L60">            default -&gt; false;</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

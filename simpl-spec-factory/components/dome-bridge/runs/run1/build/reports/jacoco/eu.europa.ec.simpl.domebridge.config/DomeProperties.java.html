@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DomeProperties.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.config</a> &gt; <span class="el_source">DomeProperties.java</span></div><h1>DomeProperties.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.config;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+/** Deployment values of the DOME side: environments, quick-search attributes, limits in time (AD-09, D-E4). */
+@ConfigurationProperties(&quot;dome&quot;)
+public record DomeProperties(
+        @DefaultValue List&lt;Environment&gt; environments,
+        @DefaultValue List&lt;String&gt; quickSearchAttributes,
+        @DefaultValue ExternalReference externalReference,
+        @DefaultValue Search search,
+        @DefaultValue Circuit circuit,
+        @DefaultValue Publication publication) {
+
+<span class="fc" id="L20">    private static final List&lt;String&gt; DEFAULT_QUICK_SEARCH =</span>
+<span class="fc" id="L21">            List.of(&quot;name&quot;, &quot;description&quot;, &quot;category.name&quot;, &quot;productSpecification.name&quot;);</span>
+
+<span class="fc" id="L23">    public DomeProperties {</span>
+<span class="fc" id="L24">        environments = environments.stream()</span>
+<span class="fc" id="L25">                .filter(environment -&gt;</span>
+<span class="pc bpc" id="L26" title="1 of 4 branches missed.">                        environment.name() != null &amp;&amp; !environment.name().isBlank())</span>
+<span class="fc" id="L27">                .toList();</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (quickSearchAttributes.stream().allMatch(String::isBlank)) {</span>
+<span class="fc" id="L29">            quickSearchAttributes = DEFAULT_QUICK_SEARCH;</span>
+        }
+<span class="fc" id="L31">    }</span>
+
+    /** The declared environment with this name, if any. */
+    public Optional&lt;Environment&gt; environment(String name) {
+<span class="fc" id="L35">        return environments.stream().filter(e -&gt; e.name().equals(name)).findFirst();</span>
+    }
+
+    /** A declared DOME environment; {@code tokenUrl} is null while DOME has published no token endpoint (O5). */
+<span class="fc" id="L39">    public record Environment(String name, URI baseUrl, URI tokenUrl) {}</span>
+
+    /** The TMF620 attribute that holds the external reference (O6, D15). */
+<span class="fc" id="L42">    public record ExternalReference(</span>
+            @DefaultValue(&quot;simplExternalReference&quot;) String attribute) {}
+
+    /** Time limit and retries of a search (AD-05). */
+<span class="fc" id="L46">    public record Search(</span>
+            @DefaultValue(&quot;5000&quot;) int timeoutMs,
+            @DefaultValue(&quot;1&quot;) int retries) {}
+
+    /** Circuit breaker values (AD-05). */
+<span class="fc" id="L51">    public record Circuit(</span>
+            @DefaultValue(&quot;5&quot;) int failureThreshold,
+            @DefaultValue(&quot;30&quot;) int openSeconds) {}
+
+    /** Values of the persisted work items (AD-07, V21). */
+<span class="fc" id="L56">    public record Publication(</span>
+            @DefaultValue(&quot;5000&quot;) int timeoutMs,
+            @DefaultValue({&quot;10&quot;, &quot;30&quot;, &quot;90&quot;}) List&lt;Integer&gt; retryDelaysSeconds,
+            @DefaultValue(&quot;120&quot;) int leaseSeconds,
+            @DefaultValue(&quot;500&quot;) int pollMs,
+            @DefaultValue(&quot;4&quot;) int workers) {
+
+        public Duration lease() {
+<span class="fc" id="L64">            return Duration.ofSeconds(leaseSeconds);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

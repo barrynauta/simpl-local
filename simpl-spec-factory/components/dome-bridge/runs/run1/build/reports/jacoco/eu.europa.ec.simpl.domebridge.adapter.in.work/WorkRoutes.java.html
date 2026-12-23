@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WorkRoutes.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.in.work</a> &gt; <span class="el_source">WorkRoutes.java</span></div><h1>WorkRoutes.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.in.work;
+
+import eu.europa.ec.simpl.domebridge.application.SchemaService;
+import eu.europa.ec.simpl.domebridge.application.WorkRunner;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties;
+import eu.europa.ec.simpl.domebridge.config.SchemaManagerProperties;
+import org.apache.camel.LoggingLevel;
+import org.apache.camel.builder.RouteBuilder;
+import org.springframework.stereotype.Component;
+
+/** The clocks of the Bridge: the workers that take due work items, and the check of the schema versions. */
+@Component
+class WorkRoutes extends RouteBuilder {
+
+    private static final long MILLIS = 1000L;
+
+    private final WorkRunner runner;
+    private final SchemaService schemas;
+    private final DomeProperties properties;
+    private final SchemaManagerProperties schemaManager;
+
+    WorkRoutes(
+            WorkRunner runner,
+            SchemaService schemas,
+            DomeProperties properties,
+<span class="fc" id="L26">            SchemaManagerProperties schemaManager) {</span>
+<span class="fc" id="L27">        this.runner = runner;</span>
+<span class="fc" id="L28">        this.schemas = schemas;</span>
+<span class="fc" id="L29">        this.properties = properties;</span>
+<span class="fc" id="L30">        this.schemaManager = schemaManager;</span>
+<span class="fc" id="L31">    }</span>
+
+    @Override
+    public void configure() {
+<span class="fc" id="L35">        onException(Exception.class)</span>
+<span class="fc" id="L36">                .handled(true)</span>
+<span class="fc" id="L37">                .log(LoggingLevel.WARN, &quot;A round of ${routeId} failed: ${exception.message}&quot;);</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        for (int worker = 1; worker &lt;= properties.publication().workers(); worker++) {</span>
+<span class="fc" id="L39">            from(&quot;timer:work-&quot; + worker + &quot;?delay=&quot; + properties.publication().pollMs() + &quot;&amp;fixedRate=false&amp;period=&quot;</span>
+<span class="fc" id="L40">                            + properties.publication().pollMs())</span>
+<span class="fc" id="L41">                    .routeId(&quot;work-&quot; + worker)</span>
+<span class="fc" id="L42">                    .process(exchange -&gt; runner.runDueItems());</span>
+        }
+<span class="fc" id="L44">        from(&quot;timer:schema-versions?delay=0&amp;period=&quot; + schemaManager.versionCheckSeconds() * MILLIS)</span>
+<span class="fc" id="L45">                .routeId(&quot;schema-versions&quot;)</span>
+<span class="fc" id="L46">                .process(exchange -&gt; schemas.checkVersions());</span>
+<span class="fc" id="L47">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

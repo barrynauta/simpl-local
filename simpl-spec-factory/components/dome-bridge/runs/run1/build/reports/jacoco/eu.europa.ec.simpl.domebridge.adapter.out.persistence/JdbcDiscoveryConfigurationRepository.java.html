@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcDiscoveryConfigurationRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.out.persistence</a> &gt; <span class="el_source">JdbcDiscoveryConfigurationRepository.java</span></div><h1>JdbcDiscoveryConfigurationRepository.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.out.persistence;
+
+import eu.europa.ec.simpl.domebridge.application.port.DiscoveryConfigurationRepository;
+import eu.europa.ec.simpl.domebridge.domain.DiscoveryConfiguration;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class JdbcDiscoveryConfigurationRepository implements DiscoveryConfigurationRepository {
+
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L17">    JdbcDiscoveryConfigurationRepository(JdbcClient jdbc) {</span>
+<span class="fc" id="L18">        this.jdbc = jdbc;</span>
+<span class="fc" id="L19">    }</span>
+
+    @Override
+    public Optional&lt;DiscoveryConfiguration&gt; find() {
+<span class="fc" id="L23">        return jdbc.sql(&quot;SELECT * FROM discovery_configuration WHERE id = 1&quot;)</span>
+<span class="fc" id="L24">                .query((row, number) -&gt; map(row))</span>
+<span class="fc" id="L25">                .optional();</span>
+    }
+
+    @Override
+    public boolean insert(DiscoveryConfiguration configuration) {
+<span class="fc" id="L30">        return bind(jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO discovery_configuration
+                            (environment, version, search_schema_version, updated_at, updated_by)
+                        VALUES (:environment, :version, :schemaVersion, :updatedAt, :updatedBy)
+<span class="fc bfc" id="L34" title="All 2 branches covered.">                        ON CONFLICT DO NOTHING&quot;&quot;&quot;), configuration).update() == 1;</span>
+    }
+
+    @Override
+    public boolean update(DiscoveryConfiguration configuration) {
+<span class="fc" id="L39">        return bind(jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE discovery_configuration
+                        SET environment = :environment, version = :version, search_schema_version = :schemaVersion,
+                            updated_at = :updatedAt, updated_by = :updatedBy
+<span class="fc bfc" id="L43" title="All 2 branches covered.">                        WHERE id = 1 AND version = :version - 1&quot;&quot;&quot;), configuration).update() == 1;</span>
+    }
+
+    @Override
+    public boolean delete(int version) {
+<span class="fc" id="L48">        return jdbc.sql(&quot;DELETE FROM discovery_configuration WHERE id = 1 AND version = :version&quot;)</span>
+<span class="fc" id="L49">                        .param(&quot;version&quot;, version)</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">                        .update()</span>
+                == 1;
+    }
+
+    private static JdbcClient.StatementSpec bind(JdbcClient.StatementSpec sql, DiscoveryConfiguration configuration) {
+<span class="fc" id="L55">        return sql.param(&quot;environment&quot;, configuration.environment())</span>
+<span class="fc" id="L56">                .param(&quot;version&quot;, configuration.version())</span>
+<span class="fc" id="L57">                .param(&quot;schemaVersion&quot;, configuration.searchSchemaVersion())</span>
+<span class="fc" id="L58">                .param(&quot;updatedAt&quot;, Timestamp.from(configuration.updatedAt()))</span>
+<span class="fc" id="L59">                .param(&quot;updatedBy&quot;, configuration.updatedBy());</span>
+    }
+
+    private static DiscoveryConfiguration map(ResultSet row) throws SQLException {
+<span class="fc" id="L63">        return new DiscoveryConfiguration(</span>
+<span class="fc" id="L64">                row.getString(&quot;environment&quot;),</span>
+<span class="fc" id="L65">                row.getInt(&quot;version&quot;),</span>
+<span class="fc" id="L66">                row.getString(&quot;search_schema_version&quot;),</span>
+<span class="fc" id="L67">                row.getTimestamp(&quot;updated_at&quot;).toInstant(),</span>
+<span class="fc" id="L68">                row.getString(&quot;updated_by&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

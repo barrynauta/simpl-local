@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-dome-bridge
+  labels: {{- include "dome-bridge.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {{- include "dome-bridge.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "dome-bridge.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}-dome-bridge
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: dome-bridge
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          ports:
+            - {name: api, containerPort: 8080}
+            - {name: management, containerPort: 8081}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: management}
+            periodSeconds: 5
+            timeoutSeconds: 6
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+          env:
+            - {name: DATA_SPACE_ID, value: {{ .Values.dataSpace.id | quote }}}
+            - {name: DB_HOST, value: {{ .Values.database.host | quote }}}
+            - {name: DB_PORT, value: {{ .Values.database.port | quote }}}
+            - {name: DB_NAME, value: {{ .Values.database.name | quote }}}
+            - {name: DB_USER, value: {{ .Values.database.user | quote }}}
+            - {name: IDP_ISSUER, value: {{ .Values.identityProvider.issuer | quote }}}
+            - {name: IDP_JWKS_URL, value: {{ .Values.identityProvider.jwksUrl | quote }}}
+            - {name: SCHEMA_MANAGER_URL, value: {{ .Values.schemaManager.url | quote }}}
+            - {name: SCHEMA_MANAGER_TOKEN_URL, value: {{ .Values.schemaManager.tokenUrl | quote }}}
+            - {name: SCHEMA_MANAGER_CLIENT_ID, value: {{ .Values.schemaManager.clientId | quote }}}
+            - {name: OPENBAO_URL, value: {{ .Values.openbao.url | quote }}}
+            {{- range $i, $environment := .Values.dome.environments }}
+            - {name: DOME_ENVIRONMENTS_{{ $i }}_NAME, value: {{ $environment.name | quote }}}
+            - {name: DOME_ENVIRONMENTS_{{ $i }}_BASEURL, value: {{ $environment.baseUrl | quote }}}
+            {{- with $environment.tokenUrl }}
+            - {name: DOME_ENVIRONMENTS_{{ $i }}_TOKENURL, value: {{ . | quote }}}
+            {{- end }}
+            {{- end }}
+            - {name: DOME_QUICK_SEARCH_ATTRIBUTES, value: {{ join "," .Values.dome.quickSearchAttributes | quote }}}
+            - {name: DOME_SEARCH_TIMEOUTMS, value: {{ .Values.dome.search.timeoutMs | quote }}}
+            - {name: DOME_SEARCH_RETRIES, value: {{ .Values.dome.search.retries | quote }}}
+            - {name: DOME_CIRCUIT_FAILURETHRESHOLD, value: {{ .Values.dome.circuit.failureThreshold | quote }}}
+            - {name: DOME_CIRCUIT_OPENSECONDS, value: {{ .Values.dome.circuit.openSeconds | quote }}}
+            - {name: DOME_PUBLICATION_RETRYDELAYSSECONDS, value: {{ join "," .Values.dome.publication.retryDelaysSeconds | quote }}}
+            - {name: DOME_PUBLICATION_LEASESECONDS, value: {{ .Values.dome.publication.leaseSeconds | quote }}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: db-password}}
+            - name: SCHEMA_MANAGER_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: schema-manager-client-secret}}
+            - name: OPENBAO_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: openbao-token}}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}

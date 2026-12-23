@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DomeGateway.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.out.dome</a> &gt; <span class="el_source">DomeGateway.java</span></div><h1>DomeGateway.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.out.dome;
+
+import eu.europa.ec.simpl.domebridge.application.port.DomeException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import org.apache.camel.Exchange;
+import org.apache.camel.ProducerTemplate;
+import org.springframework.stereotype.Component;
+
+/** Sends a request into the route of its channel and turns the outcome into an answer or a {@link DomeException}. */
+@Component
+class DomeGateway {
+
+    static final String ANSWER = &quot;domeAnswer&quot;;
+
+    private final ProducerTemplate camel;
+    private final DomeCircuits circuits;
+
+<span class="fc" id="L18">    DomeGateway(ProducerTemplate camel, DomeCircuits circuits) {</span>
+<span class="fc" id="L19">        this.camel = camel;</span>
+<span class="fc" id="L20">        this.circuits = circuits;</span>
+<span class="fc" id="L21">    }</span>
+
+    /**
+     * Sends the request and returns the answer with a 2xx status.
+     *
+     * @throws DomeException for every other outcome
+     */
+    DomeAnswer send(DomeChannel channel, DomeRequest request) {
+<span class="fc" id="L29">        Exchange result = camel.request(</span>
+<span class="fc" id="L30">                channel.endpoint(), exchange -&gt; exchange.getMessage().setBody(request));</span>
+<span class="fc" id="L31">        Exception failure = result.getException();</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        if (failure instanceof DomeException known) {</span>
+<span class="fc" id="L33">            throw known;</span>
+        }
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        if (failure instanceof CallNotPermittedException) {</span>
+<span class="fc" id="L36">            throw new DomeException.CircuitOpen(circuits.retryAfterSeconds(channel));</span>
+        }
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        if (failure != null) {</span>
+<span class="nc" id="L39">            throw new IllegalStateException(&quot;The call to DOME failed: &quot; + request, failure);</span>
+        }
+<span class="fc" id="L41">        DomeAnswer answer = result.getProperty(ANSWER, DomeAnswer.class);</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (!answer.isSuccessful()) {</span>
+<span class="fc" id="L43">            throw new DomeException.Rejection(answer.status(), DomeErrors.reason(answer.body()));</span>
+        }
+<span class="fc" id="L45">        return answer;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JsonBody.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.in.rest</a> &gt; <span class="el_source">JsonBody.java</span></div><h1>JsonBody.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.in.rest;
+
+import eu.europa.ec.simpl.domebridge.domain.InvalidParam;
+import eu.europa.ec.simpl.domebridge.domain.ProblemException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * A JSON request body, read field by field against the limits of the contract. It collects every wrong field; {@link
+ * #requireValid()} refuses the request with all of them. Unknown properties are ignored (D38).
+ */
+final class JsonBody {
+
+<span class="fc" id="L26">    private static final JsonMapper JSON = JsonMapper.shared();</span>
+    private static final String REQUIRED = &quot;is required&quot;;
+
+    private final ObjectNode root;
+<span class="fc" id="L30">    private final List&lt;InvalidParam&gt; invalid = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L32">    private JsonBody(ObjectNode root) {</span>
+<span class="fc" id="L33">        this.root = root;</span>
+<span class="fc" id="L34">    }</span>
+
+    /**
+     * Parses the body. Without a body, the answer names the body and every missing field.
+     *
+     * @throws ProblemException badRequest when it is not a JSON object
+     */
+    static JsonBody of(HttpServletRequest request) {
+<span class="fc" id="L42">        byte[] bytes = RequestFacts.body(request);</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (bytes.length == 0) {</span>
+<span class="fc" id="L44">            JsonBody missing = new JsonBody(JSON.createObjectNode());</span>
+<span class="fc" id="L45">            missing.reject(&quot;body&quot;, REQUIRED);</span>
+<span class="fc" id="L46">            return missing;</span>
+        }
+        try {
+<span class="fc bfc" id="L49" title="All 2 branches covered.">            if (JSON.readTree(bytes) instanceof ObjectNode object) {</span>
+<span class="fc" id="L50">                return new JsonBody(object);</span>
+            }
+<span class="fc" id="L52">        } catch (JacksonException _) {</span>
+<span class="fc" id="L53">            throw ProblemException.badRequest(&quot;body&quot;, &quot;is not valid JSON&quot;);</span>
+<span class="fc" id="L54">        }</span>
+<span class="fc" id="L55">        throw ProblemException.badRequest(&quot;body&quot;, &quot;must be a JSON object&quot;);</span>
+    }
+
+    /**
+     * Ends the validation.
+     *
+     * @throws ProblemException badRequest naming every wrong field
+     */
+    void requireValid() {
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        if (!invalid.isEmpty()) {</span>
+<span class="fc" id="L65">            throw ProblemException.badRequest(invalid);</span>
+        }
+<span class="fc" id="L67">    }</span>
+
+    boolean has(String name) {
+<span class="fc" id="L70">        return root.has(name);</span>
+    }
+
+    void reject(String name, String reason) {
+<span class="fc" id="L74">        invalid.add(new InvalidParam(name, reason));</span>
+<span class="fc" id="L75">    }</span>
+
+    /** A required string; null when it is wrong, and then it is recorded. */
+    String requiredText(String name, int maxLength) {
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (!root.has(name)) {</span>
+<span class="fc" id="L80">            reject(name, REQUIRED);</span>
+<span class="fc" id="L81">            return null;</span>
+        }
+<span class="fc" id="L83">        return optionalText(name, maxLength);</span>
+    }
+
+    /** An optional string; an explicit null is not allowed. */
+    String optionalText(String name, int maxLength) {
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        return root.has(name) ? text(name, root.get(name), maxLength) : null;</span>
+    }
+
+    /** An optional string that must also satisfy a rule. */
+    String checkedText(String name, String value, Predicate&lt;String&gt; rule, String reason) {
+<span class="fc bfc" id="L93" title="All 4 branches covered.">        if (value != null &amp;&amp; !rule.test(value)) {</span>
+<span class="fc" id="L94">            reject(name, reason);</span>
+<span class="fc" id="L95">            return null;</span>
+        }
+<span class="fc" id="L97">        return value;</span>
+    }
+
+    /** True when the property is present with the value null. */
+    boolean isNull(String name) {
+<span class="pc bpc" id="L102" title="1 of 4 branches missed.">        return root.has(name) &amp;&amp; root.get(name).isNull();</span>
+    }
+
+    /** A required value of an enumeration. */
+    &lt;E extends Enum&lt;E&gt;&gt; E requiredEnum(String name, Class&lt;E&gt; type) {
+<span class="fc" id="L107">        JsonNode value = root.get(name);</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L109">            reject(name, REQUIRED);</span>
+<span class="fc" id="L110">            return null;</span>
+        }
+<span class="fc" id="L112">        E[] constants = type.getEnumConstants();</span>
+<span class="fc" id="L113">        return Arrays.stream(constants)</span>
+<span class="pc bpc" id="L114" title="1 of 4 branches missed.">                .filter(constant -&gt; value.isString() &amp;&amp; constant.name().equals(value.stringValue()))</span>
+<span class="fc" id="L115">                .findFirst()</span>
+<span class="fc" id="L116">                .orElseGet(() -&gt; {</span>
+<span class="fc" id="L117">                    reject(name, &quot;must be one of &quot; + Arrays.toString(constants));</span>
+<span class="fc" id="L118">                    return null;</span>
+                });
+    }
+
+    /** An optional whole number within limits. */
+    int integer(String name, int defaultValue, int min, int max) {
+<span class="fc bfc" id="L124" title="All 2 branches covered.">        if (!root.has(name)) {</span>
+<span class="fc" id="L125">            return defaultValue;</span>
+        }
+<span class="fc" id="L127">        JsonNode node = root.get(name);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        BigInteger value = node.isNumber() ? whole(node) : null;</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L130">            reject(name, &quot;must be a whole number&quot;);</span>
+<span class="fc bfc" id="L131" title="All 4 branches covered.">        } else if (value.compareTo(BigInteger.valueOf(min)) &lt; 0 || value.compareTo(BigInteger.valueOf(max)) &gt; 0) {</span>
+<span class="fc" id="L132">            reject(name, &quot;must be from &quot; + min + &quot; to &quot; + max);</span>
+        } else {
+<span class="fc" id="L134">            return value.intValue();</span>
+        }
+<span class="fc" id="L136">        return defaultValue;</span>
+    }
+
+    /** An optional list of strings; null when absent. */
+    List&lt;String&gt; textList(String name, int maxItems, int maxLength) {
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (!root.has(name)) {</span>
+<span class="fc" id="L142">            return null;</span>
+        }
+<span class="fc" id="L144">        JsonNode node = root.get(name);</span>
+<span class="pc bpc" id="L145" title="1 of 4 branches missed.">        if (!node.isArray() || node.size() &gt; maxItems) {</span>
+<span class="fc" id="L146">            reject(name, &quot;must be a list of at most &quot; + maxItems + &quot; items&quot;);</span>
+<span class="fc" id="L147">            return null;</span>
+        }
+<span class="fc" id="L149">        List&lt;String&gt; items = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">        for (int i = 0; i &lt; node.size(); i++) {</span>
+<span class="fc" id="L151">            items.add(text(name + &quot;[&quot; + i + &quot;]&quot;, node.get(i), maxLength));</span>
+        }
+<span class="fc" id="L153">        return items;</span>
+    }
+
+    /** An optional object with string values; empty when absent. */
+    Map&lt;String, String&gt; textMap(String name, int maxEntries, int maxLength) {
+<span class="fc bfc" id="L158" title="All 2 branches covered.">        if (!root.has(name)) {</span>
+<span class="fc" id="L159">            return Map.of();</span>
+        }
+<span class="fc" id="L161">        JsonNode node = root.get(name);</span>
+<span class="fc bfc" id="L162" title="All 4 branches covered.">        if (!node.isObject() || node.size() &gt; maxEntries) {</span>
+<span class="fc" id="L163">            reject(name, &quot;must be an object with at most &quot; + maxEntries + &quot; properties&quot;);</span>
+<span class="fc" id="L164">            return Map.of();</span>
+        }
+<span class="fc" id="L166">        Map&lt;String, String&gt; entries = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L167">        node.properties()</span>
+<span class="fc" id="L168">                .forEach(entry -&gt;</span>
+<span class="fc" id="L169">                        entries.put(entry.getKey(), text(name + &quot;.&quot; + entry.getKey(), entry.getValue(), maxLength)));</span>
+<span class="fc" id="L170">        return entries;</span>
+    }
+
+    /** A required object that must also satisfy a rule; the rule gives the reason of a refusal, or null. */
+    ObjectNode requiredObject(String name, Function&lt;ObjectNode, String&gt; rule) {
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        if (!root.has(name)) {</span>
+<span class="fc" id="L176">            reject(name, REQUIRED);</span>
+<span class="fc" id="L177">            return null;</span>
+        }
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        if (!(root.get(name) instanceof ObjectNode object)) {</span>
+<span class="fc" id="L180">            reject(name, &quot;must be an object&quot;);</span>
+<span class="fc" id="L181">            return null;</span>
+        }
+<span class="fc" id="L183">        String reason = rule.apply(object);</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (reason != null) {</span>
+<span class="fc" id="L185">            reject(name, reason);</span>
+        }
+<span class="fc" id="L187">        return object;</span>
+    }
+
+    private String text(String name, JsonNode node, int maxLength) {
+<span class="fc bfc" id="L191" title="All 2 branches covered.">        if (!node.isString()) {</span>
+<span class="fc" id="L192">            reject(name, &quot;must be a string&quot;);</span>
+<span class="fc" id="L193">            return null;</span>
+        }
+<span class="fc" id="L195">        String value = node.stringValue();</span>
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        if (value.codePointCount(0, value.length()) &gt; maxLength) {</span>
+<span class="fc" id="L197">            reject(name, &quot;must be at most &quot; + maxLength + &quot; characters&quot;);</span>
+<span class="fc" id="L198">            return null;</span>
+        }
+<span class="fc" id="L200">        return checkedText(name, value, TextRules::isStorable, TextRules.NOT_STORABLE);</span>
+    }
+
+    /** The value of a whole number, 1.0 included; null when it has a fraction or is out of any useful range. */
+    private static BigInteger whole(JsonNode node) {
+<span class="fc bfc" id="L205" title="All 2 branches covered.">        if (node.isIntegralNumber()) {</span>
+<span class="fc" id="L206">            return node.bigIntegerValue();</span>
+        }
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        if (!Double.isFinite(node.doubleValue(Double.NaN))) {</span>
+<span class="fc" id="L209">            return null;</span>
+        }
+<span class="fc" id="L211">        BigDecimal value = node.decimalValue();</span>
+<span class="pc bpc" id="L212" title="1 of 2 branches missed.">        boolean small = value.precision() - (long) value.scale() &lt;= Integer.SIZE;</span>
+<span class="pc bpc" id="L213" title="1 of 4 branches missed.">        return small &amp;&amp; value.stripTrailingZeros().scale() &lt;= 0 ? value.toBigInteger() : null;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

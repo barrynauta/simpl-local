@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DomeAccess.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.application</a> &gt; <span class="el_source">DomeAccess.java</span></div><h1>DomeAccess.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.application;
+
+import eu.europa.ec.simpl.domebridge.application.port.DomeCatalogue;
+import eu.europa.ec.simpl.domebridge.application.port.DomeCatalogue.Caller;
+import eu.europa.ec.simpl.domebridge.application.port.DomeCredentials;
+import eu.europa.ec.simpl.domebridge.application.port.SecretStore;
+import eu.europa.ec.simpl.domebridge.application.port.SecretStore.SecretStoreException;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties.Environment;
+import java.util.Map;
+import org.springframework.stereotype.Component;
+
+/** Gets the access token for writes on DOME from the credential secret (D4). */
+@Component
+class DomeAccess {
+
+    private static final String CLIENT_ID = &quot;clientId&quot;;
+    private static final String CLIENT_SECRET = &quot;clientSecret&quot;;
+    private static final String ACCESS_TOKEN = &quot;accessToken&quot;;
+
+    private final SecretStore secrets;
+    private final DomeCatalogue dome;
+
+<span class="fc" id="L23">    DomeAccess(SecretStore secrets, DomeCatalogue dome) {</span>
+<span class="fc" id="L24">        this.secrets = secrets;</span>
+<span class="fc" id="L25">        this.dome = dome;</span>
+<span class="fc" id="L26">    }</span>
+
+    /** The credential secret is missing, cannot be read or lacks the keys the environment needs. */
+    static class CredentialsUnavailableException extends RuntimeException {
+        CredentialsUnavailableException(String message, Throwable cause) {
+<span class="fc" id="L31">            super(message, cause);</span>
+<span class="fc" id="L32">        }</span>
+    }
+
+    /**
+     * Reads the secret and gets a token for one try of a work item.
+     *
+     * @throws CredentialsUnavailableException without a usable secret; DOME is then not called
+     */
+    String accessToken(Environment environment, String secretName) {
+<span class="fc" id="L41">        Map&lt;String, String&gt; secret = readSecret(secretName);</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        if (environment.tokenUrl() == null) {</span>
+<span class="fc" id="L43">            return requireKey(secret, ACCESS_TOKEN);</span>
+        }
+<span class="fc" id="L45">        return requestToken(environment, secret, Caller.WORK_ITEM);</span>
+    }
+
+    /**
+     * Requests a token with the content of a secret.
+     *
+     * @throws CredentialsUnavailableException when the secret lacks clientId or clientSecret
+     */
+    String requestToken(Environment environment, Map&lt;String, String&gt; secret, Caller caller) {
+<span class="fc" id="L54">        DomeCredentials credentials =</span>
+<span class="fc" id="L55">                new DomeCredentials(requireKey(secret, CLIENT_ID), requireKey(secret, CLIENT_SECRET));</span>
+<span class="fc" id="L56">        return dome.requestToken(environment, credentials, caller);</span>
+    }
+
+    private Map&lt;String, String&gt; readSecret(String secretName) {
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        if (secretName == null) {</span>
+<span class="nc" id="L61">            throw new CredentialsUnavailableException(&quot;no publication connection holds DOME credentials&quot;, null);</span>
+        }
+        try {
+<span class="fc" id="L64">            return secrets.read(secretName)</span>
+<span class="fc" id="L65">                    .orElseThrow(() -&gt; new CredentialsUnavailableException(</span>
+                            &quot;the DOME credentials secret &quot; + secretName + &quot; is missing&quot;, null));
+<span class="nc" id="L67">        } catch (SecretStoreException e) {</span>
+<span class="nc" id="L68">            throw new CredentialsUnavailableException(</span>
+                    &quot;the DOME credentials secret &quot; + secretName + &quot; cannot be read&quot;, e);
+        }
+    }
+
+    private static String requireKey(Map&lt;String, String&gt; secret, String key) {
+<span class="fc" id="L74">        String value = secret.get(key);</span>
+<span class="pc bpc" id="L75" title="1 of 4 branches missed.">        if (value == null || value.isEmpty()) {</span>
+<span class="fc" id="L76">            throw new CredentialsUnavailableException(&quot;the DOME credentials secret has no key &quot; + key, null);</span>
+        }
+<span class="fc" id="L78">        return value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

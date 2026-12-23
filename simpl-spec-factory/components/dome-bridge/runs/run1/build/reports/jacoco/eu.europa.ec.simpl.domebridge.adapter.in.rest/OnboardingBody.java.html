@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OnboardingBody.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.in.rest</a> &gt; <span class="el_source">OnboardingBody.java</span></div><h1>OnboardingBody.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.in.rest;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import eu.europa.ec.simpl.domebridge.domain.Onboarding;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingProfile;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingState;
+import eu.europa.ec.simpl.domebridge.domain.ProblemType;
+import eu.europa.ec.simpl.domebridge.domain.ProfileChange;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/** The onboarding as the contract shows it. The name of the credential secret is not part of it. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L15">record OnboardingBody(</span>
+        OnboardingState state,
+        int version,
+        String environment,
+        Profile profile,
+        String domeReference,
+        String publicationSchemaVersion,
+        Change profileChange,
+        String decisionNote,
+        DeactivationFailure deactivationFailure,
+        boolean secretRemovalRequired,
+        Instant updatedAt) {
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L29">    record Profile(String displayName, String description, String contactEmail, String website) {</span>
+        static Profile of(OnboardingProfile profile) {
+<span class="fc" id="L31">            return new Profile(profile.displayName(), profile.description(), profile.contactEmail(), profile.website());</span>
+        }
+    }
+
+    /** A null in the profile of a change clears that value. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L37">    record Change(ProfileChange.State state, Map&lt;String, String&gt; profile, String note) {}</span>
+
+<span class="fc" id="L39">    record DeactivationFailure(String type, String title, int status, List&lt;String&gt; remainingOfferings) {}</span>
+
+    static OnboardingBody of(Onboarding onboarding) {
+<span class="fc" id="L42">        ProfileChange change = onboarding.profileChange();</span>
+<span class="fc" id="L43">        return new OnboardingBody(</span>
+<span class="fc" id="L44">                onboarding.state(),</span>
+<span class="fc" id="L45">                onboarding.version(),</span>
+<span class="fc" id="L46">                onboarding.environment(),</span>
+<span class="fc" id="L47">                Profile.of(onboarding.profile()),</span>
+<span class="fc" id="L48">                onboarding.domeReference(),</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">                onboarding.connection() == null ? null : onboarding.connection().publicationSchemaVersion(),</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">                change == null ? null : new Change(change.state(), change.profile(), change.note()),</span>
+<span class="fc" id="L51">                onboarding.decisionNote(),</span>
+<span class="fc" id="L52">                failure(onboarding.remainingOfferings()),</span>
+<span class="fc" id="L53">                onboarding.secretRemovalRequired(),</span>
+<span class="fc" id="L54">                onboarding.updatedAt());</span>
+    }
+
+    private static DeactivationFailure failure(List&lt;String&gt; remainingOfferings) {
+<span class="fc" id="L58">        ProblemType type = ProblemType.OFFERINGS_STILL_PUBLISHED;</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        return remainingOfferings == null</span>
+<span class="fc" id="L60">                ? null</span>
+<span class="fc" id="L61">                : new DeactivationFailure(type.urn(), type.title(), type.status(), remainingOfferings);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OfferingController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.in.rest</a> &gt; <span class="el_source">OfferingController.java</span></div><h1>OfferingController.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.in.rest;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import eu.europa.ec.simpl.domebridge.adapter.in.rest.ApiOperation.Paths;
+import eu.europa.ec.simpl.domebridge.application.OfferingService;
+import eu.europa.ec.simpl.domebridge.domain.Offering;
+import eu.europa.ec.simpl.domebridge.domain.OfferingState;
+import eu.europa.ec.simpl.domebridge.domain.ProblemException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/** I6: the offering records, for the GA AI services. */
+@RestController
+@RequestMapping(Paths.BASE)
+class OfferingController {
+
+    private static final String AI_SERVICE_ID = &quot;aiServiceId&quot;;
+    private static final String AI_SERVICE_VERSION = &quot;aiServiceVersion&quot;;
+    private static final int MAX_VERSION = 50;
+    private static final int MAX_DESCRIPTION_PROPERTIES = 100;
+    private static final int MAX_DESCRIPTION_BYTES = 64 * 1024;
+    private static final String ID_REASON = &quot;must be 1 to 200 letters, digits, dots, hyphens, underscores or tildes&quot;;
+
+    private final OfferingService offerings;
+
+<span class="fc" id="L38">    OfferingController(OfferingService offerings) {</span>
+<span class="fc" id="L39">        this.offerings = offerings;</span>
+<span class="fc" id="L40">    }</span>
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L43">    record OfferingBody(</span>
+            String aiServiceId,
+            String aiServiceVersion,
+            OfferingState state,
+            String domeOfferingId,
+            String href,
+            String failureReason,
+            int attempts,
+            Instant updatedAt,
+            String environment) {}
+
+    @PostMapping(Paths.OFFERINGS)
+    ResponseEntity&lt;OfferingBody&gt; publishOffering(HttpServletRequest request) {
+<span class="fc" id="L56">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L57">        String aiServiceId = body.checkedText(</span>
+                AI_SERVICE_ID,
+<span class="fc" id="L59">                body.requiredText(AI_SERVICE_ID, Integer.MAX_VALUE),</span>
+                TextRules::isAiServiceId,
+                ID_REASON);
+<span class="fc" id="L62">        RequestFacts.target(request, aiServiceId);</span>
+<span class="fc" id="L63">        String version = version(body);</span>
+<span class="fc" id="L64">        ObjectNode description = description(body);</span>
+<span class="fc" id="L65">        body.requireValid();</span>
+<span class="fc" id="L66">        OfferingService.Order order = offerings.publish(aiServiceId, version, description, RequestFacts.user(request));</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (!order.accepted()) {</span>
+<span class="fc" id="L68">            return ResponseEntity.ok(answer(order.offering()));</span>
+        }
+<span class="fc" id="L70">        return ResponseEntity.accepted()</span>
+<span class="fc" id="L71">                .header(HttpHeaders.LOCATION, Paths.BASE + Paths.OFFERINGS + &quot;/&quot; + aiServiceId)</span>
+<span class="fc" id="L72">                .body(answer(order.offering()));</span>
+    }
+
+    @GetMapping(Paths.OFFERING)
+    OfferingBody getOffering(@PathVariable String aiServiceId) {
+<span class="fc" id="L77">        requireAiServiceId(aiServiceId);</span>
+<span class="fc" id="L78">        return answer(offerings.get(aiServiceId));</span>
+    }
+
+    @PutMapping(Paths.OFFERING)
+    ResponseEntity&lt;OfferingBody&gt; alignOffering(HttpServletRequest request, @PathVariable String aiServiceId) {
+<span class="fc" id="L83">        requireAiServiceId(aiServiceId);</span>
+<span class="fc" id="L84">        RequestFacts.target(request, aiServiceId);</span>
+<span class="fc" id="L85">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L86">        String version = version(body);</span>
+<span class="fc" id="L87">        ObjectNode description = description(body);</span>
+<span class="fc" id="L88">        body.requireValid();</span>
+<span class="fc" id="L89">        return ResponseEntity.accepted()</span>
+<span class="fc" id="L90">                .body(answer(offerings.align(aiServiceId, version, description, RequestFacts.user(request))));</span>
+    }
+
+    @DeleteMapping(Paths.OFFERING)
+    ResponseEntity&lt;OfferingBody&gt; withdrawOffering(HttpServletRequest request, @PathVariable String aiServiceId) {
+<span class="fc" id="L95">        requireAiServiceId(aiServiceId);</span>
+<span class="fc" id="L96">        RequestFacts.target(request, aiServiceId);</span>
+<span class="fc" id="L97">        return ResponseEntity.accepted().body(answer(offerings.withdraw(aiServiceId, RequestFacts.user(request))));</span>
+    }
+
+    private OfferingBody answer(Offering offering) {
+<span class="fc" id="L101">        return new OfferingBody(</span>
+<span class="fc" id="L102">                offering.aiServiceId(),</span>
+<span class="fc" id="L103">                offering.aiServiceVersion(),</span>
+<span class="fc" id="L104">                offering.state(),</span>
+<span class="fc" id="L105">                offering.domeOfferingId(),</span>
+<span class="fc" id="L106">                offerings.linkToDome(offering).orElse(null),</span>
+<span class="fc" id="L107">                offering.failureReason(),</span>
+<span class="fc" id="L108">                offering.attempts(),</span>
+<span class="fc" id="L109">                offering.updatedAt(),</span>
+<span class="fc" id="L110">                offering.environment());</span>
+    }
+
+    private static void requireAiServiceId(String aiServiceId) {
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (!TextRules.isAiServiceId(aiServiceId)) {</span>
+<span class="fc" id="L115">            throw ProblemException.badRequest(AI_SERVICE_ID, ID_REASON);</span>
+        }
+<span class="fc" id="L117">    }</span>
+
+    private static String version(JsonBody body) {
+<span class="fc" id="L120">        return body.checkedText(</span>
+                AI_SERVICE_VERSION,
+<span class="fc" id="L122">                body.requiredText(AI_SERVICE_VERSION, MAX_VERSION),</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">                version -&gt; !version.isEmpty(),</span>
+                &quot;must not be empty&quot;);
+    }
+
+    private static ObjectNode description(JsonBody body) {
+<span class="fc" id="L128">        return body.requiredObject(&quot;description&quot;, OfferingController::problemOf);</span>
+    }
+
+    private static String problemOf(ObjectNode description) {
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        if (description.size() &gt; MAX_DESCRIPTION_PROPERTIES) {</span>
+<span class="fc" id="L133">            return &quot;must have at most &quot; + MAX_DESCRIPTION_PROPERTIES + &quot; properties&quot;;</span>
+        }
+<span class="fc bfc" id="L135" title="All 2 branches covered.">        if (description.toString().getBytes(StandardCharsets.UTF_8).length &gt; MAX_DESCRIPTION_BYTES) {</span>
+<span class="fc" id="L136">            return &quot;must be at most 64 KB as JSON&quot;;</span>
+        }
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">        return isStorable(description) ? null : TextRules.NOT_STORABLE;</span>
+    }
+
+    private static boolean isStorable(JsonNode node) {
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        if (node.isContainer()) {</span>
+<span class="pc bpc" id="L143" title="1 of 2 branches missed.">            return node.propertyStream().allMatch(entry -&gt; TextRules.isStorable(entry.getKey()))</span>
+<span class="pc bpc" id="L144" title="1 of 2 branches missed.">                    &amp;&amp; node.valueStream().allMatch(OfferingController::isStorable);</span>
+        }
+<span class="pc bpc" id="L146" title="2 of 4 branches missed.">        return !node.isString() || TextRules.isStorable(node.stringValue());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OnboardingService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.application</a> &gt; <span class="el_source">OnboardingService.java</span></div><h1>OnboardingService.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.application;
+
+import eu.europa.ec.simpl.domebridge.application.DomeAccess.CredentialsUnavailableException;
+import eu.europa.ec.simpl.domebridge.application.port.DomeCatalogue.Caller;
+import eu.europa.ec.simpl.domebridge.application.port.DomeException;
+import eu.europa.ec.simpl.domebridge.application.port.OnboardingRepository;
+import eu.europa.ec.simpl.domebridge.application.port.SecretStore;
+import eu.europa.ec.simpl.domebridge.application.port.WorkItemRepository;
+import eu.europa.ec.simpl.domebridge.config.DomeProperties;
+import eu.europa.ec.simpl.domebridge.domain.DomeSchemaType;
+import eu.europa.ec.simpl.domebridge.domain.Onboarding;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingDecision;
+import eu.europa.ec.simpl.domebridge.domain.OnboardingProfile;
+import eu.europa.ec.simpl.domebridge.domain.ProblemException;
+import eu.europa.ec.simpl.domebridge.domain.ProblemType;
+import eu.europa.ec.simpl.domebridge.domain.PublicationConnection;
+import eu.europa.ec.simpl.domebridge.domain.WorkItem;
+import eu.europa.ec.simpl.domebridge.support.TraceContext;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
+
+/** The onboarding of the data space into DOME, from request to deactivation (BP-DOME.06 to BP-DOME.10). */
+@Service
+public class OnboardingService {
+
+    /** A prepared answer to a clarification request; the Federation Manager sends it to DOME (Q14). */
+<span class="fc" id="L36">    public record Correction(int onboardingVersion, String message, List&lt;String&gt; documentRefs, Instant preparedAt) {}</span>
+
+<span class="fc" id="L38">    private static final Logger LOG = LoggerFactory.getLogger(OnboardingService.class);</span>
+<span class="fc" id="L39">    private static final Set&lt;Integer&gt; CREDENTIALS_REFUSED = Set.of(400, 401, 403);</span>
+
+    private final OnboardingRepository onboardings;
+    private final WorkItemRepository workItems;
+    private final SecretStore secrets;
+    private final DomeAccess access;
+    private final SchemaService schemas;
+    private final DomeProperties properties;
+    private final TransactionOperations transaction;
+    private final Clock clock;
+
+    OnboardingService(
+            OnboardingRepository onboardings,
+            WorkItemRepository workItems,
+            SecretStore secrets,
+            DomeAccess access,
+            SchemaService schemas,
+            DomeProperties properties,
+            TransactionOperations transaction,
+<span class="fc" id="L58">            Clock clock) {</span>
+<span class="fc" id="L59">        this.onboardings = onboardings;</span>
+<span class="fc" id="L60">        this.workItems = workItems;</span>
+<span class="fc" id="L61">        this.secrets = secrets;</span>
+<span class="fc" id="L62">        this.access = access;</span>
+<span class="fc" id="L63">        this.schemas = schemas;</span>
+<span class="fc" id="L64">        this.properties = properties;</span>
+<span class="fc" id="L65">        this.transaction = transaction;</span>
+<span class="fc" id="L66">        this.clock = clock;</span>
+<span class="fc" id="L67">    }</span>
+
+    /**
+     * The onboarding of the data space.
+     *
+     * @throws ProblemException notFound when there never was a request
+     */
+    public Onboarding get() {
+<span class="fc" id="L75">        return onboardings.find().orElseThrow(() -&gt; new ProblemException(ProblemType.NOT_FOUND));</span>
+    }
+
+    /**
+     * Requests the onboarding, for the first time or again after the former one ended.
+     *
+     * @throws ProblemException invalidState or unknownEnvironment
+     */
+    public Onboarding request(String environment, OnboardingProfile profile) {
+<span class="fc" id="L84">        Optional&lt;Onboarding&gt; former = onboardings.find();</span>
+<span class="fc" id="L85">        Onboarding requested = former.map(o -&gt; o.requestAgain(environment, profile, clock.instant()))</span>
+<span class="fc" id="L86">                .orElseGet(() -&gt; Onboarding.request(environment, profile, clock.instant()));</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (properties.environment(environment).isEmpty()) {</span>
+<span class="fc" id="L88">            throw new ProblemException(ProblemType.UNKNOWN_ENVIRONMENT);</span>
+        }
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        boolean stored = former.isPresent() ? onboardings.update(requested) : onboardings.insert(requested);</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        if (!stored) {</span>
+<span class="nc" id="L92">            throw new ProblemException(ProblemType.INVALID_STATE, &quot;Another request came first&quot;);</span>
+        }
+<span class="fc" id="L94">        return requested;</span>
+    }
+
+    /**
+     * Prepares the answer to a clarification request of DOME; nothing is stored or sent.
+     *
+     * @throws ProblemException notFound or invalidState
+     */
+    public Correction prepareCorrection(String message, List&lt;String&gt; documentRefs) {
+<span class="fc" id="L103">        Onboarding onboarding = get();</span>
+<span class="fc" id="L104">        onboarding.requireClarificationRequested();</span>
+<span class="fc" id="L105">        return new Correction(onboarding.version(), message, documentRefs, clock.instant());</span>
+    }
+
+    /**
+     * Withdraws a request DOME has not decided.
+     *
+     * @throws ProblemException notFound, versionRequired, versionMismatch or invalidState
+     */
+    public Onboarding withdraw(String ifMatch) {
+<span class="fc" id="L114">        return change(ifMatch, onboarding -&gt; onboarding.withdraw(clock.instant()));</span>
+    }
+
+    /**
+     * Records the decision of DOME.
+     *
+     * @throws ProblemException notFound, versionRequired, versionMismatch or invalidState
+     */
+    public Onboarding recordDecision(String ifMatch, OnboardingDecision decision) {
+<span class="fc" id="L123">        return change(ifMatch, onboarding -&gt; onboarding.decide(decision, clock.instant()));</span>
+    }
+
+    /**
+     * Prepares a change of the profile.
+     *
+     * @throws ProblemException notFound, versionRequired, versionMismatch, invalidState or badRequest
+     */
+    public Onboarding prepareProfileChange(String ifMatch, Map&lt;String, String&gt; patch) {
+<span class="fc" id="L132">        return change(ifMatch, onboarding -&gt; onboarding.prepareProfileChange(patch, clock.instant()));</span>
+    }
+
+    /**
+     * Records the answer of DOME to the pending profile change.
+     *
+     * @throws ProblemException notFound, versionRequired, versionMismatch or invalidState
+     */
+    public Onboarding recordProfileDecision(String ifMatch, boolean confirmed, String note) {
+<span class="fc" id="L141">        return change(ifMatch, onboarding -&gt; onboarding.decideProfileChange(confirmed, note, clock.instant()));</span>
+    }
+
+    /**
+     * Connects the data space with the credentials in a secret, after a check at the token endpoint when the
+     * environment has one (DOME-R14, DOME-R15).
+     *
+     * @throws ProblemException notFound, versionRequired, versionMismatch, invalidState, unknownSecretReference,
+     *     credentialsRefused, domeError, domeUnavailable or schemaNotLoaded
+     */
+    public Onboarding connect(String ifMatch, String secretName) {
+<span class="fc" id="L152">        return change(ifMatch, onboarding -&gt; {</span>
+<span class="fc" id="L153">            onboarding.requireConnectable();</span>
+<span class="fc" id="L154">            Map&lt;String, String&gt; secret = secrets.read(secretName)</span>
+<span class="fc" id="L155">                    .orElseThrow(() -&gt; new ProblemException(ProblemType.UNKNOWN_SECRET_REFERENCE));</span>
+<span class="fc" id="L156">            checkCredentials(onboarding.environment(), secret);</span>
+<span class="fc" id="L157">            String schemaVersion = schemas.load(DomeSchemaType.DOME_PUBLICATION).version();</span>
+<span class="fc" id="L158">            return onboarding.connect(new PublicationConnection(secretName, schemaVersion), clock.instant());</span>
+        });
+    }
+
+    /**
+     * Starts the deactivation; the work item withdraws the live offerings first (DOME-R17).
+     *
+     * @throws ProblemException notFound, versionRequired, versionMismatch or invalidState
+     */
+    public Onboarding deactivate(String ifMatch, String user) {
+<span class="fc" id="L168">        return transaction.execute(status -&gt; {</span>
+<span class="fc" id="L169">            Onboarding deactivating = change(ifMatch, onboarding -&gt; onboarding.startDeactivation(clock.instant()));</span>
+<span class="fc" id="L170">            workItems.add(WorkItem.Kind.DEACTIVATE, null, null, true, user, TraceContext.correlationId());</span>
+<span class="fc" id="L171">            return deactivating;</span>
+        });
+    }
+
+    private Onboarding change(String ifMatch, UnaryOperator&lt;Onboarding&gt; transition) {
+<span class="fc" id="L176">        Onboarding stored = get();</span>
+<span class="fc" id="L177">        IfMatch.require(ifMatch, stored.version());</span>
+<span class="fc" id="L178">        Onboarding changed = transition.apply(stored);</span>
+<span class="fc" id="L179">        IfMatch.requireWritten(onboardings.update(changed));</span>
+<span class="fc" id="L180">        return changed;</span>
+    }
+
+    private void checkCredentials(String environmentName, Map&lt;String, String&gt; secret) {
+<span class="fc" id="L184">        DomeProperties.Environment environment = properties</span>
+<span class="fc" id="L185">                .environment(environmentName)</span>
+<span class="fc" id="L186">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L187">                        new IllegalStateException(&quot;DOME environment &quot; + environmentName + &quot; is no longer declared&quot;));</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        if (environment.tokenUrl() == null) {</span>
+<span class="fc" id="L189">            return;</span>
+        }
+        try {
+<span class="fc" id="L192">            access.requestToken(environment, secret, Caller.REQUEST);</span>
+<span class="fc" id="L193">        } catch (CredentialsUnavailableException e) {</span>
+<span class="fc" id="L194">            LOG.warn(&quot;The credential secret cannot be used: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L195">            throw new ProblemException(ProblemType.CREDENTIALS_REFUSED);</span>
+<span class="fc" id="L196">        } catch (DomeException.Rejection e) {</span>
+<span class="fc" id="L197">            LOG.warn(&quot;DOME refused the token request with status {}&quot;, e.status());</span>
+<span class="fc" id="L198">            throw new ProblemException(</span>
+<span class="pc bpc" id="L199" title="1 of 2 branches missed.">                    CREDENTIALS_REFUSED.contains(e.status())</span>
+<span class="fc" id="L200">                            ? ProblemType.CREDENTIALS_REFUSED</span>
+<span class="pc" id="L201">                            : ProblemType.DOME_ERROR);</span>
+<span class="fc" id="L202">        } catch (DomeException e) {</span>
+<span class="fc" id="L203">            throw DomeProblems.of(e);</span>
+<span class="fc" id="L204">        }</span>
+<span class="fc" id="L205">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

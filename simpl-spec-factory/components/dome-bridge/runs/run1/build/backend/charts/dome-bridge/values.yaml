@@ -1,0 +1,59 @@
+# Deployment values of the DOME Marketplace Bridge. The agent chart can override each of them.
+replicaCount: 2
+
+image:
+  repository: code.europa.eu:4567/simpl/simpl-open/dome-bridge
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+dataSpace:
+  id: data-space
+
+dome:
+  # One entry per DOME environment: name, baseUrl and, when DOME has one, tokenUrl.
+  environments: []
+  quickSearchAttributes: [name, description, category.name, productSpecification.name]
+  search:
+    timeoutMs: 5000
+    retries: 1
+  circuit:
+    failureThreshold: 5
+    openSeconds: 30
+  publication:
+    retryDelaysSeconds: [10, 30, 90]
+    leaseSeconds: 120
+
+database:
+  host: postgresql
+  port: 5432
+  name: domebridge
+  user: domebridge
+
+identityProvider:
+  issuer: https://keycloak.example/realms/simpl
+  jwksUrl: https://keycloak.example/realms/simpl/protocol/openid-connect/certs
+
+schemaManager:
+  url: http://schema-manager:8080
+  tokenUrl: https://keycloak.example/realms/simpl/protocol/openid-connect/token
+  clientId: dome-bridge
+
+openbao:
+  url: http://openbao:8200
+
+# A Kubernetes secret with the keys db-password, schema-manager-client-secret and openbao-token.
+existingSecret: dome-bridge
+
+resources:
+  requests: {cpu: 250m, memory: 384Mi}
+  limits: {cpu: "1", memory: 512Mi}
+
+networkPolicy:
+  enabled: true
+  # Pods that may call the API: the Tier 1 gateway of the agent.
+  apiFrom:
+    - podSelector:
+        matchLabels: {app.kubernetes.io/name: tier1-gateway}
+  # Who may read health and metrics.
+  managementFrom:
+    - namespaceSelector: {}

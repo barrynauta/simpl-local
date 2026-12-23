@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SecurityConfiguration.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.in.rest</a> &gt; <span class="el_source">SecurityConfiguration.java</span></div><h1>SecurityConfiguration.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.in.rest;
+
+import eu.europa.ec.simpl.domebridge.domain.ProblemType;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Duration;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.firewall.HttpFirewall;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
+
+/** Who may call what: a valid token of the realm on every operation, and the role the operation needs (D2, D3). */
+@Configuration
+<span class="fc" id="L42">class SecurityConfiguration {</span>
+
+<span class="fc" id="L44">    private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);</span>
+
+    @Bean
+    SecurityFilterChain security(HttpSecurity http, ProblemWriter problems) {
+<span class="fc" id="L48">        AuthenticationEntryPoint unauthorized = (request, response, failure) -&gt; {</span>
+<span class="fc" id="L49">            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, &quot;Bearer&quot;);</span>
+<span class="fc" id="L50">            problems.write(response, ProblemType.UNAUTHORIZED);</span>
+<span class="fc" id="L51">        };</span>
+<span class="fc" id="L52">        AccessDeniedHandler forbidden = (request, response, failure) -&gt; problems.write(response, ProblemType.FORBIDDEN);</span>
+<span class="fc" id="L53">        return http.csrf(AbstractHttpConfigurer::disable)</span>
+<span class="fc" id="L54">                .logout(AbstractHttpConfigurer::disable)</span>
+<span class="fc" id="L55">                .requestCache(AbstractHttpConfigurer::disable)</span>
+<span class="fc" id="L56">                .sessionManagement(session -&gt; session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))</span>
+<span class="fc" id="L57">                .authorizeHttpRequests(requests -&gt; {</span>
+<span class="fc" id="L58">                    requests.requestMatchers(HttpMethod.GET, ContractRoute.PATH).permitAll();</span>
+<span class="fc" id="L59">                    requests.requestMatchers(&quot;/actuator/**&quot;).permitAll();</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                    for (ApiOperation operation : ApiOperation.values()) {</span>
+<span class="fc" id="L61">                        requests.requestMatchers(operation.method(), operation.path())</span>
+<span class="fc" id="L62">                                .hasRole(operation.role());</span>
+                    }
+<span class="fc" id="L64">                    requests.anyRequest().authenticated();</span>
+<span class="fc" id="L65">                })</span>
+<span class="fc" id="L66">                .oauth2ResourceServer(</span>
+<span class="fc" id="L67">                        server -&gt; server.jwt(jwt -&gt; jwt.jwtAuthenticationConverter(SecurityConfiguration::authenticate))</span>
+<span class="fc" id="L68">                                .authenticationEntryPoint(unauthorized)</span>
+<span class="fc" id="L69">                                .accessDeniedHandler(forbidden))</span>
+<span class="fc" id="L70">                .exceptionHandling(</span>
+<span class="fc" id="L71">                        errors -&gt; errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))</span>
+<span class="fc" id="L72">                .addFilterAfter(</span>
+                        (request, response, chain) -&gt; {
+<span class="fc" id="L74">                            rememberUser((HttpServletRequest) request);</span>
+<span class="fc" id="L75">                            chain.doFilter(request, response);</span>
+<span class="fc" id="L76">                        },</span>
+                        BearerTokenAuthenticationFilter.class)
+<span class="fc" id="L78">                .build();</span>
+    }
+
+    /** Signature, issuer and expiry; a token that cannot be checked is not valid (D3, D26). */
+    @Bean
+    JwtDecoder jwtDecoder(
+            @Value(&quot;${spring.security.oauth2.resourceserver.jwt.issuer-uri}&quot;) String issuer,
+            @Value(&quot;${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}&quot;) String keys) {
+<span class="fc" id="L86">        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(keys).build();</span>
+<span class="fc" id="L87">        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator&lt;&gt;(</span>
+                new JwtTimestampValidator(CLOCK_SKEW), new JwtIssuerValidator(issuer)));
+<span class="fc" id="L89">        return token -&gt; {</span>
+            try {
+<span class="fc" id="L91">                return decoder.decode(token);</span>
+<span class="fc" id="L92">            } catch (BadJwtException e) {</span>
+<span class="fc" id="L93">                throw e;</span>
+<span class="nc" id="L94">            } catch (JwtException e) {</span>
+<span class="nc" id="L95">                throw new BadJwtException(&quot;The token could not be checked&quot;, e);</span>
+            }
+        };
+    }
+
+    /** A path the firewall refuses is a malformed request; without a token the caller first gets 401. */
+    @Bean
+    RequestRejectedHandler requestRejectedHandler(ProblemWriter problems) {
+<span class="pc" id="L103">        return (request, response, failure) -&gt; problems.write(</span>
+                response,
+<span class="nc bnc" id="L105" title="All 2 branches missed.">                request.getHeader(HttpHeaders.AUTHORIZATION) == null</span>
+<span class="nc" id="L106">                        ? ProblemType.UNAUTHORIZED</span>
+<span class="nc" id="L107">                        : ProblemType.BAD_REQUEST);</span>
+    }
+
+    /**
+     * Any method may pass: one the contract does not have gets 405 from {@link RequestCheckFilter}. Encoded characters
+     * may pass too, so that the token and the role are checked before the characters of an identifier (D23). Every
+     * matcher here and in Spring MVC reads the undecoded path, segment by segment.
+     */
+    @Bean
+    HttpFirewall httpFirewall() {
+<span class="fc" id="L117">        StrictHttpFirewall firewall = new StrictHttpFirewall();</span>
+<span class="fc" id="L118">        firewall.setUnsafeAllowAnyHttpMethod(true);</span>
+<span class="fc" id="L119">        firewall.setAllowSemicolon(true);</span>
+<span class="fc" id="L120">        firewall.setAllowUrlEncodedSlash(true);</span>
+<span class="fc" id="L121">        firewall.setAllowBackSlash(true);</span>
+<span class="fc" id="L122">        firewall.setAllowUrlEncodedPercent(true);</span>
+<span class="fc" id="L123">        firewall.setAllowUrlEncodedCarriageReturn(true);</span>
+<span class="fc" id="L124">        firewall.setAllowUrlEncodedLineFeed(true);</span>
+<span class="fc" id="L125">        firewall.setAllowUrlEncodedParagraphSeparator(true);</span>
+<span class="fc" id="L126">        firewall.setAllowUrlEncodedLineSeparator(true);</span>
+<span class="fc" id="L127">        return firewall;</span>
+    }
+
+    /** Lets Tomcat pass on TRACE and encoded slashes, so that they get an answer in the format of the API. */
+    @Bean
+    WebServerFactoryCustomizer&lt;TomcatServletWebServerFactory&gt; tomcat() {
+<span class="fc" id="L133">        return factory -&gt; {</span>
+<span class="fc" id="L134">            factory.addConnectorCustomizers(connector -&gt; {</span>
+<span class="fc" id="L135">                connector.setAllowTrace(true);</span>
+<span class="fc" id="L136">                connector.setEncodedSolidusHandling(&quot;passthrough&quot;);</span>
+<span class="fc" id="L137">                connector.setEncodedReverseSolidusHandling(&quot;passthrough&quot;);</span>
+<span class="fc" id="L138">            });</span>
+<span class="fc" id="L139">            factory.addContextCustomizers(</span>
+<span class="fc" id="L140">                    context -&gt; context.getParent().getPipeline().addValve(new ProblemErrorValve()));</span>
+<span class="fc" id="L141">        };</span>
+    }
+
+    private static void rememberUser(HttpServletRequest request) {
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken caller) {</span>
+<span class="fc" id="L146">            RequestFacts.user(request, caller.getName());</span>
+        }
+<span class="fc" id="L148">    }</span>
+
+    private static AbstractAuthenticationToken authenticate(Jwt token) {
+<span class="fc" id="L151">        String user = token.getClaimAsString(&quot;preferred_username&quot;);</span>
+<span class="pc bpc" id="L152" title="1 of 2 branches missed.">        return new JwtAuthenticationToken(token, roles(token), user == null ? token.getSubject() : user);</span>
+    }
+
+    private static Collection&lt;GrantedAuthority&gt; roles(Jwt token) {
+<span class="pc bpc" id="L156" title="1 of 2 branches missed.">        if (token.getClaims().get(&quot;realm_access&quot;) instanceof Map&lt;?, ?&gt; access</span>
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">                &amp;&amp; access.get(&quot;roles&quot;) instanceof Collection&lt;?&gt; roles) {</span>
+<span class="fc" id="L158">            return roles.stream()</span>
+<span class="fc" id="L159">                    .&lt;GrantedAuthority&gt;map(role -&gt; new SimpleGrantedAuthority(&quot;ROLE_&quot; + role))</span>
+<span class="fc" id="L160">                    .toList();</span>
+        }
+<span class="nc" id="L162">        return List.of();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

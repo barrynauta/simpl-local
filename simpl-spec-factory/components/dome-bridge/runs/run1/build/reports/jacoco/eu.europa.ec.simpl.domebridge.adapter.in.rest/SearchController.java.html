@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SearchController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.in.rest</a> &gt; <span class="el_source">SearchController.java</span></div><h1>SearchController.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.in.rest;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import eu.europa.ec.simpl.domebridge.adapter.in.rest.ApiOperation.Paths;
+import eu.europa.ec.simpl.domebridge.application.DiscoveryService;
+import eu.europa.ec.simpl.domebridge.application.SearchService;
+import eu.europa.ec.simpl.domebridge.domain.DomeOffering;
+import eu.europa.ec.simpl.domebridge.domain.SearchCriteria;
+import eu.europa.ec.simpl.domebridge.domain.SearchResult;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** I3: the search and the search scope for the Query Mapper Adapter. */
+@RestController
+@RequestMapping(Paths.BASE)
+class SearchController {
+
+    private static final int MAX_TEXT = 500;
+    private static final int MAX_FILTERS = 20;
+    private static final int DEFAULT_SIZE = 20;
+    private static final int MAX_SIZE = 100;
+    private static final long MAX_OFFSET = 10_000;
+
+    private final SearchService search;
+    private final DiscoveryService discovery;
+
+<span class="fc" id="L32">    SearchController(SearchService search, DiscoveryService discovery) {</span>
+<span class="fc" id="L33">        this.search = search;</span>
+<span class="fc" id="L34">        this.discovery = discovery;</span>
+<span class="fc" id="L35">    }</span>
+
+<span class="fc" id="L37">    record SearchScopeStatus(boolean discoveryEnabled) {}</span>
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+<span class="fc" id="L40">    record DomeOfferingSummary(</span>
+            String id,
+            String origin,
+            String name,
+            String description,
+            String href,
+            List&lt;Map&lt;String, Object&gt;&gt; providerContacts,
+            Map&lt;String, String&gt; properties) {
+
+        static DomeOfferingSummary of(DomeOffering offering) {
+<span class="fc" id="L50">            return new DomeOfferingSummary(</span>
+<span class="fc" id="L51">                    offering.id(),</span>
+                    &quot;DOME&quot;,
+<span class="fc" id="L53">                    offering.name(),</span>
+<span class="fc" id="L54">                    offering.description(),</span>
+<span class="fc" id="L55">                    offering.href(),</span>
+<span class="fc" id="L56">                    offering.providerContacts(),</span>
+<span class="fc" id="L57">                    offering.properties());</span>
+        }
+    }
+
+<span class="fc" id="L61">    record SearchResultBody(</span>
+            List&lt;DomeOfferingSummary&gt; offerings, long total, int page, int size, List&lt;String&gt; unsupportedCriteria) {}
+
+    @GetMapping(Paths.SEARCH_SCOPE)
+    SearchScopeStatus getSearchScopeStatus() {
+<span class="fc" id="L66">        return new SearchScopeStatus(discovery.isEnabled());</span>
+    }
+
+    @PostMapping(Paths.SEARCHES)
+    SearchResultBody searchDome(HttpServletRequest request) {
+<span class="fc" id="L71">        JsonBody body = JsonBody.of(request);</span>
+<span class="fc" id="L72">        String text = body.optionalText(&quot;text&quot;, MAX_TEXT);</span>
+<span class="fc" id="L73">        Map&lt;String, String&gt; filters = body.textMap(&quot;filters&quot;, MAX_FILTERS, MAX_TEXT);</span>
+<span class="fc" id="L74">        int page = body.integer(&quot;page&quot;, 0, 0, Integer.MAX_VALUE);</span>
+<span class="fc" id="L75">        int size = body.integer(&quot;size&quot;, DEFAULT_SIZE, 1, MAX_SIZE);</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if ((long) page * size &gt; MAX_OFFSET) {</span>
+<span class="fc" id="L77">            body.reject(&quot;page&quot;, &quot;page times size must be at most &quot; + MAX_OFFSET);</span>
+        }
+<span class="fc" id="L79">        body.requireValid();</span>
+
+<span class="fc" id="L81">        SearchResult result = search.search(new SearchCriteria(text, filters, page, size));</span>
+<span class="fc" id="L82">        return new SearchResultBody(</span>
+<span class="fc" id="L83">                result.offerings().stream().map(DomeOfferingSummary::of).toList(),</span>
+<span class="fc" id="L84">                result.total(),</span>
+<span class="fc" id="L85">                result.page(),</span>
+<span class="fc" id="L86">                result.size(),</span>
+<span class="fc" id="L87">                result.unsupportedCriteria());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

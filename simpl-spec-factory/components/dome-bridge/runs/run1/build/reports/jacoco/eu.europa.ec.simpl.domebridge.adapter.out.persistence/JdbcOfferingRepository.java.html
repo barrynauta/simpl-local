@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JdbcOfferingRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Simpl-Open DOME Marketplace Bridge</a> &gt; <a href="index.source.html" class="el_package">eu.europa.ec.simpl.domebridge.adapter.out.persistence</a> &gt; <span class="el_source">JdbcOfferingRepository.java</span></div><h1>JdbcOfferingRepository.java</h1><pre class="source lang-java linenums">package eu.europa.ec.simpl.domebridge.adapter.out.persistence;
+
+import eu.europa.ec.simpl.domebridge.application.port.OfferingRepository;
+import eu.europa.ec.simpl.domebridge.domain.Offering;
+import eu.europa.ec.simpl.domebridge.domain.OfferingState;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class JdbcOfferingRepository implements OfferingRepository {
+
+    private static final String SELECT = &quot;SELECT * FROM offering WHERE ai_service_id = :id&quot;;
+
+    private final JdbcClient jdbc;
+
+<span class="fc" id="L21">    JdbcOfferingRepository(JdbcClient jdbc) {</span>
+<span class="fc" id="L22">        this.jdbc = jdbc;</span>
+<span class="fc" id="L23">    }</span>
+
+    @Override
+    public Optional&lt;Offering&gt; find(String aiServiceId) {
+<span class="fc" id="L27">        return one(SELECT, aiServiceId);</span>
+    }
+
+    @Override
+    public Optional&lt;Offering&gt; findForUpdate(String aiServiceId) {
+<span class="fc" id="L32">        return one(SELECT + &quot; FOR UPDATE&quot;, aiServiceId);</span>
+    }
+
+    @Override
+    public boolean insert(Offering offering) {
+<span class="fc" id="L37">        return bind(jdbc.sql(&quot;&quot;&quot;</span>
+                        INSERT INTO offering (ai_service_id, ai_service_version, state, environment, dome_offering_id,
+                            create_uncertain, failure_reason, attempts, updated_at)
+                        VALUES (:id, :version, :state, :environment, :domeOfferingId,
+                            :uncertain, :failureReason, :attempts, :updatedAt)
+<span class="fc bfc" id="L42" title="All 2 branches covered.">                        ON CONFLICT DO NOTHING&quot;&quot;&quot;), offering).update() == 1;</span>
+    }
+
+    @Override
+    public void update(Offering offering) {
+<span class="fc" id="L47">        bind(jdbc.sql(&quot;&quot;&quot;</span>
+                        UPDATE offering
+                        SET ai_service_version = :version, state = :state, environment = :environment,
+                            dome_offering_id = :domeOfferingId, create_uncertain = :uncertain,
+                            failure_reason = :failureReason, attempts = :attempts, updated_at = :updatedAt
+<span class="fc" id="L52">                        WHERE ai_service_id = :id&quot;&quot;&quot;), offering).update();</span>
+<span class="fc" id="L53">    }</span>
+
+    @Override
+    public List&lt;Offering&gt; findNotWithdrawnForUpdate() {
+<span class="fc" id="L57">        return jdbc.sql(&quot;SELECT * FROM offering WHERE state &lt;&gt; 'WITHDRAWN' ORDER BY ai_service_id FOR UPDATE&quot;)</span>
+<span class="fc" id="L58">                .query((row, number) -&gt; map(row))</span>
+<span class="fc" id="L59">                .list();</span>
+    }
+
+    private Optional&lt;Offering&gt; one(String sql, String aiServiceId) {
+<span class="fc" id="L63">        return jdbc.sql(sql)</span>
+<span class="fc" id="L64">                .param(&quot;id&quot;, aiServiceId)</span>
+<span class="fc" id="L65">                .query((row, number) -&gt; map(row))</span>
+<span class="fc" id="L66">                .optional();</span>
+    }
+
+    private static JdbcClient.StatementSpec bind(JdbcClient.StatementSpec sql, Offering offering) {
+<span class="fc" id="L70">        return sql.param(&quot;id&quot;, offering.aiServiceId())</span>
+<span class="fc" id="L71">                .param(&quot;version&quot;, offering.aiServiceVersion())</span>
+<span class="fc" id="L72">                .param(&quot;state&quot;, offering.state().name())</span>
+<span class="fc" id="L73">                .param(&quot;environment&quot;, offering.environment())</span>
+<span class="fc" id="L74">                .param(&quot;domeOfferingId&quot;, offering.domeOfferingId())</span>
+<span class="fc" id="L75">                .param(&quot;uncertain&quot;, offering.createUncertain())</span>
+<span class="fc" id="L76">                .param(&quot;failureReason&quot;, offering.failureReason())</span>
+<span class="fc" id="L77">                .param(&quot;attempts&quot;, offering.attempts())</span>
+<span class="fc" id="L78">                .param(&quot;updatedAt&quot;, Timestamp.from(offering.updatedAt()));</span>
+    }
+
+    private static Offering map(ResultSet row) throws SQLException {
+<span class="fc" id="L82">        return new Offering(</span>
+<span class="fc" id="L83">                row.getString(&quot;ai_service_id&quot;),</span>
+<span class="fc" id="L84">                row.getString(&quot;ai_service_version&quot;),</span>
+<span class="fc" id="L85">                OfferingState.valueOf(row.getString(&quot;state&quot;)),</span>
+<span class="fc" id="L86">                row.getString(&quot;environment&quot;),</span>
+<span class="fc" id="L87">                row.getString(&quot;dome_offering_id&quot;),</span>
+<span class="fc" id="L88">                row.getBoolean(&quot;create_uncertain&quot;),</span>
+<span class="fc" id="L89">                row.getString(&quot;failure_reason&quot;),</span>
+<span class="fc" id="L90">                row.getInt(&quot;attempts&quot;),</span>
+<span class="fc" id="L91">                row.getTimestamp(&quot;updated_at&quot;).toInstant());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
