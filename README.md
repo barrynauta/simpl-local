@@ -1,5 +1,7 @@
 # Simpl-Local
 
+[![License](https://img.shields.io/github/license/barrynauta/simpl-local)](LICENSE)
+
 A monorepo of **local-evaluation stacks for Simpl-Open components**, designed to prove component modularity by running each in isolation on a single 16 GB Mac (OrbStack or Docker Desktop). Each subdirectory is a self-contained scripts-and-documentation project that clones the relevant upstream source from [`code.europa.eu/simpl`](https://code.europa.eu/simpl) at build time, builds it, and runs it under Docker Compose against only the dependencies that component genuinely needs.
 
 No upstream Simpl-Open source code is committed to this repo. Each stack's `start.sh` clones what it needs into a gitignored `repos/` directory; the demo stacks use the published images. The spec factory and its generated components, the requirements pages and the documentation drafts are this repo's own work.
