@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOME Bridge demo</title>
+<style>
+  :root { --ink:#1d2433; --soft:#5b6478; --line:#d9dee8; --bg:#f5f7fa; --card:#fff;
+          --simpl:#1f5fa8; --dome:#6b4fa0; --ok:#1d7a46; --busy:#a86b00; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:14px 22px; background:var(--card); border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header .note { color:var(--soft); font-size:12.5px; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:#e8ecf3; }
+  main { display:grid; grid-template-columns: 1fr 1.15fr 1fr; gap:16px; padding:16px 22px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; min-height:420px; }
+  section h2 { font-size:15px; margin:0 0 2px; }
+  section .who { font-size:12px; color:var(--soft); margin-bottom:12px; }
+  section.simpl h2 { color:var(--simpl); } section.dome h2 { color:var(--dome); }
+  .arrow { font-size:12px; color:var(--soft); margin:10px 0; padding:6px 8px; background:#f0f3f8; border-radius:6px; }
+  label { display:block; font-size:12px; color:var(--soft); margin:8px 0 3px; }
+  input { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  button { font:inherit; padding:6px 12px; border-radius:6px; border:1px solid var(--simpl); background:var(--simpl); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--simpl); }
+  button.small { padding:2px 8px; font-size:12px; }
+  button:disabled { opacity:.5; cursor:default; }
+  table { width:100%; border-collapse:collapse; margin-top:10px; }
+  th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; }
+  th { font-size:11.5px; color:var(--soft); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .state { font-weight:600; font-size:12px; }
+  .PUBLISHED, .Active { color:var(--ok); } .PUBLISHING, .ALIGNING, .WITHDRAWING { color:var(--busy); }
+  .WITHDRAWN, .retired { color:var(--soft); } .FAILED { color:var(--bad); }
+  tr.new { animation: flash 2.5s ease-out; }
+  @keyframes flash { from { background:#fff4c2; } to { background:transparent; } }
+  .ref { font-family: ui-monospace, Menlo, monospace; font-size:11.5px; color:var(--soft); }
+  .result { border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin-top:8px; }
+  .result .src { font-size:11px; color:#fff; background:var(--dome); padding:1px 7px; border-radius:8px; margin-left:6px; }
+  .empty { color:var(--soft); font-style:italic; margin-top:10px; }
+  #log { margin:0 22px 22px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 16px; }
+  #log h2 { font-size:14px; margin:0 0 6px; }
+  #log .row { font-family: ui-monospace, Menlo, monospace; font-size:12px; padding:2px 0; border-bottom:1px dashed var(--line); cursor:pointer; }
+  #log .row pre { white-space:pre-wrap; margin:4px 0 6px 16px; color:var(--soft); display:none; }
+  #log .row.open pre { display:block; }
+  .s2 { color:var(--ok); } .s4, .s5 { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>DOME Bridge demo</h1>
+  <span class="chip" id="onb">onboarding: ...</span>
+  <span class="note">The Bridge is the real factory build (run 1). The outer panels are demo pages, not Simpl screens; the middle panel reads our TMF620 stub, not the real DOME.</span>
+</header>
+
+<main>
+  <section class="simpl">
+    <h2>1. Simpl: publish an AI service</h2>
+    <div class="who">Demo page for the Governance Authority's AI services (DOME-15, 16, 17)</div>
+    <label for="name">Name of the AI service</label>
+    <input id="name" value="Grid Load Forecast AI">
+    <label for="desc">Description</label>
+    <input id="desc" value="Forecasts the load on the electricity grid for the next 48 hours.">
+    <p><button id="publish">Publish to DOME</button></p>
+    <div class="arrow">Publish: the Bridge records the service, creates a TMF620 product offering in DOME in the background, with retries, and records the DOME id.</div>
+    <table><thead><tr><th>AI service</th><th>Version</th><th>State</th><th></th></tr></thead><tbody id="services"></tbody></table>
+    <div class="empty" id="noservices">Nothing published from this page yet.</div>
+  </section>
+
+  <section class="dome">
+    <h2>2. DOME Marketplace (stub)</h2>
+    <div class="who">The product offerings the DOME stub holds, read live every two seconds</div>
+    <table><thead><tr><th>Offering</th><th>Version</th><th>Status</th><th>Link to Simpl</th></tr></thead><tbody id="dome"></tbody></table>
+  </section>
+
+  <section class="simpl">
+    <h2>3. Simpl: search with the DOME scope</h2>
+    <div class="who">Consumer search through the Bridge, as the Query Mapper Adapter calls it (DOME-6)</div>
+    <label for="q">Search text</label>
+    <input id="q" value="forecast">
+    <p><button id="search">Search DOME</button> <button class="ghost" id="searchall">Search "AI"</button></p>
+    <div class="arrow">Search: the Bridge asks DOME, maps the offerings to Simpl's search schema and marks where each result comes from.</div>
+    <div id="results"></div>
+  </section>
+</main>
+
+<div id="log"><h2>Calls to the Bridge (click a line for the answer)</h2><div id="rows"></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const seen = new Set();
+let openRows = new Set();
+
+async function post(path, body) {
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})});
+  return r.json();
+}
+
+function render(st) {
+  $("onb").textContent = "onboarding: " + (st.onboarding || "none");
+  $("noservices").style.display = st.services.length ? "none" : "block";
+  $("services").innerHTML = st.services.slice().reverse().map(s => {
+    const busy = ["PUBLISHING","ALIGNING","WITHDRAWING"].includes(s.state);
+    const live = s.state === "PUBLISHED";
+    return `<tr><td>${esc(s.name)}<div class="ref">${esc(s.aiServiceId)}${s.domeOfferingId ? " &rarr; " + esc(s.domeOfferingId) : ""}</div></td>
+      <td>${esc(s.aiServiceVersion)}</td><td class="state ${esc(s.state)}">${esc(s.state)}</td>
+      <td>${live ? `<button class="small ghost" onclick="align('${esc(s.aiServiceId)}','${esc(s.aiServiceVersion)}')">New version</button>
+                    <button class="small ghost" onclick="withdraw('${esc(s.aiServiceId)}')">Withdraw</button>` : busy ? "..." : ""}</td></tr>`;
+  }).join("");
+  const first = seen.size === 0;
+  $("dome").innerHTML = st.dome.map(o => {
+    const key = o.id + ":" + o.version + ":" + o.lifecycleStatus;
+    const fresh = !first && !seen.has(key); seen.add(key);
+    return `<tr class="${fresh ? "new" : ""}"><td>${esc(o.name)}<div class="ref">${esc(o.id)}</div></td><td>${esc(o.version)}</td>
+      <td class="state ${esc(o.lifecycleStatus)}">${esc(o.lifecycleStatus)}</td><td class="ref">${esc(o.simplExternalReference || "")}</td></tr>`;
+  }).join("");
+  $("rows").innerHTML = st.log.slice().reverse().map((l, i) => {
+    const k = l.at + l.call;
+    return `<div class="row ${openRows.has(k) ? "open" : ""}" data-k="${esc(k)}">${esc(l.at)}  <b class="s${String(l.status)[0]}">${l.status}</b>  ${esc(l.call)}  <span style="color:var(--soft)">as ${esc(l.who)}</span>
+      <pre>${esc(JSON.stringify(l.answer, null, 2))}</pre></div>`;
+  }).join("");
+}
+
+$("rows").addEventListener("click", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const k = row.dataset.k; openRows.has(k) ? openRows.delete(k) : openRows.add(k); row.classList.toggle("open");
+});
+
+async function refresh() {
+  try { render(await (await fetch("/api/state")).json()); } catch (e) { $("onb").textContent = "demo server not answering"; }
+}
+
+$("publish").onclick = async () => {
+  $("publish").disabled = true;
+  await post("/api/publish", {name: $("name").value, description: $("desc").value});
+  $("publish").disabled = false; refresh();
+};
+window.align = async (id, v) => {
+  const [maj, min] = String(v || "1.0").split("."); await post("/api/align", {aiServiceId: id, version: `${maj}.${+min + 1}`}); refresh();
+};
+window.withdraw = async id => { await post("/api/withdraw", {aiServiceId: id}); refresh(); };
+
+async function search(text) {
+  const r = await post("/api/search", {text});
+  const a = r.answer || {};
+  if (r.status !== 200) { $("results").innerHTML = `<div class="empty">The Bridge answered ${r.status}: ${esc(a.title || a.detail || "")}</div>`; return refresh(); }
+  $("results").innerHTML = `<div class="ref">${a.total} result${a.total === 1 ? "" : "s"} for "${esc(text)}"</div>` +
+    (a.offerings || []).map(o => `<div class="result"><b>${esc(o.name)}</b><span class="src">from ${esc(o.origin)}</span>
+      <div>${esc(o.description)}</div><div class="ref">${esc(o.id)}</div></div>`).join("");
+  refresh();
+}
+$("search").onclick = () => search($("q").value);
+$("searchall").onclick = () => search("AI");
+
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>
